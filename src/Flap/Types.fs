@@ -100,7 +100,9 @@ type Command =
       AllowExternalSubcommands: bool
       HelpFlag: bool
       VersionFlag: bool
-      HiddenCommand: bool }
+      HiddenCommand: bool
+      /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
+      CommandHelpHeading: string option }
 
 /// Why parsing did not produce matches.
 type ParseError =

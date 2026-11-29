@@ -558,6 +558,92 @@ let ``unchanged help without new fields`` () =
         "short about\n\nUsage: h [OPTIONS]\n\nOptions:\n      --plain <PLAIN>  Plain opt\n      --net <NET>      Net opt\n  -h, --help           Print help (see a summary with '-h')\n",
         plain)
 
+// ---- Command.helpHeading (subcommand grouping) -----------------------------------------------
+
+/// Lines of the help section that starts with `heading` (heading line included), up to the next blank line.
+let private sectionLines (heading: string) (t: string) : string list =
+    t.Split('\n')
+    |> Array.skipWhile (fun l -> l <> heading)
+    |> Array.takeWhile (fun l -> l <> "")
+    |> List.ofArray
+
+let private sub name about = Command.create name |> Command.about about
+
+let private groupedCmd =
+    Command.create "tool"
+    |> Command.subcommand (sub "list" "List items" |> Command.helpHeading "Explore")
+    |> Command.subcommand (sub "show" "Show one" |> Command.helpHeading "Explore")
+    |> Command.subcommand (sub "new" "Scaffold" |> Command.helpHeading "Generate")
+    |> Command.subcommand (sub "completions" "Shell completions")
+
+[<Fact>]
+let ``subcommand helpHeading groups subcommands under their heading`` () =
+    let t = helpText [ "-h" ] groupedCmd
+    let explore = sectionLines "Explore:" t |> String.concat "\n"
+    let generate = sectionLines "Generate:" t |> String.concat "\n"
+    Assert.Contains("list", explore)
+    Assert.Contains("show", explore)
+    Assert.DoesNotContain("new", explore)
+    Assert.Contains("new", generate)
+    Assert.DoesNotContain("list", generate)
+
+[<Fact>]
+let ``ungrouped subcommands and help stay under Commands`` () =
+    let t = helpText [ "-h" ] groupedCmd
+    let commands = sectionLines "Commands:" t |> String.concat "\n"
+    Assert.Contains("completions", commands)
+    Assert.Contains("help", commands)
+    Assert.DoesNotContain("list", commands)
+    Assert.DoesNotContain("new", commands)
+
+[<Fact>]
+let ``subcommand headings follow Commands in first-seen order`` () =
+    let t = helpText [ "-h" ] groupedCmd
+    Assert.True(t.IndexOf "Commands:" < t.IndexOf "Explore:")
+    Assert.True(t.IndexOf "Explore:" < t.IndexOf "Generate:")
+
+[<Fact>]
+let ``hidden headed subcommand is omitted and empty heading does not print`` () =
+    let c =
+        groupedCmd
+        |> Command.subcommand (sub "secret" "Hidden" |> Command.helpHeading "Internal" |> Command.hidden)
+        |> Command.subcommand (sub "debug" "Debug" |> Command.helpHeading "Explore" |> Command.hidden)
+    let t = helpText [ "-h" ] c
+    Assert.DoesNotContain("Internal:", t)
+    Assert.DoesNotContain("secret", t)
+    Assert.DoesNotContain("debug", t)
+    Assert.Contains("list", sectionLines "Explore:" t |> String.concat "\n")
+
+[<Fact>]
+let ``all subcommands headed leaves only help under Commands`` () =
+    let c = Command.create "tool" |> Command.subcommand (sub "list" "List" |> Command.helpHeading "Explore")
+    let t = helpText [ "-h" ] c
+    Assert.Equal<string list>([ "Commands:"; "  help  Print this message or the help of the given subcommand(s)" ], sectionLines "Commands:" t)
+
+[<Fact>]
+let ``helpHeading groups nested subcommands independently`` () =
+    let child =
+        Command.create "new"
+        |> Command.about "Scaffold"
+        |> Command.helpHeading "Generate"
+        |> Command.subcommand (sub "project" "A project" |> Command.helpHeading "Explore")
+        |> Command.subcommand (sub "module" "A module" |> Command.helpHeading "Scaffolds")
+    let root = Command.create "tool" |> Command.subcommand child
+    let rootHelp = helpText [ "-h" ] root
+    Assert.Contains("new", sectionLines "Generate:" rootHelp |> String.concat "\n")
+    Assert.DoesNotContain("project", rootHelp)
+    for argv in [ [ "new"; "-h" ]; [ "help"; "new" ] ] do
+        let t = helpText argv root
+        Assert.Contains("project", sectionLines "Explore:" t |> String.concat "\n")
+        Assert.Contains("module", sectionLines "Scaffolds:" t |> String.concat "\n")
+        Assert.DoesNotContain("Generate:", t)
+
+[<Fact>]
+let ``helpHeading does not affect parsing`` () =
+    match Command.tryParse [ "list" ] groupedCmd with
+    | Ok m -> Assert.True((Matches.trySubcommand "list" m).IsSome)
+    | Error _ -> failwith "expected successful parse"
+
 // ---- subcommandNegatesRequired ---------------------------------------------------------------
 
 let private withSubcommand (negate: bool) =

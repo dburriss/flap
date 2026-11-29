@@ -95,7 +95,10 @@ module Help =
             @ (builtins cmd |> List.map (fun a -> if a.Id = "help" then builtinHelp long else a))
         let options = allOptions |> List.filter (fun a -> a.HelpHeading.IsNone)
         let headings = allOptions |> List.choose (fun a -> a.HelpHeading) |> List.distinct
-        let subs = cmd.Subcommands |> List.filter (fun s -> not s.HiddenCommand)
+        let visibleSubs = cmd.Subcommands |> List.filter (fun s -> not s.HiddenCommand)
+        let subs = visibleSubs |> List.filter (fun s -> s.CommandHelpHeading.IsNone)
+        let subHeadings = visibleSubs |> List.choose (fun s -> s.CommandHelpHeading) |> List.distinct
+        let subRow (s: Command) = String.concat ", " (s.Name :: s.CommandAliases), defaultArg s.About ""
         let about = if long then (match cmd.LongAbout with Some _ as l -> l | None -> cmd.About) else cmd.About
         let sections =
             [ (match cmd.BeforeHelp with
@@ -105,14 +108,18 @@ module Help =
                | Some a -> [ a; "" ]
                | None -> [])
               [ usage path cmd; "" ]
-              (if subs.IsEmpty then []
+              (if visibleSubs.IsEmpty then []
                else
                    "Commands:"
                    :: table (
-                       (subs |> List.map (fun s -> String.concat ", " (s.Name :: s.CommandAliases), defaultArg s.About ""))
+                       (subs |> List.map subRow)
                        @ [ "help", "Print this message or the help of the given subcommand(s)" ]
                    )
                    @ [ "" ])
+              (subHeadings
+               |> List.collect (fun h ->
+                   let xs = visibleSubs |> List.filter (fun s -> s.CommandHelpHeading = Some h)
+                   (h + ":") :: table (xs |> List.map subRow) @ [ "" ]))
               (if positionals.IsEmpty then []
                else "Arguments:" :: table (positionals |> List.map (fun a -> argLabel a, annotate a)) @ [ "" ])
               (if options.IsEmpty then []

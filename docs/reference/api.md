@@ -22,6 +22,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `allowExternalSubcommands` | Collect unknown subcommands (see `Matches.externalArgs`) |
 | `disableHelpFlag` / `disableVersionFlag` | Remove the built-in flags |
 | `hidden` | Hide from help and completions |
+| `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `check cmd` | List definition errors (`string list`) |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |
 

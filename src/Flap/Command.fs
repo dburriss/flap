@@ -22,7 +22,8 @@ module Command =
           AllowExternalSubcommands = false
           HelpFlag = true
           VersionFlag = true
-          HiddenCommand = false }
+          HiddenCommand = false
+          CommandHelpHeading = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
     let about (a: string) (c: Command) = { c with About = Some a }
@@ -45,6 +46,10 @@ module Command =
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
     let hidden (c: Command) = { c with HiddenCommand = true }
+
+    /// List this command under a custom heading in its parent's help instead of `Commands:`.
+    /// Affects help output only; parsing and shell completion are unchanged.
+    let helpHeading (h: string) (c: Command) = { c with CommandHelpHeading = Some h }
 
     /// Declare a group. Members are arg ids.
     let group (id: string) (members: string list) (required: bool) (multiple: bool) (c: Command) =
