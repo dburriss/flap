@@ -156,3 +156,28 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 | `Capability.supportsColour isTty noColor term` | `bool` | Pure. False when not a TTY, when `noColor` is `Some` non-empty (`NO_COLOR`), or when `term` is `Some "dumb"` |
 | `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). Reads `Console.IsOutputRedirected`, `NO_COLOR` and `TERM` |
 | `Terminal.isOutputTty ()` / `Terminal.isErrorTty ()` | `bool` | .NET only. Whether stdout / stderr is a terminal |
+
+### `Width`
+
+ANSI-aware display widths. Escape sequences and combining marks count as 0 columns, East Asian wide characters and emoji as 2. See [Tables](../how-to/tables.md).
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Width.display s` | `int` | Columns the text occupies |
+| `Width.stripAnsi s` | `string` | Removes escape sequences |
+| `Width.truncate max s` | `string` | At most `max` columns, ending in `…` if cut; keeps escapes and trailing resets |
+| `Width.pad align width s` | `string` | Pads to `width` with spaces. `Align` is `Left`, `Right` or `Centre` |
+
+### `Table`
+
+See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorder`), `Column` `{ Header; Align; MinWidth; MaxWidth }`, `Table` `{ Columns; Rows; Border; ShowHeader }`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Table.empty` | `Table` | No columns; renders `""`. Defaults to `Unicode` with a header |
+| `Table.column header` | `Table -> Table` | Appends a left-aligned column |
+| `Table.alignAs col align` | `Table -> Table` | 0-based column index |
+| `Table.maxWidth col w` / `Table.minWidth col w` | `Table -> Table` | Bounds when fitting to a width |
+| `Table.row cells` / `Table.rows rows` | `Table -> Table` | Missing cells render empty, extras are dropped |
+| `Table.border b` / `Table.noHeader` | `Table -> Table` | |
+| `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` |

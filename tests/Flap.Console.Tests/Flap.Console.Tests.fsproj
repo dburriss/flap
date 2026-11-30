@@ -13,6 +13,8 @@
   <ItemGroup>
     <Compile Include="StyleTests.fs" />
     <Compile Include="CapabilityTests.fs" />
+    <Compile Include="WidthTests.fs" />
+    <Compile Include="TableTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
