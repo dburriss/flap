@@ -3,8 +3,8 @@ name: Publish NuGet
 on:
   push:
     tags:
-      - 'Flap-v*'          # e.g., Flap-v1.2.3
-      - 'Flap.Console-v*'  # e.g., Flap.Console-v1.2.3
+      - 'flap-v*'          # e.g., flap-v1.2.3
+      - 'flap-console-v*'  # e.g., flap-console-v1.2.3
   workflow_dispatch:
 
 permissions:
@@ -26,16 +26,17 @@ jobs:
           global-json-file: global.json
 
       # Packages are released independently; the tag names the package and its version,
-      # e.g. Flap.Console-v1.2.3. (workflow_dispatch must be run from such a tag.)
+      # e.g. flap-console-v1.2.3. (workflow_dispatch must be run from such a tag.)
       - name: Derive package and version from tag
         id: version
         run: |
           tag="$GITHUB_REF_NAME"
-          package="${tag%%-v*}"
-          version="${tag#"$package"-v}"
-          case "$package" in
-            Flap|Flap.Console) ;;
-            *) echo "::error::Tag '$tag' is not Flap-vX.Y.Z or Flap.Console-vX.Y.Z"; exit 1 ;;
+          prefix="${tag%%-v*}"
+          version="${tag#"$prefix"-v}"
+          case "$prefix" in
+            flap)         package=Flap ;;
+            flap-console) package=Flap.Console ;;
+            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z or flap-console-vX.Y.Z"; exit 1 ;;
           esac
           # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console is
           # taken from it), so the tag must match it. ./publish.sh keeps them in sync.

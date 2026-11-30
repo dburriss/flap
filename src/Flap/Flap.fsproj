@@ -31,7 +31,7 @@ Environment variable values for flag args (`SetTrue`/`SetFalse`) are parsed as b
 An invalid environment variable value is now reported as an `InvalidValue` error naming the variable, instead of being silently dropped.
 `Arg.numArgs` minimum is now enforced for positional arguments (`TooFewValues`).
 Fish completions no longer leak the continuation lines of multi-line help text as bogus candidates; help is collapsed to a single line.
-CI builds, tests and packs on every push and PR and checks the Fable and Native AOT samples. Each package is released independently (`./publish.sh flap|console`, tags `Flap-vX.Y.Z` / `Flap.Console-vX.Y.Z`), and a release creates a GitHub Release with the package's changelog notes and `.nupkg`.</PackageReleaseNotes>
+CI builds, tests and packs on every push and PR and checks the Fable and Native AOT samples. Each package is released independently (`./publish.sh flap|console`, tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z`), and a release creates a GitHub Release with the package's changelog notes and `.nupkg`.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

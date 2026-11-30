@@ -26,7 +26,7 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 
 ## Releasing
 - `Flap` and `Flap.Console` are released independently, each with its own `<Version>`, `<PackageReleaseNotes>` and `CHANGELOG.md`.
-- Run `./publish.sh flap` or `./publish.sh console` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `Flap-vX.Y.Z` / `Flap.Console-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
+- Run `./publish.sh flap` or `./publish.sh console` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
 - Release `Flap.Console` first when `Flap` needs a newer `Flap.Console` than the one on NuGet: `Flap`'s dependency version is the `Flap.Console` `<Version>` at pack time.
 - CI checks the tag matches the package's `<Version>`; don't hand-edit `<Version>` or `<PackageReleaseNotes>` (`publish.sh` does).
 

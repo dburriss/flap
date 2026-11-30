@@ -41,7 +41,7 @@
 //   --fsproj <path>  Relative path from repo root to the package's .fsproj, which holds
 //                    <Version> and <PackageReleaseNotes> (required).
 //   --changelog <path> Relative path from repo root to the package's CHANGELOG.md (required).
-//   --tag-prefix <p> Prefix for the release tag, e.g. "Flap-v" gives Flap-v1.2.3 (required).
+//   --tag-prefix <p> Prefix for the release tag, e.g. "flap-v" gives flap-v1.2.3 (required).
 //                    Each package is released independently; the tag selects the package.
 //   --solution <path> Relative path from repo root to the solution file (required).
 //

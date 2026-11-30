@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nushell completions (`Completions.generate Nushell`), generated as `extern` definitions with `@` completers.
 - `mise.toml` pinning nushell, powershell and fish for smoke-testing the generated completion scripts.
 - Release automation: `./publish.sh` bumps the version, updates the changelog and tags; the tag-triggered `publish-nuget.yml` workflow publishes the `Flap` package to NuGet through Trusted Publishing. The package now carries its metadata and README.
-- CI builds, tests and packs on every push and PR and checks the Fable and Native AOT samples. Each package is released independently (`./publish.sh flap|console`, tags `Flap-vX.Y.Z` / `Flap.Console-vX.Y.Z`), and a release creates a GitHub Release with the package's changelog notes and `.nupkg`.
+- CI builds, tests and packs on every push and PR and checks the Fable and Native AOT samples. Each package is released independently (`./publish.sh flap|console`, tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z`), and a release creates a GitHub Release with the package's changelog notes and `.nupkg`.
 
 ### Changed
 
