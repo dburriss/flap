@@ -36,3 +36,11 @@ Only those args call back. Everything else (subcommands, flags, fixed values, pa
 The call-back is signalled with an environment variable named after the app (`MY_TOOL_COMPLETE`) rather than a shared name. A process inherits its parent's environment, so a shared name set while completing one Flap app would also switch any Flap app it starts into completion mode.
 
 Computing candidates is a pure function of the command tree and the words typed so far (`Complete.candidates`). Only reading the variable and printing happen at the edge, in `Command.parse`, which matches the rule that console I/O stays out of the parsing core and keeps the code Native AOT and Fable friendly.
+
+## Why colour is a separate package, resolved per stream
+
+The styling code (`Color`, `Style`, `Capability`) lives in `Flap.Console`, not in `Flap`, so any F# console app can use it without parsing arguments, and it can grow (tables, progress) without touching the parser. The dependency runs one way: `Flap` uses `Flap.Console`, never the reverse. Only the pure modules are used by the parser, which keeps it Native AOT and Fable friendly; the `Terminal` module that reads the console is .NET-only and is used only by `Command.parse`.
+
+Help is built as a string inside the parser, so whether to colour has to be known while parsing. That keeps `Command.tryParse*` pure: it takes the decision as an input (`ColourChoice`, plus TTY flags in `tryParseWithTty`) instead of reading the console. `Auto` without TTY information is plain, so existing callers see no change.
+
+Help goes to stdout and errors to stderr, and one can be a terminal while the other is redirected, so colour is decided for each stream separately. Columns are padded on the plain text before styling, so escape codes never affect alignment.

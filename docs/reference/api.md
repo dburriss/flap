@@ -115,3 +115,44 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | `DefinitionError` | The command definition is invalid |
 
 `ParseError.render e` gives the user-facing message. `ParseError.exitCode e` gives `0` for help/version and `2` otherwise.
+
+## `Help`
+
+Help text is built as a string by the parser, so colour is decided when it is rendered.
+
+| Function | Notes |
+|---|---|
+| `usage path cmd` / `usageWith colour path cmd` | The `Usage: ...` line, plain or coloured |
+| `render path cmd globals long` / `renderWith colour path cmd globals long` | Full help text, plain or coloured |
+
+`Command.tryParse*`/`parse*` use these for you; call them directly only to render help yourself.
+
+## `Flap.Console`
+
+A separate package with no dependency on `Flap` (`Flap` uses it for coloured help). Namespace `Flap.Console`. See [Colour console output](../how-to/colour-output.md) for usage.
+
+### `Color` and `Style`
+
+`Color`: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, their `Bright*` variants, and `Rgb of byte * byte * byte`.
+
+`Style` is a record `{ Fg: Color option; Bg: Color option; Bold: bool; Underline: bool }`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Style.empty` | `Style` | Changes nothing |
+| `Style.fg c` / `Style.bg c` | `Style -> Style` | Foreground / background colour |
+| `Style.bold` / `Style.underline` | `Style -> Style` | |
+| `Style.render style text` | `string` | Always emits ANSI codes and ends with a reset (`ESC[0m`). An empty style or empty text is returned unchanged |
+| `Style.renderIf enabled style text` | `string` | Plain `text` when `enabled` is false |
+
+### `Paint`
+
+`string -> string` shortcuts that always emit ANSI codes: `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `bold`, `underline`.
+
+### `Capability` and `Terminal`
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Capability.supportsColour isTty noColor term` | `bool` | Pure. False when not a TTY, when `noColor` is `Some` non-empty (`NO_COLOR`), or when `term` is `Some "dumb"` |
+| `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). Reads `Console.IsOutputRedirected`, `NO_COLOR` and `TERM` |
+| `Terminal.isOutputTty ()` / `Terminal.isErrorTty ()` | `bool` | .NET only. Whether stdout / stderr is a terminal |
