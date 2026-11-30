@@ -36,6 +36,8 @@ See `samples/Flap.Sample` for a working project, or [Structure an application](s
    cd samples/Flap.Fable && dotnet fable --lang js
    ```
 
+The `Flap` and `Flap.Console` NuGet packages ship their F# sources under `fable/`, which is where Fable looks, so a plain `PackageReference` to `Flap` is enough.
+
 If you want callbacks for output and exit instead of a `Result`, use `Command.parseWith`.
 
 ### Colour under Fable

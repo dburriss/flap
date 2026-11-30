@@ -25,6 +25,8 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <!-- Fable compiles from F# sources shipped in the package's fable/ folder. -->
+    <Content Include="*.fsproj;*.fs" Exclude="obj/**;bin/**" Pack="true" PackagePath="fable/" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Color.fs" />

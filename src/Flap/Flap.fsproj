@@ -44,6 +44,8 @@ Fish completions no longer leak the continuation lines of multi-line help text a
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <!-- Fable compiles from F# sources shipped in the package's fable/ folder. -->
+    <Content Include="*.fsproj;*.fs" Exclude="obj/**;bin/**" Pack="true" PackagePath="fable/" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release of Flap, a clap-style fluent CLI parser for F#: `Arg` and `Command` builders, `Matches` with typed getters, help/version output, did-you-mean suggestions and shell completions (Bash, Zsh, Fish, PowerShell, Nushell).
 - Native AOT (reflection-free) and Fable compatibility, with samples.
+- The `Flap` and `Flap.Console` packages ship their F# sources and project file under `fable/`, so Fable consumers can compile them from the NuGet packages.
 - `Matches.getWith`, `getInt`, `getBool` and `getFloat`: required typed getters returning `Result<'T, string>`.
 - `Arg.allowHyphenValues`: options and positionals may take values starting with `-`.
 - `Arg.trailingVarArg`: the last multi-value positional takes every remaining token verbatim (for exec-style wrappers like `tool run cmd --flag`). `Command.check` rejects it on any other arg.
