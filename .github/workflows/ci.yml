@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build flap.slnx --configuration Release
+
+      - name: Test
+        run: dotnet test --solution flap.slnx --configuration Release --no-build
+
+  package:
+    name: Pack and verify Fable sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Pack
+        run: |
+          dotnet pack src/Flap.Console/Flap.Console.fsproj --configuration Release --output ./artifacts
+          dotnet pack src/Flap/Flap.fsproj --configuration Release --output ./artifacts
+
+      # Fable compiles from the F# sources under fable/ in the package; fail if they go missing.
+      - name: Verify packages ship F# sources
+        run: |
+          for pkg in Flap Flap.Console; do
+            nupkg=$(ls ./artifacts/$pkg.[0-9]*.nupkg)
+            listing=$(unzip -Z1 "$nupkg")
+            echo "$listing" | grep -qx "fable/$pkg.fsproj" || { echo "::error::$nupkg is missing fable/$pkg.fsproj"; exit 1; }
+            echo "$listing" | grep -q '^fable/.*\.fs$' || { echo "::error::$nupkg contains no fable/*.fs sources"; exit 1; }
+            expected=$(grep -o 'Compile Include="[^"]*"' src/$pkg/$pkg.fsproj | sed 's/.*"\(.*\)"/\1/' | sort)
+            actual=$(echo "$listing" | sed -n 's#^fable/\(.*\.fs\)$#\1#p' | sort)
+            [ "$expected" = "$actual" ] || { echo "::error::$nupkg fable sources differ from compiled files"; diff <(echo "$expected") <(echo "$actual"); exit 1; }
+          done
+
+  fable:
+    name: Fable sample
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Compile to JavaScript
+        working-directory: samples/Flap.Fable
+        run: dotnet fable --lang js
+
+  aot:
+    name: Native AOT sample
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish Native AOT
+        run: dotnet publish samples/Flap.Sample -c Release -r linux-x64
+
+      - name: Run the published binary
+        run: ./samples/Flap.Sample/bin/Release/net10.0/linux-x64/publish/Flap.Sample --help
