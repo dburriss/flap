@@ -33,6 +33,7 @@
     <Compile Include="Capability.fs" />
     <Compile Include="Width.fs" />
     <Compile Include="Table.fs" />
+    <Compile Include="Progress.fs" />
     <Compile Include="Terminal.fs" />
   </ItemGroup>
 </Project>

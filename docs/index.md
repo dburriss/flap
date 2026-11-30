@@ -12,6 +12,7 @@ The docs are split by what you are trying to do.
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
 | Print a table | [Tables](how-to/tables.md) |
+| Show a progress bar | [Progress bars](how-to/progress-bars.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
 | Look up a function, type or option | [API reference](reference/api.md), [Completions reference](reference/completions.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |

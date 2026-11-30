@@ -15,6 +15,7 @@
     <Compile Include="CapabilityTests.fs" />
     <Compile Include="WidthTests.fs" />
     <Compile Include="TableTests.fs" />
+    <Compile Include="ProgressTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

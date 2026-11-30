@@ -181,3 +181,16 @@ See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorde
 | `Table.row cells` / `Table.rows rows` | `Table -> Table` | Missing cells render empty, extras are dropped |
 | `Table.border b` / `Table.noHeader` | `Table -> Table` | |
 | `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` |
+
+### `Progress`
+
+See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empty; Left; Right }`, `ProgressBar` `{ Label; ShowPercent; Style }`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Progress.bar` | `ProgressBar` | No label, percentage shown, `blocks` style |
+| `Progress.blocks` / `Progress.ascii` | `BarStyle` | `[██░░]` / `[##--]` |
+| `Progress.withLabel l` / `withPercent b` / `withStyle s` | `ProgressBar -> ProgressBar` | |
+| `Progress.clamp p` | `float` | To 0.0..1.0; `NaN` is 0.0 |
+| `Progress.percent p` | `int` | Clamped, rounded half up |
+| `Progress.render bar p width` | `string` | At most `width` columns; shortens the label, then drops it, the percentage and the brackets as space runs out |
