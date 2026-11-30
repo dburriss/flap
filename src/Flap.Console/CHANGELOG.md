@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-30
+
 ### Added
 
 - `Flap.Console`, a new package (no dependency on `Flap`) for ANSI colour styling: pure `Color`, `Style` and `Paint` for building and rendering styled text, `Capability.supportsColour` (honours TTY, `NO_COLOR` and `TERM=dumb`) and a .NET-only `Terminal.supportsColour`. `Style.renderIf false` returns plain text so piped output stays clean.
