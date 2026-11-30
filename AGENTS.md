@@ -25,8 +25,8 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 - If a change seems experimental or risky, ask permission before branching.
 
 ## Releasing
-- Run `./publish.sh` (`--dry-run` first): it bumps `<Version>` in `src/Flap/Flap.fsproj`, rolls `CHANGELOG.md`, commits and tags `vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes to NuGet via Trusted Publishing (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
-- CI takes the version from the tag; don't hand-edit `<Version>` or `<PackageReleaseNotes>`.
+- Run `./publish.sh` (`--dry-run` first): it bumps `<Version>` (and `<PackageReleaseNotes>`) in the root `Directory.Build.props`, shared by `Flap` and `Flap.Console`, rolls `CHANGELOG.md`, commits and tags `vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes both packages to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
+- CI takes the version from the tag; don't hand-edit `<Version>` or `<PackageReleaseNotes>` in `Directory.Build.props`.
 
 ## Commits & changelog
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, ...; `!` or `BREAKING CHANGE:` for breaking changes).

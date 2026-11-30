@@ -11,6 +11,6 @@
 
 dotnet fsi scripts/publish.fsx \
   --allow-dirty \
-  --fsproj "src/Flap/Flap.fsproj" \
+  --fsproj "Directory.Build.props" \
   --solution "flap.slnx" \
   "$@"

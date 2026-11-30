@@ -8,7 +8,6 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Console</PackageId>
-    <Version>0.0.2-rc1</Version>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

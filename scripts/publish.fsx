@@ -38,7 +38,7 @@
 //   --dry-run        Simulate the process without making any changes to disk or git.
 //   --allow-dirty    Allow running with a dirty working tree.
 //   --require-clean  Fail if the working tree is dirty.
-//   --fsproj <path>  Relative path from repo root to the tool .fsproj (required).
+//   --fsproj <path>  Relative path from repo root to the file holding <Version> and <PackageReleaseNotes> (required): Directory.Build.props.
 //   --solution <path> Relative path from repo root to the solution file (required).
 //
 // Usage:

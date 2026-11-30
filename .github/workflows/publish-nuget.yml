@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write   # required to request the OIDC token for Trusted Publishing
+      contents: write   # required to create the GitHub Release
 
     steps:
       - uses: actions/checkout@v7
@@ -63,3 +64,28 @@ jobs:
             --source https://api.nuget.org/v3/index.json \
             --api-key ${{ steps.login.outputs.NUGET_API_KEY }} \
             --skip-duplicate
+
+      # Release notes come from the tag's CHANGELOG section. Prereleases don't roll the changelog,
+      # so they fall back to [Unreleased].
+      - name: Extract release notes
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          for heading in "## [$version]" "## [Unreleased]"; do
+            awk -v h="$heading" 'index($0, h) == 1 { found = 1; next } found && /^## \[/ { exit } found' CHANGELOG.md > release-notes.md
+            grep -q '[^[:space:]]' release-notes.md && break
+          done
+          cat release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          flags=""
+          if [[ "$version" == *-* ]]; then flags="--prerelease"; fi
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ./artifacts/*.nupkg --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" ./artifacts/*.nupkg \
+              --title "$GITHUB_REF_NAME" --notes-file release-notes.md $flags
+          fi
