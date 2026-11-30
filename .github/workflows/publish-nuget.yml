@@ -3,7 +3,8 @@ name: Publish NuGet
 on:
   push:
     tags:
-      - 'v*'    # e.g., v1.2.3
+      - 'Flap-v*'          # e.g., Flap-v1.2.3
+      - 'Flap.Console-v*'  # e.g., Flap.Console-v1.2.3
   workflow_dispatch:
 
 permissions:
@@ -24,9 +25,27 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Derive version from tag
+      # Packages are released independently; the tag names the package and its version,
+      # e.g. Flap.Console-v1.2.3. (workflow_dispatch must be run from such a tag.)
+      - name: Derive package and version from tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          tag="$GITHUB_REF_NAME"
+          package="${tag%%-v*}"
+          version="${tag#"$package"-v}"
+          case "$package" in
+            Flap|Flap.Console) ;;
+            *) echo "::error::Tag '$tag' is not Flap-vX.Y.Z or Flap.Console-vX.Y.Z"; exit 1 ;;
+          esac
+          # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console is
+          # taken from it), so the tag must match it. ./publish.sh keeps them in sync.
+          fsproj_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "src/$package/$package.fsproj")
+          if [ "$fsproj_version" != "$version" ]; then
+            echo "::error::Tag version $version does not match <Version> $fsproj_version in src/$package/$package.fsproj"
+            exit 1
+          fi
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Restore
         run: dotnet restore flap.slnx
@@ -39,16 +58,10 @@ jobs:
 
       - name: Pack
         run: |
-          dotnet pack src/Flap.Console/Flap.Console.fsproj \
+          dotnet pack src/${{ steps.version.outputs.package }}/${{ steps.version.outputs.package }}.fsproj \
             --configuration Release \
             --no-restore \
-            --output ./artifacts \
-            -p:Version=${{ steps.version.outputs.version }}
-          dotnet pack src/Flap/Flap.fsproj \
-            --configuration Release \
-            --no-restore \
-            --output ./artifacts \
-            -p:Version=${{ steps.version.outputs.version }}
+            --output ./artifacts
 
       # Exchanges the job's OIDC token for a short-lived (1 hour) nuget.org API key.
       # Requires a Trusted Publishing policy on nuget.org for this repo + exact workflow file name.
@@ -65,13 +78,13 @@ jobs:
             --api-key ${{ steps.login.outputs.NUGET_API_KEY }} \
             --skip-duplicate
 
-      # Release notes come from the tag's CHANGELOG section. Prereleases don't roll the changelog,
+      # Release notes come from the package's CHANGELOG section for this version. Prereleases don't roll the changelog,
       # so they fall back to [Unreleased].
       - name: Extract release notes
         run: |
           version="${{ steps.version.outputs.version }}"
           for heading in "## [$version]" "## [Unreleased]"; do
-            awk -v h="$heading" 'index($0, h) == 1 { found = 1; next } found && /^## \[/ { exit } found' CHANGELOG.md > release-notes.md
+            awk -v h="$heading" 'index($0, h) == 1 { found = 1; next } found && /^## \[/ { exit } found' src/${{ steps.version.outputs.package }}/CHANGELOG.md > release-notes.md
             grep -q '[^[:space:]]' release-notes.md && break
           done
           cat release-notes.md

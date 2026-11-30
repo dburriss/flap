@@ -8,6 +8,12 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Console</PackageId>
+    <Version>0.0.2-rc1</Version>
+    <PackageReleaseNotes>`Flap.Console`, a new package (no dependency on `Flap`) for ANSI colour styling: pure `Color`, `Style` and `Paint` for building and rendering styled text, `Capability.supportsColour` (honours TTY, `NO_COLOR` and `TERM=dumb`) and a .NET-only `Terminal.supportsColour`. `Style.renderIf false` returns plain text so piped output stays clean.
+`Flap.Console` tables: pure `Table.render` with column alignment (`Left`/`Right`/`Centre`), a header row, `Ascii`/`Unicode`/`NoBorder` borders and widths that fit the given width (the widest columns shrink first; overflowing cells are truncated with `…`). Widths are display widths and ignore ANSI escapes, so styled cells align. New `Width` helpers: `display`, `stripAnsi`, `truncate`, `pad`.
+`Flap.Console` progress bars: pure `Progress.render` from a clamped 0.0 to 1.0 value and a width, with an optional label and percentage, `blocks` and `ascii` styles and graceful shrinking on narrow widths.
+`Flap.Console` spinners and a terminal driver: pure `Spinner` frame sequences (`dots`, `line`, `arrow`, `ascii`) and `Spinner.tick`; a `Terminal` record (`Write`, `Width`, `IsTty`, `SupportsColour`) with `Terminal.system ()`; and the .NET-only `Driver` (`run`, `runTask`, `start`/`succeed`/`fail`, `progress`) that redraws a line on a terminal and prints plain static lines when piped, redirected or `TERM=dumb`. New `Capability.supportsAnimation`. The `Terminal` module now shares its name with the new record (source compatible; its compiled name gains a `Module` suffix).
+Fable consumers can compile the package: its F# sources and project file ship under `fable/` in the NuGet package.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

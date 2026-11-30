@@ -8,9 +8,9 @@
 // pushing the v* tag is what starts the workflows.
 //
 // Normal release flow (when Unreleased changes exist):
-// 1. Reads the current version from the --fsproj file (or a Directory.Build.props that
-//    holds <Version> and <PackageReleaseNotes> in its first <PropertyGroup>)
-// 2. Extracts the "Unreleased" section from CHANGELOG.md
+// 1. Reads the current version from the --fsproj file (<Version> and
+//    <PackageReleaseNotes> in its first <PropertyGroup>)
+// 2. Extracts the "Unreleased" section from the package's CHANGELOG.md
 // 3. Runs a preflight release build and test pass
 // 4. Prompts the user to select the next version (Major, Minor, or Patch)
 // 5. Updates CHANGELOG.md (stable releases only — prereleases leave it untouched
@@ -38,7 +38,11 @@
 //   --dry-run        Simulate the process without making any changes to disk or git.
 //   --allow-dirty    Allow running with a dirty working tree.
 //   --require-clean  Fail if the working tree is dirty.
-//   --fsproj <path>  Relative path from repo root to the file holding <Version> and <PackageReleaseNotes> (required): Directory.Build.props.
+//   --fsproj <path>  Relative path from repo root to the package's .fsproj, which holds
+//                    <Version> and <PackageReleaseNotes> (required).
+//   --changelog <path> Relative path from repo root to the package's CHANGELOG.md (required).
+//   --tag-prefix <p> Prefix for the release tag, e.g. "Flap-v" gives Flap-v1.2.3 (required).
+//                    Each package is released independently; the tag selects the package.
 //   --solution <path> Relative path from repo root to the solution file (required).
 //
 // Usage:
@@ -101,7 +105,8 @@ if isDryRun then
 let rootDir = __SOURCE_DIRECTORY__ |> Directory.GetParent
 let rootPath = rootDir.FullName
 let fsprojPath = Path.Combine(rootPath, getArg "--fsproj")
-let changelogPath = Path.Combine(rootPath, "CHANGELOG.md")
+let changelogPath = Path.Combine(rootPath, getArg "--changelog")
+let tagPrefix = getArg "--tag-prefix"
 let solutionPath = Path.Combine(rootPath, getArg "--solution")
 
 // Tests run on Microsoft.Testing.Platform (.NET 10, opted in through the "test" runner in
@@ -189,7 +194,7 @@ if unreleasedContent.IsEmpty then
     printfn "Latest commit: %s" headInfo
     printfn ""
 
-    if not (promptYesNo (sprintf "Do you want to retag this commit as v%s? (y/n): " versionString)) then
+    if not (promptYesNo (sprintf "Do you want to retag this commit as %s%s? (y/n): " tagPrefix versionString)) then
         printfn "Nothing to do."
         exit 0
 
@@ -206,7 +211,7 @@ if unreleasedContent.IsEmpty then
         runReleaseBuild ()
         runReleaseTests ()
 
-    let tagName = sprintf "v%s" versionString
+    let tagName = sprintf "%s%s" tagPrefix versionString
     printfn ""
     printfn "Warning: this will delete and recreate tag %s locally." tagName
     printfn "If you choose to push, it will force-push the tag to the remote,"
@@ -350,36 +355,36 @@ let stagedFilesDisplay = filesToStage |> List.map (sprintf "\"%s\"") |> String.c
 if isDryRun then
     printfn "\n[Dry Run] Git operations skipped. Would execute:"
     printfn "1. git add %s" stagedFilesDisplay
-    printfn "2. git commit -m \"release: prepare v%s\"" newVersionString
-    printfn "3. git tag v%s" newVersionString
+    printfn "2. git commit -m \"release: prepare %s%s\"" tagPrefix newVersionString
+    printfn "3. git tag %s%s" tagPrefix newVersionString
     printfn "4. git push origin main"
-    printfn "5. git push origin v%s" newVersionString
+    printfn "5. git push origin %s%s" tagPrefix newVersionString
     exit 0
 
 printfn "\nFiles updated. Ready to commit."
 printfn "Commands to be executed:"
 printfn "1. git add %s" stagedFilesDisplay
-printfn "2. git commit -m \"release: prepare v%s\"" newVersionString
-printfn "3. git tag v%s" newVersionString
+printfn "2. git commit -m \"release: prepare %s%s\"" tagPrefix newVersionString
+printfn "3. git tag %s%s" tagPrefix newVersionString
 printfn "4. git push origin main"
-printfn "5. git push origin v%s" newVersionString
+printfn "5. git push origin %s%s" tagPrefix newVersionString
 
 if promptYesNo "Proceed with git operations? (y/n): " then
     printfn "Executing git add..."
     runProcess "git" ("add" :: filesToStage) rootPath |> ignore
 
     printfn "Executing git commit..."
-    runProcess "git" ["commit"; "-m"; sprintf "release: prepare v%s" newVersionString] rootPath |> ignore
+    runProcess "git" ["commit"; "-m"; sprintf "release: prepare %s%s" tagPrefix newVersionString] rootPath |> ignore
 
     printfn "Executing git tag..."
-    runProcess "git" ["tag"; sprintf "v%s" newVersionString] rootPath |> ignore
+    runProcess "git" ["tag"; sprintf "%s%s" tagPrefix newVersionString] rootPath |> ignore
 
     if promptYesNo "Push to remote? (y/n): " then
         printfn "Pushing main..."
         try
             runProcess "git" ["push"; "origin"; "main"] rootPath |> printfn "%s"
             printfn "Pushing tag..."
-            runProcess "git" ["push"; "origin"; sprintf "v%s" newVersionString] rootPath |> printfn "%s"
+            runProcess "git" ["push"; "origin"; sprintf "%s%s" tagPrefix newVersionString] rootPath |> printfn "%s"
             printfn "Done!"
         with ex ->
             printfn "Error pushing: %s" ex.Message

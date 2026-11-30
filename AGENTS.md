@@ -25,10 +25,12 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 - If a change seems experimental or risky, ask permission before branching.
 
 ## Releasing
-- Run `./publish.sh` (`--dry-run` first): it bumps `<Version>` (and `<PackageReleaseNotes>`) in the root `Directory.Build.props`, shared by `Flap` and `Flap.Console`, rolls `CHANGELOG.md`, commits and tags `vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes both packages to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
-- CI takes the version from the tag; don't hand-edit `<Version>` or `<PackageReleaseNotes>` in `Directory.Build.props`.
+- `Flap` and `Flap.Console` are released independently, each with its own `<Version>`, `<PackageReleaseNotes>` and `CHANGELOG.md`.
+- Run `./publish.sh flap` or `./publish.sh console` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `Flap-vX.Y.Z` / `Flap.Console-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
+- Release `Flap.Console` first when `Flap` needs a newer `Flap.Console` than the one on NuGet: `Flap`'s dependency version is the `Flap.Console` `<Version>` at pack time.
+- CI checks the tag matches the package's `<Version>`; don't hand-edit `<Version>` or `<PackageReleaseNotes>` (`publish.sh` does).
 
 ## Commits & changelog
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, ...; `!` or `BREAKING CHANGE:` for breaking changes).
-- Record every user- or developer-facing change in `CHANGELOG.md` under `## [Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added / Changed / Deprecated / Removed / Fixed / Security).
+- Record every user- or developer-facing change in the affected package's `CHANGELOG.md` (`src/Flap/` or `src/Flap.Console/`) under `## [Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added / Changed / Deprecated / Removed / Fixed / Security).
 - Don't log documentation-only changes (README, `AGENTS.md`, `CLAUDE.md`, docs, comments) in the changelog.

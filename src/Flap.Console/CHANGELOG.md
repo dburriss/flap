@@ -1,0 +1,16 @@
+# Flap.Console changelog
+
+All notable changes to this package will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `Flap.Console`, a new package (no dependency on `Flap`) for ANSI colour styling: pure `Color`, `Style` and `Paint` for building and rendering styled text, `Capability.supportsColour` (honours TTY, `NO_COLOR` and `TERM=dumb`) and a .NET-only `Terminal.supportsColour`. `Style.renderIf false` returns plain text so piped output stays clean.
+- `Flap.Console` tables: pure `Table.render` with column alignment (`Left`/`Right`/`Centre`), a header row, `Ascii`/`Unicode`/`NoBorder` borders and widths that fit the given width (the widest columns shrink first; overflowing cells are truncated with `…`). Widths are display widths and ignore ANSI escapes, so styled cells align. New `Width` helpers: `display`, `stripAnsi`, `truncate`, `pad`.
+- `Flap.Console` progress bars: pure `Progress.render` from a clamped 0.0 to 1.0 value and a width, with an optional label and percentage, `blocks` and `ascii` styles and graceful shrinking on narrow widths.
+- `Flap.Console` spinners and a terminal driver: pure `Spinner` frame sequences (`dots`, `line`, `arrow`, `ascii`) and `Spinner.tick`; a `Terminal` record (`Write`, `Width`, `IsTty`, `SupportsColour`) with `Terminal.system ()`; and the .NET-only `Driver` (`run`, `runTask`, `start`/`succeed`/`fail`, `progress`) that redraws a line on a terminal and prints plain static lines when piped, redirected or `TERM=dumb`. New `Capability.supportsAnimation`. The `Terminal` module now shares its name with the new record (source compatible; its compiled name gains a `Module` suffix).
+- Fable consumers can compile the package: its F# sources and project file ship under `fable/` in the NuGet package.

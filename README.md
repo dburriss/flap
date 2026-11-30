@@ -71,7 +71,7 @@ Organised by [Diataxis](https://diataxis.fr/), starting at the [docs index](docs
 | Look up a function or type | [API reference](docs/reference/api.md), [Completions reference](docs/reference/completions.md) |
 | Understand why it works this way | [Design](docs/explanation/design.md) |
 
-More: [changelog](CHANGELOG.md) · [contributing](AGENTS.md)
+More: changelogs: [Flap](src/Flap/CHANGELOG.md), [Flap.Console](src/Flap.Console/CHANGELOG.md) · [contributing](AGENTS.md)
 
 ## License
 
