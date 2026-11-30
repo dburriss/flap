@@ -155,7 +155,18 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 |---|---|---|
 | `Capability.supportsColour isTty noColor term` | `bool` | Pure. False when not a TTY, when `noColor` is `Some` non-empty (`NO_COLOR`), or when `term` is `Some "dumb"` |
 | `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). Reads `Console.IsOutputRedirected`, `NO_COLOR` and `TERM` |
+| `Capability.supportsAnimation isTty term` | `bool` | Pure. False when not a TTY or when `term` is `Some "dumb"`. `NO_COLOR` does not affect it |
 | `Terminal.isOutputTty ()` / `Terminal.isErrorTty ()` | `bool` | .NET only. Whether stdout / stderr is a terminal |
+| `Terminal.system ()` | `Terminal` | .NET only. The real stdout terminal (see below) |
+
+`Terminal` is also a record, so output can be faked or implemented for another platform. It compiles under Fable.
+
+| Field | Type | Notes |
+|---|---|---|
+| `Write` | `string -> unit` | Writes text as given, no newline added |
+| `Width` | `unit -> int` | Current width in columns (`system` falls back to 80) |
+| `IsTty` | `bool` | Interactive: a terminal and `TERM` not `dumb` (`system` uses `Capability.supportsAnimation`) |
+| `SupportsColour` | `bool` | From `Capability.supportsColour` in `system` |
 
 ### `Width`
 
@@ -194,3 +205,31 @@ See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empt
 | `Progress.clamp p` | `float` | To 0.0..1.0; `NaN` is 0.0 |
 | `Progress.percent p` | `int` | Clamped, rounded half up |
 | `Progress.render bar p width` | `string` | At most `width` columns; shortens the label, then drops it, the percentage and the brackets as space runs out |
+
+### `Spinner`
+
+See [Spinners](../how-to/spinners.md). Types: `Spinner` `{ Frames }`, `SpinnerState` `{ Spinner; Index }`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Spinner.dots` / `line` / `arrow` / `ascii` | `Spinner` | Built-in frame sequences |
+| `Spinner.ofFrames frames` | `Spinner` | Your own; an empty list is a blank frame |
+| `Spinner.start spinner` | `SpinnerState` | |
+| `Spinner.tick state` | `SpinnerState * string` | Pure: the next state and the frame to draw. Wraps |
+
+### `Driver` (.NET only)
+
+Not compiled under Fable. On a terminal it redraws one line; otherwise it prints static lines (`message...` then `done: ...`/`failed: ...`).
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Driver.run term spinner message work` | `'a` | Runs `work` under a spinner; success line, or failure line and re-raise |
+| `Driver.runTask term spinner message work` | `Task<'a>` | Same for `unit -> Task<'a>` |
+| `Driver.start term spinner message` | `Handle` | Starts an 80 ms spinner |
+| `Driver.update handle message` | `unit` | Changes the message (ignored when not a terminal) |
+| `Driver.succeed handle message` / `Driver.fail handle message` | `unit` | Stop, clear the line, restore the cursor, write the final line. Safe to call twice |
+| `Driver.progress term bar` | `float -> unit` | Reporter: redraws on a terminal; prints at 0% and 100% only otherwise |
+| `Driver.startWith` / `runWith` / `runTaskWith` `ticker ...` | | Like the above with an injected `Driver.Ticker` (for tests) |
+| `Driver.tickOnce handle` | `unit` | Advance one frame and redraw now |
+| `Driver.every ms` | `Driver.Ticker` | A `System.Threading.Timer` ticker |
+| `Driver.frameLine width frame message` | `string` | Pure: clear line + frame + message shortened to fit |

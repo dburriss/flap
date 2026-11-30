@@ -34,6 +34,8 @@
     <Compile Include="Width.fs" />
     <Compile Include="Table.fs" />
     <Compile Include="Progress.fs" />
+    <Compile Include="Spinner.fs" />
     <Compile Include="Terminal.fs" />
+    <Compile Include="Driver.fs" />
   </ItemGroup>
 </Project>

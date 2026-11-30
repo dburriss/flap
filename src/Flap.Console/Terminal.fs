@@ -1,7 +1,24 @@
 namespace Flap.Console
 
+/// Everything the effectful layer needs from a terminal. A plain record of functions, so it can be faked
+/// in tests or implemented for another platform (it compiles under Fable). `Terminal.system` builds the
+/// real one on .NET.
+type Terminal =
+    {
+        /// Write text exactly as given (no newline is added).
+        Write: string -> unit
+        /// The current width in columns.
+        Width: unit -> int
+        /// Whether output is an interactive terminal that can redraw a line. False for pipes, redirects
+        /// and `TERM=dumb`; the driver then prints static lines instead of animating.
+        IsTty: bool
+        /// Whether to emit colour.
+        SupportsColour: bool
+    }
+
 #if !FABLE_COMPILER
 /// Thin .NET-only wrapper that reads the real console and environment. Not available under Fable.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Terminal =
 
     let private env (name: string) =
@@ -18,4 +35,24 @@ module Terminal =
     /// Whether stdout supports colour, from `Console.IsOutputRedirected`, `NO_COLOR` and `TERM`.
     let supportsColour () : bool =
         Capability.supportsColour (isOutputTty ()) (env "NO_COLOR") (env "TERM")
+
+    let private consoleWidth () : int =
+        try
+            let w = System.Console.WindowWidth
+            if w > 0 then w else 80
+        with _ ->
+            80
+
+    /// The real terminal on stdout. `IsTty` is true only when stdout is a terminal and `TERM` is not `dumb`
+    /// (see `Capability.supportsAnimation`); `SupportsColour` also honours `NO_COLOR`.
+    let system () : Terminal =
+        let tty = isOutputTty ()
+
+        { Write =
+            fun s ->
+                System.Console.Out.Write s
+                System.Console.Out.Flush()
+          Width = consoleWidth
+          IsTty = Capability.supportsAnimation tty (env "TERM")
+          SupportsColour = Capability.supportsColour tty (env "NO_COLOR") (env "TERM") }
 #endif

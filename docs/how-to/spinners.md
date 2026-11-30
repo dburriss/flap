@@ -1,0 +1,58 @@
+# How to show a spinner
+
+A spinner has a pure half (frames and `tick`) and an effectful half (`Driver`) that owns the timer and the terminal.
+
+## Run work under a spinner (.NET)
+
+```fsharp
+open Flap.Console
+
+let term = Terminal.system ()
+
+let result =
+    Driver.run term Spinner.dots "Fetching data" (fun () -> fetch ())
+```
+
+On a terminal this hides the cursor, redraws one line every 80 ms, then clears it and writes `✔ Fetching data` (or `✘ Fetching data: <error>` and re-raises if the work throws). The cursor is always restored.
+
+For async work use the `Task` version:
+
+```fsharp
+let! result = Driver.runTask term Spinner.line "Fetching data" (fun () -> fetchAsync ())
+```
+
+For full control, start and stop it yourself:
+
+```fsharp
+let h = Driver.start term Spinner.arrow "Working"
+Driver.update h "Still working"
+Driver.succeed h "Done"   // or Driver.fail h "Something broke"
+```
+
+## Styles
+
+| Spinner | Frames | Notes |
+|---|---|---|
+| `Spinner.dots` | `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` | Braille dots; needs a Unicode font |
+| `Spinner.line` | `\| / - \\` | Plain ASCII |
+| `Spinner.arrow` | `← ↖ ↑ ↗ → ↘ ↓ ↙` | Unicode arrows |
+| `Spinner.ascii` | same as `line` | Named alias for "safe everywhere" |
+| `Spinner.ofFrames [ ... ]` | your own | An empty list is a blank frame |
+
+To see each one run, use the sample: `dotnet run --project samples/Flap.Sample -- --demo` runs every built-in spinner in turn after a table and a progress bar (piped, it prints static lines instead).
+
+## Pipes and logs
+
+When output is not a terminal (piped, redirected, or `TERM=dumb`) nothing is animated and no escape codes are written. You get `Fetching data...` once, then `done: Fetching data` (or `failed: ...`). `Driver.update` is ignored there so logs stay clean.
+
+## Testing
+
+`Driver.startWith`, `runWith` and `runTaskWith` take a `Driver.Ticker` (a function that schedules a repeating callback). Pass your own to drive frames by hand with no timers, and a fake `Terminal` record to capture output:
+
+```fsharp
+let term = { Write = log.Add; Width = (fun () -> 40); IsTty = true; SupportsColour = false }
+```
+
+## Other runtimes
+
+The pure part (`Spinner.start`, `Spinner.tick`, the `Terminal` record) compiles under Fable. `Driver` does not: it uses `System.Threading`. On JS or Python, call `Spinner.tick` from your own timer and write through your own `Terminal`.

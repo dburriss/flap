@@ -17,3 +17,13 @@ module Capability =
             | _ -> false
 
         isTty && not noColorSet && not dumb
+
+    /// Whether to animate (redraw a line in place). False when output is not a terminal or `TERM` is
+    /// `dumb`. Unlike colour, `NO_COLOR` does not affect it.
+    let supportsAnimation (isTty: bool) (term: string option) : bool =
+        let dumb =
+            match term with
+            | Some "dumb" -> true
+            | _ -> false
+
+        isTty && not dumb

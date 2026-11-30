@@ -24,3 +24,15 @@ let ``supportsColour matrix`` (isTty: bool, noColor: string, term: string, expec
 let ``plain output when colour is disabled`` () =
     let enabled = Capability.supportsColour false None (Some "xterm")
     Assert.Equal("done", Style.renderIf enabled (Style.empty |> Style.fg Green) "done")
+
+[<Theory>]
+// isTty, TERM, expected
+[<InlineData(true, "xterm-256color", true)>]
+[<InlineData(true, null, true)>]
+[<InlineData(false, "xterm-256color", false)>]
+[<InlineData(false, null, false)>]
+[<InlineData(true, "dumb", false)>]
+[<InlineData(false, "dumb", false)>]
+let ``supportsAnimation matrix`` (isTty: bool, term: string, expected: bool) =
+    let opt (s: string) = if isNull s then None else Some s
+    Assert.Equal(expected, Capability.supportsAnimation isTty (opt term))

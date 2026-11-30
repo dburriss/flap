@@ -16,6 +16,8 @@
     <Compile Include="WidthTests.fs" />
     <Compile Include="TableTests.fs" />
     <Compile Include="ProgressTests.fs" />
+    <Compile Include="SpinnerTests.fs" />
+    <Compile Include="DriverTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

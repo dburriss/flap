@@ -1,0 +1,169 @@
+namespace Flap.Console
+
+#if !FABLE_COMPILER
+open System
+open System.Threading
+open System.Threading.Tasks
+
+/// The effectful layer: drives a spinner or progress bar on a `Terminal`. .NET only (not compiled under
+/// Fable). On a terminal it redraws the current line; when output is not a terminal (pipe, redirect,
+/// `TERM=dumb`) it never animates and prints only a start line and a final line, so logs stay clean.
+module Driver =
+
+    let private clearLine = "\r\u001b[2K"
+    let private hideCursor = "\u001b[?25l"
+    let private showCursor = "\u001b[?25h"
+
+    /// The text to draw for one spinner frame: clear the line, then the frame and the message, shortened
+    /// so the line never wraps. Pure.
+    let frameLine (width: int) (frame: string) (message: string) : string =
+        let room = width - 1 - Width.display frame - 1
+        clearLine + frame + " " + (if room > 0 then Width.truncate room message else "")
+
+    /// Starts a repeating callback and returns a disposer that stops it. Injected so tests never sleep.
+    type Ticker = (unit -> unit) -> IDisposable
+
+    /// A ticker backed by `System.Threading.Timer`.
+    let every (intervalMs: int) : Ticker =
+        fun callback ->
+            new Timer(TimerCallback(fun _ -> callback ()), null, intervalMs, intervalMs) :> IDisposable
+
+    /// A running spinner. Stop it with `succeed` or `fail`.
+    [<Sealed>]
+    type Handle internal (term: Terminal, spinner: Spinner, message: string) =
+        let sync = obj ()
+        let mutable state = Spinner.start spinner
+        let mutable text = message
+        let mutable finished = false
+        let mutable ticker: IDisposable = null
+
+        let draw () =
+            let next, frame = Spinner.tick state
+            state <- next
+            term.Write(frameLine (term.Width()) frame text)
+
+        let tick () =
+            lock sync (fun () ->
+                if not finished && term.IsTty then
+                    draw ())
+
+        member internal _.Begin(attach: Ticker) =
+            lock sync (fun () ->
+                if term.IsTty then
+                    term.Write hideCursor
+                    draw ()
+                    ticker <- attach tick
+                else
+                    term.Write(message + "...\n"))
+
+        member internal _.Tick() = tick ()
+
+        member internal _.Update(m: string) = lock sync (fun () -> text <- m)
+
+        member internal _.Finish(ok: bool, final: string) =
+            lock sync (fun () ->
+                if not finished then
+                    finished <- true
+
+                    if not (isNull ticker) then
+                        ticker.Dispose()
+
+                    if term.IsTty then
+                        let style = Style.empty |> Style.fg (if ok then Green else Red)
+                        let symbol = Style.renderIf term.SupportsColour style (if ok then "✔" else "✘")
+                        term.Write(clearLine + symbol + " " + final + "\n" + showCursor)
+                    else
+                        term.Write((if ok then "done: " else "failed: ") + final + "\n"))
+
+    /// Start a spinner, drawing frames from `ticker`. On a terminal: hides the cursor and draws the first
+    /// frame. Otherwise: prints `message...` once and never schedules the ticker.
+    let startWith (ticker: Ticker) (term: Terminal) (spinner: Spinner) (message: string) : Handle =
+        let h = Handle(term, spinner, message)
+        h.Begin ticker
+        h
+
+    /// Start a spinner that advances every 80 ms.
+    let start (term: Terminal) (spinner: Spinner) (message: string) : Handle =
+        startWith (every 80) term spinner message
+
+    /// Change the message shown next to the spinner. Has no effect on a non-terminal, where output stays static.
+    let update (handle: Handle) (message: string) : unit = handle.Update message
+
+    /// Advance one frame and redraw now. The timer calls this; tests can call it directly.
+    let tickOnce (handle: Handle) : unit = handle.Tick()
+
+    /// Stop the spinner, clear its line, restore the cursor and write a final success line. Safe to call twice.
+    let succeed (handle: Handle) (message: string) : unit = handle.Finish(true, message)
+
+    /// Like `succeed`, but writes a failure line.
+    let fail (handle: Handle) (message: string) : unit = handle.Finish(false, message)
+
+    /// Run `work` under a spinner using `ticker`. Writes a success line on return, or a failure line
+    /// (`message: <error>`) and re-raises if `work` throws. The cursor is always restored.
+    let runWith (ticker: Ticker) (term: Terminal) (spinner: Spinner) (message: string) (work: unit -> 'a) : 'a =
+        let h = startWith ticker term spinner message
+
+        try
+            let result = work ()
+            succeed h message
+            result
+        with ex ->
+            fail h (message + ": " + ex.Message)
+            reraise ()
+
+    /// `runWith` with the 80 ms timer.
+    let run (term: Terminal) (spinner: Spinner) (message: string) (work: unit -> 'a) : 'a =
+        runWith (every 80) term spinner message work
+
+    /// The `Task` version of `runWith`: the spinner runs until the task completes, faults or is cancelled.
+    /// The original exception is re-thrown with its stack trace.
+    let runTaskWith
+        (ticker: Ticker)
+        (term: Terminal)
+        (spinner: Spinner)
+        (message: string)
+        (work: unit -> Task<'a>)
+        : Task<'a> =
+        task {
+            let h = startWith ticker term spinner message
+
+            try
+                let! result = work ()
+                succeed h message
+                return result
+            with ex ->
+                fail h (message + ": " + ex.Message)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex).Throw()
+                return Unchecked.defaultof<'a>
+        }
+
+    /// `runTaskWith` with the 80 ms timer.
+    let runTask (term: Terminal) (spinner: Spinner) (message: string) (work: unit -> Task<'a>) : Task<'a> =
+        runTaskWith (every 80) term spinner message work
+
+    /// A progress reporter for `bar`; call it with 0.0 to 1.0 (clamped). On a terminal it redraws the line
+    /// in place and ends it with a newline at 1.0. Otherwise it prints one line at 0% and one at 100%, so
+    /// logs are not flooded. Calls after completion are ignored.
+    let progress (term: Terminal) (bar: ProgressBar) : float -> unit =
+        let sync = obj ()
+        let started = ref false
+        let finished = ref false
+
+        fun (p: float) ->
+            lock sync (fun () ->
+                if not finished.Value then
+                    let p = Progress.clamp p
+                    let line () = Progress.render bar p (max 1 (term.Width() - 1))
+
+                    if term.IsTty then
+                        started.Value <- true
+                        term.Write(clearLine + line () + (if p >= 1.0 then "\n" else ""))
+                    elif p <= 0.0 && not started.Value then
+                        started.Value <- true
+                        term.Write(line () + "\n")
+                    elif p >= 1.0 then
+                        term.Write(line () + "\n")
+
+                    if p >= 1.0 then
+                        finished.Value <- true)
+#endif
