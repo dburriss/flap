@@ -5,9 +5,11 @@
     <Project Path="samples/Flap.Sample/Flap.Sample.fsproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Flap.Console/Flap.Console.fsproj" />
     <Project Path="src/Flap/Flap.fsproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
     <Project Path="tests/Flap.Tests/Flap.Tests.fsproj" />
   </Folder>
 </Solution>

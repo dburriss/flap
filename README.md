@@ -24,6 +24,7 @@
 - **Help and version.** Generated `--help`/`--version`, did-you-mean suggestions and room to customize.
 - **Shell completions.** Bash, Zsh, Fish, PowerShell and Nushell, value-aware. Values can also be computed at runtime. See [Shell completions](docs/how-to/shell-completions.md) and [Offer values that are only known at runtime](docs/how-to/dynamic-completions.md).
 - **Pure core.** `Command.tryParse*` returns a `Result` with no console I/O; only `Command.parse` prints and exits.
+- **Colour output (separate package).** `Flap.Console` styles text with ANSI colours, honouring `NO_COLOR`, pipes and `TERM=dumb`. See [Colour console output](docs/how-to/colour-output.md).
 - **Native AOT and Fable.** Reflection-free, so it publishes as Native AOT and runs under Fable. See [AOT and Fable](docs/how-to/aot-and-fable.md).
 
 ## Get started
@@ -65,7 +66,7 @@ Organised by [Diataxis](https://diataxis.fr/), starting at the [docs index](docs
 | I want to... | Go to |
 | --- | --- |
 | Learn Flap by doing | [Getting started](docs/tutorials/getting-started.md) |
-| Get a specific job done | [Structure an application](docs/how-to/structure-an-application.md), [Shell completions](docs/how-to/shell-completions.md), [Dynamic completions](docs/how-to/dynamic-completions.md), [AOT and Fable](docs/how-to/aot-and-fable.md) |
+| Get a specific job done | [Structure an application](docs/how-to/structure-an-application.md), [Shell completions](docs/how-to/shell-completions.md), [Dynamic completions](docs/how-to/dynamic-completions.md), [AOT and Fable](docs/how-to/aot-and-fable.md), [Colour output](docs/how-to/colour-output.md) |
 | Look up a function or type | [API reference](docs/reference/api.md), [Completions reference](docs/reference/completions.md) |
 | Understand why it works this way | [Design](docs/explanation/design.md) |
 

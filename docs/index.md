@@ -10,6 +10,7 @@ The docs are split by what you are trying to do.
 | Ship shell completions | [Shell completions](how-to/shell-completions.md) |
 | Offer values that are only known at runtime | [Dynamic completions](how-to/dynamic-completions.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
+| Colour console output | [Colour output](how-to/colour-output.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
 | Look up a function, type or option | [API reference](reference/api.md), [Completions reference](reference/completions.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |
