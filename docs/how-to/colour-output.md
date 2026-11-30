@@ -48,4 +48,4 @@ printfn "%s" (Style.renderIf colour warning "careful")   // plain text when colo
 - `NO_COLOR` is set to a non-empty value, or
 - `TERM` is `dumb`.
 
-Under Fable `Terminal` is not available; read your platform's equivalents and call `Capability.supportsColour` yourself.
+Under Fable the `Terminal` functions are not available (the `Terminal` record type is); read your platform's equivalents and call `Capability.supportsColour` yourself.

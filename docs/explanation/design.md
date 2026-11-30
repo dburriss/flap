@@ -39,7 +39,7 @@ Computing candidates is a pure function of the command tree and the words typed 
 
 ## Why colour is a separate package, resolved per stream
 
-The styling code (`Color`, `Style`, `Capability`) lives in `Flap.Console`, not in `Flap`, so any F# console app can use it without parsing arguments, and it can grow (tables, progress) without touching the parser. The dependency runs one way: `Flap` uses `Flap.Console`, never the reverse. Only the pure modules are used by the parser, which keeps it Native AOT and Fable friendly; the `Terminal` module that reads the console is .NET-only and is used only by `Command.parse`.
+The styling code (`Color`, `Style`, `Capability`) lives in `Flap.Console`, not in `Flap`, so any F# console app can use it without parsing arguments, and it also holds tables, progress bars and spinners, so they grow without touching the parser. The dependency runs one way: `Flap` uses `Flap.Console`, never the reverse. Only the pure modules are used by the parser, which keeps it Native AOT and Fable friendly; the `Terminal` record is pure, while `Terminal.system` and the spinner `Driver` read the console and run timers, so they are .NET-only (the parser uses only `Terminal.isOutputTty`/`isErrorTty`, from `Command.parse`). Rendering (`Table.render`, `Progress.render`, `Spinner.tick`) is pure and returns strings; only the driver writes and sleeps, and it prints plain static lines when output is not a terminal.
 
 Help is built as a string inside the parser, so whether to colour has to be known while parsing. That keeps `Command.tryParse*` pure: it takes the decision as an input (`ColourChoice`, plus TTY flags in `tryParseWithTty`) instead of reading the console. `Auto` without TTY information is plain, so existing callers see no change.
 
