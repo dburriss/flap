@@ -18,7 +18,7 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <Description>Pure, pipe-friendly ANSI colour styling for F# console apps. Native AOT and Fable compatible. Independent of Flap.</Description>
+    <Description>Pure, pipe-friendly ANSI colour styling for F# console apps. Native AOT and Fable compatible. No dependency on Flap.</Description>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <IsAotCompatible>true</IsAotCompatible>

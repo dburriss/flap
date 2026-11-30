@@ -46,6 +46,9 @@ Fish completions no longer leak the continuation lines of multi-line help text a
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="Types.fs" />
     <Compile Include="Arg.fs" />
     <Compile Include="Matches.fs" />

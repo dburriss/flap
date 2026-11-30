@@ -9,7 +9,13 @@ module Terminal =
         | null -> None
         | v -> Some v
 
+    /// Whether stdout is a terminal (not redirected).
+    let isOutputTty () : bool = not System.Console.IsOutputRedirected
+
+    /// Whether stderr is a terminal (not redirected).
+    let isErrorTty () : bool = not System.Console.IsErrorRedirected
+
     /// Whether stdout supports colour, from `Console.IsOutputRedirected`, `NO_COLOR` and `TERM`.
     let supportsColour () : bool =
-        Capability.supportsColour (not System.Console.IsOutputRedirected) (env "NO_COLOR") (env "TERM")
+        Capability.supportsColour (isOutputTty ()) (env "NO_COLOR") (env "TERM")
 #endif

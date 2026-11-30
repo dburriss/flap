@@ -1,6 +1,6 @@
 # How to colour console output
 
-`Flap.Console` is a separate package. It does not depend on `Flap`, and `Flap` does not depend on it. The styling layer is pure (no console I/O) and works under Native AOT and Fable.
+`Flap.Console` is a separate package with no dependency on `Flap`. (`Flap` uses it for coloured help; see [Customize help](customize-help.md#colour).) The styling layer is pure (no console I/O) and works under Native AOT and Fable.
 
 ```
 dotnet add package Flap.Console

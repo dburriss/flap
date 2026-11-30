@@ -23,7 +23,8 @@ module Command =
           HelpFlag = true
           VersionFlag = true
           HiddenCommand = false
-          CommandHelpHeading = None }
+          CommandHelpHeading = None
+          Colour = ColourChoice.Auto }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
     let about (a: string) (c: Command) = { c with About = Some a }
@@ -46,6 +47,10 @@ module Command =
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
     let hidden (c: Command) = { c with HiddenCommand = true }
+
+    /// Choose when help and error output is coloured (default `ColourChoice.Auto`). Only the root command's
+    /// setting is used. `Always` wins over `NO_COLOR`.
+    let colour (choice: ColourChoice) (c: Command) = { c with Colour = choice }
 
     /// List this command under a custom heading in its parent's help instead of `Commands:`.
     /// Affects help output only; parsing and shell completion are unchanged.
@@ -109,18 +114,44 @@ module Command =
         | [] -> c
         | errs -> failwith (String.concat "; " errs)
 
-    /// Parse without side effects. `env` resolves environment variables for `Arg.env`.
-    let tryParseWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
+    // `Always`/`Never` are fixed; `Auto` uses the pure capability rule (TTY, NO_COLOR, TERM).
+    let private resolveColour (env: string -> string option) (isTty: bool) (choice: ColourChoice) : bool =
+        match choice with
+        | ColourChoice.Always -> true
+        | ColourChoice.Never -> false
+        | ColourChoice.Auto -> Flap.Console.Capability.supportsColour isTty (env "NO_COLOR") (env "TERM")
+
+    let private coloursFor (env: string -> string option) (outTty: bool) (errTty: bool) (cmd: Command) : Colours =
+        { Out = resolveColour env outTty cmd.Colour
+          Err = resolveColour env errTty cmd.Colour }
+
+    /// Parse without side effects. `outTty`/`errTty` say whether stdout/stderr are terminals, which
+    /// `ColourChoice.Auto` uses to decide whether the help/error text in the result is coloured.
+    let tryParseWithTty
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (argv: string list)
+        (cmd: Command)
+        : Result<Matches, ParseError> =
         match check cmd with
-        | [] -> Parser.parseCommand env cmd.Name cmd [] argv
+        | [] -> Parser.parseCommand (coloursFor env outTty errTty cmd) env cmd.Name cmd [] argv
         | errs -> Error(DefinitionError(String.concat "; " errs))
+
+    /// Parse without side effects. `env` resolves environment variables for `Arg.env`. Output is
+    /// coloured only for `ColourChoice.Always` (no TTY information is available here).
+    let tryParseWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
+        tryParseWithTty false false env argv cmd
 
     /// Parse without side effects, ignoring environment variables.
     let tryParse (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
         tryParseWith (fun _ -> None) argv cmd
 
-    /// Parse and handle help/version/errors through callbacks (testable edge).
-    let parseWith
+    /// Parse and handle help/version/errors through callbacks (testable edge). `outTty`/`errTty` say whether
+    /// stdout/stderr are terminals, for `ColourChoice.Auto`.
+    let parseWithTty
+        (outTty: bool)
+        (errTty: bool)
         (env: string -> string option)
         (out: string -> unit)
         (err: string -> unit)
@@ -135,13 +166,25 @@ module Command =
             out text
             exit 0
         | None ->
-        match tryParseWith env argv cmd with
+        match tryParseWithTty outTty errTty env argv cmd with
         | Ok m -> m
         | Error e ->
-            let rendered = ParseError.render e
+            let rendered = ParseError.renderWith (coloursFor env outTty errTty cmd).Err e
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then out text else err text
             exit (ParseError.exitCode e)
+
+    /// Parse and handle help/version/errors through callbacks (testable edge). No TTY information is
+    /// available, so output is coloured only for `ColourChoice.Always`; use `parseWithTty` for `Auto`.
+    let parseWith
+        (env: string -> string option)
+        (out: string -> unit)
+        (err: string -> unit)
+        (exit: int -> Matches)
+        (argv: string list)
+        (cmd: Command)
+        : Matches =
+        parseWithTty false false env out err exit argv cmd
 
 #if !FABLE_COMPILER
     /// Parse real process arguments: prints help/version/errors and exits like clap.
@@ -151,5 +194,13 @@ module Command =
             match System.Environment.GetEnvironmentVariable name with
             | null -> None
             | v -> Some v
-        parseWith env (fun s -> System.Console.Out.Write s) (fun s -> System.Console.Error.Write s) (fun c -> exit c) argv cmd
+        parseWithTty
+            (Flap.Console.Terminal.isOutputTty ())
+            (Flap.Console.Terminal.isErrorTty ())
+            env
+            (fun s -> System.Console.Out.Write s)
+            (fun s -> System.Console.Error.Write s)
+            (fun c -> exit c)
+            argv
+            cmd
 #endif

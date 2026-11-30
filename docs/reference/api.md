@@ -22,6 +22,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `allowExternalSubcommands` | Collect unknown subcommands (see `Matches.externalArgs`) |
 | `disableHelpFlag` / `disableVersionFlag` | Remove the built-in flags |
 | `hidden` | Hide from help and completions |
+| `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `check cmd` | List definition errors (`string list`) |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |
@@ -31,9 +32,13 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | Function | Returns | Notes |
 |---|---|---|
 | `tryParse argv cmd` | `Result<Matches, ParseError>` | Pure; ignores environment variables |
-| `tryParseWith env argv cmd` | `Result<Matches, ParseError>` | Pure; `env` resolves `Arg.env` |
-| `parseWith env out err exit argv cmd` | `Matches` | Callbacks for output and exit |
-| `parse argv cmd` | `Matches` | Uses console, prints and exits. Not available under Fable |
+| `tryParseWith env argv cmd` | `Result<Matches, ParseError>` | Pure; `env` resolves `Arg.env`. Coloured only for `ColourChoice.Always` |
+| `tryParseWithTty outTty errTty env argv cmd` | `Result<Matches, ParseError>` | Pure; also says whether stdout/stderr are terminals, for `ColourChoice.Auto` |
+| `parseWith env out err exit argv cmd` | `Matches` | Callbacks for output and exit. Coloured only for `Always` |
+| `parseWithTty outTty errTty env out err exit argv cmd` | `Matches` | As `parseWith`, with TTY information for `Auto` |
+| `parse argv cmd` | `Matches` | Uses console, prints and exits; detects TTY, `NO_COLOR` and `TERM`. Not available under Fable |
+
+`ParseError.render e` gives plain text; `ParseError.renderWith true e` colours the `error:` and `tip:` prefixes.
 
 ## `Arg`
 

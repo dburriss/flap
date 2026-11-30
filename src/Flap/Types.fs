@@ -1,5 +1,7 @@
 namespace Flap
 
+open Flap.Console
+
 /// A shell that completion scripts can be generated for.
 type Shell =
     | Bash
@@ -80,6 +82,23 @@ type ArgGroup =
       GroupRequired: bool
       Multiple: bool }
 
+/// When help and error output is coloured.
+[<RequireQualifiedAccess>]
+type ColourChoice =
+    /// Colour when the stream is a terminal, `NO_COLOR` is not set and `TERM` is not `dumb`.
+    | Auto
+    /// Always colour, even when piped or `NO_COLOR` is set.
+    | Always
+    /// Never colour.
+    | Never
+
+/// Whether to colour help/version output (stdout) and error output (stderr).
+type Colours = { Out: bool; Err: bool }
+
+module Colours =
+    /// No colour on either stream.
+    let none : Colours = { Out = false; Err = false }
+
 /// A command (or subcommand) definition.
 type Command =
     { Name: string
@@ -102,7 +121,9 @@ type Command =
       VersionFlag: bool
       HiddenCommand: bool
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
-      CommandHelpHeading: string option }
+      CommandHelpHeading: string option
+      /// When help and errors are coloured (read from the root command only).
+      Colour: ColourChoice }
 
 /// Why parsing did not produce matches.
 type ParseError =
@@ -123,37 +144,43 @@ type ParseError =
     | DefinitionError of string
 
 module ParseError =
-    /// The message to show the user (help/version text, or an `error:` message).
-    let render (e: ParseError) : string =
+    /// The message to show the user, optionally coloured (`error:` and `tip:` prefixes).
+    /// Help/version text is returned as built; any colour in it was applied when it was rendered.
+    let renderWith (colour: bool) (e: ParseError) : string =
+        let err = Style.renderIf colour (Style.empty |> Style.bold |> Style.fg Color.Red) "error:"
+        let tip = Style.renderIf colour (Style.empty |> Style.fg Color.Green) "tip:"
         match e with
         | DisplayHelp t -> t
         | DisplayVersion t -> t
-        | DefinitionError m -> "error: invalid command definition: " + m
+        | DefinitionError m -> err + " invalid command definition: " + m
         | MissingRequired(args, u) ->
-            "error: the following required arguments were not provided:\n"
+            err + " the following required arguments were not provided:\n"
             + (args |> List.map (fun a -> "  " + a) |> String.concat "\n")
             + "\n\n" + u
         | UnknownArgument(a, s, u) ->
-            "error: unexpected argument '" + a + "' found"
+            err + " unexpected argument '" + a + "' found"
             + (match s with
-               | Some s -> "\n\n  tip: a similar argument exists: '" + s + "'"
+               | Some s -> "\n\n  " + tip + " a similar argument exists: '" + s + "'"
                | None -> "")
             + "\n\n" + u
         | UnknownSubcommand(a, s, u) ->
-            "error: unrecognized subcommand '" + a + "'"
+            err + " unrecognized subcommand '" + a + "'"
             + (match s with
-               | Some s -> "\n\n  tip: a similar subcommand exists: '" + s + "'"
+               | Some s -> "\n\n  " + tip + " a similar subcommand exists: '" + s + "'"
                | None -> "")
             + "\n\n" + u
-        | MissingValue(a, u) -> "error: a value is required for '" + a + "' but none was supplied\n\n" + u
-        | InvalidValue(a, v, r, u) -> "error: invalid value '" + v + "' for '" + a + "': " + r + "\n\n" + u
-        | TooManyValues(a, v, u) -> "error: unexpected value '" + v + "' for '" + a + "' found; no more were expected\n\n" + u
-        | TooFewValues(a, u) -> "error: more values required for '" + a + "'\n\n" + u
-        | ArgumentConflict(a, o, u) -> "error: the argument '" + a + "' cannot be used with '" + o + "'\n\n" + u
-        | MissingRequiredBy(a, r, u) -> "error: the argument '" + a + "' requires '" + r + "' to also be provided\n\n" + u
-        | MissingSubcommand u -> "error: a subcommand is required but one was not provided\n\n" + u
-        | GroupConflict(g, u) -> "error: the arguments in group '" + g + "' cannot be used together\n\n" + u
-        | GroupRequired(g, u) -> "error: one of the arguments in group '" + g + "' is required\n\n" + u
+        | MissingValue(a, u) -> err + " a value is required for '" + a + "' but none was supplied\n\n" + u
+        | InvalidValue(a, v, r, u) -> err + " invalid value '" + v + "' for '" + a + "': " + r + "\n\n" + u
+        | TooManyValues(a, v, u) -> err + " unexpected value '" + v + "' for '" + a + "' found; no more were expected\n\n" + u
+        | TooFewValues(a, u) -> err + " more values required for '" + a + "'\n\n" + u
+        | ArgumentConflict(a, o, u) -> err + " the argument '" + a + "' cannot be used with '" + o + "'\n\n" + u
+        | MissingRequiredBy(a, r, u) -> err + " the argument '" + a + "' requires '" + r + "' to also be provided\n\n" + u
+        | MissingSubcommand u -> err + " a subcommand is required but one was not provided\n\n" + u
+        | GroupConflict(g, u) -> err + " the arguments in group '" + g + "' cannot be used together\n\n" + u
+        | GroupRequired(g, u) -> err + " one of the arguments in group '" + g + "' is required\n\n" + u
+
+    /// The message to show the user (help/version text, or an `error:` message), uncoloured.
+    let render (e: ParseError) : string = renderWith false e
 
     /// clap-compatible exit code: 0 for help/version, 2 for usage errors.
     let exitCode (e: ParseError) : int =

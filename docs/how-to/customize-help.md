@@ -41,6 +41,19 @@ Subcommands with the same heading appear together under `Explore:` and `Generate
 
 The heading applies in the parent's help only, so nested subcommands group their own children independently. It does not affect parsing or shell completion.
 
+## Colour
+
+Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `TERM=dumb` and piped output turn it off, so redirected output stays clean.
+
+Override the choice with `Command.colour` (only the root command's setting is used):
+
+```fsharp
+Command.create "myapp"
+|> Command.colour ColourChoice.Never   // or Always, or Auto (the default)
+```
+
+`Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` and `Command.parseWith` have no TTY information, so `Auto` is plain there; pass it yourself with `Command.tryParseWithTty` / `Command.parseWithTty`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
+
 ## Hide things
 
 `Arg.hidden` and `Command.hidden` omit an argument or subcommand from help (and from completions).

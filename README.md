@@ -24,7 +24,7 @@
 - **Help and version.** Generated `--help`/`--version`, did-you-mean suggestions and room to customize.
 - **Shell completions.** Bash, Zsh, Fish, PowerShell and Nushell, value-aware. Values can also be computed at runtime. See [Shell completions](docs/how-to/shell-completions.md) and [Offer values that are only known at runtime](docs/how-to/dynamic-completions.md).
 - **Pure core.** `Command.tryParse*` returns a `Result` with no console I/O; only `Command.parse` prints and exits.
-- **Colour output (separate package).** `Flap.Console` styles text with ANSI colours, honouring `NO_COLOR`, pipes and `TERM=dumb`. See [Colour console output](docs/how-to/colour-output.md).
+- **Coloured help and errors.** Automatic on a terminal; off for pipes, `NO_COLOR` and `TERM=dumb`, and overridable with `Command.colour`. Built on the standalone `Flap.Console` package, which you can also use for your own output. See [Customize help](docs/how-to/customize-help.md#colour) and [Colour console output](docs/how-to/colour-output.md).
 - **Native AOT and Fable.** Reflection-free, so it publishes as Native AOT and runs under Fable. See [AOT and Fable](docs/how-to/aot-and-fable.md).
 
 ## Get started

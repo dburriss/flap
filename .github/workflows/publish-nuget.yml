@@ -38,6 +38,11 @@ jobs:
 
       - name: Pack
         run: |
+          dotnet pack src/Flap.Console/Flap.Console.fsproj \
+            --configuration Release \
+            --no-restore \
+            --output ./artifacts \
+            -p:Version=${{ steps.version.outputs.version }}
           dotnet pack src/Flap/Flap.fsproj \
             --configuration Release \
             --no-restore \

@@ -48,6 +48,7 @@ module Parser =
     let private looksLikeFlag (s: string) = s.Length > 1 && s.[0] = '-' && not (isNegativeNumber s)
 
     let rec parseCommand
+        (colours: Colours)
         (env: string -> string option)
         (path: string)
         (cmd: Command)
@@ -58,7 +59,7 @@ module Parser =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let allArgs = cmd.Args @ inherited
         let builtin = Help.builtins cmd
-        let usage = Help.usage path cmd
+        let usage = Help.usageWith colours.Err path cmd
         let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
         let positionals =
             allArgs |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
@@ -151,7 +152,7 @@ module Parser =
                 | _ -> more st 0 rest
 
         let helpFor long =
-            DisplayHelp(Help.render path cmd globals long)
+            DisplayHelp(Help.renderWith colours.Out path cmd globals long)
 
         let nextSlot (st: State) =
             positionals
@@ -250,14 +251,14 @@ module Parser =
         and handlePositional st tok rest =
             match (if st.ForcePositional then None else findSub tok) with
             | Some sub ->
-                match parseCommand env (path + " " + sub.Name) sub childGlobals rest with
+                match parseCommand colours env (path + " " + sub.Name) sub childGlobals rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
                 match rest with
                 | name :: _ ->
                     match findSub name with
-                    | Some sub -> Error(DisplayHelp(Help.render (path + " " + sub.Name) sub childGlobals true))
+                    | Some sub -> Error(DisplayHelp(Help.renderWith colours.Out (path + " " + sub.Name) sub childGlobals true))
                     | None -> Error(UnknownSubcommand(name, suggest name (cmd.Subcommands |> List.map (fun s -> s.Name)), usage))
                 | [] -> Error(helpFor true)
             | None ->
