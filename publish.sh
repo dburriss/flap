@@ -3,6 +3,7 @@
 # Wrapper script for the F# publish script. Each package is released independently.
 #
 # Usage:
+#   ./publish.sh [--dry-run]            # no package given: pick one from a menu
 #   ./publish.sh flap [--dry-run]       # release Flap       (tag flap-vX.Y.Z)
 #   ./publish.sh console [--dry-run]    # release Flap.Console (tag flap-console-vX.Y.Z)
 #
@@ -11,13 +12,24 @@
 
 set -euo pipefail
 
-package="${1:-}"
+# No package (or only flags) given: choose from a menu.
+package=""
+if [ $# -gt 0 ] && [[ "$1" != -* ]]; then
+  package="$1"
+  shift
+else
+  PS3="Package to release: "
+  select choice in flap console; do
+    if [ -n "$choice" ]; then package="$choice"; break; fi
+  done
+  [ -n "$package" ] || { echo "No package selected." >&2; exit 1; }
+fi
+
 case "$package" in
   flap)    name="Flap";         tag="flap-v" ;;
   console) name="Flap.Console"; tag="flap-console-v" ;;
-  *) echo "Usage: $0 <flap|console> [--dry-run]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [flap|console] [--dry-run]" >&2; exit 1 ;;
 esac
-shift
 
 dotnet fsi scripts/publish.fsx \
   --allow-dirty \
