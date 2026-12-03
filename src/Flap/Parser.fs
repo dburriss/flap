@@ -263,12 +263,29 @@ module Parser =
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
+                // `help a b c` shows the help of `a b c`, walking one subcommand level per name. `gl` is the set of
+                // global args visible to `c`; a subcommand sees the ones `c` inherits plus `c`'s own globals.
+                let rec descend (c: Command) (p: string) (gl: Arg list) (names: string list) =
+                    match names with
+                    | [] -> Error(DisplayHelp(Help.renderWith colours.Out p c gl true))
+                    | name :: more ->
+                        match c.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
+                        | Some sub ->
+                            let forSub =
+                                (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
+                                @ (c.Args |> List.filter (fun a -> a.Global))
+                            descend sub (p + " " + sub.Name) forSub more
+                        | None ->
+                            Error(
+                                UnknownSubcommand(
+                                    name,
+                                    suggest name (c.Subcommands |> List.map (fun s -> s.Name)),
+                                    Help.usageWith colours.Err p c
+                                )
+                            )
                 match rest with
-                | name :: _ ->
-                    match findSub name with
-                    | Some sub -> Error(DisplayHelp(Help.renderWith colours.Out (path + " " + sub.Name) sub childGlobals true))
-                    | None -> Error(UnknownSubcommand(name, suggest name (cmd.Subcommands |> List.map (fun s -> s.Name)), usage))
                 | [] -> Error(helpFor true)
+                | _ -> descend cmd path inherited rest
             | None ->
                 let slot =
                     positionals

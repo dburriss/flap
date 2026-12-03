@@ -725,3 +725,41 @@ let ``an invalid default is not reported when the user supplies a value`` () =
     match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
     | Ok m -> Assert.Equal("json", Matches.getString "fmt" m)
     | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
+
+// --- nested `help` ---
+
+let private nested =
+    Command.create "app"
+    |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.global')
+    |> Command.subcommand (
+        Command.create "remote"
+        |> Command.about "Manage remotes"
+        |> Command.subcommand (
+            Command.create "add"
+            |> Command.about "Add a remote"
+            |> Command.alias "a"
+            |> Command.arg (Arg.create "url" |> Arg.positional 1 |> Arg.required)
+        )
+    )
+
+let private nestedHelp argv =
+    match Command.tryParse argv nested with
+    | Error(DisplayHelp t) -> t
+    | _ -> failwith "expected DisplayHelp"
+
+[<Fact>]
+let ``help resolves a nested subcommand path`` () =
+    let t = nestedHelp [ "help"; "remote"; "add" ]
+    Assert.Contains("Add a remote", t)
+    Assert.Contains("app remote add", t)
+    Assert.Contains("--verbose", t)
+
+[<Fact>]
+let ``help resolves a nested subcommand by alias`` () =
+    Assert.Contains("Add a remote", nestedHelp [ "help"; "remote"; "a" ])
+
+[<Fact>]
+let ``help reports an unknown nested subcommand against its parent`` () =
+    match Command.tryParse [ "help"; "remote"; "nope" ] nested with
+    | Error(UnknownSubcommand("nope", _, usage)) -> Assert.Contains("app remote", usage)
+    | _ -> failwith "expected UnknownSubcommand"
