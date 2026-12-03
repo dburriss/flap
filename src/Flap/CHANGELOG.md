@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Arg.defaultValue` is now checked against `Arg.possibleValues` and `Arg.validate`. `Command.check` reports an invalid default, and parsing fails with an `InvalidValue` error naming it a default value instead of silently accepting it.
+
 ## [0.0.2] - 2026-11-30
 
 ### Added

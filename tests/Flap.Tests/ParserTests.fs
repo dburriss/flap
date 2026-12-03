@@ -684,3 +684,44 @@ let ``with the setting the subcommand's own required args are still enforced`` (
     match Command.tryParse [ "completions" ] (withSubcommand true) with
     | Error(MissingRequired(args, _)) -> Assert.Equal<string list>([ "<SHELL>" ], args)
     | _ -> failwith "expected the subcommand's <SHELL> to be required"
+
+// --- defaults are validated ---
+
+let private withDefault (a: Arg) = Command.create "c" |> Command.arg a
+
+[<Fact>]
+let ``Command.check rejects a default outside possibleValues`` () =
+    let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
+    let problems = Command.check c
+    Assert.Single problems |> ignore
+    Assert.Contains("default 'yaml'", problems.Head)
+
+[<Fact>]
+let ``Command.check rejects a default the validator refuses`` () =
+    let c =
+        withDefault (
+            Arg.create "n"
+            |> Arg.long "n"
+            |> Arg.validate (fun v -> if v = "0" then Error "must be positive" else Ok())
+            |> Arg.defaultValue "0"
+        )
+    Assert.Contains("must be positive", String.concat ";" (Command.check c))
+
+[<Fact>]
+let ``Command.check accepts a valid default`` () =
+    let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json" ] |> Arg.defaultValue "json")
+    Assert.Empty(Command.check c)
+
+[<Fact>]
+let ``the parser rejects an invalid default and says it is the default`` () =
+    let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
+    match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [] with
+    | Error(InvalidValue(_, "yaml", reason, _)) -> Assert.StartsWith("default value:", reason)
+    | _ -> failwith "expected InvalidValue for the default"
+
+[<Fact>]
+let ``an invalid default is not reported when the user supplies a value`` () =
+    let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
+    match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
+    | Ok m -> Assert.Equal("json", Matches.getString "fmt" m)
+    | Error e -> failwithf "unexpected error: %s" (ParseError.render e)

@@ -100,12 +100,36 @@ module Command =
             c.Args
             |> List.filter (fun a -> a.Index.IsNone && a.Short.IsNone && a.Long.IsNone)
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has no short, long or index")
+        let badDefaults =
+            c.Args
+            |> List.collect (fun a ->
+                match a.Default with
+                | None -> []
+                | Some d ->
+                    let pieces =
+                        match a.Delimiter with
+                        | Some sep -> d.Split sep |> List.ofArray
+                        | None -> [ d ]
+                    pieces
+                    |> List.choose (fun v ->
+                        if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
+                            Some(
+                                c.Name + ": default '" + v + "' for arg '" + a.Id + "' is not one of: "
+                                + String.concat ", " a.PossibleValues
+                            )
+                        else
+                            match a.Validator with
+                            | Some f ->
+                                match f v with
+                                | Error e -> Some(c.Name + ": default '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
+                                | Ok() -> None
+                            | None -> None))
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
             @ (dups shorts |> List.map (fun d -> c.Name + ": duplicate short '-" + string d + "'"))
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
-            @ refs @ positional @ trailing @ noSpec
+            @ refs @ positional @ trailing @ noSpec @ badDefaults
         mine @ (c.Subcommands |> List.collect check)
 
     /// Throw if the definition is invalid (use in tests / at startup, like clap's debug_assert).

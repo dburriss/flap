@@ -77,34 +77,42 @@ module Parser =
             | None -> false
             | _ -> true
 
+        let splitRaw (a: Arg) (raw: string) =
+            match a.Delimiter with
+            | Some d -> raw.Split d |> List.ofArray
+            | None -> [ raw ]
+
+        // Check one value (after delimiter splitting) against the arg's possible values and validator.
+        let checkValue (a: Arg) (v: string) : Result<unit, string> =
+            if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
+                Error("expected one of: " + String.concat ", " a.PossibleValues)
+            else
+                match a.Validator with
+                | Some f -> f v
+                | None -> Ok()
+
         // Validate and store one raw value (after delimiter splitting).
         let addValue (st: State) (a: Arg) (src: ValueSource) (raw: string) : Result<State, ParseError> =
-            let pieces =
-                match a.Delimiter with
-                | Some d -> raw.Split d |> List.ofArray
-                | None -> [ raw ]
+            let pieces = splitRaw a raw
             let rec go (st: State) pieces =
                 match pieces with
                 | [] -> Ok st
                 | v :: rest ->
                     let bad reason = Error(InvalidValue(argDisplayName a, v, reason, usage))
-                    if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
-                        bad ("expected one of: " + String.concat ", " a.PossibleValues)
-                    else
-                        match a.Validator |> Option.map (fun f -> f v) with
-                        | Some(Error e) -> bad e
-                        | _ ->
-                            let existing = Map.tryFind a.Id st.Vals |> Option.defaultValue []
-                            let isNew = Map.tryFind a.Id st.Src <> Some src
-                            let updated =
-                                match a.Action with
-                                | Append -> (if isNew then [] else existing) @ [ v ]
-                                | _ -> if a.Index.IsSome && a.MaxValues > 1 then existing @ [ v ] else [ v ]
-                            go
-                                { st with
-                                    Vals = Map.add a.Id updated st.Vals
-                                    Src = Map.add a.Id src st.Src }
-                                rest
+                    match checkValue a v with
+                    | Error e -> bad e
+                    | Ok() ->
+                        let existing = Map.tryFind a.Id st.Vals |> Option.defaultValue []
+                        let isNew = Map.tryFind a.Id st.Src <> Some src
+                        let updated =
+                            match a.Action with
+                            | Append -> (if isNew then [] else existing) @ [ v ]
+                            | _ -> if a.Index.IsSome && a.MaxValues > 1 then existing @ [ v ] else [ v ]
+                        go
+                            { st with
+                                Vals = Map.add a.Id updated st.Vals
+                                Src = Map.add a.Id src st.Src }
+                            rest
             go st pieces
 
         let applyFlag (st: State) (a: Arg) : State =
@@ -397,18 +405,33 @@ module Parser =
                         | Error e -> Error e
                         | Ok st -> applyEnv st a)
                     (Ok st)
-            withEnv
-            |> Result.map (fun st ->
-                allArgs
-                |> List.fold
-                    (fun (st: State) a ->
-                        match a.Default with
-                        | Some d when not (Map.containsKey a.Id st.Vals) ->
+            // Defaults go through the same possible-values and validator checks as command-line values.
+            let applyDefault (st: State) (a: Arg) : Result<State, ParseError> =
+                match a.Default with
+                | Some d when not (Map.containsKey a.Id st.Vals) ->
+                    let bad =
+                        splitRaw a d
+                        |> List.tryPick (fun v ->
+                            match checkValue a v with
+                            | Error e -> Some(InvalidValue(argDisplayName a, v, "default value: " + e, usage))
+                            | Ok() -> None)
+                    match bad with
+                    | Some e -> Error e
+                    | None ->
+                        Ok
                             { st with
                                 Vals = Map.add a.Id [ d ] st.Vals
                                 Src = Map.add a.Id DefaultValue st.Src }
-                        | _ -> st)
-                    st)
+                | _ -> Ok st
+            withEnv
+            |> Result.bind (fun st ->
+                allArgs
+                |> List.fold
+                    (fun acc a ->
+                        match acc with
+                        | Error e -> Error e
+                        | Ok st -> applyDefault st a)
+                    (Ok st))
 
         if cmd.ArgRequiredElseHelp && argv.IsEmpty then
             Error(helpFor false)
