@@ -247,3 +247,57 @@ let ``progress clamps out of range values`` () =
     let report = Driver.progress term (Progress.bar |> Progress.withStyle Progress.ascii)
     report 5.0
     Assert.Contains("100%", out ())
+
+/// A guard the test fires by hand, standing in for Ctrl+C or process exit.
+type ManualGuard() =
+    member val Restore: unit -> unit = ignore with get, set
+    member val Registered = false with get, set
+    member val Disposed = false with get, set
+
+    member g.Guard: Driver.Guard =
+        fun restore ->
+            g.Registered <- true
+            g.Restore <- restore
+
+            { new IDisposable with
+                member _.Dispose() = g.Disposed <- true }
+
+[<Fact>]
+let ``an interrupt while a spinner runs shows the cursor again`` () =
+    let term, out = fake true false
+    let g = ManualGuard()
+    let _ = Driver.startWithGuard (ManualTicker().Ticker) g.Guard term Spinner.line "Working"
+    Assert.True g.Registered
+    Assert.DoesNotContain(show, out ())
+    g.Restore()
+    Assert.EndsWith(show, out ())
+
+[<Fact>]
+let ``stopping the spinner unregisters the guard`` () =
+    let term, _ = fake true false
+    let g = ManualGuard()
+    let h = Driver.startWithGuard (ManualTicker().Ticker) g.Guard term Spinner.line "Working"
+    Driver.succeed h "Done"
+    Assert.True g.Disposed
+
+[<Fact>]
+let ``a late interrupt after the spinner finished writes nothing`` () =
+    let term, out = fake true false
+    let g = ManualGuard()
+    let h = Driver.startWithGuard (ManualTicker().Ticker) g.Guard term Spinner.line "Working"
+    Driver.succeed h "Done"
+    let before = out ()
+    g.Restore()
+    Assert.Equal(before, out ())
+
+[<Fact>]
+let ``non-tty never registers the guard`` () =
+    let term, _ = fake false false
+    let g = ManualGuard()
+    let _ = Driver.startWithGuard (ManualTicker().Ticker) g.Guard term Spinner.line "Working"
+    Assert.False g.Registered
+
+[<Fact>]
+let ``the real guard registers and unregisters without throwing`` () =
+    let d = Driver.interruptGuard ignore
+    d.Dispose()

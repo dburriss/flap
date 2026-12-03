@@ -28,6 +28,24 @@ module Driver =
         fun callback ->
             new Timer(TimerCallback(fun _ -> callback ()), null, intervalMs, intervalMs) :> IDisposable
 
+    /// Registers a callback that runs if the process is interrupted (Ctrl+C) or exits while a spinner is
+    /// active, and returns a disposer that unregisters it. Injected so tests can fire it by hand.
+    type Guard = (unit -> unit) -> IDisposable
+
+    /// The real guard: runs the callback on `Console.CancelKeyPress` and `AppDomain.ProcessExit`. It never
+    /// cancels the interrupt, so Ctrl+C still ends the program as usual. Reflection free and AOT safe.
+    let interruptGuard: Guard =
+        fun restore ->
+            let onCancel = ConsoleCancelEventHandler(fun _ _ -> restore ())
+            let onExit = EventHandler(fun _ _ -> restore ())
+            Console.CancelKeyPress.AddHandler onCancel
+            AppDomain.CurrentDomain.ProcessExit.AddHandler onExit
+
+            { new IDisposable with
+                member _.Dispose() =
+                    Console.CancelKeyPress.RemoveHandler onCancel
+                    AppDomain.CurrentDomain.ProcessExit.RemoveHandler onExit }
+
     /// A running spinner. Stop it with `succeed` or `fail`.
     [<Sealed>]
     type Handle internal (term: Terminal, spinner: Spinner, message: string) =
@@ -36,6 +54,7 @@ module Driver =
         let mutable text = message
         let mutable finished = false
         let mutable ticker: IDisposable = null
+        let mutable guard: IDisposable = null
 
         let draw () =
             let next, frame = Spinner.tick state
@@ -47,10 +66,15 @@ module Driver =
                 if not finished && term.IsTty then
                     draw ())
 
-        member internal _.Begin(attach: Ticker) =
+        // Run on Ctrl+C or process exit while the spinner is active: the terminal must not keep a hidden cursor.
+        let restoreCursor () =
+            lock sync (fun () -> if not finished then term.Write showCursor)
+
+        member internal _.Begin(attach: Ticker, protect: Guard) =
             lock sync (fun () ->
                 if term.IsTty then
                     term.Write hideCursor
+                    guard <- protect restoreCursor
                     draw ()
                     ticker <- attach tick
                 else
@@ -68,6 +92,9 @@ module Driver =
                     if not (isNull ticker) then
                         ticker.Dispose()
 
+                    if not (isNull guard) then
+                        guard.Dispose()
+
                     if term.IsTty then
                         let style = Style.empty |> Style.fg (if ok then Green else Red)
                         let symbol = Style.renderIf term.SupportsColour style (if ok then "✔" else "✘")
@@ -75,12 +102,18 @@ module Driver =
                     else
                         term.Write((if ok then "done: " else "failed: ") + final + "\n"))
 
-    /// Start a spinner, drawing frames from `ticker`. On a terminal: hides the cursor and draws the first
-    /// frame. Otherwise: prints `message...` once and never schedules the ticker.
-    let startWith (ticker: Ticker) (term: Terminal) (spinner: Spinner) (message: string) : Handle =
+    /// Like `startWith`, but with an explicit `guard` that restores the cursor when the process is
+    /// interrupted or exits before the spinner is stopped. On a non-terminal the guard is never registered.
+    let startWithGuard (ticker: Ticker) (guard: Guard) (term: Terminal) (spinner: Spinner) (message: string) : Handle =
         let h = Handle(term, spinner, message)
-        h.Begin ticker
+        h.Begin(ticker, guard)
         h
+
+    /// Start a spinner, drawing frames from `ticker`. On a terminal: hides the cursor, draws the first
+    /// frame and arranges for the cursor to be shown again if the process is interrupted (Ctrl+C) or exits
+    /// before the spinner is stopped. Otherwise: prints `message...` once and never schedules the ticker.
+    let startWith (ticker: Ticker) (term: Terminal) (spinner: Spinner) (message: string) : Handle =
+        startWithGuard ticker interruptGuard term spinner message
 
     /// Start a spinner that advances every 80 ms.
     let start (term: Terminal) (spinner: Spinner) (message: string) : Handle =

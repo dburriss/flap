@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A spinner no longer leaves the terminal cursor hidden when the process is interrupted (Ctrl+C) or exits before the spinner is stopped. `Driver.startWith` now restores the cursor on `Console.CancelKeyPress` and `AppDomain.ProcessExit`; the interrupt is not cancelled.
+
+### Added
+
+- `Driver.Guard`, `Driver.interruptGuard` and `Driver.startWithGuard`: the hook that restores the cursor, injectable like `Driver.Ticker` (`startWith` uses `interruptGuard`).
+
 ## [0.0.2] - 2026-11-30
 
 ### Added
