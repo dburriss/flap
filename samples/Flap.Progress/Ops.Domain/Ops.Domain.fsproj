@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <!-- Organised by slice: one folder per use case. Shared.fs holds only what slices share. -->
+  <ItemGroup>
+    <Compile Include="Shared.fs" />
+    <Compile Include="Fetch/FetchJobs.fs" />
+    <Compile Include="Deploy/DeployApp.fs" />
+    <Compile Include="Mirror/MirrorSites.fs" />
+    <Compile Include="Rollout/RolloutServices.fs" />
+  </ItemGroup>
+
+</Project>

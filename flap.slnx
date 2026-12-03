@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/samples/">
+    <Project Path="samples/Flap.Progress/Ops.Cli/Ops.Cli.fsproj" />
+    <Project Path="samples/Flap.Progress/Ops.Domain/Ops.Domain.fsproj" />
     <Project Path="samples/Flap.Architecture/Todo.Cli/Todo.Cli.fsproj" />
     <Project Path="samples/Flap.Architecture/Todo.Domain/Todo.Domain.fsproj" />
     <Project Path="samples/Flap.Sample/Flap.Sample.fsproj" />
@@ -10,6 +12,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
+    <Project Path="tests/Flap.Progress.Tests/Flap.Progress.Tests.fsproj" />
     <Project Path="tests/Flap.Tests/Flap.Tests.fsproj" />
   </Folder>
 </Solution>

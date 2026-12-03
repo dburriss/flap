@@ -53,6 +53,10 @@ When output is not a terminal (piped, redirected, or `TERM=dumb`) nothing is ani
 let term = { Write = log.Add; Width = (fun () -> 40); IsTty = true; SupportsColour = false }
 ```
 
+## From a use case
+
+To drive a spinner from code that must not know about the console, and to ask a question without the spinner redrawing over it, see [Report progress and ask questions from a use case](report-progress-and-ask-from-use-cases.md).
+
 ## Other runtimes
 
 The pure part (`Spinner.start`, `Spinner.tick`, the `Terminal` record) compiles under Fable. `Driver` does not: it uses `System.Threading`. On JS or Python, call `Spinner.tick` from your own timer and write through your own `Terminal`.

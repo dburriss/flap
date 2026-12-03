@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ops</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+    <!-- FSharp.Core itself raises trim/AOT analysis warnings; they are not ours to fix. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <!-- Organised by slice: one folder per command. Shared.fs holds the lock-based ports, LoopPorts.fs the mailbox-based ones. -->
+  <ItemGroup>
+    <Compile Include="Shared.fs" />
+    <Compile Include="LoopPorts.fs" />
+    <Compile Include="Fetch/FetchCli.fs" />
+    <Compile Include="Deploy/DeployCli.fs" />
+    <Compile Include="Mirror/MirrorCli.fs" />
+    <Compile Include="Rollout/RolloutCli.fs" />
+    <Compile Include="Cli.fs" />
+    <Compile Include="Program.fs" />
+    <ProjectReference Include="../Ops.Domain/Ops.Domain.fsproj" />
+    <ProjectReference Include="../../../src/Flap/Flap.fsproj" />
+  </ItemGroup>
+
+</Project>
