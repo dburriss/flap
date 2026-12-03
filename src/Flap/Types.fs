@@ -77,6 +77,14 @@ type Arg =
       /// Computes completion candidates at runtime from the partial word being completed.
       Completer: (string -> Candidate list) option }
 
+/// A typed handle to an argument, made by `Arg.typed`. Add it to a command with `Command.argKey` and read
+/// its value with `Matches.get` / `tryGet` / `getAll`, without string ids.
+type ArgKey<'T> =
+    { /// The argument, with its parser set.
+      Arg: Arg
+      /// Converts a raw value to `'T`.
+      Parse: string -> Result<'T, string> }
+
 /// A named set of arguments.
 type ArgGroup =
     { GroupId: string

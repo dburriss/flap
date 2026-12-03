@@ -56,6 +56,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `env name` | Read from environment variable when absent |
 | `delimiter c` | Split a value on `c` |
 | `possibleValues vs` | Restrict (and complete) to these values |
+| `typed p` | Finish the arg as a typed handle `ArgKey<'T>` (sets `parser p`); put it last. See [Typed handles](#typed-handles) |
 | `parser p` | Check each value with a typed parser `string -> Result<'T, string>` (e.g. `Value.int`) during parsing; a value that does not convert is an `InvalidValue` error (exit code 2). Runs before `validate` |
 | `validate f` | Custom `string -> Result<unit, string>` |
 | `requires id` / `conflictsWith id` / `requiredUnless id` | Relationships to other args |
@@ -93,10 +94,27 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `tryInt` / `tryBool` / `tryFloat id` | `Result<'T option, string>`: `Ok None` if absent, `Error` if unparseable |
 | `getInt` / `getBool` / `getFloat id` | `Result<'T, string>` (required) |
 | `tryGetWith parse id` / `getWith parse id` / `getManyWith parse id` | Same, with your own parser |
+| `tryGet key` | `'T option` for an `ArgKey<'T>`; `None` if absent |
+| `get key` | `'T` (throws if absent) |
+| `getAll key` | `'T list`, every value (`append`, `manyValues`) |
 | `valueSource id` | `ValueSource option`: `DefaultValue`, `EnvVar`, `CommandLine` |
 | `subcommand` | `(string * Matches) option` |
 | `trySubcommand name` | `Matches option` |
 | `externalArgs` | Tokens given to an external subcommand |
+
+## Typed handles
+
+`Arg.typed p` returns an `ArgKey<'T> = { Arg: Arg; Parse: string -> Result<'T, string> }`. Add it with
+`Command.argKey key`, and read it with `Matches.get` / `tryGet` / `getAll`:
+
+```fsharp
+let port = Arg.create "port" |> Arg.long "port" |> Arg.defaultValue "8080" |> Arg.typed Value.int
+let cmd = Command.create "app" |> Command.argKey port
+let p : int = Command.parse argv cmd |> Matches.get port
+```
+
+The value is checked while parsing, so a value that does not convert is a usage error (exit code 2), and
+reading it cannot fail. No reflection is involved: the key holds your parser function and runs it on the stored string.
 
 ## `Value` parsers
 

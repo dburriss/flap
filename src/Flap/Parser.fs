@@ -430,7 +430,7 @@ module Parser =
                     | None ->
                         Ok
                             { st with
-                                Vals = Map.add a.Id [ d ] st.Vals
+                                Vals = Map.add a.Id (splitRaw a d) st.Vals
                                 Src = Map.add a.Id DefaultValue st.Src }
                 | _ -> Ok st
             withEnv

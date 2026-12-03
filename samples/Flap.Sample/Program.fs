@@ -30,6 +30,8 @@ let demo () =
           "ascii", Flap.Console.Spinner.ascii ] do
         Flap.Console.Driver.run term spinner ("Spinner: " + name) (fun () -> System.Threading.Thread.Sleep 1200)
 
+let times = Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.typed Value.int
+
 [<EntryPoint>]
 let main argv =
     let cmd =
@@ -39,7 +41,7 @@ let main argv =
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.help "Who to greet" |> Arg.defaultValue "world")
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
-        |> Command.arg (Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.validate (fun s -> Value.int s |> Result.map ignore))
+        |> Command.argKey times
 
     let m = cmd |> Command.parse (List.ofArray argv)
     let name = Matches.getString "name" m
@@ -47,13 +49,7 @@ let main argv =
         demo ()
         0
     else
-    match Matches.tryInt "times" m with
-    | Error e ->
-        System.Console.Error.WriteLine("error: " + e)
-        2
-    | Ok t ->
-        let times = t |> Option.defaultValue 1
-        for _ in 1..times do
-            let msg = "Hello, " + name + "!"
-            System.Console.WriteLine(if Matches.flag "loud" m then msg.ToUpperInvariant() else msg)
-        0
+    for _ in 1 .. Matches.get times m do
+        let msg = "Hello, " + name + "!"
+        System.Console.WriteLine(if Matches.flag "loud" m then msg.ToUpperInvariant() else msg)
+    0

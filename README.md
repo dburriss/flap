@@ -41,6 +41,9 @@ Then define a command and parse:
 ```fsharp
 open Flap
 
+// A typed handle: `--port abc` is a usage error (exit code 2), and reading it gives an int.
+let port = Arg.create "port" |> Arg.short 'p' |> Arg.long "port" |> Arg.defaultValue "8080" |> Arg.typed Value.int
+
 [<EntryPoint>]
 let main argv =
     let cmd =
@@ -49,12 +52,14 @@ let main argv =
         |> Command.about "Does things"
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.required)
         |> Command.arg (Arg.create "verbose" |> Arg.short 'v' |> Arg.count)
+        |> Command.argKey port
         |> Command.arg (Arg.create "mode" |> Arg.long "mode" |> Arg.possibleValues [ "fast"; "slow" ] |> Arg.defaultValue "fast")
         |> Command.subcommand (Command.create "build" |> Command.arg (Arg.create "release" |> Arg.long "release" |> Arg.flag))
 
     let m = cmd |> Command.parse (List.ofArray argv)   // prints help/errors and exits like clap
     let name = m |> Matches.getString "name"
     let verbosity = m |> Matches.count "verbose"
+    let port : int = m |> Matches.get port
     0
 ```
 

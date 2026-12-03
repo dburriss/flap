@@ -59,6 +59,10 @@ module Arg =
     let parser (p: string -> Result<'T, string>) (a: Arg) =
         { a with ValueParser = Some(fun s -> p s |> Result.map ignore) }
 
+    /// Finish the arg as a typed handle: sets `parser p` and returns an `ArgKey<'T>` for
+    /// `Command.argKey` and `Matches.get`. Put it last in the pipeline.
+    let typed (p: string -> Result<'T, string>) (a: Arg) : ArgKey<'T> = { Arg = parser p a; Parse = p }
+
     /// Check one value against the arg's possible values, then its parser, then its validator.
     let checkValue (a: Arg) (v: string) : Result<unit, string> =
         if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then

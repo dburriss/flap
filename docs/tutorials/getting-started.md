@@ -68,9 +68,33 @@ dotnet run -- --nmae Ada
 
 Flap reports an unexpected argument, suggests the similar `--name`, and exits with code 2.
 
+## 6. Add a typed option
+
+Greet more than once. Above `main`, define a typed handle for a `--times` option:
+
+```fsharp
+let times = Arg.create "times" |> Arg.long "times" |> Arg.help "How many times" |> Arg.defaultValue "1" |> Arg.typed Value.int
+```
+
+Add it to the command with `|> Command.argKey times`, and replace the `WriteLine` line with:
+
+```fsharp
+    for _ in 1 .. Matches.get times m do
+        System.Console.WriteLine(if Matches.flag "loud" m then msg.ToUpperInvariant() else msg)
+```
+
+`Matches.get times m` is an `int`: no string id and no conversion. Run it:
+
+```
+dotnet run -- --times 2
+```
+
+You should see `Hello, world!` twice. Now try `dotnet run -- --times two`: Flap reports
+`invalid value 'two' for '--times': not a valid integer`, prints the usage, and exits with code 2.
+
 ## What you built
 
-A command with a defaulted option, a flag, generated help and version output, and did-you-mean errors.
+A command with a defaulted option, a flag, a typed option, generated help and version output, and did-you-mean errors.
 
 Next:
 - Add subcommands, env vars, validators and more: [API reference](../reference/api.md).

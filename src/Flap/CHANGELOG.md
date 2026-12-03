@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Arg.parser`: check each value with a typed parser (e.g. `Value.int`) while parsing. A value that does not convert (from the command line, an environment variable or a default) is an `InvalidValue` usage error with exit code 2, instead of an error only when the value is read. It runs before `Arg.validate`, and `Command.check` reports a default it rejects.
 - `Arg.checkValue`: checks one value against an arg's possible values, parser and validator.
+- Typed argument handles: `Arg.typed` returns an `ArgKey<'T>`, added with `Command.argKey` and read with `Matches.get`, `Matches.tryGet` and `Matches.getAll` as `'T` values, without string ids.
 
 ### Fixed
 
+- A default value on an arg with `Arg.delimiter` is now split into separate values, like command-line and environment values. It was stored as one unsplit string.
 - Option aliases (`Arg.alias`) now appear in help output after the long name, e.g. `-c, --colour, --color <WHEN>`.
 - `app help remote add` now shows the help of the nested subcommand `remote add`; `help` previously resolved only the first level. An unknown name at any level reports `UnknownSubcommand` against that level's usage.
 - `Arg.defaultValue` is now checked against `Arg.possibleValues` and `Arg.validate`. `Command.check` reports an invalid default, and parsing fails with an `InvalidValue` error naming it a default value instead of silently accepting it.

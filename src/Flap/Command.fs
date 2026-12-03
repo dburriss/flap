@@ -34,6 +34,8 @@ module Command =
     let author (a: string) (c: Command) = { c with Author = Some a }
     let arg (a: Arg) (c: Command) = { c with Args = c.Args @ [ a ] }
     let args (xs: Arg list) (c: Command) = { c with Args = c.Args @ xs }
+    /// Add the argument behind a typed handle (see `Arg.typed`).
+    let argKey (k: ArgKey<'T>) (c: Command) = arg k.Arg c
     let subcommand (s: Command) (c: Command) = { c with Subcommands = c.Subcommands @ [ s ] }
     let subcommands (xs: Command list) (c: Command) = { c with Subcommands = c.Subcommands @ xs }
     let alias (a: string) (c: Command) = { c with CommandAliases = c.CommandAliases @ [ a ] }

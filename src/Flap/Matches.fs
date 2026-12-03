@@ -113,6 +113,29 @@ module Matches =
             | _ -> 0
         | None -> 0
 
+    // Values of a typed arg were checked by its parser during parsing, so a failure here means the
+    // arg was added without its key (or the key reads another command's matches): a bug in the app.
+    let private parseKey (k: ArgKey<'T>) (s: string) : 'T =
+        match k.Parse s with
+        | Ok v -> v
+        | Error e ->
+            failwith (
+                "invalid value '" + s + "' for argument '" + k.Arg.Id + "': " + e
+                + " (was the arg added with Command.argKey?)"
+            )
+
+    /// Typed value of an arg, or `None` if absent. Its value was checked during parsing.
+    let tryGet (k: ArgKey<'T>) (m: Matches) : 'T option = tryString k.Arg.Id m |> Option.map (parseKey k)
+
+    /// Typed value of a required/defaulted arg; throws if absent (like `getString`).
+    let get (k: ArgKey<'T>) (m: Matches) : 'T =
+        match tryGet k m with
+        | Some v -> v
+        | None -> failwith ("no value for argument '" + k.Arg.Id + "'")
+
+    /// All typed values of an arg (`append`, `manyValues`, `numArgs`); empty if absent.
+    let getAll (k: ArgKey<'T>) (m: Matches) : 'T list = getMany k.Arg.Id m |> List.map (parseKey k)
+
     let valueSource (id: string) (m: Matches) : ValueSource option = Map.tryFind id m.Sources
 
     let subcommand (m: Matches) : (string * Matches) option = m.Sub

@@ -845,3 +845,69 @@ let ``Arg.parser runs before Arg.validate and both apply`` () =
     match Command.tryParse [ "--port"; "0" ] c with
     | Error(InvalidValue(_, _, "must be positive", _)) -> ()
     | _ -> failwith "expected the validator error"
+
+// --- typed handles (Arg.typed / Matches.get) ---
+
+type private Level =
+    | Debug
+    | Info
+
+let private port = Arg.create "port" |> Arg.long "port" |> Arg.env "MYAPP_PORT" |> Arg.defaultValue "8080" |> Arg.typed Value.int
+let private level = Arg.create "level" |> Arg.long "level" |> Arg.typed (Value.oneOf [ "debug", Debug; "info", Info ])
+let private ids = Arg.create "id" |> Arg.long "id" |> Arg.append |> Arg.typed Value.int
+let private verbose = Arg.create "v" |> Arg.long "v" |> Arg.global' |> Arg.typed Value.bool
+
+let private typedApp =
+    Command.create "app"
+    |> Command.argKey port
+    |> Command.argKey level
+    |> Command.argKey ids
+    |> Command.argKey verbose
+    |> Command.subcommand (Command.create "run")
+
+let private parseTyped env argv =
+    match Command.tryParseWith env argv typedApp with
+    | Ok m -> m
+    | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
+
+[<Fact>]
+let ``Matches.get reads a typed value from each source`` () =
+    Assert.Equal(9000, Matches.get port (parseTyped (fun _ -> None) [ "--port"; "9000" ]))
+    Assert.Equal(7000, Matches.get port (parseTyped (envOf "MYAPP_PORT" "7000") []))
+    Assert.Equal(8080, Matches.get port (parseTyped (fun _ -> None) []))
+
+[<Fact>]
+let ``Matches.tryGet is None when absent and maps oneOf to a union`` () =
+    Assert.Equal(None, Matches.tryGet level (parseTyped (fun _ -> None) []))
+    Assert.Equal(Some Info, Matches.tryGet level (parseTyped (fun _ -> None) [ "--level"; "info" ]))
+
+[<Fact>]
+let ``Matches.getAll reads every appended value`` () =
+    Assert.Equal<int list>([ 1; 2 ], Matches.getAll ids (parseTyped (fun _ -> None) [ "--id"; "1"; "--id"; "2" ]))
+    Assert.Empty(Matches.getAll ids (parseTyped (fun _ -> None) []))
+
+[<Fact>]
+let ``a typed key rejects a bad value at parse time`` () =
+    match Command.tryParse [ "--level"; "trace" ] typedApp with
+    | Error(InvalidValue(_, "trace", _, _)) -> ()
+    | _ -> failwith "expected InvalidValue"
+
+[<Fact>]
+let ``a global typed key is read from the subcommand's matches`` () =
+    let m = parseTyped (fun _ -> None) [ "run"; "--v"; "yes" ]
+    match Matches.trySubcommand "run" m with
+    | Some sm -> Assert.Equal(Some true, Matches.tryGet verbose sm)
+    | None -> failwith "expected the run subcommand"
+
+[<Fact>]
+let ``Matches.get throws when a required value is absent`` () =
+    Assert.Throws<exn>(fun () -> Matches.get level (parseTyped (fun _ -> None) []) |> ignore) |> ignore
+
+[<Fact>]
+let ``a delimited default is split like a command-line value`` () =
+    let nums = Arg.create "n" |> Arg.long "n" |> Arg.delimiter ',' |> Arg.defaultValue "1,2" |> Arg.typed Value.int
+    match Command.tryParse [] (Command.create "c" |> Command.argKey nums) with
+    | Ok m ->
+        Assert.Equal<int list>([ 1; 2 ], Matches.getAll nums m)
+        Assert.Equal<string list>([ "1"; "2" ], Matches.getMany "n" m)
+    | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
