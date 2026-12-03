@@ -89,8 +89,33 @@ One `MailboxProcessor` (an F# message loop) is the **only** thing that touches t
 
 Two details worth copying:
 
-- **`Ask` is completed with a `TaskCompletionSource`.** The use case awaits a `Task<Answer>`; the loop owns the answer, so it posts the question with a `TaskCompletionSource` and fills it in (or cancels it on Ctrl+C). It is created with `RunContinuationsAsynchronously`, so the use case continues on the thread pool and never inline on the loop's thread, which could re-enter the loop.
+- **`Ask` is `PostAndAsyncReply`, bridged to a `Task`.** The use case awaits a `Task<Answer>`; the loop owns the answer, so `Ask` posts the question with a reply channel and `Async.StartAsTask` turns the `Async` into the `Task`. **Cancellation has to be a reply too.** A reply channel can only `Reply` a value, and `PostAndAsyncReply` can't be cancelled while it waits (FSharp.Core only checks the token after a reply arrives), so passing the `CancellationToken` to `StartAsTask` does *not* cancel a pending prompt. The loop replies `Answer option` instead: `None` means cancelled, and `Ask` raises `OperationCanceledException`. (This sample's first version got that wrong and a Ctrl+C test hung.)
 - **`Settle`/`Close` before you print.** Drawing is queued, so when the use case's task ends the loop may not have painted the last rows yet. A slice calls `deps.Settle()` before printing its own error; otherwise that line would land in the middle of the block and the next repaint would move up over the wrong rows.
+
+#### Why not a `TaskCompletionSource`?
+
+A `TaskCompletionSource` (TCS) is "a `Task` that something else completes". It is the right tool when the thing that produces the answer is *not* something that can answer a message: a callback API, a UI event, a thread of your own. Here it would just rebuild what the mailbox already gives you:
+
+```fsharp
+// With a TCS: you build the hand-back, the cancel path and the threading rule yourself.
+let tcs = TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously)
+box.Post(AskUser(job, q, tcs))                  // loop: tcs.TrySetResult a / tcs.TrySetCanceled ct
+tcs.Task
+
+// With the mailbox: it is already a request/reply. Cancel is a reply (`None`) because a channel can't cancel.
+async {
+    match! box.PostAndAsyncReply(fun reply -> AskUser(job, q, reply)) with
+    | Some answer -> return answer
+    | None -> return raise (OperationCanceledException ct)
+}
+|> Async.StartAsTask
+```
+
+The TCS version is not wrong, and it was this sample's first version. It needs `RunContinuationsAsynchronously` (or the use case continues inline on the loop's thread and can re-enter the loop) and a `TrySetCanceled` on every path that gives up. The mailbox version has neither, but pays for it in one place: it can't cancel, so cancel is encoded in the reply. That is the real trade-off between the two. Reach for a TCS instead when:
+
+- **There is no mailbox.** The single writer is a UI dispatcher, a `Channel`, or a callback from another library, so there is nothing to `PostAndAsyncReply` to. The one TCS left in this sample is of this kind: `readLine` in `LoopPorts.fs` turns `ct.Register` (a callback) into a `Task` to wait on beside the read.
+- **The loop must fail or cancel the awaiting side itself, in more ways than one.** A reply channel can only `Reply` a value. One extra case (cancelled) fits in an `option`, as here; several (cancelled, faulted, timed out) are cleaner with a TCS (`TrySetCanceled`, `TrySetException`) or a `Result` reply.
+- **Your domain is `Async` or Fable-bound.** Then `Ask: Question -> Async<Answer>` is just `PostAndAsyncReply`, and neither a TCS nor `StartAsTask` is needed (and a TCS is .NET only).
 
 ### Side by side
 
@@ -103,7 +128,7 @@ Two details worth copying:
 | Prompt vs. spinner | `paused` flag + the same lock | Not needed: the loop doesn't read its inbox while asking |
 | Two prompts at once | Not supported (one spinner, one flow) | Serialised, in order |
 | Where the answer ends up | On the prompt line | Above the block, in the scrollback |
-| Size / concepts | ~100 lines, a lock | ~300 lines (half of it the pure `Screen`), a message loop, `TaskCompletionSource` |
+| Size / concepts | ~100 lines, a lock | ~300 lines (half of it the pure `Screen`), a message loop, `PostAndAsyncReply` |
 | Testing | Fake `Terminal` + manual ticker | The same, plus pure `Screen` tests |
 
 If in doubt, start with the lock host. Move to the mailbox when you find yourself wanting a second spinner.
@@ -139,4 +164,4 @@ val resume: Handle -> unit
 
 Both projects are reflection-free (`--reflectionfree`, `IsAotCompatible`) and `Ops.Cli` publishes as Native AOT like the other samples.
 
-`Ops.Domain` compiles under Fable (checked with `dotnet fable --lang js`; the generated JavaScript was **not** run, so `Task.Delay` and `CancellationToken` behaviour there is unverified). `Ops.Cli` does not compile under Fable: `ConsolePorts` uses `Driver` (.NET only), and `LoopPorts` uses `MailboxProcessor` and `TaskCompletionSource`. The pure `Screen` module has no such dependency, but it lives in the same file.
+`Ops.Domain` compiles under Fable (checked with `dotnet fable --lang js`; the generated JavaScript was **not** run, so `Task.Delay` and `CancellationToken` behaviour there is unverified). `Ops.Cli` does not compile under Fable: `ConsolePorts` uses `Driver` (.NET only), and `LoopPorts` uses `MailboxProcessor`. The pure `Screen` module has no such dependency, but it lives in the same file.

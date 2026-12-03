@@ -19,6 +19,12 @@ open Ops.Domain
 //   - no lock and no `paused` flag: while the loop waits for an answer it does not read its inbox, so
 //     reports and ticks from other jobs simply queue up and are applied afterwards;
 //   - prompts that are serialised: two jobs asking at once are asked one after the other, in order.
+//
+// `Ask` needs no TaskCompletionSource. The mailbox already has a way to answer a message
+// (`PostAndAsyncReply` and its reply channel), so the loop replies and `Async.StartAsTask` turns that into
+// the `Task` the port promises. The one thing a reply channel can't do is cancel, so cancellation is also
+// a reply (`None`). A TaskCompletionSource would build the same hand-back by hand (and could cancel
+// directly); it is for when there is no mailbox (a callback API, a UI event, your own thread) to do it.
 // The price is a second code path, and the loop has to repaint a block of lines itself, so it cannot use
 // `Driver` (single line). It still reuses the pure `Spinner`, `Width`, `Style` and `Driver.Ticker`.
 
@@ -158,9 +164,11 @@ module LoopPorts =
 
     type private Msg =
         | Reported of job: string * Progress
-        // A TaskCompletionSource completes the `Ask` task from the loop: the use case awaits it, the loop
-        // fills it in once the user has answered (or cancels it on Ctrl+C).
-        | AskUser of job: string * Question * TaskCompletionSource<Answer>
+        // The mailbox's own reply channel carries the answer back: no TaskCompletionSource needed.
+        // A channel can only `Reply` a value, and `PostAndAsyncReply` is not cancellable while it waits
+        // (FSharp.Core only notices a cancelled token once a reply arrives). So cancellation is a reply
+        // too: `None` means "cancelled", and `Ask` turns it into an OperationCanceledException.
+        | AskUser of job: string * Question * AsyncReplyChannel<Answer option>
         | Tick
         | Stop of AsyncReplyChannel<unit>
 
@@ -183,6 +191,8 @@ module LoopPorts =
                     async {
                         let read = Task.Run<string option>(fun () -> input.ReadLine())
 
+                        // A TaskCompletionSource is right here: `ct.Register` is a callback, not a message the
+                        // mailbox can answer, and we want a Task to wait on next to the read.
                         let cancelled =
                             TaskCompletionSource<unit>(TaskCreationOptions.RunContinuationsAsynchronously)
 
@@ -222,15 +232,14 @@ module LoopPorts =
                                     screen
 
                             return! loop next timer
-                        | AskUser(_, _, tcs) when ct.IsCancellationRequested || not interactive ->
-                            // Never guess an answer to a confirmation: no terminal means no answer.
-                            if ct.IsCancellationRequested then
-                                tcs.TrySetCanceled ct |> ignore
-                            else
-                                tcs.TrySetResult NoAnswer |> ignore
-
+                        | AskUser(_, _, reply) when ct.IsCancellationRequested ->
+                            reply.Reply None
                             return! loop screen timer
-                        | AskUser(job, Confirm prompt, tcs) ->
+                        | AskUser(_, _, reply) when not interactive ->
+                            // Never guess an answer to a confirmation: no terminal means no answer.
+                            reply.Reply(Some NoAnswer)
+                            return! loop screen timer
+                        | AskUser(job, Confirm prompt, reply) ->
                             // The block of rows ends on the line above the cursor, so the prompt goes
                             // right below it. The loop awaits the answer here and receives nothing else:
                             // other jobs keep running, but their reports wait in the inbox. Nothing can
@@ -251,9 +260,7 @@ module LoopPorts =
                             let next = paint (Screen.rowsOf (width ()) log) [ log ] screen
                             term.Write Ansi.hideCursor
 
-                            match answer with
-                            | Some a -> tcs.TrySetResult a |> ignore
-                            | None -> tcs.TrySetCanceled ct |> ignore
+                            reply.Reply answer // None = cancelled
 
                             return! loop next timer
                         | Stop reply ->
@@ -272,13 +279,15 @@ module LoopPorts =
             { Report = fun p -> box.Post(Reported(job, p))
               Ask =
                 fun q ->
-                    // RunContinuationsAsynchronously: the use case continues on the thread pool, never
-                    // inline on the loop's thread, which could then re-enter the loop.
-                    let tcs =
-                        TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously)
-
-                    box.Post(AskUser(job, q, tcs))
-                    tcs.Task }
+                    // The use case wants a `Task`; the mailbox gives an `Async`. `StartAsTask` bridges them.
+                    // Passing `ct` to it would not help: the wait for the reply can't be cancelled from
+                    // outside, so the loop replies `None` on Ctrl+C and we raise here.
+                    async {
+                        match! box.PostAndAsyncReply(fun reply -> AskUser(job, q, reply)) with
+                        | Some answer -> return answer
+                        | None -> return raise (OperationCanceledException ct)
+                    }
+                    |> Async.StartAsTask }
 
         let closed = ref 0
 
