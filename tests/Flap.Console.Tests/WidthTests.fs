@@ -64,3 +64,30 @@ let ``pad measures display width`` () =
 
 [<Fact>]
 let ``pad never shortens`` () = Assert.Equal("hello", Width.pad Left 2 "hello")
+
+[<Fact>]
+let ``display counts BMP emoji with emoji presentation as two`` () =
+    for e in [ "✅"; "⭐"; "❌"; "⚡"; "⌚"; "❓"; "➕"; "⬛"; "⛔"; "✨" ] do
+        Assert.Equal(2, Width.display e)
+
+[<Fact>]
+let ``display counts newer supplementary-plane emoji as two`` () =
+    for e in [ "🟢"; "🟥"; "🥳"; "🪐"; "🫠"; "🀄"; "🆗" ] do
+        Assert.Equal(2, Width.display e)
+
+[<Fact>]
+let ``display keeps text-presentation symbols and ASCII narrow`` () =
+    for c in [ "a"; "é"; "✓"; "✔"; "✘"; "→"; "•"; "…"; "©" ] do
+        Assert.Equal(1, Width.display c)
+
+[<Fact>]
+let ``pad aligns a cell holding a BMP emoji`` () =
+    Assert.Equal("✅   ", Width.pad Left 5 "✅")
+    Assert.Equal(5, Width.display (Width.pad Right 5 "⭐"))
+
+[<Fact>]
+let ``table columns stay aligned with BMP emoji`` () =
+    let widths =
+        [ "✅ ok"; "⭐ star"; "plain" ]
+        |> List.map (fun s -> Width.display (Width.pad Left 8 s))
+    Assert.Equal<int list>([ 8; 8; 8 ], widths)

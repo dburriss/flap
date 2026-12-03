@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Width.display`, `truncate` and `pad` now count common emoji such as ✅ ⭐ ❌ ⚡ ⌚ and the 🟢 🥳 🪐 blocks as two columns, matching terminals, so table columns containing them stay aligned.
 - A spinner no longer leaves the terminal cursor hidden when the process is interrupted (Ctrl+C) or exits before the spinner is stopped. `Driver.startWith` now restores the cursor on `Console.CancelKeyPress` and `AppDomain.ProcessExit`; the interrupt is not cancelled.
 
 ### Added
