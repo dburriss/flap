@@ -82,14 +82,7 @@ module Parser =
             | Some d -> raw.Split d |> List.ofArray
             | None -> [ raw ]
 
-        // Check one value (after delimiter splitting) against the arg's possible values and validator.
-        let checkValue (a: Arg) (v: string) : Result<unit, string> =
-            if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
-                Error("expected one of: " + String.concat ", " a.PossibleValues)
-            else
-                match a.Validator with
-                | Some f -> f v
-                | None -> Ok()
+        let checkValue = Arg.checkValue
 
         // Validate and store one raw value (after delimiter splitting).
         let addValue (st: State) (a: Arg) (src: ValueSource) (raw: string) : Result<State, ParseError> =

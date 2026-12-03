@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Arg.parser`: check each value with a typed parser (e.g. `Value.int`) while parsing. A value that does not convert (from the command line, an environment variable or a default) is an `InvalidValue` usage error with exit code 2, instead of an error only when the value is read. It runs before `Arg.validate`, and `Command.check` reports a default it rejects.
+- `Arg.checkValue`: checks one value against an arg's possible values, parser and validator.
+
 ### Fixed
 
 - Option aliases (`Arg.alias`) now appear in help output after the long name, e.g. `-c, --colour, --color <WHEN>`.

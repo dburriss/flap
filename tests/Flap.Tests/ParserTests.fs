@@ -795,3 +795,53 @@ let ``help keeps the description column aligned when aliases lengthen a label`` 
         let col (needle: string) = t.Split '\n' |> Array.find (fun l -> l.Contains needle) |> fun l -> l.IndexOf needle
         Assert.Equal(col "Colour mode", col "Short one")
     | _ -> failwith "expected DisplayHelp"
+
+// --- typed values checked at parse time (Arg.parser) ---
+
+let private portCmd (a: Arg -> Arg) =
+    Command.create "c" |> Command.arg (Arg.create "port" |> Arg.long "port" |> a)
+
+[<Fact>]
+let ``Arg.parser turns an unparseable value into InvalidValue with exit code 2`` () =
+    match Command.tryParse [ "--port"; "abc" ] (portCmd (Arg.parser Value.int)) with
+    | Error(InvalidValue(_, "abc", "not a valid integer", _) as e) -> Assert.Equal(2, ParseError.exitCode e)
+    | _ -> failwith "expected InvalidValue"
+
+[<Fact>]
+let ``Arg.parser accepts a parseable value and keeps the raw string`` () =
+    match Command.tryParse [ "--port"; "8080" ] (portCmd (Arg.parser Value.int)) with
+    | Ok m -> Assert.Equal("8080", Matches.getString "port" m)
+    | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
+
+[<Fact>]
+let ``Arg.parser checks env values`` () =
+    let c = portCmd (Arg.parser Value.int >> Arg.env "MYAPP_PORT")
+    match envReason (Command.tryParseWith (envOf "MYAPP_PORT" "abc") [] c) with
+    | Some reason -> Assert.Contains("MYAPP_PORT", reason)
+    | None -> failwith "expected InvalidValue"
+
+[<Fact>]
+let ``Arg.parser checks defaults at parse time and in Command.check`` () =
+    let c = portCmd (Arg.parser Value.int >> Arg.defaultValue "abc")
+    Assert.Contains("not a valid integer", String.concat ";" (Command.check c))
+    match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [] with
+    | Error(InvalidValue(_, "abc", reason, _)) -> Assert.StartsWith("default value:", reason)
+    | _ -> failwith "expected InvalidValue for the default"
+
+[<Fact>]
+let ``Arg.parser checks each delimited piece`` () =
+    let c = portCmd (Arg.parser Value.int >> Arg.delimiter ',')
+    match Command.tryParse [ "--port"; "1,x,3" ] c with
+    | Error(InvalidValue(_, "x", _, _)) -> ()
+    | _ -> failwith "expected InvalidValue for 'x'"
+
+[<Fact>]
+let ``Arg.parser runs before Arg.validate and both apply`` () =
+    let positive v = if v = "0" then Error "must be positive" else Ok()
+    let c = portCmd (Arg.parser Value.int >> Arg.validate positive)
+    match Command.tryParse [ "--port"; "abc" ] c with
+    | Error(InvalidValue(_, _, "not a valid integer", _)) -> ()
+    | _ -> failwith "expected the parser error"
+    match Command.tryParse [ "--port"; "0" ] c with
+    | Error(InvalidValue(_, _, "must be positive", _)) -> ()
+    | _ -> failwith "expected the validator error"

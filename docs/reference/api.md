@@ -56,6 +56,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `env name` | Read from environment variable when absent |
 | `delimiter c` | Split a value on `c` |
 | `possibleValues vs` | Restrict (and complete) to these values |
+| `parser p` | Check each value with a typed parser `string -> Result<'T, string>` (e.g. `Value.int`) during parsing; a value that does not convert is an `InvalidValue` error (exit code 2). Runs before `validate` |
 | `validate f` | Custom `string -> Result<unit, string>` |
 | `requires id` / `conflictsWith id` / `requiredUnless id` | Relationships to other args |
 | `group g` | Add to argument group `g` |

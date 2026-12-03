@@ -20,6 +20,7 @@ module Arg =
           MaxValues = 1
           Delimiter = None
           PossibleValues = []
+          ValueParser = None
           Validator = None
           Hidden = false
           Global = false
@@ -51,6 +52,26 @@ module Arg =
     let delimiter (c: char) (a: Arg) = { a with Delimiter = Some c }
     let possibleValues (vs: string list) (a: Arg) = { a with PossibleValues = vs }
     let validate (f: string -> Result<unit, string>) (a: Arg) = { a with Validator = Some f }
+
+    /// Check each value with a typed parser (e.g. `Value.int`) during parsing. A value that does not
+    /// convert is a usage error (`InvalidValue`, exit code 2), like a value outside `possibleValues`.
+    /// Runs before `validate`. Values are still stored as strings; use `Arg.typed` for typed access.
+    let parser (p: string -> Result<'T, string>) (a: Arg) =
+        { a with ValueParser = Some(fun s -> p s |> Result.map ignore) }
+
+    /// Check one value against the arg's possible values, then its parser, then its validator.
+    let checkValue (a: Arg) (v: string) : Result<unit, string> =
+        if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
+            Error("expected one of: " + String.concat ", " a.PossibleValues)
+        else
+            let parsed =
+                match a.ValueParser with
+                | Some p -> p v
+                | None -> Ok()
+            match parsed, a.Validator with
+            | Error e, _ -> Error e
+            | Ok(), Some f -> f v
+            | Ok(), None -> Ok()
 
     /// Complete this argument's value at runtime. The function receives the partial word being
     /// completed and returns candidates. The generated shell script calls back into the program for it.

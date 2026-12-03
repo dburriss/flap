@@ -61,6 +61,8 @@ type Arg =
       MaxValues: int
       Delimiter: char option
       PossibleValues: string list
+      /// Checks that a value converts to the arg's type (set by `Arg.parser` / `Arg.typed`).
+      ValueParser: (string -> Result<unit, string>) option
       Validator: (string -> Result<unit, string>) option
       Hidden: bool
       Global: bool

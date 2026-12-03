@@ -118,12 +118,9 @@ module Command =
                                 + String.concat ", " a.PossibleValues
                             )
                         else
-                            match a.Validator with
-                            | Some f ->
-                                match f v with
-                                | Error e -> Some(c.Name + ": default '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
-                                | Ok() -> None
-                            | None -> None))
+                            match Arg.checkValue a v with
+                            | Error e -> Some(c.Name + ": default '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
+                            | Ok() -> None))
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
             @ (dups shorts |> List.map (fun d -> c.Name + ": duplicate short '-" + string d + "'"))
