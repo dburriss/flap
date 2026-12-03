@@ -72,11 +72,16 @@ module Help =
         match a.Index with
         | Some _ -> [ Ph("<" + valueNameOf a + (if a.MaxValues > 1 then ">..." else ">")) ]
         | None ->
+            // Long aliases follow the primary long name, like subcommand aliases: `-c, --colour, --color`.
+            let aliasSegs =
+                match a.Long with
+                | Some _ -> a.Aliases |> List.collect (fun al -> [ Lit ", "; Name("--" + al) ])
+                | None -> []
             let names =
                 match a.Short, a.Long with
-                | Some s, Some l -> [ Name("-" + string s); Lit ", "; Name("--" + l) ]
+                | Some s, Some l -> [ Name("-" + string s); Lit ", "; Name("--" + l) ] @ aliasSegs
                 | Some s, None -> [ Name("-" + string s) ]
-                | None, Some l -> [ Lit "    "; Name("--" + l) ]
+                | None, Some l -> [ Lit "    "; Name("--" + l) ] @ aliasSegs
                 | None, None -> [ Name a.Id ]
             if Arg.takesValue a then names @ [ Lit " "; Ph("<" + valueNameOf a + ">") ] else names
 

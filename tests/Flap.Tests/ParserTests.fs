@@ -763,3 +763,35 @@ let ``help reports an unknown nested subcommand against its parent`` () =
     match Command.tryParse [ "help"; "remote"; "nope" ] nested with
     | Error(UnknownSubcommand("nope", _, usage)) -> Assert.Contains("app remote", usage)
     | _ -> failwith "expected UnknownSubcommand"
+
+// --- aliases in help ---
+
+let private aliased =
+    Command.create "app"
+    |> Command.arg (Arg.create "colour" |> Arg.short 'c' |> Arg.long "colour" |> Arg.alias "color" |> Arg.alias "tint")
+    |> Command.arg (Arg.create "out" |> Arg.long "output" |> Arg.alias "out")
+
+let private aliasedHelp () =
+    match Command.tryParse [ "--help" ] aliased with
+    | Error(DisplayHelp t) -> t
+    | _ -> failwith "expected DisplayHelp"
+
+[<Fact>]
+let ``help lists long aliases after the primary long name`` () =
+    Assert.Contains("-c, --colour, --color, --tint <COLOUR>", aliasedHelp ())
+
+[<Fact>]
+let ``help lists aliases of an option without a short name`` () =
+    Assert.Contains("    --output, --out <OUT>", aliasedHelp ())
+
+[<Fact>]
+let ``help keeps the description column aligned when aliases lengthen a label`` () =
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "colour" |> Arg.short 'c' |> Arg.long "colour" |> Arg.alias "color" |> Arg.help "Colour mode")
+        |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.flag |> Arg.help "Short one")
+    match Command.tryParse [ "--help" ] c with
+    | Error(DisplayHelp t) ->
+        let col (needle: string) = t.Split '\n' |> Array.find (fun l -> l.Contains needle) |> fun l -> l.IndexOf needle
+        Assert.Equal(col "Colour mode", col "Short one")
+    | _ -> failwith "expected DisplayHelp"

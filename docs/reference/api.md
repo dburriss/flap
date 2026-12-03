@@ -45,7 +45,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | Function | Purpose |
 |---|---|
 | `create id` | New argument |
-| `short c` / `long l` / `alias l` | Option spellings (`-c`, `--l`) |
+| `short c` / `long l` / `alias l` | Option spellings (`-c`, `--l`); long aliases are listed after the long name in help (`-c, --colour, --color`) |
 | `help h` / `valueName n` | Help text / placeholder name |
 | `helpHeading h` | Group under a custom help section |
 | `hidden` | Hide from help and completions |
