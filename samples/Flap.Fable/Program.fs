@@ -25,3 +25,22 @@ for argv in [ [ "-n"; "fable"; "--loud" ]; [ "build"; "--release" ]; [ "--bogus"
             | None -> "-"
         System.Console.WriteLine("ok name=" + Matches.getString "name" m + " greeting=" + Matches.getString "greeting" m + " loud=" + string (Matches.flag "loud" m) + " sub=" + sub)
     | Error e -> System.Console.WriteLine(ParseError.render e)
+
+// The value parsers are hand-written, so they give the same answers on .NET and under Fable.
+let show (name: string) (r: Result<'T, string>) =
+    match r with
+    | Ok v -> System.Console.WriteLine(name + " ok " + string v)
+    | Error e -> System.Console.WriteLine(name + " error " + e)
+
+show "duration ms" (Value.duration "1h30m" |> Result.map (fun t -> t.TotalMilliseconds))
+show "duration" (Value.duration "5")
+show "size" (Value.size "1.5GiB")
+show "size" (Value.size "512k")
+show "port" ((Value.int |> Value.range 1 65535) "70000")
+show "decimal" (Value.decimal "12.5")
+show "date" (Value.date "2026-12-04" |> Result.map (fun d -> string d.Year + "-" + string d.Month + "-" + string d.Day))
+show "date" (Value.date "2026-02-30")
+show "offset minutes" (Value.dateTimeOffset "2026-12-04T09:30:00+01:00" |> Result.map (fun d -> d.Offset.TotalMinutes))
+show "guid" (Value.guid "0f8fad5b-d9cb-469f-a165-70867728950e")
+show "uri" (Value.uri "https://example.com/a")
+show "uri" (Value.uri "/not/a/uri")

@@ -138,6 +138,18 @@ module Arg =
     /// `Command.argKey` and `Matches.get`. Put it last in the pipeline.
     let typed (p: string -> Result<'T, string>) (a: Arg) : ArgKey<'T> = { Arg = parser p a; Parse = p }
 
+    let private withMeta (p: ValueParser<'T>) (a: Arg) =
+        { a with
+            ValueName = (match a.ValueName with None -> p.DefaultName | n -> n)
+            ValueHint = (match a.ValueHint with None -> p.DefaultHint | h -> h) }
+
+    /// Like `parser`, for a `ValueParser`: also sets its value name and completion hint, unless the arg
+    /// already has its own. Put `valueName` / `valueHint` before it, or after it to override.
+    let parserWith (p: ValueParser<'T>) (a: Arg) = parser p.Run a |> withMeta p
+
+    /// Like `typed`, for a `ValueParser`; see `parserWith`.
+    let typedWith (p: ValueParser<'T>) (a: Arg) : ArgKey<'T> = { Arg = parserWith p a; Parse = p.Run }
+
     let private same (ignoreCase: bool) (a: string) (b: string) =
         System.String.Equals(
             a,

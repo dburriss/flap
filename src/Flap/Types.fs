@@ -226,6 +226,17 @@ type ArgKey<'T> =
       /// Converts a raw value to `'T`.
       Parse: string -> Result<'T, string> }
 
+/// A value parser with what to show for an arg that uses it: a value name and a completion hint, applied
+/// by `Arg.parserWith` / `Arg.typedWith` only when the arg has set none of its own. Build one with
+/// `Value.describe`; `Value.Described` has the built-in ones (`Value.Described.duration`, ...).
+type ValueParser<'T> =
+    { /// Converts a raw value to `'T`; the error is the reason only (`must be positive`).
+      Run: string -> Result<'T, string>
+      /// The value name used in help (`DURATION` shows as `<DURATION>`) when the arg has none.
+      DefaultName: string option
+      /// The completion hint used when the arg has none.
+      DefaultHint: ValueHint option }
+
 /// A named set of arguments.
 type ArgGroup =
     { GroupId: string
