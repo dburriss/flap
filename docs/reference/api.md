@@ -198,6 +198,8 @@ ANSI-aware display widths. Escape sequences and combining marks count as 0 colum
 | `Width.stripAnsi s` | `string` | Removes escape sequences |
 | `Width.truncate max s` | `string` | At most `max` columns, ending in `…` if cut; keeps escapes and trailing resets |
 | `Width.pad align width s` | `string` | Pads to `width` with spaces. `Align` is `Left`, `Right` or `Centre` |
+| `Width.wrap width s` | `string list` | Word-wraps to `width` columns. `\n` starts a paragraph, long words are broken by columns, open styles are reset and re-applied across breaks. See [Wrap text](../how-to/wrap-text.md) |
+| `Width.wrapIndented initial subsequent width s` | `string list` | Like `wrap`, with an indent for the first line and a hanging indent for the rest (both count towards `width`) |
 
 ### `Table`
 

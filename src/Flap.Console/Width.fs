@@ -201,3 +201,170 @@ module Width =
             | Centre ->
                 let l = gap / 2
                 String.replicate l " " + s + String.replicate (gap - l) " "
+
+    // A run of spaces or a word. Escapes belong to the run they appear in.
+    type private Segment =
+        | Spaces of Token list
+        | Word of Token list
+
+    let private tokensWidth (ts: Token list) =
+        ts
+        |> List.sumBy (fun t ->
+            match t with
+            | Glyph(_, w) -> w
+            | Escape _ -> 0)
+
+    let private isSgr (e: string) = e.Length >= 3 && e.StartsWith "\u001b[" && e.EndsWith "m"
+    let private isReset (e: string) = e = "\u001b[0m" || e = "\u001b[m"
+
+    let private segments (ts: Token list) : Segment list =
+        let acc = ResizeArray<Segment>()
+        // None = only escapes so far, Some true = spaces, Some false = a word
+        let mutable kind: bool option = None
+        let mutable cur: Token list = []
+
+        let flush () =
+            if not cur.IsEmpty then
+                let toks = List.rev cur
+                acc.Add(if kind = Some true then Spaces toks else Word toks)
+
+            cur <- []
+
+        for t in ts do
+            match t with
+            | Escape _ -> cur <- t :: cur
+            | Glyph(" ", _) ->
+                if kind <> Some true then
+                    (if kind = Some false then flush ())
+                    kind <- Some true
+
+                cur <- t :: cur
+            | Glyph _ ->
+                if kind = Some true then
+                    flush ()
+
+                kind <- Some false
+                cur <- t :: cur
+
+        flush ()
+        List.ofSeq acc
+
+    /// Word-wrap text to `width` columns, returning the lines (without newlines). The first line starts with
+    /// `initial` and every later line with `subsequent` (a hanging indent); both count towards `width`.
+    /// Breaks at spaces, dropping the spaces at each break; spaces inside a line and a paragraph's leading
+    /// indentation are kept. `\n` (or `\r\n`) starts a new paragraph, and tabs become four spaces. A word
+    /// longer than the line is broken by columns, never inside a character. ANSI-aware: escapes take no
+    /// room, and a style still open at a break is reset at the end of the line and re-applied after the
+    /// next line's indent, so indents and padding are never styled. Pure.
+    let wrapIndented (initial: string) (subsequent: string) (width: int) (s: string) : string list =
+        let lines = ResizeArray<string>()
+        let active = ResizeArray<string>() // SGR sequences in effect since the last reset
+        let pre = ResizeArray<string>() // non-SGR escapes seen before the line's first glyph
+        let sb = System.Text.StringBuilder()
+        let mutable started = false
+        let mutable used = 0
+
+        let indent () = if lines.Count = 0 then initial else subsequent
+        let room () = max 1 (width - display (indent ()))
+
+        let start () =
+            if not started then
+                sb.Append(indent ()) |> ignore
+
+                for a in active do
+                    sb.Append a |> ignore
+
+                for p in pre do
+                    sb.Append p |> ignore
+
+                pre.Clear()
+                started <- true
+
+        let escape (e: string) =
+            if isSgr e then
+                if isReset e then active.Clear() else active.Add e
+
+            if started then sb.Append e |> ignore
+            elif not (isSgr e) then pre.Add e
+
+        let glyph (text: string) (w: int) =
+            start ()
+            sb.Append text |> ignore
+            used <- used + w
+
+        let endLine () =
+            if started && active.Count > 0 then
+                sb.Append "\u001b[0m" |> ignore
+
+            lines.Add(if started then sb.ToString() else "")
+            sb.Clear() |> ignore
+            pre.Clear()
+            started <- false
+            used <- 0
+
+        let write (ts: Token list) =
+            for t in ts do
+                match t with
+                | Escape e -> escape e
+                | Glyph(text, w) -> glyph text w
+
+        let escapesOf (ts: Token list) =
+            for t in ts do
+                match t with
+                | Escape e -> escape e
+                | Glyph _ -> ()
+
+        let paragraphs = s.Replace("\t", "    ").Split('\n')
+
+        for para in paragraphs do
+            let para = para.TrimEnd('\r')
+            let mutable pending: Token list = [] // spaces waiting for the next word
+            let mutable atStart = true
+
+            for seg in segments (tokenise para) do
+                match seg with
+                | Spaces ts when atStart ->
+                    // leading indentation of the paragraph: kept, but never past the line
+                    for t in ts do
+                        match t with
+                        | Escape e -> escape e
+                        | Glyph(text, w) -> if used + w <= room () then glyph text w
+                | Spaces ts -> pending <- pending @ ts
+                | Word ts ->
+                    let w = tokensWidth ts
+
+                    if w = 0 then
+                        // only escapes (e.g. a style opened at the start of a paragraph): no room needed
+                        escapesOf ts
+                    elif used + tokensWidth pending + w <= room () then
+                        write pending
+                        write ts
+                    else
+                        escapesOf pending
+
+                        if started then
+                            endLine ()
+
+                        if w <= room () then
+                            write ts
+                        else
+                            for t in ts do
+                                match t with
+                                | Escape e -> escape e
+                                | Glyph(text, gw) ->
+                                    if used > 0 && used + gw > room () then
+                                        endLine ()
+
+                                    glyph text gw
+
+                    if w > 0 then
+                        pending <- []
+                        atStart <- false
+
+            escapesOf pending
+            endLine ()
+
+        List.ofSeq lines
+
+    /// Word-wrap text to `width` columns, returning the lines. See `wrapIndented`.
+    let wrap (width: int) (s: string) : string list = wrapIndented "" "" width s

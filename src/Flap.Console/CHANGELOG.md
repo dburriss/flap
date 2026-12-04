@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Terminal.stderr ()`: the real terminal on stderr for status output (spinners, progress, prompts). TTY, animation and colour are decided from stderr.
 - `Driver.Guard`, `Driver.interruptGuard` and `Driver.startWithGuard`: the hook that restores the cursor, injectable like `Driver.Ticker` (`startWith` uses `interruptGuard`).
 - `Driver.progressWith`, `Driver.Clock` and `Driver.systemClock`: a progress reporter with an injectable clock and redraw interval.
+- `Width.wrap` and `Width.wrapIndented`: ANSI-aware word wrap to a column width, with an optional first-line and hanging indent. Paragraph breaks and leading indentation are kept, over-long words are broken by columns without splitting wide characters, and a style open at a break is reset and re-applied on the next line.
 
 ## [0.0.2] - 2026-11-30
 

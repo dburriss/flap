@@ -12,6 +12,7 @@ The docs are split by what you are trying to do.
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
 | Print a table | [Tables](how-to/tables.md) |
+| Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
 | Show a progress bar | [Progress bars](how-to/progress-bars.md) |
 | Show a spinner while work runs | [Spinners](how-to/spinners.md) |
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
