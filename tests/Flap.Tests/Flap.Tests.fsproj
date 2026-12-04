@@ -30,6 +30,7 @@
     <Compile Include="DocsFixture.fs" />
     <Compile Include="ManTests.fs" />
     <Compile Include="MarkdownTests.fs" />
+    <Compile Include="SpecTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

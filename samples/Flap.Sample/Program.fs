@@ -44,6 +44,8 @@ let generateDocs (dir: string) (cmd: Command) =
         write name page
     // One Markdown reference, and the same as a file per command (for a docs folder).
     write "sample.md" (Docs.markdown MarkdownOptions.create cmd)
+    // The command tree as JSON, for completion engines and AI agents.
+    write "sample.json" (Docs.spec SpecOptions.create cmd)
     for name, doc in Docs.markdownFiles MarkdownOptions.create cmd do
         write ("md-" + name) doc
 
@@ -59,8 +61,8 @@ let main argv =
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         |> Command.argKey times
-        // `sample --generate-docs docs/` writes the man pages and Markdown docs (hidden: it is for the maintainer, not the user)
-        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages and Markdown docs to DIR")
+        // `sample --generate-docs docs/` writes the man pages, Markdown docs and JSON spec (hidden: it is for the maintainer, not the user)
+        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages, Markdown docs and JSON spec to DIR")
         // only .json and .yaml files (and directories) are completed
         |> Command.arg (Arg.create "config" |> Arg.long "config" |> Arg.valueHint (FileWithExt [ "json"; "yaml" ]) |> Arg.help "Config file")
         // directives: keep this order instead of sorting; complete `key=` without a trailing space

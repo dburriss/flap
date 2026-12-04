@@ -535,20 +535,188 @@ module Docs =
     /// missing, the end comes before the start, or the start marker occurs more than once. Running it again
     /// with the same replacement changes nothing.
     let replaceBetween (startMarker: string) (endMarker: string) (replacement: string) (text: string) : Result<string, string> =
-        let ord = StringComparison.Ordinal
+        // Ordinal search written out: `IndexOf(string, StringComparison)` is not available under Fable, and the
+        // culture-sensitive `IndexOf(string)` could mismatch markers on .NET.
+        let indexOf (sub: string) (from: int) : int =
+            let mutable i = from
+            let mutable found = -1
+            while found < 0 && i + sub.Length <= text.Length do
+                if String.CompareOrdinal(text, i, sub, 0, sub.Length) = 0 then found <- i else i <- i + 1
+            found
         if startMarker = "" || endMarker = "" then
             Error "the markers must not be empty"
         else
-            let s = text.IndexOf(startMarker, ord)
+            let s = indexOf startMarker 0
             if s < 0 then
                 Error("start marker not found: " + startMarker)
             else
                 let after = s + startMarker.Length
-                if text.IndexOf(startMarker, after, ord) >= 0 then
+                if indexOf startMarker after >= 0 then
                     Error("start marker found more than once: " + startMarker)
                 else
-                    let e = text.IndexOf(endMarker, after, ord)
+                    let e = indexOf endMarker after
                     if e < 0 then
                         Error("end marker not found after the start marker: " + endMarker)
                     else
                         Ok(text.Substring(0, after) + "\n" + replacement.Trim('\n') + "\n" + text.Substring e)
+
+    // ---------------------------------------------------------------- JSON
+
+    module private Json =
+        type J =
+            | Null
+            | Bool of bool
+            | Int of int
+            | Str of string
+            | Arr of J list
+            | Obj of (string * J) list
+
+        let private hex = "0123456789abcdef"
+
+        /// A JSON string literal: quotes, backslashes and control characters escaped; everything else as is.
+        let quote (s: string) : string =
+            let sb = StringBuilder("\"")
+            for c in s do
+                match c with
+                | '"' -> sb.Append "\\\"" |> ignore
+                | '\\' -> sb.Append "\\\\" |> ignore
+                | '\n' -> sb.Append "\\n" |> ignore
+                | '\r' -> sb.Append "\\r" |> ignore
+                | '\t' -> sb.Append "\\t" |> ignore
+                | '\b' -> sb.Append "\\b" |> ignore
+                | '\012' -> sb.Append "\\f" |> ignore
+                | c when c < ' ' -> sb.Append("\\u00").Append(hex.[int c / 16]).Append(hex.[int c % 16]) |> ignore
+                | c -> sb.Append c |> ignore
+            sb.Append('"').ToString()
+
+        let private scalar (j: J) = match j with Arr _ | Obj _ -> false | _ -> true
+
+        /// Pretty-printed with two spaces; arrays of scalars stay on one line.
+        let rec render (ind: string) (j: J) : string =
+            match j with
+            | Null -> "null"
+            | Bool b -> if b then "true" else "false"
+            | Int i -> string i
+            | Str s -> quote s
+            | Arr [] -> "[]"
+            | Arr xs when xs |> List.forall scalar -> "[" + (xs |> List.map (render ind) |> String.concat ", ") + "]"
+            | Arr xs ->
+                let inner = ind + "  "
+                "[\n" + (xs |> List.map (fun x -> inner + render inner x) |> String.concat ",\n") + "\n" + ind + "]"
+            | Obj [] -> "{}"
+            | Obj kvs ->
+                let inner = ind + "  "
+                "{\n" + (kvs |> List.map (fun (k, v) -> inner + quote k + ": " + render inner v) |> String.concat ",\n") + "\n" + ind + "}"
+
+        let str (s: string) = Str s
+        let strOpt (s: string option) = match s with Some s -> Str s | None -> Null
+        let strs (xs: string list) = Arr(xs |> List.map Str)
+
+    /// The version of the JSON format written by `Docs.spec`. It is the `specVersion` field of the document:
+    /// fields are only added within a version; renaming or removing one means a new number.
+    let specVersion : int = 1
+
+    let private actionName (a: ArgAction) : string =
+        match a with
+        | Set -> "set"
+        | Append -> "append"
+        | SetTrue -> "setTrue"
+        | SetFalse -> "setFalse"
+        | Count -> "count"
+        | Help -> "help"
+        | Version -> "version"
+
+    let private hintName (h: ValueHint) : string =
+        match h with
+        | AnyPath -> "anyPath"
+        | FilePath -> "filePath"
+        | DirPath -> "dirPath"
+        | FileWithExt _ -> "fileWithExt"
+        | Other -> "other"
+
+    let private specArg (inc: bool) (d: DocArg) : Json.J =
+        let a = d.Arg
+        let kind = if a.Index.IsSome then "positional" elif Arg.takesValue a then "option" else "flag"
+        let extensions = match a.ValueHint with Some(FileWithExt xs) -> xs | _ -> []
+        Json.Obj
+            [ "id", Json.Str a.Id
+              "kind", Json.Str kind
+              "action", Json.Str(actionName a.Action)
+              "builtin", Json.Bool d.Builtin
+              "short", (match a.Short with Some c -> Json.Str(string c) | None -> Json.Null)
+              "long", Json.strOpt a.Long
+              "aliases", Json.strs a.Aliases
+              "index", (match a.Index with Some i -> Json.Int i | None -> Json.Null)
+              "valueName", (if Arg.takesValue a then Json.Str(Help.valueNameOf a) else Json.Null)
+              "help", Json.strOpt (Help.shortText a)
+              "longHelp", Json.strOpt a.LongHelp
+              "required", Json.Bool a.Required
+              "global", Json.Bool a.Global
+              "hidden", Json.Bool(Arg.hiddenEverywhere a)
+              "multiple", Json.Bool(a.Action = Append || a.MaxValues > 1)
+              "minValues", Json.Int a.MinValues
+              "maxValues", (if a.MaxValues >= CompletionModel.unbounded then Json.Null else Json.Int a.MaxValues)
+              "delimiter", (match a.Delimiter with Some c -> Json.Str(string c) | None -> Json.Null)
+              "default", Json.strOpt a.Default
+              "defaultMissing", Json.strOpt a.DefaultMissing
+              "env", Json.strOpt a.Env
+              "negatable", Json.Bool a.Negatable
+              "requireEquals", Json.Bool a.RequireEquals
+              "ignoreCase", Json.Bool a.IgnoreCase
+              "possibleValues",
+              Json.Arr(
+                  a.PossibleValues
+                  |> List.filter (fun pv -> inc || not pv.Hidden)
+                  |> List.map (fun pv ->
+                      Json.Obj
+                          [ "name", Json.Str pv.Name
+                            "help", Json.strOpt pv.Help
+                            "aliases", Json.strs pv.Aliases
+                            "hidden", Json.Bool pv.Hidden ])
+              )
+              "valueHint", (match a.ValueHint with Some h -> Json.Str(hintName h) | None -> Json.Null)
+              "extensions", Json.strs extensions
+              "helpHeading", Json.strOpt a.HelpHeading
+              "requires", Json.strs a.Requires
+              "conflictsWith", Json.strs a.ConflictsWith
+              "requiredUnless", Json.strs a.RequiredUnless
+              "groups", Json.strs a.Group
+              "exclusive", Json.Bool a.Exclusive ]
+
+    let rec private specNode (inc: bool) (isRoot: bool) (n: DocNode) : Json.J =
+        let c = n.Cmd
+        Json.Obj(
+            (if isRoot then [ "specVersion", Json.Int specVersion ] else [])
+            @ [ "name", Json.Str c.Name
+                "aliases", Json.strs c.CommandAliases
+                "about", Json.strOpt c.About
+                "longAbout", Json.strOpt c.LongAbout
+                "version", Json.strOpt c.VersionText
+                "author", Json.strOpt c.Author
+                "hidden", Json.Bool c.HiddenCommand
+                "usage", Json.Str n.Usage
+                "subcommandRequired", Json.Bool c.SubcommandRequired
+                "args", Json.Arr((n.Positionals @ n.Options) |> List.map (specArg inc))
+                "groups",
+                Json.Arr(
+                    ArgGroup.all c
+                    |> List.map (fun g ->
+                        Json.Obj
+                            [ "id", Json.Str g.GroupId
+                              "members", Json.strs g.Members
+                              "required", Json.Bool g.GroupRequired
+                              "multiple", Json.Bool g.Multiple ])
+                )
+                "examples",
+                Json.Arr(c.Examples |> List.map (fun (line, desc) -> Json.Obj [ "command", Json.Str line; "description", Json.Str desc ]))
+                "commands", Json.Arr(n.Subs |> List.map (specNode inc false)) ]
+        )
+
+    /// A machine-readable description of the whole command tree as JSON, for external completion engines
+    /// (carapace, Fig, usage) and AI agents: names, aliases, usage, args (kind, names, value name, required,
+    /// default, env, possible values with descriptions, relationships), groups, examples and subcommands. The
+    /// schema is documented in the reference and versioned by the root's `specVersion`. Written by hand: no
+    /// `System.Text.Json`, so it is reflection-free and Fable-safe. Inherited global args are listed once, on
+    /// the command that declares them (`"global": true`); `-h` / `-V` are listed with `"builtin": true`.
+    let spec (o: SpecOptions) (cmd: Command) : string =
+        Json.render "" (specNode o.IncludeHidden true (DocModel.build o.IncludeHidden cmd)) + "\n"

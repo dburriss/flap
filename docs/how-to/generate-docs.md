@@ -35,7 +35,7 @@ File.WriteAllText("man/greet.1", Docs.man o greet)
 
 Check a page with `mandoc -T lint greet.1` and read it with `man ./greet.1`. To install, copy the files to `<prefix>/share/man/man1/`.
 
-A complete example is in `samples/Flap.Sample`: `sample --generate-docs docs/` writes its own man pages and Markdown docs.
+A complete example is in `samples/Flap.Sample`: `sample --generate-docs docs/` writes its own man pages, Markdown docs and JSON spec.
 
 ## Markdown reference docs
 
@@ -69,5 +69,21 @@ match Docs.replaceBetween "<!-- cli-docs:start -->" "<!-- cli-docs:end -->" (Doc
 ```
 
 The markers stay, running it twice changes nothing, and a missing, misordered or duplicated marker is an `Error` instead of a damaged README. Run it in CI and fail when `git diff` is not empty to keep the docs in step with the code.
+
+## A JSON spec for tools and agents
+
+```fsharp
+File.WriteAllText("greet.spec.json", Docs.spec SpecOptions.create greet)
+```
+
+The whole command tree as JSON: names, aliases, usage, every arg (kind, short and long names, value name, required, default, env, possible values with descriptions, relationships), groups, examples and subcommands. Use it to feed an external completion engine (carapace, Fig, usage), to give an AI agent a precise description of your CLI, or to diff the command surface between releases. The format is versioned (`specVersion`, currently `1`) and documented in the [reference](../reference/docs.md#json-spec); it is written by hand, so there is no `System.Text.Json` and no reflection.
+
+## Hidden items
+
+Each generator leaves out hidden args, commands and possible values. `ManOptions.includeHidden`, `MarkdownOptions.includeHidden` and `SpecOptions.includeHidden` put them back (marked `[hidden]`, `*Hidden.*` or `"hidden": true`), which is useful for internal documentation.
+
+## Wiring it into your app
+
+Flap has no built-in `docs` or `man` subcommand: a man page needs a date, which the library will not read from the clock, and writing files is the app's job. Add a hidden option or a small build step that calls the generators (see `samples/Flap.Sample`), or generate the files in CI and commit or publish them.
 
 See the [documentation generation reference](../reference/docs.md) for every function and option.
