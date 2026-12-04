@@ -12,6 +12,7 @@ The docs are split by what you are trying to do.
 | Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
+| Write styled text with markup | [Markup](how-to/markup.md) |
 | Print a table | [Tables](how-to/tables.md) |
 | Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
 | Show a progress bar | [Progress bars](how-to/progress-bars.md) |

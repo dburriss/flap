@@ -203,6 +203,24 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 `string -> string` shortcuts that always emit ANSI codes: `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `bold`, `underline`, `dim`, `italic`, `inverse`, `strikethrough`.
 
+### `Markup`
+
+A small markup language mapped onto `Style` (see [Markup](../how-to/markup.md) for the syntax). Pure.
+
+Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`UnknownTag`, `BadColour`, `EmptyTag`, `UnterminatedTag`, `UnclosedTag`, `StrayClose`, `StrayBracket`; each carries its 0-based position).
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Markup.tryParse text` | `Result<MarkupSpan list, MarkupError>` | Strict: the first problem is an error |
+| `Markup.parse text` | `MarkupSpan list` | Lenient: invalid constructs stay as literal text, open tags apply to the end. Never throws |
+| `Markup.describe error` | `string` | e.g. `unknown tag 'foo' at 5` |
+| `Markup.escape text` | `string` | `[` becomes `[[`, `]` becomes `]]`. Use on untrusted text |
+| `Markup.render level text` | `string` | Lenient. ANSI text with colours downgraded to `level`; plain at `NoColour` |
+| `Markup.tryRender level text` | `Result<string, MarkupError>` | Strict `render` |
+| `Markup.renderSpans level spans` | `string` | Render already parsed spans |
+| `Markup.strip text` | `string` | Text without tags, escapes resolved |
+| `Markup.width text` | `int` | Display width of the stripped text |
+
 ### `Capability` and `Terminal`
 
 | Function | Returns | Notes |

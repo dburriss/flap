@@ -27,6 +27,7 @@
 - **Pure core.** `Command.tryParse*` returns a `Result` with no console I/O; only `Command.parse` prints and exits.
 - **Coloured help and errors.** Automatic on a terminal; off for pipes, `NO_COLOR`, `CLICOLOR=0` and `TERM=dumb`, forced on with `FORCE_COLOR` or `CLICOLOR_FORCE`, and overridable with `Command.colour`. Built on the standalone `Flap.Console` package, which you can also use for your own output. See [Customize help](docs/how-to/customize-help.md#colour) and [Colour console output](docs/how-to/colour-output.md).
 - **Tables, progress bars and spinners.** `Flap.Console` also renders aligned tables (truncating or wrapping long cells) and progress bars (pure), and drives spinners and progress on stderr (so they never end up in piped stdout), falling back to plain static lines when redirected. See [Tables](docs/how-to/tables.md), [Progress bars](docs/how-to/progress-bars.md) and [Spinners](docs/how-to/spinners.md).
+- **Styled text with markup.** `Flap.Console` renders `"[bold red]Error:[/] file [underline]x[/] not found"` with nesting, escaping for untrusted text, automatic colour downgrade and plain output when colour is off. See [Markup](docs/how-to/markup.md).
 - **Native AOT and Fable.** Reflection-free, so it publishes as Native AOT and runs under Fable. See [AOT and Fable](docs/how-to/aot-and-fable.md).
 
 ## Get started

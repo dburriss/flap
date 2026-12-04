@@ -14,6 +14,7 @@
     <Compile Include="ColorTests.fs" />
     <Compile Include="StyleTests.fs" />
     <Compile Include="CapabilityTests.fs" />
+    <Compile Include="MarkupTests.fs" />
     <Compile Include="WidthTests.fs" />
     <Compile Include="TableTests.fs" />
     <Compile Include="ProgressTests.fs" />
