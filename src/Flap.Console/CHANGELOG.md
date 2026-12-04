@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A 256-colour palette: `Color.Ansi256 of byte` (rendered as `38;5;n` / `48;5;n`).
+- `Color.tryHex` (`#rrggbb`, `rrggbb`, `#rgb`), `Color.tryName` (the 16 ANSI names, `bright-red`, `gray`/`grey`), `Color.tryParse` (names, hex or `ansi256:N`) and `Color.toRgb`.
 - More text attributes: `Style.dim`, `italic`, `inverse`, `strikethrough`, `hidden`, `blink` and `overline`, and `Paint.dim`, `italic`, `inverse` and `strikethrough`.
 
 ### Fixed
@@ -19,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking for exhaustive matches on `Color`:** `Color` has a new `Ansi256` case.
 - **Breaking for code that builds a `Style` record literal:** `Style` has new `Dim`, `Italic`, `Inverse`, `Strikethrough`, `Hidden`, `Blink` and `Overline` fields. Styles built from `Style.empty` are unaffected, and existing output is byte-for-byte unchanged.
 - **Breaking for code that builds a `Column` record literal:** `Column` has a new `Overflow` field. Tables built with `Table.column` and the `Table.*` builders are unaffected and render byte-for-byte as before.
 - Spinners and progress bars now default to stderr: the docs and samples pass `Terminal.stderr ()`, so piping stdout (`tool | jq`) no longer captures spinner or progress lines, and they still animate on the terminal. `Terminal.system ()` still writes to stdout and is meant for data such as tables; pass it to `Driver` to keep the old behaviour.

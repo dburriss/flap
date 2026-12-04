@@ -21,9 +21,17 @@ let warning =
 printfn "%s" (Style.render warning "careful")
 ```
 
-Colours are the 8 standard ones (`Black`, `Red`, ... `White`), their `Bright*` variants, and `Rgb(r, g, b)`. Use `Style.bg` for a background. Attributes: `Style.bold`, `dim`, `italic`, `underline`, `inverse`, `strikethrough` (and `blink`, `hidden`, `overline`, which not every terminal supports).
+Colours are the 8 standard ones (`Black`, `Red`, ... `White`), their `Bright*` variants, `Ansi256 n` (the 256-colour palette) and `Rgb(r, g, b)`. Use `Style.bg` for a background. Attributes: `Style.bold`, `dim`, `italic`, `underline`, `inverse`, `strikethrough` (and `blink`, `hidden`, `overline`, which not every terminal supports).
 
 `Style.render` always ends styled text with a reset (`ESC[0m`). It returns the input unchanged for an empty style or an empty string.
+
+To read a colour from user input or config, use `Color.tryParse` (or `tryHex` / `tryName`):
+
+```fsharp
+match Color.tryParse "#ff8800" with
+| Some c -> Style.empty |> Style.fg c
+| None -> Style.empty
+```
 
 Styles nest: the outer style continues after an inner one ends.
 

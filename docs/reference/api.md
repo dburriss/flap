@@ -178,7 +178,14 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 ### `Color` and `Style`
 
-`Color`: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, their `Bright*` variants, and `Rgb of byte * byte * byte`.
+`Color`: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, their `Bright*` variants, `Ansi256 of byte` (xterm palette index) and `Rgb of byte * byte * byte`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Color.tryHex text` | `Color option` | `#rrggbb`, `rrggbb`, `#rgb` or `rgb` to `Rgb` |
+| `Color.tryName text` | `Color option` | The 16 ANSI names, case-insensitive; `bright-red`, `bright red`; `gray`/`grey` is bright black |
+| `Color.tryParse text` | `Color option` | A name, hex, or `ansi256:N` (0 to 255) |
+| `Color.toRgb c` | `byte * byte * byte` | xterm values for the 16 standard colours and the 256 palette |
 
 `Style` is a record `{ Fg; Bg; Bold; Underline; Dim; Italic; Inverse; Strikethrough; Hidden; Blink; Overline }` (colours are `Color option`, the rest `bool`). Build it from `Style.empty`.
 

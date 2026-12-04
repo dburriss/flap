@@ -89,6 +89,7 @@ module Style =
         | BrightMagenta -> basic 95
         | BrightCyan -> basic 96
         | BrightWhite -> basic 97
+        | Ansi256 n -> (if background then "48;5;" else "38;5;") + string n
         | Rgb(r, g, b) ->
             (if background then "48" else "38")
             + ";2;"
