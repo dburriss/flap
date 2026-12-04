@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Color.tryHex` (`#rrggbb`, `rrggbb`, `#rgb`), `Color.tryName` (the 16 ANSI names, `bright-red`, `gray`/`grey`), `Color.tryParse` (names, hex or `ansi256:N`) and `Color.toRgb`.
 - More text attributes: `Style.dim`, `italic`, `inverse`, `strikethrough`, `hidden`, `blink` and `overline`, and `Paint.dim`, `italic`, `inverse` and `strikethrough`.
 
+- Themes: a `Theme` is a style for each element of console output (`ThemeElement`: `Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Error`, `Info`, `Tip`) and a `Background` (`Light`, `Dark`, `Adaptive`). `Theme.defaultTheme` is how output has always looked (the 16 standard colours, so it follows the terminal's palette). Six named themes use 24-bit colours that reach 4.5:1 contrast (WCAG AA) on their background: `cyberpunk`, `winter` and `vampire` for dark terminals, `coffee`, `sand` and `harvest` for light ones. `Theme.all`, `Theme.names` and `Theme.tryFind` (case-insensitive) look them up. Custom themes: `Theme.create`, `withStyle`, `withBasic`, `rename`, or a record copy such as `{ Theme.winter with Error = ... }`. `Theme.downgrade level theme` is what a terminal at that level shows: nearest colours at 256, a theme's explicit 16-colour `Basic` variant at 16 and `Theme.plain` with no colour. `Theme.styleOf` and `Theme.paint` apply a theme. Pure and Fable-compatible.
+- `Color.luminance` and `Color.contrastRatio`: the WCAG relative luminance and contrast ratio, to check a custom theme reaches 4.5:1.
+
 ### Fixed
 
 - Nested styles no longer lose the outer style: in `Paint.red ("a" + Paint.bold "b" + "c")` the `c` is red again. `Style.render` re-emits its opening codes after each reset inside the text (except one at the very end). Output for text without nested styles is unchanged.

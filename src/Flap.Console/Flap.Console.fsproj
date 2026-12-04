@@ -38,6 +38,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="Style.fs" />
     <Compile Include="Paint.fs" />
     <Compile Include="Capability.fs" />
+    <Compile Include="Theme.fs" />
     <Compile Include="Width.fs" />
     <Compile Include="Markup.fs" />
     <Compile Include="Table.fs" />

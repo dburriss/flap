@@ -231,3 +231,20 @@ module Color =
         | Colour16, Ansi256 _
         | Colour16, Rgb _ -> Some(nearest16 (toRgb c))
         | Colour16, _ -> Some c
+
+    // The linear-light value of an sRGB channel (WCAG 2.x).
+    let private linear (v: byte) : float =
+        let c = float v / 255.0
+        if c <= 0.03928 then c / 12.92 else System.Math.Pow((c + 0.055) / 1.055, 2.4)
+
+    /// The relative luminance of a colour, from 0.0 (black) to 1.0 (white), as WCAG defines it. The 16
+    /// standard colours use the xterm values (see `toRgb`).
+    let luminance (c: Color) : float =
+        let r, g, b = toRgb c
+        0.2126 * linear r + 0.7152 * linear g + 0.0722 * linear b
+
+    /// The WCAG contrast ratio between two colours, from 1.0 (identical) to 21.0 (black on white). Body text
+    /// should reach 4.5 (level AA). Symmetric.
+    let contrastRatio (a: Color) (b: Color) : float =
+        let la, lb = luminance a, luminance b
+        (max la lb + 0.05) / (min la lb + 0.05)
