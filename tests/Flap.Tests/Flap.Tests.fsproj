@@ -39,6 +39,7 @@
     <Compile Include="ValueTests.fs" />
     <Compile Include="StdinTests.fs" />
     <Compile Include="FileCheckTests.fs" />
+    <Compile Include="DefaultTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -612,7 +612,7 @@ module Parser =
                             match value with
                             | Some v -> if hasValue st id v then Some d else None
                             | None -> if present st id then Some d else None)
-                        |> Option.orElse a.Default
+                        |> Option.orElseWith (fun () -> Arg.defaultOf a)
                 match chosen with
                 | Some d when not (Map.containsKey a.Id st.Vals) ->
                     let bad =

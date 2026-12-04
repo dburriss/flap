@@ -40,6 +40,7 @@ module Arg =
           DefaultIf = []
           Exclusive = false
           ReadsStdin = false
+          DefaultFactory = None
           Group = []
           AllowHyphenValues = false
           TrailingVarArg = false
@@ -67,6 +68,28 @@ module Arg =
     let action (act: ArgAction) (a: Arg) = { a with Action = act }
     let required (a: Arg) = { a with Required = true }
     let defaultValue (v: string) (a: Arg) = { a with Default = Some v }
+
+    /// A default given as a typed value, formatted once into the text the parser reads and help shows
+    /// (`Arg.defaultTyped string 8080`). The text goes through the same checks as `defaultValue`, so
+    /// `Command.check` reports a format that the arg's parser does not accept.
+    let defaultTyped (format: 'T -> string) (v: 'T) (a: Arg) = { a with Default = Some(format v) }
+
+    /// A default computed when it is needed: at parse time, and when help, docs or `Command.check` show it.
+    /// It is called each time, so keep it cheap and give the same answer (`fun () -> Directory.GetCurrentDirectory()`).
+    /// The text is checked like `defaultValue`, and `[default: ...]` shows it. Calling something that reads the
+    /// outside world makes parsing depend on it: tests can pass a function that returns a fixed value.
+    /// Use either this or `defaultValue`, not both (`Command.check` reports it).
+    let defaultWith (f: unit -> string) (a: Arg) = { a with DefaultFactory = Some f }
+
+    /// The default of the arg: `defaultValue`, else the result of `defaultWith`. It does not consider
+    /// `defaultValueIf` rules.
+    let defaultOf (a: Arg) : string option =
+        match a.Default with
+        | Some _ as d -> d
+        | None -> a.DefaultFactory |> Option.map (fun f -> f ())
+
+    /// Whether the arg has a `defaultValue` or `defaultWith` (without calling it).
+    let hasDefault (a: Arg) : bool = a.Default.IsSome || a.DefaultFactory.IsSome
     let env (name: string) (a: Arg) = { a with Env = Some name }
     let helpHeading (h: string) (a: Arg) = { a with HelpHeading = Some h }
 

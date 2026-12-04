@@ -157,6 +157,9 @@ type Arg =
       Action: ArgAction
       Required: bool
       Default: string option
+      /// A default computed each time it is needed, at parse time and for help (`Arg.defaultWith`). Used when
+      /// `Default` is `None`; `Command.check` rejects an arg that has both.
+      DefaultFactory: (unit -> string) option
       Env: string option
       Index: int option
       MinValues: int

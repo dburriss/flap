@@ -361,7 +361,7 @@ module Help =
           Paragraphs =
             if long then paragraphs (defaultArg (longText a) "") else Option.toList (shortText a)
           Default =
-            match a.Default with
+            match Arg.defaultOf a with
             | Some d when takes && (inc || not a.HideDefaultValue) -> Some d
             | _ -> None
           DefaultMissing =

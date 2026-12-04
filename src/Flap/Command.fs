@@ -287,7 +287,7 @@ module Command =
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is required and has a defaultValueIf rule; use one or the other")
         let condRequiredWithDefault =
             c.Args
-            |> List.filter (fun a -> (not a.RequiredIfEq.IsEmpty || not a.RequiredUnlessAll.IsEmpty) && a.Default.IsSome)
+            |> List.filter (fun a -> (not a.RequiredIfEq.IsEmpty || not a.RequiredUnlessAll.IsEmpty) && Arg.hasDefault a)
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is conditionally required and has a default value; use one or the other")
         // An exclusive arg stands alone, so it cannot also need something else or be needed by something else.
         let exclusive =
@@ -339,7 +339,7 @@ module Command =
         let badDefaults =
             c.Args
             |> List.collect (fun a ->
-                match a.Default with
+                match Arg.defaultOf a with
                 | None -> []
                 | Some d ->
                     let pieces =
@@ -373,8 +373,12 @@ module Command =
         // A default is applied before required args are checked, so `required` would never fire.
         let requiredWithDefault =
             c.Args
-            |> List.filter (fun a -> a.Required && a.Default.IsSome)
+            |> List.filter (fun a -> a.Required && Arg.hasDefault a)
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is required and has a default value; use one or the other")
+        let bothDefaults =
+            c.Args
+            |> List.filter (fun a -> a.Default.IsSome && a.DefaultFactory.IsSome)
+            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has both defaultValue and defaultWith; use one or the other")
         // Positionals are filled in order, so one that takes unbounded values leaves nothing for later ones.
         let afterUnbounded =
             let sorted = c.Args |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
@@ -499,7 +503,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ requiredWithDefault
+            @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))

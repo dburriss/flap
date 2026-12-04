@@ -657,7 +657,7 @@ module Docs =
               "minValues", Json.Int a.MinValues
               "maxValues", (if a.MaxValues >= CompletionModel.unbounded then Json.Null else Json.Int a.MaxValues)
               "delimiter", (match a.Delimiter with Some c -> Json.Str(string c) | None -> Json.Null)
-              "default", Json.strOpt a.Default
+              "default", Json.strOpt (Arg.defaultOf a)
               "defaultMissing", Json.strOpt a.DefaultMissing
               "env", Json.strOpt a.Env
               "negatable", Json.Bool a.Negatable
