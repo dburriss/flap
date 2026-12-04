@@ -297,6 +297,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.text env cfg` | `Result<'T, PromptError>` | Text prompt (`cfg` from `Ask.Text.config`) |
 | `Ask.select env cfg` | `Result<'a, PromptError>` | Pick one item (`cfg` from `Ask.Select.config message label items`) |
 | `Ask.multiSelect env cfg` | `Result<'a list, PromptError>` | Pick any number, in list order (`Ask.MultiSelect.config message label items`) |
+| `Ask.password env cfg` | `Result<string, PromptError>` | Secret input, masked by default (`cfg` from `Ask.Password.config message`). Never defaulted: no terminal is `NotInteractive` |
 | `Ask.confirm env cfg` | `Result<bool, PromptError>` | Yes/no (`cfg` from `Ask.Confirm.config message defaultValue`) |
 | `Ask.ifMissing value ask` | `Result<'T, PromptError>` | `Ok v` for `Some v`, otherwise `ask ()`. Arg or prompt |
 | `Ask.run env machine` | `Result<'a, PromptError>` | Run any `PromptMachine` |
@@ -306,6 +307,8 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Select.withDefault index` / `withPageSize rows` / `withFilter` | `Config<'a>` | Start item (and the non-interactive answer); rows per page (default 7); typing filters (case-insensitive substring, start-of-label matches first) |
 | `Ask.MultiSelect.withSelected predicate` / `withPageSize` / `withFilter` | `Config<'a>` | Items selected at the start (and the non-interactive answer); as for `Select` |
 | `Ask.Select` / `Ask.MultiSelect` `init`, `update`, `view`, `machine` | | The pure state machines. Keys: arrows, PageUp/PageDown, Home/End, Enter; Space and Ctrl+A in multi-select |
+| `Ask.Password.withMask char` / `silent` / `withConfirm` / `withConfirmMessage text` / `withValidation f` | `Config` | Mask character, no echo, ask twice (and how), reject weak answers |
+| `Ask.Password.init` / `update` / `view` / `machine` | | The pure state machine: validation, then the confirmation step |
 | `Ask.Confirm.config`, `hint`, `update`, `view` | | `[Y/n]` / `[y/N]`; `y`/`n` answer at once |
 
 | Type | Cases |
@@ -314,7 +317,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `NonInteractive` | `UseDefault`, `Fail`, `Ask` |
 | `PromptEnv` | `Output: Terminal`, `Input: TerminalInput`, `NonInteractive`, `IsCi` |
 | `PromptStep<'state, 'a>` | `Continue of 'state`, `Done of 'a`, `Abort` |
-| `PromptMachine<'state, 'a>` | `Title`, `Init`, `Update`, `View`, `Answer`, `Fallback`, `HideCursor` |
+| `PromptMachine<'state, 'a>` | `Title`, `Init`, `Update`, `View`, `Answer`, `Fallback`, `HideCursor`, `Reset` |
 | `EchoMode` | `Plain`, `Masked of char`, `Silent` |
 
 ### `Width`

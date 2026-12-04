@@ -1,6 +1,6 @@
 # How to ask the user questions
 
-`Flap.Console` has prompts: ask for text, a yes/no answer, pick one or several items from a list, and (see below) read a secret. Each prompt is a pure state machine (a key and a state give a new state; a state gives lines to draw) with a thin driver that reads keys and writes the lines. The driver talks to a `Terminal` and a `TerminalInput`, both plain records, so a prompt can be tested with scripted keys and no real console.
+`Flap.Console` has prompts: ask for text, a yes/no answer, pick one or several items from a list, and read a secret. Each prompt is a pure state machine (a key and a state give a new state; a state gives lines to draw) with a thin driver that reads keys and writes the lines. The driver talks to a `Terminal` and a `TerminalInput`, both plain records, so a prompt can be tested with scripted keys and no real console.
 
 Prompts are drawn on **stderr**, like spinners and progress, so `tool | jq` still prompts on the terminal and stdout carries only data.
 
@@ -113,6 +113,38 @@ Ask.multiSelect env (
 Space toggles the item under the cursor and Ctrl+A selects every visible item (or clears them when all are selected). Navigation, `withPageSize` and `withFilter` work as for `select`; a selection survives changing the filter, and Space always toggles, so it cannot be typed into a filter. Without a terminal the answer is the items selected by default.
 
 The cursor is hidden while a list is shown and always restored, on Enter, Ctrl+C, end of input or an exception.
+
+## Ask for a secret
+
+```fsharp
+Ask.password env (Ask.Password.config "Token")
+// Result<string, PromptError>
+```
+
+Typed characters are shown as `•` (`Ask.Password.withMask '*'` changes it, `Ask.Password.silent` shows nothing, not even the length) and the answer collapses to `✔ Token › ********`, whatever its length.
+
+```
+? Token › ••••••••               →   ✔ Token › ********
+```
+
+To make sure it was typed right, ask twice:
+
+```fsharp
+Ask.password env (Ask.Password.config "Token" |> Ask.Password.withConfirm)
+```
+
+```
+? Token (again) › ••••
+✘ the values do not match, try again      (and it starts over from the first question)
+```
+
+`Ask.Password.withConfirmMessage "Repeat it"` rewords the second question. `Ask.Password.withValidation` takes a `string -> Result<string, string>` for rules such as a minimum length; a rejected answer is cleared and the error shown.
+
+**A secret is never taken from a default.** With no terminal (or in CI) the prompt fails with `PromptError.NotInteractive` whatever the policy, naming the prompt and saying to pass it as an argument or an environment variable. Combine it with `Ask.ifMissing` and an arg that reads its environment variable (`Arg.env "TOKEN"`) so scripts have a way in:
+
+```fsharp
+Ask.ifMissing (Matches.tryString "token" m) (fun () -> Ask.password env (Ask.Password.config "Token"))
+```
 
 ## Cancelling
 

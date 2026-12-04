@@ -79,6 +79,9 @@ type PromptMachine<'state, 'a> =
         Fallback: unit -> Result<'a, string>
         /// Hide the terminal cursor while the prompt is drawn (restored afterwards).
         HideCursor: bool
+        /// The state to ask from again after a line typed on a pipe did not finish the prompt (an error, or
+        /// the confirmation step of a password): typed text is dropped, what was learnt is kept.
+        Reset: 'state -> 'state
     }
 
 module Ask =
@@ -240,7 +243,8 @@ module Ask =
                         | Ok v -> Ok(v, d)
                         | Error e -> Error("the default is not valid: " + e)
                     | None -> Error "no default")
-              HideCursor = false }
+              HideCursor = false
+              Reset = (fun s -> { s with Buffer = "" }) }
 
     // ---- confirm -----------------------------------------------------------------------------------------
 
@@ -278,7 +282,114 @@ module Ask =
               View = view cfg
               Answer = (fun yes -> if yes then "Yes" else "No")
               Fallback = (fun () -> Ok cfg.Default)
-              HideCursor = false }
+              HideCursor = false
+              Reset = id }
+
+    // ---- password ----------------------------------------------------------------------------------------
+
+    /// A secret: typed characters are masked (or not shown at all), and the prompt can ask for the value a
+    /// second time. A secret is never taken from a default, so without a terminal it fails.
+    module Password =
+
+        /// What to ask and how to treat the answer.
+        type Config =
+            {
+                /// The question.
+                Message: string
+                /// How typed characters are shown: `Masked '•'` by default, or `Silent`.
+                Echo: EchoMode
+                /// Ask for the value twice and require both to match.
+                Confirm: bool
+                /// The second question.
+                ConfirmMessage: string
+                /// Checks the first answer; an `Error` is shown and the prompt asks again.
+                Validate: string -> Result<string, string>
+            }
+
+        /// What has been typed, the first answer while the confirmation is asked, and the last error.
+        type State =
+            { Buffer: string
+              First: string option
+              Error: string option }
+
+        /// Ask for a secret, shown as `•`.
+        let config (message: string) : Config =
+            { Message = message
+              Echo = EchoMode.Masked '•'
+              Confirm = false
+              ConfirmMessage = message + " (again)"
+              Validate = Ok }
+
+        /// Show each typed character as `mask`.
+        let withMask (mask: char) (cfg: Config) : Config = { cfg with Echo = EchoMode.Masked mask }
+
+        /// Show nothing while typing, not even the length.
+        let silent (cfg: Config) : Config = { cfg with Echo = EchoMode.Silent }
+
+        /// Ask a second time ("Token (again)") and require both answers to match.
+        let withConfirm (cfg: Config) : Config = { cfg with Confirm = true }
+
+        /// Ask the second time with this text.
+        let withConfirmMessage (message: string) (cfg: Config) : Config = { cfg with Confirm = true; ConfirmMessage = message }
+
+        /// Reject answers `validate` does not accept, for example a minimum length.
+        let withValidation (validate: string -> Result<string, string>) (cfg: Config) : Config = { cfg with Validate = validate }
+
+        let init: State =
+            { Buffer = ""
+              First = None
+              Error = None }
+
+        /// Typing, Backspace and Ctrl+U edit. Enter validates the first answer, then (if asked) requires the
+        /// second to match; a failure clears what was typed and shows the error. Ctrl+C and Escape cancel. Pure.
+        let update (cfg: Config) (key: Key) (state: State) : PromptStep<State, string> =
+            match key with
+            | Key.Character c ->
+                PromptStep.Continue
+                    { state with
+                        Buffer = state.Buffer + string c
+                        Error = None }
+            | Key.Backspace when state.Buffer.Length > 0 ->
+                PromptStep.Continue
+                    { state with
+                        Buffer = state.Buffer.Substring(0, state.Buffer.Length - 1)
+                        Error = None }
+            | Key.Ctrl 'u' -> PromptStep.Continue { state with Buffer = ""; Error = None }
+            | Key.Ctrl 'c'
+            | Key.Escape -> PromptStep.Abort
+            | Key.Ctrl 'd' when state.Buffer = "" -> PromptStep.Abort
+            | Key.Enter ->
+                match state.First with
+                | None ->
+                    match cfg.Validate state.Buffer with
+                    | Error e -> PromptStep.Continue { state with Buffer = ""; Error = Some e }
+                    | Ok v when cfg.Confirm -> PromptStep.Continue { Buffer = ""; First = Some v; Error = None }
+                    | Ok v -> PromptStep.Done v
+                | Some first ->
+                    if state.Buffer = first then
+                        PromptStep.Done first
+                    else
+                        PromptStep.Continue
+                            { Buffer = ""
+                              First = None
+                              Error = Some "the values do not match, try again" }
+            | _ -> PromptStep.Continue state
+
+        let view (cfg: Config) (level: ColourLevel) (width: int) (state: State) : string list =
+            let message = if state.First.IsSome then cfg.ConfirmMessage else cfg.Message
+
+            (state.Error |> Option.map (errorLine level) |> Option.toList)
+            @ [ inputLine level width message "" (echoed cfg.Echo state.Buffer) ]
+
+        let machine (cfg: Config) : PromptMachine<State, string> =
+            { Title = cfg.Message
+              Init = init
+              Update = update cfg
+              View = view cfg
+              Answer = (fun _ -> "********")
+              Fallback = (fun () -> Error "a secret is never taken from a default; pass it as an argument or an environment variable")
+              HideCursor = false
+              Reset = (fun s -> { s with Buffer = "" }) }
 
     // ---- lists -------------------------------------------------------------------------------------------
 
@@ -462,7 +573,8 @@ module Ask =
                     match List.tryItem (init cfg).Cursor cfg.Items with
                     | Some item -> Ok item
                     | None -> Error "there is nothing to choose from")
-              HideCursor = true }
+              HideCursor = true
+              Reset = (fun s -> { Query = ""; Cursor = 0 }) }
 
     /// Pick any number of items: Space toggles the item under the cursor.
     module MultiSelect =
@@ -592,7 +704,8 @@ module Ask =
                     else
                         items |> List.map cfg.Label |> String.concat ", ")
               Fallback = (fun () -> Ok(chosenItems cfg cfg.Selected))
-              HideCursor = true }
+              HideCursor = true
+              Reset = (fun s -> { s with Query = ""; Cursor = 0 }) }
 
     // ---- running a machine -------------------------------------------------------------------------------
 
@@ -691,22 +804,20 @@ module Ask =
             | PromptStep.Continue s -> m.Update Key.Enter s
             | other -> other
 
-        let rec loop () =
-            show m.Init
+        let rec loop (state: 's) =
+            show state
 
             match e.Input.ReadLine() with
             | None ->
                 e.Output.Write "\n"
                 Error PromptError.EndOfInput
             | Some line ->
-                match feed line m.Init with
+                match feed line state with
                 | PromptStep.Done a -> Ok a
                 | PromptStep.Abort -> Error PromptError.Cancelled
-                | PromptStep.Continue s ->
-                    e.Output.Write(String.concat "\n" (m.View NoColour width s) + "\n")
-                    loop ()
+                | PromptStep.Continue next -> loop (m.Reset next)
 
-        loop ()
+        loop m.Init
 
     /// Run a prompt. On a terminal (stdin and the output are terminals, and it is not CI) it draws the
     /// prompt and reads keys. Otherwise it follows `NonInteractive`: `UseDefault` takes the default or fails
@@ -730,6 +841,10 @@ module Ask =
     /// Ask for text, or any value the config's parser produces (`Text.withParser`).
     let text (e: PromptEnv) (cfg: Text.Config<'T>) : Result<'T, PromptError> =
         run e (Text.machine cfg) |> Result.map fst
+
+    /// Read a secret without echoing it (masked by default), optionally twice. Without a terminal it fails,
+    /// because a secret is never defaulted.
+    let password (e: PromptEnv) (cfg: Password.Config) : Result<string, PromptError> = run e (Password.machine cfg)
 
     /// Pick one item. Without a terminal, takes the default item (or the first).
     let select (e: PromptEnv) (cfg: Select.Config<'a>) : Result<'a, PromptError> = run e (Select.machine cfg)

@@ -17,6 +17,7 @@ let command =
     |> Command.argKey port
     |> Command.arg (Arg.create "region" |> Arg.long "region" |> Arg.possibleValues regions |> Arg.help "Region (asked when missing)")
     |> Command.arg (Arg.create "feature" |> Arg.long "feature" |> Arg.append |> Arg.possibleValues features |> Arg.help "Feature to enable, repeatable (asked when none is given)")
+    |> Command.arg (Arg.create "token" |> Arg.long "token" |> Arg.env "PROMPTS_TOKEN" |> Arg.help "Access token (asked, twice and hidden, when missing; never read from a default)")
     |> Command.arg (Arg.create "yes" |> Arg.short 'y' |> Arg.long "yes" |> Arg.flag |> Arg.help "Do not ask for confirmation")
     |> Command.arg (Arg.create "no-input" |> Arg.long "no-input" |> Arg.flag |> Arg.help "Never ask: use defaults, fail where there is none")
 
@@ -26,7 +27,8 @@ type Plan =
     { Name: string
       Port: int
       Region: string
-      Features: string list }
+      Features: string list
+      Token: string }
 
 let ask (m: Matches) : Result<Plan * bool, PromptError> =
     // The policy is explicit: with --no-input a missing value is an error instead of a prompt or a default.
@@ -47,7 +49,11 @@ let ask (m: Matches) : Result<Plan * bool, PromptError> =
                 Ask.ifMissing (match Matches.getMany "feature" m with [] -> None | fs -> Some fs) (fun () ->
                     Ask.multiSelect env (Ask.MultiSelect.config "Features" id features |> Ask.MultiSelect.withSelected (fun f -> f = "logs")))
                 >>= fun chosen ->
-                    let plan = { Name = name; Port = port; Region = region; Features = chosen }
+                    // a secret: masked, asked twice; with no terminal it fails rather than guess
+                    Ask.ifMissing (Matches.tryString "token" m) (fun () ->
+                        Ask.password env (Ask.Password.config "Token" |> Ask.Password.withConfirm |> Ask.Password.withValidation (fun t -> if t.Length < 4 then Error "at least 4 characters" else Ok t)))
+                    >>= fun token ->
+                    let plan = { Name = name; Port = port; Region = region; Features = chosen; Token = token }
 
                     Ask.ifMissing (if Matches.flag "yes" m then Some true else None) (fun () ->
                         Ask.confirm env (Ask.Confirm.config $"Serve {name} on port {port} in {region}?" true))
@@ -63,7 +69,7 @@ let main argv =
         1
     | Ok(p, true) ->
         let features = if p.Features.IsEmpty then "no features" else String.concat "," p.Features
-        System.Console.WriteLine $"serving {p.Name} on port {p.Port} in {p.Region} with {features}"
+        System.Console.WriteLine $"serving {p.Name} on port {p.Port} in {p.Region} with {features} (token of {p.Token.Length} characters)"
         0
     | Error PromptError.Cancelled -> 130
     | Error e ->
