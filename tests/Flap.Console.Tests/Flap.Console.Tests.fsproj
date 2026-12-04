@@ -22,6 +22,7 @@
     <Compile Include="FormatTests.fs" />
     <Compile Include="LineTests.fs" />
     <Compile Include="DriverTests.fs" />
+    <Compile Include="MultiTests.fs" />
     <Compile Include="TerminalTests.fs" />
   </ItemGroup>
 

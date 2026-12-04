@@ -333,6 +333,10 @@ See [Spinners](../how-to/spinners.md). Types: `Spinner` `{ Frames }`, `SpinnerSt
 | `Spinner.tryName name` | `Spinner option` | `dots`, `line`, `arrow`, `ascii` |
 | `Spinner.tick state` | `SpinnerState * string` | Pure: the next state and the frame to draw. Wraps |
 
+### `Multi`
+
+Pure. `Multi.render level tasks width` (one `string` per `TaskLine`), `Multi.finishedLine level ok message width`, `Multi.erase lines` and `Multi.redraw previous lines` (the cursor-up and clear sequences). `TaskLine` is `{ Columns; View; Outcome }`.
+
 ### `Driver` (.NET only)
 
 Not compiled under Fable. On a terminal it redraws one line; otherwise it prints static lines (`message...` then `done: ...`/`failed: ...`).
@@ -351,3 +355,19 @@ Not compiled under Fable. On a terminal it redraws one line; otherwise it prints
 | `Driver.tickOnce handle` | `unit` | Advance one frame and redraw now |
 | `Driver.every ms` | `Driver.Ticker` | A `System.Threading.Timer` ticker |
 | `Driver.frameLine width frame message` | `string` | Pure: clear line + frame + message shortened to fit |
+
+#### `Driver` groups: several bars and spinners
+
+See [Several progress bars](../how-to/multiple-progress-bars.md). Safe from several threads or tasks.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Driver.group term` | `Group` | Redraws a block in place at most every 50 ms; static lines off a terminal. `IDisposable` |
+| `Driver.groupWith clock ticker guard minIntervalMs term` | `Group` | Injected clock, ticker and guard, for tests |
+| `Driver.addBar g message len` / `addSpinner g message` / `addTask g columns message len` | `TaskHandle` | `addTask` takes any `LineColumn list` |
+| `Driver.setPos h n` / `incBy h n` / `setMessage h m` / `setLen h len` / `setUnit h u` | `unit` | Ignored once the task is finished or removed |
+| `Driver.finish h message` / `failTask h message` | `unit` | The line becomes `✔ message` / `✘ message` and stays |
+| `Driver.remove h` | `unit` | |
+| `Driver.println g text` | `unit` | A line above the block, in one write |
+| `Driver.suspend g work` | `'a` | Block cleared and cursor shown while `work` runs |
+| `Driver.dispose g` | `unit` | Final state, cursor restored. Safe to call twice |

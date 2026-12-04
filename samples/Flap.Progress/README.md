@@ -76,6 +76,8 @@ How it keeps the prompt and the spinner from interleaving: `Driver` has no pause
 
 ### The mailbox host: `LoopPorts` (`mirror`, `rollout`)
 
+> `Flap.Console` now has `Driver.group` (several bars and spinners redrawn as one block, `Driver.println` for log lines above it; see [Show several progress bars](../../docs/how-to/multiple-progress-bars.md)). If all you need is the block, use that instead of repainting by hand. This sample keeps the mailbox because it also serialises the prompts with the screen.
+
 One `MailboxProcessor` (an F# message loop) is the **only** thing that touches the terminal. `Report` and `Ask` just post a message and return; the loop handles one message at a time and keeps the whole screen as one immutable `Screen` value (a row per job). `Screen` is pure (state changes and the text to write), so it is tested with no terminal.
 
 **Use it when** several jobs run at once, or when a question can be asked while other work is running. You get, without any locking:

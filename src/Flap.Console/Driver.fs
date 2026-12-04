@@ -227,4 +227,238 @@ module Driver =
     /// line at 0% and one at 100%, so logs are not flooded either. Calls after completion are ignored.
     let progress (term: Terminal) (bar: ProgressBar) : float -> unit =
         progressWith systemClock 50 term bar
+
+    // ---- several bars and spinners at once ----
+
+    type internal TaskState =
+        { Id: int
+          mutable Columns: LineColumn list
+          mutable Message: string
+          mutable Pos: int64
+          mutable Len: int64 option
+          mutable Unit: ProgressUnit
+          Started: int64
+          mutable Ended: int64 option
+          mutable Outcome: (bool * string) option }
+
+    /// A block of bars and spinners drawn together. Safe to use from several threads or tasks: one lock covers
+    /// all state and all writes. Make one with `group`, add tasks with `addBar`, `addSpinner` or `addTask`,
+    /// and `dispose` it (or `use` it) when done. Log with `println` or `suspend`, never with `printfn`.
+    [<Sealed>]
+    type Group internal (term: Terminal, clock: Clock, minIntervalMs: int) =
+        let sync = obj ()
+        let tasks = ResizeArray<TaskState>()
+        let mutable nextId = 0
+        let mutable drawn = 0
+        let mutable lastLines: string list = []
+        let mutable lastDraw = 0L
+        let mutable everDrew = false
+        let mutable tick = 0
+        let mutable disposed = false
+        let mutable ticker: IDisposable = null
+        let mutable guard: IDisposable = null
+
+        let lines () =
+            let now = clock ()
+
+            tasks
+            |> Seq.map (fun t ->
+                { Columns = t.Columns
+                  Outcome = t.Outcome
+                  View =
+                    { Message = t.Message
+                      Pos = t.Pos
+                      Len = t.Len
+                      Unit = t.Unit
+                      ElapsedMs = (defaultArg t.Ended now) - t.Started
+                      Finished = t.Outcome.IsSome
+                      Tick = tick } })
+            |> List.ofSeq
+            |> fun ts -> Multi.render term.ColourLevel ts (max 1 (term.Width() - 1))
+
+        // Redraw the block. Unless forced, skipped when too soon after the last redraw or when nothing changed.
+        let draw (force: bool) =
+            if term.IsTty && (force || not disposed) then
+                let now = clock ()
+
+                if force || not everDrew || now - lastDraw >= int64 minIntervalMs then
+                    let ls = lines ()
+
+                    if force || not everDrew || ls <> lastLines then
+                        term.Write(Multi.redraw drawn ls)
+                        drawn <- ls.Length
+                        lastLines <- ls
+                        lastDraw <- now
+                        everDrew <- true
+
+        let find (id: int) = tasks |> Seq.tryFind (fun t -> t.Id = id)
+
+        member internal _.Begin(attach: Ticker, protect: Guard) =
+            lock sync (fun () ->
+                if term.IsTty then
+                    term.Write hideCursor
+                    guard <- protect (fun () -> lock sync (fun () -> if not disposed then term.Write showCursor))
+
+                    ticker <-
+                        attach (fun () ->
+                            lock sync (fun () ->
+                                if not disposed then
+                                    tick <- tick + 1
+                                    draw false)))
+
+        member internal _.Add(columns: LineColumn list, message: string, len: int64 option) : int =
+            lock sync (fun () ->
+                let id = nextId
+                nextId <- nextId + 1
+
+                tasks.Add
+                    { Id = id
+                      Columns = columns
+                      Message = message
+                      Pos = 0L
+                      Len = len
+                      Unit = Items
+                      Started = clock ()
+                      Ended = None
+                      Outcome = None }
+
+                if term.IsTty then draw true else term.Write(message + "...\n")
+                id)
+
+        member internal _.Update(id: int, change: TaskState -> unit) =
+            lock sync (fun () ->
+                match find id with
+                | None -> ()
+                | Some t ->
+                    if t.Outcome.IsNone then
+                        change t
+                        draw false)
+
+        member internal _.Finish(id: int, ok: bool, message: string) =
+            lock sync (fun () ->
+                match find id with
+                | None -> ()
+                | Some t ->
+                    if t.Outcome.IsNone then
+                        t.Outcome <- Some(ok, message)
+                        t.Ended <- Some(clock ())
+
+                        if term.IsTty then
+                            draw true
+                        else
+                            term.Write((if ok then "done: " else "failed: ") + message + "\n"))
+
+        member internal _.Remove(id: int) =
+            lock sync (fun () ->
+                if tasks.RemoveAll(fun t -> t.Id = id) > 0 then
+                    draw true)
+
+        member internal _.Println(text: string) =
+            lock sync (fun () ->
+                if term.IsTty && not disposed then
+                    let ls = lines ()
+                    term.Write(Multi.erase drawn + text + "\n" + Multi.redraw 0 ls)
+                    drawn <- ls.Length
+                    lastLines <- ls
+                else
+                    term.Write(text + "\n"))
+
+        member internal _.Suspend(work: unit -> 'a) : 'a =
+            lock sync (fun () ->
+                if term.IsTty && not disposed then
+                    term.Write(Multi.erase drawn + showCursor)
+                    drawn <- 0
+
+                    try
+                        work ()
+                    finally
+                        term.Write hideCursor
+                        draw true
+                else
+                    work ())
+
+        member internal _.Close() =
+            lock sync (fun () ->
+                if not disposed then
+                    if not (isNull ticker) then ticker.Dispose()
+                    if not (isNull guard) then guard.Dispose()
+                    draw true
+                    disposed <- true
+                    if term.IsTty then term.Write showCursor)
+
+        interface IDisposable with
+            member g.Dispose() = g.Close()
+
+    /// One bar or spinner in a `Group`.
+    [<Sealed>]
+    type TaskHandle internal (group: Group, id: int) =
+        member internal _.Group = group
+        member internal _.Id = id
+
+    /// Like `group`, with an explicit clock, ticker and guard (for tests), and the minimum time between
+    /// redraws in milliseconds. On a terminal: hides the cursor and animates spinners from `ticker`; the guard
+    /// restores the cursor on Ctrl+C. Otherwise nothing animates.
+    let groupWith (clock: Clock) (ticker: Ticker) (guard: Guard) (minIntervalMs: int) (term: Terminal) : Group =
+        let g = new Group(term, clock, minIntervalMs)
+        g.Begin(ticker, guard)
+        g
+
+    /// A group that redraws at most every 50 ms and advances spinners every 80 ms. On a terminal it redraws the
+    /// whole block in place (cursor up and clear). Otherwise it prints `message...` when a task is added and
+    /// `done: message` or `failed: message` when it finishes, and never redraws. Pass `Terminal.stderr ()`.
+    let group (term: Terminal) : Group =
+        groupWith systemClock (every 80) interruptGuard 50 term
+
+    /// Add a task drawn with `columns` (see `Line`). `len` is the total, if known. The first line it draws
+    /// shows position 0.
+    let addTask (g: Group) (columns: LineColumn list) (message: string) (len: int64 option) : TaskHandle =
+        TaskHandle(g, g.Add(columns, message, len))
+
+    /// Add a bar for `len` steps drawn as `Line.classic`: `message [███░░░]  42%`.
+    let addBar (g: Group) (message: string) (len: int64) : TaskHandle =
+        addTask g Line.classic message (Some len)
+
+    /// Add a spinner with a message, drawn as `Line.spinner`.
+    let addSpinner (g: Group) (message: string) : TaskHandle =
+        addTask g Line.spinner message None
+
+    /// Set the position.
+    let setPos (h: TaskHandle) (pos: int64) : unit =
+        h.Group.Update(h.Id, fun t -> t.Pos <- max 0L pos)
+
+    /// Add to the position.
+    let incBy (h: TaskHandle) (delta: int64) : unit =
+        h.Group.Update(h.Id, fun t -> t.Pos <- max 0L (t.Pos + delta))
+
+    /// Change the message.
+    let setMessage (h: TaskHandle) (message: string) : unit =
+        h.Group.Update(h.Id, fun t -> t.Message <- message)
+
+    /// Set or clear the length.
+    let setLen (h: TaskHandle) (len: int64 option) : unit =
+        h.Group.Update(h.Id, fun t -> t.Len <- len)
+
+    /// Show counts as bytes (`12.3 MiB`) or items.
+    let setUnit (h: TaskHandle) (unit: ProgressUnit) : unit =
+        h.Group.Update(h.Id, fun t -> t.Unit <- unit)
+
+    /// Replace the line with `✔ message`; it stays in the block. Safe to call twice.
+    let finish (h: TaskHandle) (message: string) : unit = h.Group.Finish(h.Id, true, message)
+
+    /// Like `finish`, with `✘ message`.
+    let failTask (h: TaskHandle) (message: string) : unit = h.Group.Finish(h.Id, false, message)
+
+    /// Take the task out of the block.
+    let remove (h: TaskHandle) : unit = h.Group.Remove h.Id
+
+    /// Write a line above the block without corrupting it: the block is cleared, the text printed and the
+    /// block redrawn. When not a terminal it is just a line. Use this instead of `printfn` while a group is active.
+    let println (g: Group) (text: string) : unit = g.Println text
+
+    /// Run `work` with the block cleared and the cursor shown, for anything that writes to the terminal on its
+    /// own (a prompt, a child process); the block is redrawn afterwards, even if `work` throws.
+    let suspend (g: Group) (work: unit -> 'a) : 'a = g.Suspend work
+
+    /// Draw the final state, leave the block on screen and restore the cursor. Safe to call twice.
+    let dispose (g: Group) : unit = g.Close()
 #endif

@@ -25,8 +25,11 @@ open Ops.Domain
 // the `Task` the port promises. The one thing a reply channel can't do is cancel, so cancellation is also
 // a reply (`None`). A TaskCompletionSource would build the same hand-back by hand (and could cancel
 // directly); it is for when there is no mailbox (a callback API, a UI event, your own thread) to do it.
-// The price is a second code path, and the loop has to repaint a block of lines itself, so it cannot use
-// `Driver` (single line). It still reuses the pure `Spinner`, `Width`, `Style` and `Driver.Ticker`.
+// The price is a second code path, and the loop repaints its block of lines itself. This sample was written
+// before `Driver.group` existed; `Driver.group` now does that repaint (several bars and spinners, `println`
+// above them, throttling) behind a lock, and is the simpler choice when you only need the block. The mailbox
+// is still the right shape when something else must be serialised with the screen, such as the prompts here.
+// It reuses the pure `Spinner`, `Width`, `Style` and `Driver.Ticker`.
 
 type Status =
     | Running
