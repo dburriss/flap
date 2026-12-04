@@ -7,12 +7,20 @@ module Value =
     let string (s: string) : Result<string, string> = Ok s
 
     let int (s: string) : Result<int, string> =
+#if FABLE_COMPILER
         match Int32.TryParse s with
+#else
+        match Int32.TryParse(s, Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture) with
+#endif
         | true, v -> Ok v
         | _ -> Error "not a valid integer"
 
     let int64 (s: string) : Result<int64, string> =
+#if FABLE_COMPILER
         match Int64.TryParse s with
+#else
+        match Int64.TryParse(s, Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture) with
+#endif
         | true, v -> Ok v
         | _ -> Error "not a valid integer"
 
