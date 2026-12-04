@@ -1,4 +1,4 @@
-# How to require arguments depending on values
+# How to require arguments depending on values, or use one on its own
 
 `Arg.requires`, `conflictsWith` and `requiredUnless` look only at whether an arg is present. These functions look at its value too. They follow clap's `required_if_eq`, `required_unless_present_all`, `requires_if` and `default_value_if`.
 
@@ -68,3 +68,31 @@ The definition is rejected when:
 - a condition value is not one of the compared arg's possible values (names and aliases);
 - a `defaultValueIf` default fails the arg's possible values, `parser` or `validate`;
 - an arg is `required` and has a `defaultValueIf` rule, or is conditionally required (`requiredIfEq`, `requiredUnlessAll`) and has a `defaultValue` or `defaultValueIf` rule: the default would satisfy the requirement before it is checked.
+
+## Use an arg on its own: `Arg.exclusive`
+
+Some args stand alone, like `--list-templates` or `--init`. `Arg.exclusive` follows clap's `exclusive`:
+
+```fsharp
+let list = Arg.create "list" |> Arg.long "list" |> Arg.flag |> Arg.exclusive
+```
+
+```
+$ app --list --name x
+error: the argument '--list' cannot be used with one or more of the other specified arguments
+
+Usage: app [OPTIONS] <INPUT>
+```
+
+The error is `ParseError.ExclusiveConflict(arg, usage)`, exit code 2. Used alone, `app --list` succeeds even though `<INPUT>` is required: when an exclusive arg is used alone, the command's other required args, required groups and `subcommandRequired` are not enforced (like `subcommandNegatesRequired`). Validators from `Command.validate` still run.
+
+How it treats other sources of values:
+
+- **Command line only.** Only occurrences on the command line count, for the exclusive arg and for the others. An environment variable of another arg never conflicts (the user cannot see it, and it must not break `app --list`), and an environment variable on the exclusive arg does not make a run exclusive. This is different from clap, which counts environment values, and from `conflictsWith`, which does.
+- **Defaults.** Defaults and environment values of the other args are still applied and appear in `Matches`; they just do not conflict.
+- **Globals.** Global args are exempt, declared on the command or inherited, so `app --verbose --list` works.
+- **Positionals and subcommands** count as other args: `app file --list` and `app --list sub` are errors.
+- **Two exclusive args** conflict with each other.
+- **Help.** Help, usage and completions are unchanged, as in clap.
+
+`Command.check` rejects an exclusive arg that is also `required`, conditionally required (`requiredIfEq`, `requiredUnlessAll`, `requiredUnless`), `requires` / `requiresIf` another arg, is `requires`d by another arg, or is global.

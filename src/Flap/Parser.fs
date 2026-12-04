@@ -507,7 +507,21 @@ module Parser =
                     | Some vs, Some CommandLine when not vs.IsEmpty && vs.Length < a.MinValues ->
                         Some(TooFewValues(argDisplayName a, usage))
                     | _ -> None)
-            if not missing.IsEmpty then Error(MissingRequired(missing, usage))
+            // An exclusive arg given on the command line must be alone (globals do not count); then nothing
+            // else is enforced.
+            let usedOnCommandLine (a: Arg) = Map.tryFind a.Id st.Src = Some CommandLine
+            let exclusiveUsed = allArgs |> List.tryFind (fun a -> a.Exclusive && usedOnCommandLine a)
+            let exclusiveErr =
+                exclusiveUsed
+                |> Option.bind (fun ex ->
+                    let others =
+                        allArgs
+                        |> List.exists (fun a ->
+                            a.Id <> ex.Id && not a.Global && not (inherited |> List.exists (fun g -> g.Id = a.Id)) && usedOnCommandLine a)
+                    if others || st.Sub.IsSome then Some(ExclusiveConflict(argDisplayName ex, usage)) else None)
+            if exclusiveErr.IsSome then Error exclusiveErr.Value
+            elif exclusiveUsed.IsSome then Ok st
+            elif not missing.IsEmpty then Error(MissingRequired(missing, usage))
             elif requiredIf.IsSome then Error requiredIf.Value
             elif tooFew.IsSome then Error tooFew.Value
             elif groupErr.IsSome then Error groupErr.Value

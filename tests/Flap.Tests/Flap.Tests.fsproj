@@ -21,6 +21,7 @@
     <Compile Include="PossibleValueTests.fs" />
     <Compile Include="ValidationTests.fs" />
     <Compile Include="ConditionalTests.fs" />
+    <Compile Include="ExclusiveTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

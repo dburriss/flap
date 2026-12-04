@@ -38,6 +38,7 @@ module Arg =
           RequiredUnlessAll = []
           RequiresIf = []
           DefaultIf = []
+          Exclusive = false
           Group = []
           AllowHyphenValues = false
           TrailingVarArg = false
@@ -220,6 +221,12 @@ module Arg =
     /// `defaultValueIf` / `defaultValueIfPresent` for several `(id, value option, default)` rules.
     let defaultValueIfs (rules: (string * string option * string) list) (a: Arg) =
         { a with DefaultIf = a.DefaultIf @ rules }
+
+    /// The arg must be used on its own, like `--list-templates`: any other arg or a subcommand on the command
+    /// line is an `ExclusiveConflict` error. Only command-line occurrences count, so environment variables and
+    /// defaults of other args never conflict (they still appear in `Matches`), and global args are exempt.
+    /// When it is used alone, the command's other required args, groups and `subcommandRequired` are not enforced.
+    let exclusive (a: Arg) = { a with Exclusive = true }
 
     let group (g: string) (a: Arg) = { a with Group = a.Group @ [ g ] }
 

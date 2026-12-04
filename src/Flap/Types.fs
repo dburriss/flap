@@ -129,6 +129,9 @@ type Arg =
       RequiredUnlessAll: string list
       /// `(value, id)`: when this arg has `value`, arg or group `id` must be present too (`Arg.requiresIf`).
       RequiresIf: (string * string) list
+      /// Must be used on its own: no other arg (except globals) and no subcommand on the command line
+      /// (`Arg.exclusive`).
+      Exclusive: bool
       /// `(id, value, default)`: the default taken when arg `id` has `value` (or is present, when `value` is
       /// `None`). The first match wins over `Default` (`Arg.defaultValueIf`).
       DefaultIf: (string * string option * string) list
@@ -237,6 +240,8 @@ type ParseError =
     /// A conditionally required arg is missing; `reason` says why, e.g. `required when '--mode' is 'remote'`.
     | MissingRequiredIf of arg: string * reason: string * usage: string
     | MissingSubcommand of usage: string
+    /// An `Arg.exclusive` arg was used together with another arg or a subcommand.
+    | ExclusiveConflict of arg: string * usage: string
     | GroupConflict of group: string * usage: string
     | GroupRequired of group: string * usage: string
     | DefinitionError of string
@@ -283,6 +288,8 @@ module ParseError =
         | ArgumentConflict(a, o, u) -> err + " the argument '" + a + "' cannot be used with '" + o + "'\n\n" + u
         | MissingRequiredBy(a, r, u) -> err + " the argument '" + a + "' requires '" + r + "' to also be provided\n\n" + u
         | MissingRequiredIf(a, r, u) -> err + " the argument '" + a + "' is " + r + "\n\n" + u
+        | ExclusiveConflict(a, u) ->
+            err + " the argument '" + a + "' cannot be used with one or more of the other specified arguments\n\n" + u
         | MissingSubcommand u -> err + " a subcommand is required but one was not provided\n\n" + u
         | GroupConflict(g, u) -> err + " the arguments in group '" + g + "' cannot be used together\n\n" + u
         | GroupRequired(g, u) -> err + " one of the arguments in group '" + g + "' is required\n\n" + u

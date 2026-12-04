@@ -180,6 +180,30 @@ module Command =
             c.Args
             |> List.filter (fun a -> (not a.RequiredIfEq.IsEmpty || not a.RequiredUnlessAll.IsEmpty) && a.Default.IsSome)
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is conditionally required and has a default value; use one or the other")
+        // An exclusive arg stands alone, so it cannot also need something else or be needed by something else.
+        let exclusive =
+            let exclusiveIds = c.Args |> List.filter (fun a -> a.Exclusive) |> List.map (fun a -> a.Id)
+            let own =
+                c.Args
+                |> List.filter (fun a -> a.Exclusive)
+                |> List.collect (fun a ->
+                    (if a.Required then [ c.Name + ": arg '" + a.Id + "' is exclusive and required; an exclusive arg is used alone" ] else [])
+                    @ (if not a.RequiredIfEq.IsEmpty || not a.RequiredUnlessAll.IsEmpty || not a.RequiredUnless.IsEmpty then
+                           [ c.Name + ": arg '" + a.Id + "' is exclusive and conditionally required; an exclusive arg is used alone" ]
+                       else
+                           [])
+                    @ (if not a.Requires.IsEmpty || not a.RequiresIf.IsEmpty then
+                           [ c.Name + ": arg '" + a.Id + "' is exclusive but requires another arg; an exclusive arg is used alone" ]
+                       else
+                           [])
+                    @ (if a.Global then [ c.Name + ": arg '" + a.Id + "' is exclusive and global; globals are exempt from exclusivity" ] else []))
+            let needed =
+                c.Args
+                |> List.collect (fun a ->
+                    (a.Requires @ (a.RequiresIf |> List.map snd))
+                    |> List.filter (fun r -> List.contains r exclusiveIds)
+                    |> List.map (fun r -> c.Name + ": arg '" + a.Id + "' requires '" + r + "', which is exclusive"))
+            own @ needed
         let positional =
             let sorted = positions |> List.sort
             if sorted <> List.init sorted.Length (fun i -> i + 1) then
@@ -348,7 +372,7 @@ module Command =
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ requiredWithDefault
-            @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
+            @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (checkWith forSubs))
