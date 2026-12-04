@@ -176,11 +176,22 @@ module Arg =
 
     /// Complete this argument's value at runtime. The function receives the partial word being
     /// completed and returns candidates. The generated shell script calls back into the program for it.
-    let completer (f: string -> Candidate list) (a: Arg) = { a with Completer = Some f }
+    /// To see the args typed so far, use `completerWith`.
+    let completer (f: string -> Candidate list) (a: Arg) = { a with Completer = Some(fun ctx -> f ctx.Word) }
 
     /// Like `completer`, for suggestions without descriptions.
     let completerValues (f: string -> string list) (a: Arg) =
-        { a with Completer = Some(fun w -> f w |> List.map (fun v -> { Value = v; Help = None })) }
+        { a with Completer = Some(fun ctx -> f ctx.Word |> List.map (fun v -> { Value = v; Help = None })) }
+
+    /// Complete this argument's value at runtime from a `CompletionContext`: the partially parsed `Matches` of
+    /// the words before the cursor, the word being completed, the arg and the subcommand path. The result is
+    /// returned as is, not filtered by the word.
+    let completerWith (f: CompletionContext -> Candidate list) (a: Arg) = { a with Completer = Some f }
+
+    /// Like `completerWith`, for suggestions without descriptions.
+    let completerValuesWith (f: CompletionContext -> string list) (a: Arg) =
+        { a with Completer = Some(fun ctx -> f ctx |> List.map (fun v -> { Value = v; Help = None })) }
+
     let requires (id: string) (a: Arg) = { a with Requires = a.Requires @ [ id ] }
     let conflictsWith (id: string) (a: Arg) = { a with ConflictsWith = a.ConflictsWith @ [ id ] }
     let requiredUnless (id: string) (a: Arg) = { a with RequiredUnless = a.RequiredUnless @ [ id ] }

@@ -80,6 +80,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `valueHint h` | Hint for path completion |
 | `completer f` | Runtime completer `string -> Candidate list` (see [Completions reference](completions.md)) |
 | `completerValues f` | Runtime completer `string -> string list`, without descriptions |
+| `completerWith f` | Runtime completer `CompletionContext -> Candidate list`: sees the args parsed so far, the word, the arg and the subcommand path |
+| `completerValuesWith f` | Like `completerWith`, without descriptions |
 | `negatable` | A `flag` with a long name also accepts `--no-<long>` (sets false); help shows `--[no-]long`. See [Negatable flags and overrides](../how-to/negatable-flags-and-overrides.md) |
 | `overridesWith id` | When given, remove arg or group `id`: the later one wins. Own id keeps the last occurrence of an `append` option |
 | `defaultMissingValue v` | Value when the option is given without one (`--color` = `v`); allows 0 values |

@@ -45,6 +45,16 @@ let main argv =
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         |> Command.argKey times
+        // a completer that sees the args typed so far: `sample --remote upstream --branch <TAB>`
+        |> Command.arg (Arg.create "remote" |> Arg.long "remote" |> Arg.possibleValues [ "origin"; "upstream" ] |> Arg.help "Remote to use")
+        |> Command.arg (
+            Arg.create "branch" |> Arg.long "branch" |> Arg.help "Branch on the remote"
+            |> Arg.completerValuesWith (fun ctx ->
+                (match CompletionContext.tryString "remote" ctx with
+                 | Some "upstream" -> [ "main"; "release" ]
+                 | _ -> [ "main"; "develop" ])
+                |> List.filter (fun b -> b.StartsWith ctx.Word))
+        )
         // `sample completion <shell>` prints a completion script; `--instructions` says how to install it
         |> Command.withCompletionCommand
 

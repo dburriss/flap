@@ -46,9 +46,9 @@ module Complete =
     /// Candidates for the value of `a`: the runtime completer if set (it receives the partial
     /// word and decides what to return), otherwise the visible `PossibleValues` (with their descriptions) filtered by prefix.
     /// Aliases are not offered, hidden values neither.
-    let private valuesFor (a: Arg) (cur: string) : Candidate list =
+    let private valuesFor (mk: Arg -> string -> CompletionContext) (a: Arg) (cur: string) : Candidate list =
         match a.Completer with
-        | Some f -> f cur
+        | Some f -> f (mk a cur)
         | None ->
             Arg.visibleValues a
             |> List.filter (fun pv -> Arg.startsWithValue a cur pv.Name)
@@ -97,15 +97,44 @@ module Complete =
                 | None -> ctx, pos + 1, None, afterDd
         words |> List.fold step (ctx, 0, None, false)
 
-    /// Completion candidates for `argv` (the words after the program name). The last element is
-    /// the word being completed (`""` when the cursor follows a space). Never fails on partial input.
-    let candidates (argv: string list) (cmd: Command) : Candidate list =
+    /// Join the `--opt` `=` `value` words bash splits a word into back into `--opt=value` (and `--opt=` when
+    /// the value is still empty), so the parser sees what the user typed.
+    let private joinEquals (words: string list) : string list =
+        words
+        |> List.fold
+            (fun (acc: string list) w ->
+                match acc with
+                | prev :: rest when w = "=" && prev.StartsWith("-", System.StringComparison.Ordinal) && not (prev.Contains "=") ->
+                    (prev + "=") :: rest
+                | prev :: rest when prev.EndsWith("=", System.StringComparison.Ordinal) && prev.StartsWith("-", System.StringComparison.Ordinal) && prev.IndexOf '=' = prev.Length - 1 && w <> "=" ->
+                    (prev + w) :: rest
+                | _ -> w :: acc)
+            []
+        |> List.rev
+
+    /// Completion candidates for `argv` (the words after the program name), with `env` for the best-effort
+    /// parse a completer sees (`Arg.completerWith`). The last element is the word being completed (`""` when
+    /// the cursor follows a space). Never fails on partial input.
+    let candidatesWith (env: string -> string option) (argv: string list) (cmd: Command) : Candidate list =
         let root = List.head (all cmd)
         let prior, cur =
             match List.rev argv with
             | [] -> [], ""
             | last :: restRev -> List.rev restRev, last
         let ctx, pos, pending, afterDd = walk root prior
+        // the words the completer's `Matches` is built from: the ones before the cursor, without the option
+        // whose value is being completed
+        let forParse =
+            let words = joinEquals prior
+            match pending with
+            | Some _ -> (match List.rev words with _ :: rest -> List.rev rest | [] -> [])
+            | None -> words
+        let mk (a: Arg) (word: string) : CompletionContext =
+            { Matches = Parser.parseLenient env cmd forParse
+              Word = word
+              ArgId = a.Id
+              Path = List.tail ctx.Path }
+        let valuesFor = valuesFor mk
         match pending with
         | Some a -> valuesFor a (if cur = "=" then "" else cur)
         | None ->
@@ -130,6 +159,9 @@ module Complete =
                     | None -> []
                 subs @ vals
 
+    /// Completion candidates for `argv` (see `candidatesWith`), without environment variables.
+    let candidates (argv: string list) (cmd: Command) : Candidate list = candidatesWith (fun _ -> None) argv cmd
+
     let private oneLine (s: string) =
         s.Replace("\r", " ").Replace("\n", " ").Replace("\t", " ").Trim()
 
@@ -153,4 +185,4 @@ module Complete =
     let respond (env: string -> string option) (argv: string list) (cmd: Command) : string option =
         env (envVarName cmd)
         |> Option.bind tryParseShell
-        |> Option.map (fun shell -> render shell (candidates argv cmd))
+        |> Option.map (fun shell -> render shell (candidatesWith env argv cmd))

@@ -20,6 +20,9 @@ let compApp =
         |> Command.arg (Arg.create "where" |> Arg.positional 1 |> Arg.valueHint DirPath)
     )
 
+let ctxFor (word: string) : CompletionContext =
+    { Matches = Matches.empty "app"; Word = word; ArgId = "x"; Path = [] }
+
 let gen sh = Completions.generate sh compApp
 
 let lines (s: string) = s.Split('\n') |> List.ofArray
@@ -38,12 +41,12 @@ let ``valueHint defaults to None and can be set`` () =
 let ``completer defaults to None and can be set`` () =
     Assert.True((Arg.create "x").Completer.IsNone)
     let a = Arg.create "x" |> Arg.completer (fun w -> [ { Value = w + "1"; Help = Some "one" } ])
-    Assert.Equal<Candidate list>([ { Value = "p1"; Help = Some "one" } ], a.Completer.Value "p")
+    Assert.Equal<Candidate list>([ { Value = "p1"; Help = Some "one" } ], a.Completer.Value(ctxFor "p"))
 
 [<Fact>]
 let ``completerValues wraps plain strings without help`` () =
     let a = Arg.create "x" |> Arg.completerValues (fun w -> [ w; w + w ])
-    Assert.Equal<Candidate list>([ { Value = "a"; Help = None }; { Value = "aa"; Help = None } ], a.Completer.Value "a")
+    Assert.Equal<Candidate list>([ { Value = "a"; Help = None }; { Value = "aa"; Help = None } ], a.Completer.Value(ctxFor "a"))
 
 [<Fact>]
 let ``hidden args stay out of completions for every shell`` () =

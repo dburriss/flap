@@ -63,12 +63,13 @@ module Parser =
 
     let private looksLikeFlag (s: string) = s.Length > 1 && s.[0] = '-' && not (isNegativeNumber s)
 
-    let rec parseCommand
+    let rec parseCommandMode
         (colours: Colours)
         (env: string -> string option)
         (path: string)
         (cmd: Command)
         (globals: Arg list)
+        (lenient: bool)
         (argv: string list)
         : Result<Matches, ParseError> =
 
@@ -273,7 +274,7 @@ module Parser =
 
         let trailing = positionals |> List.tryLast |> Option.filter (fun p -> p.TrailingVarArg)
 
-        let rec loop (st: State) (tokens: string list) : Result<State, ParseError> =
+        let rec loopStep (st: State) (tokens: string list) : Result<State, ParseError> =
             match tokens with
             | [] -> Ok st
             | tok :: rest when (match trailing with
@@ -363,7 +364,7 @@ module Parser =
         and handlePositional st tok rest =
             match (if st.ForcePositional then None else findSub tok) with
             | Some sub ->
-                match parseCommand colours env (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals rest with
+                match parseCommandMode colours env (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
@@ -409,6 +410,12 @@ module Parser =
                         Error(UnknownSubcommand(tok, suggest tok (cmd.Subcommands |> List.map (fun s -> s.Name)), usage))
                     else
                         Error(UnknownArgument(tok, None, usage))
+
+        // Lenient parsing (for completions) skips a token that fails and goes on with the state before it.
+        and loop (st: State) (tokens: string list) : Result<State, ParseError> =
+            match loopStep st tokens with
+            | Error _ when lenient && not tokens.IsEmpty -> loop st tokens.Tail
+            | r -> r
 
         let validate (st: State) : Result<State, ParseError> =
             let isPresent = present st
@@ -632,14 +639,14 @@ module Parser =
                         | Ok st -> applyDefault st a)
                     (Ok st))
 
-        if cmd.ArgRequiredElseHelp && argv.IsEmpty then
+        if cmd.ArgRequiredElseHelp && argv.IsEmpty && not lenient then
             Error(helpFor false)
         else
             let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty }
             match loop init argv with
             | Error e -> Error e
             | Ok st ->
-                match finalize st |> Result.bind validate with
+                match (if lenient then Ok(finalize st |> Result.defaultValue st) else finalize st |> Result.bind validate) with
                 | Error e -> Error e
                 | Ok st ->
                     Ok
@@ -647,6 +654,24 @@ module Parser =
                           Values = st.Vals
                           Sources = st.Src
                           Sub = st.Sub }
+
+    /// Parse `argv` for `cmd` (see `parseLenient` for the mode used by completions).
+    let parseCommand
+        (colours: Colours)
+        (env: string -> string option)
+        (path: string)
+        (cmd: Command)
+        (globals: Arg list)
+        (argv: string list)
+        : Result<Matches, ParseError> =
+        parseCommandMode colours env path cmd globals false argv
+
+    /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
+    /// required args, relationships and validators are not checked. Env values and defaults are applied.
+    let parseLenient (env: string -> string option) (cmd: Command) (argv: string list) : Matches =
+        match parseCommandMode Colours.none env cmd.Name cmd [] true argv with
+        | Ok m -> m
+        | Error _ -> Matches.empty cmd.Name
 
     /// Run the validators of `cmd` and of the subcommands that matched, outermost first. The first failure
     /// is a `Custom` error carrying the usage of the command that owns the validator.

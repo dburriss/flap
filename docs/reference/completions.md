@@ -81,10 +81,23 @@ Each shell uses its native mechanism for path completion.
 ```fsharp
 type Candidate = { Value: string; Help: string option }
 
-Arg.completer       : (string -> Candidate list) -> Arg -> Arg
-Arg.completerValues : (string -> string list)    -> Arg -> Arg
+type CompletionContext =
+    { Matches: Matches; Word: string; ArgId: string; Path: string list }
 
-Complete.candidates : string list -> Command -> Candidate list
+Arg.completer           : (string -> Candidate list)            -> Arg -> Arg
+Arg.completerValues     : (string -> string list)               -> Arg -> Arg
+Arg.completerWith       : (CompletionContext -> Candidate list) -> Arg -> Arg
+Arg.completerValuesWith : (CompletionContext -> string list)    -> Arg -> Arg
+
+CompletionContext.local     : CompletionContext -> Matches
+CompletionContext.values    : string -> CompletionContext -> string list
+CompletionContext.tryString : string -> CompletionContext -> string option
+CompletionContext.flag      : string -> CompletionContext -> bool
+
+Parser.parseLenient : (string -> string option) -> Command -> string list -> Matches
+
+Complete.candidates     : string list -> Command -> Candidate list
+Complete.candidatesWith : (string -> string option) -> string list -> Command -> Candidate list
 Complete.envVarName : Command -> string
 Complete.render     : Shell -> Candidate list -> string
 Complete.respond    : (string -> string option) -> string list -> Command -> string option
@@ -95,7 +108,17 @@ All of these are pure. `Complete.candidates` takes the words after the program n
 
 ### What the completer receives
 
-The completer gets the partial word for the value being completed (for `--opt=par`, just `par`). Its result is returned as is, not filtered. Static possible values (visible ones, with their descriptions) are filtered by prefix. If an arg has both, the completer is used.
+`Arg.completer` and `Arg.completerValues` get the partial word for the value being completed (for `--opt=par`, just `par`). `completerWith` and `completerValuesWith` get a `CompletionContext` with that word as `Word`, the arg's id as `ArgId`, the subcommand names from the root as `Path`, and `Matches`. The result is returned as is, not filtered. Static possible values (visible ones, with their descriptions) are filtered by prefix. If an arg has both, the completer is used.
+
+### The `Matches` a completer sees
+
+`Matches` comes from `Parser.parseLenient`, which runs the real parser over the words before the one being completed (with `--opt` `=` `value` words joined back into `--opt=value`, and the option whose value is being completed left out). It never fails:
+
+- A word that does not parse (unknown arg, value rejected by `possibleValues`, `parser` or `validate`, too many values, an option still waiting for its value, `--help`) is skipped and the rest is kept.
+- Required args, relationships (`requires`, `conflictsWith`, `requiredIfEq`, `exclusive`, groups), `subcommandRequired` and `Command.validate` are not checked.
+- Environment values (`Complete.respond`, `candidatesWith`) and defaults are applied. `Complete.candidates` has no environment.
+- A word that follows a skipped option is read on its own, so it may count as a positional.
+- Subcommands nest as in a normal parse: `Matches.subcommand`, `CompletionContext.local`. Values are stored where the parser stores them, so a global given before the subcommand is in the root's `Matches`; `CompletionContext.values` and `tryString` search from the deepest command outwards.
 
 ### Protocol
 

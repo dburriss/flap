@@ -65,6 +65,27 @@ type Candidate =
       /// Optional description shown next to the candidate by shells that support it.
       Help: string option }
 
+/// The result of a successful parse.
+type Matches =
+    { CommandName: string
+      Values: Map<string, string list>
+      Sources: Map<string, ValueSource>
+      Sub: (string * Matches) option }
+
+/// What a completer sees when it is asked for candidates (`Arg.completerWith`).
+type CompletionContext =
+    { /// A best-effort parse of the words before the one being completed, for the root command (follow `Sub`
+      /// down to the command being completed, or use `CompletionContext.local`). Mistakes in those words
+      /// (unknown or invalid args, a missing value, missing required args) never fail it: such words are
+      /// skipped and everything else is kept. Env values and defaults are included.
+      Matches: Matches
+      /// The word being completed: `""` after a space, and for `--opt=par` just `par`.
+      Word: string
+      /// The id of the arg whose value is being completed.
+      ArgId: string
+      /// The subcommand names from the root to the command being completed (`["remote"; "add"]`).
+      Path: string list }
+
 /// One value an option or positional accepts, with an optional description, aliases and a hidden flag.
 /// Build it with `PossibleValue.create` and the setters, then add it with `Arg.possibleValue`. It is not
 /// generic: turning the string into a typed value stays the parser's job (`Value.oneOf`, `Arg.typed`).
@@ -169,8 +190,8 @@ type Arg =
       RequireEquals: bool
       HelpHeading: string option
       ValueHint: ValueHint option
-      /// Computes completion candidates at runtime from the partial word being completed.
-      Completer: (string -> Candidate list) option }
+      /// Computes completion candidates at runtime from the words typed so far (`Arg.completerWith`).
+      Completer: (CompletionContext -> Candidate list) option }
 
 /// A typed handle to an argument, made by `Arg.typed`. Add it to a command with `Command.argKey` and read
 /// its value with `Matches.get` / `tryGet` / `getAll`, without string ids.
@@ -203,13 +224,6 @@ type Colours = { Out: bool; Err: bool }
 module Colours =
     /// No colour on either stream.
     let none : Colours = { Out = false; Err = false }
-
-/// The result of a successful parse.
-type Matches =
-    { CommandName: string
-      Values: Map<string, string list>
-      Sources: Map<string, ValueSource>
-      Sub: (string * Matches) option }
 
 /// A command (or subcommand) definition.
 type Command =
@@ -358,3 +372,24 @@ module ArgGroup =
             match declared with
             | Some g -> { g with Members = (g.Members @ extra) |> List.distinct }
             | None -> { GroupId = id; Members = extra; GroupRequired = false; Multiple = false })
+
+module CompletionContext =
+    let rec private chain (m: Matches) : Matches list =
+        m :: (match m.Sub with Some(_, s) -> chain s | None -> [])
+
+    /// The `Matches` of the command being completed (the deepest one the words reached).
+    let local (ctx: CompletionContext) : Matches = chain ctx.Matches |> List.last
+
+    /// The values of arg `id`, looked up from the command being completed outwards, so a global arg given
+    /// before a subcommand is found too. Empty when the arg was not given (and has no env value or default).
+    let values (id: string) (ctx: CompletionContext) : string list =
+        chain ctx.Matches
+        |> List.rev
+        |> List.tryPick (fun m -> Map.tryFind id m.Values)
+        |> Option.defaultValue []
+
+    /// The first value of arg `id` (see `values`).
+    let tryString (id: string) (ctx: CompletionContext) : string option = values id ctx |> List.tryHead
+
+    /// Whether a flag was given (see `values`).
+    let flag (id: string) (ctx: CompletionContext) : bool = tryString id ctx = Some "true"

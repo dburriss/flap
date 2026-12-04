@@ -39,7 +39,36 @@ Arg.create "host" |> Arg.positional 1 |> Arg.completer knownHostsWithNotes
 
 If the completer needs something such as a store or a client, write a function that takes it and returns the `Command`.
 
-### 3. Let your program answer the shell
+### 3. Use the args typed so far
+
+A plain completer only gets the partial word. When the values depend on another arg, such as the branches of the `--remote` the user already chose, use `Arg.completerValuesWith` (or `Arg.completerWith` for descriptions). It receives a `CompletionContext`:
+
+```fsharp
+let connect =
+    Command.create "connect"
+    |> Command.arg (Arg.create "env" |> Arg.long "env" |> Arg.possibleValues [ "prod"; "staging" ])
+    |> Command.arg (
+        Arg.create "host" |> Arg.positional 1
+        |> Arg.completerValuesWith (fun ctx ->
+            // hop connect --env prod <TAB>
+            let env = CompletionContext.tryString "env" ctx |> Option.defaultValue "staging"
+            readHostsFile env |> List.filter (fun h -> h.StartsWith ctx.Word)))
+```
+
+| Member | What it is |
+|---|---|
+| `ctx.Matches` | The words before the cursor, parsed by Flap's own parser. Follow `Matches.subcommand` down, or use `CompletionContext.local ctx` |
+| `ctx.Word` | The word being completed (`""` after a space; `par` for `--opt=par`) |
+| `ctx.ArgId` | The id of the arg being completed |
+| `ctx.Path` | Subcommand names from the root, e.g. `["remote"; "add"]` |
+| `CompletionContext.tryString id ctx` | The first value of an arg, looking from the current command outwards, so a global given before the subcommand is found |
+| `CompletionContext.values id ctx` / `flag id ctx` | All values of an arg / whether a flag is set |
+
+The `Matches` is best effort. The words before the cursor can be wrong or unfinished while someone is still typing, so Flap skips a word that does not parse (an unknown flag, an invalid value, a flag still waiting for its value) and keeps the rest. Required args, relationships and `Command.validate` checks are not applied, so a missing required arg does not stop completion. Env values and defaults are in. The option whose value is being completed is not in the `Matches`: it is the one you are completing.
+
+`Arg.completer` and `Arg.completerValues` still work and receive just the word.
+
+### 4. Let your program answer the shell
 
 The shell asks for values by running your program with an environment variable set. If you use `Command.parse`, it answers for you and there is nothing to add.
 
@@ -58,19 +87,19 @@ match Complete.respond env (List.ofArray argv) cmd with
 
 ## Part 2: in your shell
 
-### 4. Generate and install the script again
+### 5. Generate and install the script again
 
 Run `Completions.generate` as before and install the result in your shell. Only arguments that have a completer make the shell run your program. Fixed values, flags, subcommands and paths are still completed by the script itself.
 
-### 5. Check the program's side by hand
+### 6. Check the program's side by hand
 
 You can test part 1 without a shell. The variable is `<NAME>_COMPLETE`, where `<NAME>` is the command name in upper case with every character that is not a letter or digit replaced by `_`. For `hop`:
 
 ```sh
-HOP_COMPLETE=bash hop connect pr
+HOP_COMPLETE=bash hop connect --env prod pr
 ```
 
-This prints the hosts that start with `pr`, one per line. With `zsh`, `fish`, `powershell` or `nushell` in place of `bash`, each line is `value<TAB>description`.
+This prints the hosts of `prod` that start with `pr`, one per line. With `zsh`, `fish`, `powershell` or `nushell` in place of `bash`, each line is `value<TAB>description`.
 
 `Complete.envVarName cmd` gives you the name from code.
 
