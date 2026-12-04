@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Progress lines you compose: a `LineColumn` list (`Message`, `Spin`, `Bar`, `Percent`, `Position`, `Length`, `PosLen`, `Eta`, `Elapsed`, `Rate`, `Text`, plus `Styled`, `As` and `Fixed` wrappers) rendered by the pure `Line.render level columns view width`, or written as a template with `Line.ofTemplate` / `Line.template`: `"{spinner} {msg:12} {bar} {pos:bytes}/{len:bytes} [dim]{rate} eta {eta}[/]"`. Markup in the template styles the columns around it. The bar takes the remaining width and a long message is shortened first. `Line.classic` is `Progress.render`'s output byte for byte. New `TaskView` (a snapshot with `ElapsedMs`, so time comes from a clock you inject), `ProgressUnit` and `TemplateError`. Pure and Fable-compatible.
+- `Format.bytes` (`12.3 MiB`), `duration` (`1:05`, `1:02:03`), `rate`, `eta`, `items` and `perSecond`: pure formatting with no culture. ETA and rate are the average since the start and are unknown (`--:--`, `-/s`) for a stalled or empty task.
+- `Spinner.frameAt spinner tick` (pure, no state to carry) and `Spinner.tryName`.
 - Named closers in markup: `[/bold red]` closes a `[bold red]` tag when its words match the innermost open tag (in any order and case); `[/]` still closes the innermost. New `MarkupError.MismatchedClose` (strict mode; lenient mode keeps the close as literal text and the tag stays open).
 - `Markup.wrap` and `Markup.wrapIndented`: render markup for a `ColourLevel` and word-wrap it, re-applying an open style on each line.
 - `Terminal.markup term markup`: render markup for a terminal, to pass to spinner messages, progress labels and table cells (which already measure by display width).

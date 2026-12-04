@@ -43,6 +43,8 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="Table.fs" />
     <Compile Include="Progress.fs" />
     <Compile Include="Spinner.fs" />
+    <Compile Include="Format.fs" />
+    <Compile Include="Line.fs" />
     <Compile Include="Terminal.fs" />
     <Compile Include="Driver.fs" />
   </ItemGroup>

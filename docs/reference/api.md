@@ -304,6 +304,22 @@ See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empt
 | `Progress.percent p` | `int` | Clamped, rounded half up |
 | `Progress.render bar p width` | `string` | At most `width` columns; shortens the label, then drops it, the percentage and the brackets as space runs out |
 
+### `Format`, `Line` (progress lines)
+
+See [Progress bars](../how-to/progress-bars.md#show-position-eta-rate-and-bytes). Pure, and compiled under Fable. Types: `ProgressUnit` (`Items | Bytes`), `TaskView` `{ Message; Pos; Len; Unit; ElapsedMs; Finished; Tick }`, `LineColumn` (`Text`, `Message`, `Spin`, `Percent`, `Position`, `Length`, `PosLen`, `Bar`, `Classic`, `Eta`, `Elapsed`, `Rate`, `Styled`, `As`, `Fixed`), `TemplateError`.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Format.bytes n` | `string` | `0 B`, `1.5 KiB`, `12.3 MiB`, `118 MiB` |
+| `Format.duration ms` | `string` | `m:ss`, `h:mm:ss` |
+| `Format.rate pos elapsedMs` | `float option` | Average per second; `None` when stalled |
+| `Format.eta pos len elapsedMs` | `int64 option` | Milliseconds left; `None` while unknown |
+| `Format.perSecond asBytes rate` | `string` | `42/s`, `7.4 MiB/s`, `-/s` |
+| `Line.render level columns view width` | `string` | At most `width` columns |
+| `Line.ofTemplate t` / `Line.template t` | `Result<LineColumn list, TemplateError>` / `LineColumn list` | `template` throws `ArgumentException` |
+| `Line.classic` / `Line.spinner` / `Line.defaultFor len` | `LineColumn list` | `classic` is `Progress.render`'s output |
+| `Line.describe e` | `string` | |
+
 ### `Spinner`
 
 See [Spinners](../how-to/spinners.md). Types: `Spinner` `{ Frames }`, `SpinnerState` `{ Spinner; Index }`.
@@ -313,6 +329,8 @@ See [Spinners](../how-to/spinners.md). Types: `Spinner` `{ Frames }`, `SpinnerSt
 | `Spinner.dots` / `line` / `arrow` / `ascii` | `Spinner` | Built-in frame sequences |
 | `Spinner.ofFrames frames` | `Spinner` | Your own; an empty list is a blank frame |
 | `Spinner.start spinner` | `SpinnerState` | |
+| `Spinner.frameAt spinner tick` | `string` | The frame for a step counter, wrapping; no state needed |
+| `Spinner.tryName name` | `Spinner option` | `dots`, `line`, `arrow`, `ascii` |
 | `Spinner.tick state` | `SpinnerState * string` | Pure: the next state and the frame to draw. Wraps |
 
 ### `Driver` (.NET only)

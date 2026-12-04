@@ -18,6 +18,28 @@ Progress.render bar 0.42 40
 - `Progress.withStyle Progress.ascii` uses `[####----]` instead of block characters; or pass your own `BarStyle { Fill; Empty; Left; Right }` (each glyph one column wide).
 - The result is never wider than `width`. When space is tight the label is shortened first, then dropped, then the percentage, then the brackets, so the bar stays visible.
 
+## Show position, ETA, rate and bytes
+
+A progress *line* is a list of columns. Write it as a template and render it for a snapshot of the task, a `TaskView`. Time comes in as `ElapsedMs`, so rendering stays pure and tests need no clock.
+
+```fsharp
+let cols = Line.template "{msg:10} {bar} {pos:bytes}/{len:bytes} [dim]{rate} eta {eta}[/]"
+
+let view =
+    { Message = "download"; Pos = 64_200_000L; Len = Some 123_731_968L
+      Unit = Bytes; ElapsedMs = 8_700L; Finished = false; Tick = 0 }
+
+Line.render Colour16 cols view 78
+// "download   [███████████████░░░░░░░░░░░░░░] 61.2 MiB/118 MiB 7.0 MiB/s eta 0:08"
+```
+
+- Fields: `{msg}`, `{spinner}`, `{bar}`, `{percent}`, `{pos}`, `{len}`, `{eta}`, `{elapsed}`, `{rate}`. Arguments follow a colon: a number is a width (`{msg:10}`, `{bar:30}`), `bytes` / `items` sets the unit of `pos`, `len` and `rate`, `ascii` picks the bar glyphs, and `{spinner:line}` picks the frames. `{{` and `}}` are literal braces.
+- Everything else is [markup](markup.md): `[dim]...[/]` styles the columns inside it. Use `Line.ofTemplate` for a `Result` (`TemplateError`) instead of an exception.
+- Without a template, pass columns directly: `[ Message; Text " "; Bar(Progress.blocks, None); Text " "; PosLen; Text " "; Eta ]`. `Styled (style, column)` takes a `Style`; `As (Bytes, column)` and `Fixed (width, column)` override the unit and width.
+- The bar takes the width that is left; a long message is shortened with `…` before the bar gives up space; the line is never wider than `width`.
+- ETA and rate are the average since the start. They show `--:--` and `-/s` while nothing is done, no time has passed, or the length is unknown or 0.
+- `Line.classic` is the default: exactly what `Progress.render` draws. `Format.bytes`, `Format.duration`, `Format.eta` and `Format.rate` are public if you want the numbers.
+
 ## Report progress to a terminal (.NET)
 
 ```fsharp

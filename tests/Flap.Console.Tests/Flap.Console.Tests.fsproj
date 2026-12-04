@@ -19,6 +19,8 @@
     <Compile Include="TableTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
+    <Compile Include="FormatTests.fs" />
+    <Compile Include="LineTests.fs" />
     <Compile Include="DriverTests.fs" />
     <Compile Include="TerminalTests.fs" />
   </ItemGroup>
