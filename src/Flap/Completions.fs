@@ -469,7 +469,7 @@ module Completions =
             else Some("    " + names + (if Arg.takesValue a then ": " + typeOf c a else "") + comment a)
         let positionalLines (c: Ctx) =
             c.Args
-            |> List.filter (fun a -> a.Index.IsSome && not a.Hidden)
+            |> List.filter (fun a -> a.Index.IsSome && not (Arg.hiddenEverywhere a))
             |> List.sortBy (fun a -> a.Index.Value)
             |> List.fold
                 (fun (seenOpt, acc) a ->
@@ -481,7 +481,7 @@ module Completions =
             |> snd
         let defs (c: Ctx) =
             visibleOptions c
-            @ (c.Args |> List.filter (fun a -> a.Index.IsSome && not a.Hidden))
+            @ (c.Args |> List.filter (fun a -> a.Index.IsSome && not (Arg.hiddenEverywhere a)))
             |> List.filter (fun a -> (a.Completer.IsSome || not a.PossibleValues.IsEmpty) && (a.Index.IsSome || Arg.takesValue a))
             |> List.map (fun a ->
                 if a.Completer.IsSome then

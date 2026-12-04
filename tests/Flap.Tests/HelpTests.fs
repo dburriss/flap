@@ -234,3 +234,76 @@ let ``completions use the short help`` () =
 let ``check rejects long help on a hidden arg`` () =
     let c = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.hidden |> Arg.longHelp "never shown")
     Assert.Contains("has longHelp but is hidden", String.concat ";" (Command.check c))
+
+// --- H9: hide an arg from -h or --help ---
+
+let private vis =
+    Command.create "app"
+    |> Command.arg (Arg.create "basic" |> Arg.long "basic" |> Arg.help "Basic")
+    |> Command.arg (Arg.create "adv" |> Arg.long "adv" |> Arg.help "Advanced" |> Arg.hideShortHelp)
+    |> Command.arg (Arg.create "only" |> Arg.long "only" |> Arg.help "Short only" |> Arg.hideLongHelp)
+    |> Command.arg (Arg.create "none" |> Arg.long "none" |> Arg.help "Nowhere" |> Arg.hidden)
+    |> Command.arg (Arg.create "both" |> Arg.long "both" |> Arg.help "Both hidden" |> Arg.hideShortHelp |> Arg.hideLongHelp)
+    |> Command.arg (Arg.create "pos" |> Arg.positional 1 |> Arg.help "Hidden positional" |> Arg.hideShortHelp)
+
+[<Fact>]
+let ``hideShortHelp and hideLongHelp pick which help shows the arg`` () =
+    let s = helpOf [ "-h" ] vis
+    Assert.Contains("--basic", s)
+    Assert.Contains("--only", s)
+    Assert.DoesNotContain("--adv", s)
+    Assert.DoesNotContain("Arguments:", s)
+    let l = helpOf [ "--help" ] vis
+    Assert.Contains("--basic", l)
+    Assert.Contains("--adv", l)
+    Assert.Contains("Arguments:", l)
+    Assert.DoesNotContain("--only", l)
+    for t in [ s; l ] do
+        Assert.DoesNotContain("--none", t)
+        Assert.DoesNotContain("--both", t)
+
+[<Fact>]
+let ``hide settings do not affect parsing`` () =
+    match Command.tryParse [ "--adv"; "1"; "--only"; "2"; "--none"; "3"; "--both"; "4" ] vis with
+    | Ok m -> Assert.Equal("1", Matches.getString "adv" m)
+    | Error e -> failwith (ParseError.render e)
+
+[<Fact>]
+let ``hide settings work with a width and colour`` () =
+    let c = vis |> Command.helpWidth 40 |> Command.colour ColourChoice.Always
+    Assert.DoesNotContain("--adv", plain (helpOf [ "-h" ] c))
+    Assert.Contains("--adv", plain (helpOf [ "--help" ] c))
+    Assert.DoesNotContain("--only", plain (helpOf [ "--help" ] c))
+
+[<Fact>]
+let ``hiding applies to subcommand help and inherited globals`` () =
+    let g = Arg.create "g" |> Arg.long "g" |> Arg.global' |> Arg.help "G" |> Arg.hideShortHelp
+    let c =
+        Command.create "app" |> Command.arg g
+        |> Command.subcommand (Command.create "build" |> Command.subcommand (Command.create "inner"))
+    for argv, long in [ [ "build"; "-h" ], false; [ "build"; "--help" ], true; [ "help"; "build" ], true; [ "build"; "inner"; "-h" ], false; [ "help"; "build"; "inner" ], true ] do
+        Assert.Equal(long, (helpOf argv c).Contains "--g")
+
+[<Fact>]
+let ``OPTIONS in usage ignores a mode-only hidden option unless it is hidden in both`` () =
+    let only h = Command.create "app" |> Command.disableHelpFlag |> Command.arg h
+    let usageOf c = match Command.tryParse [ "--bogus" ] c with Error(UnknownArgument(_, _, u)) -> u | _ -> failwith "x"
+    Assert.Equal("Usage: app [OPTIONS]", usageOf (only (Arg.create "a" |> Arg.long "a" |> Arg.hideShortHelp)))
+    Assert.Equal("Usage: app", usageOf (only (Arg.create "a" |> Arg.long "a" |> Arg.hideShortHelp |> Arg.hideLongHelp)))
+
+[<Fact>]
+let ``completions keep an arg hidden only from one help but drop one hidden in both`` () =
+    for shell in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
+        let t = Completions.generate shell vis
+        Assert.Contains("adv", t)
+        Assert.Contains("only", t)
+        Assert.DoesNotContain("--none", t)
+        Assert.DoesNotContain("--both", t)
+        Assert.DoesNotContain("none", t.Replace("nonexistent", ""))
+
+[<Fact>]
+let ``check rejects long help on an arg hidden from long help`` () =
+    let c = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.hideLongHelp |> Arg.longHelp "never shown")
+    Assert.Contains("longHelp", String.concat ";" (Command.check c))
+    let ok = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.hideShortHelp |> Arg.longHelp "shown by --help")
+    Assert.Empty(Command.check ok)

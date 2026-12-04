@@ -132,3 +132,15 @@ The usage line in errors such as `MissingRequired` is the same line.
 ## Hide things
 
 `Arg.hidden` and `Command.hidden` omit an argument or subcommand from help (and from completions).
+
+To hide an arg from only one of the two helps, use `Arg.hideShortHelp` (left out of `-h`, shown by `--help`) or `Arg.hideLongHelp` (left out of `--help`, shown by `-h`):
+
+```fsharp
+Arg.create "trace" |> Arg.long "trace" |> Arg.flag |> Arg.help "Print internals" |> Arg.hideShortHelp
+```
+
+- Two independent switches (clap's names) cover both cases and a combination of the two is exactly `Arg.hidden`; a single "visibility" setting would add a type for the same three states.
+- Hidden from one help only, the arg still parses and is still offered by shell completions. Hidden from both (`hidden`, or both settings), it is left out of completions too.
+- The usage line is the same for `-h` and `--help`: `[OPTIONS]` is shown unless every optional option is hidden from both.
+- It works for positionals and inherited global args. There is no equivalent for subcommands: `Command.hidden` hides from every help, like clap.
+- `Command.check` rejects `Arg.longHelp` on an arg hidden from `--help`, which would never be shown.

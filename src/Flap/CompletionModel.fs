@@ -39,12 +39,12 @@ module internal CompletionModel =
             Action = SetTrue
             MinValues = 0
             MaxValues = 0
-            Hidden = a.Hidden }
+            Hidden = Arg.hiddenEverywhere a }
 
     let visibleOptions (ctx: Ctx) : Arg list =
         (Help.builtins ctx.Cmd @ ctx.Args)
         |> List.collect (fun a -> if a.Negatable && a.Long.IsSome then [ a; negation a ] else [ a ])
-        |> List.filter (fun a -> a.Index.IsNone && not a.Hidden)
+        |> List.filter (fun a -> a.Index.IsNone && not (Arg.hiddenEverywhere a))
 
     let flagsOf (ctx: Ctx) : string list =
         visibleOptions ctx
@@ -98,7 +98,7 @@ module internal CompletionModel =
                 let next = if n >= unbounded then start + 1 else start + n
                 let acc =
                     match specOf a with
-                    | Some s when not a.Hidden -> acc @ [ { First = start; Last = last; Spec = s } ]
+                    | Some s when not (Arg.hiddenEverywhere a) -> acc @ [ { First = start; Last = last; Spec = s } ]
                     | _ -> acc
                 next, acc)
             (0, [])

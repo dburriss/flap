@@ -234,8 +234,8 @@ module Command =
         // Long help of a hidden arg is never shown.
         let hiddenLongHelp =
             c.Args
-            |> List.filter (fun a -> a.Hidden && a.LongHelp.IsSome)
-            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden, so it is never shown; remove one of them")
+            |> List.filter (fun a -> a.LongHelp.IsSome && (a.Hidden || a.HideLongHelp))
+            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden from --help, so it is never shown; remove one of them")
         let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))

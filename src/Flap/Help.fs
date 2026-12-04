@@ -175,7 +175,7 @@ module Help =
         let listed = requiredIds @ (groups |> List.collect (fun (_, ms) -> ms |> List.map (fun a -> a.Id)))
         let hasOpts =
             (builtins cmd @ args)
-            |> List.exists (fun a -> a.Index.IsNone && not a.Hidden && not (List.contains a.Id listed))
+            |> List.exists (fun a -> a.Index.IsNone && not (Arg.hiddenEverywhere a) && not (List.contains a.Id listed))
         let positionals =
             cmd.Args
             |> List.filter (fun a -> a.Index.IsSome)
@@ -270,12 +270,12 @@ module Help =
 
     /// Full help text for a command, coloured when `colour` is true. `globals` are inherited global args.
     let renderWith (colour: bool) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
-        let visible = cmd.Args |> List.filter (fun a -> not a.Hidden)
+        let visible = cmd.Args |> List.filter (fun a -> not (Arg.hiddenIn long a))
         let positionals =
             visible |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
         let allOptions =
             (visible |> List.filter (fun a -> a.Index.IsNone))
-            @ (globals |> List.filter (fun a -> not a.Hidden))
+            @ (globals |> List.filter (fun a -> not (Arg.hiddenIn long a)))
             @ (builtins cmd |> List.map (fun a -> if a.Id = "help" then builtinHelp long else a))
         let options = allOptions |> List.filter (fun a -> a.HelpHeading.IsNone)
         let headings = allOptions |> List.choose (fun a -> a.HelpHeading) |> List.distinct

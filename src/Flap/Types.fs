@@ -66,7 +66,12 @@ type Arg =
       /// Checks that a value converts to the arg's type (set by `Arg.parser` / `Arg.typed`).
       ValueParser: (string -> Result<unit, string>) option
       Validator: (string -> Result<unit, string>) option
+      /// Hidden from help and completions.
       Hidden: bool
+      /// Left out of `-h` (still in `--help`).
+      HideShortHelp: bool
+      /// Left out of `--help` (still in `-h`).
+      HideLongHelp: bool
       Global: bool
       Requires: string list
       ConflictsWith: string list

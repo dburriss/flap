@@ -24,6 +24,8 @@ module Arg =
           ValueParser = None
           Validator = None
           Hidden = false
+          HideShortHelp = false
+          HideLongHelp = false
           Global = false
           Requires = []
           ConflictsWith = []
@@ -57,7 +59,22 @@ module Arg =
     let helpHeading (h: string) (a: Arg) = { a with HelpHeading = Some h }
     /// Hint the kind of value (e.g. `FilePath`, `DirPath`) so shell completions can complete paths.
     let valueHint (h: ValueHint) (a: Arg) = { a with ValueHint = Some h }
+    /// Hide from `-h`, `--help` and shell completions.
     let hidden (a: Arg) = { a with Hidden = true }
+
+    /// Leave the arg out of `-h` but keep it in `--help`: for advanced options a short summary can skip.
+    /// It still parses and still completes. Combined with `hideLongHelp` it is the same as `hidden`.
+    let hideShortHelp (a: Arg) = { a with HideShortHelp = true }
+
+    /// Leave the arg out of `--help` but keep it in `-h`. It still parses and still completes.
+    let hideLongHelp (a: Arg) = { a with HideLongHelp = true }
+
+    /// Whether the arg is left out of the help for `-h` (`long` = false) or `--help` (`long` = true).
+    let hiddenIn (long: bool) (a: Arg) : bool = a.Hidden || (if long then a.HideLongHelp else a.HideShortHelp)
+
+    /// Whether the arg is left out of both `-h` and `--help`: it is also left out of shell completions and the
+    /// `[OPTIONS]` marker of the usage line.
+    let hiddenEverywhere (a: Arg) : bool = a.Hidden || (a.HideShortHelp && a.HideLongHelp)
     /// `global` is reserved in F#; propagates the arg to all subcommands.
     let global' (a: Arg) = { a with Global = true }
     let delimiter (c: char) (a: Arg) = { a with Delimiter = Some c }
