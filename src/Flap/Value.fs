@@ -9,6 +9,28 @@ type SizeBase =
     /// `k`, `m`, `g`, `t`, `p` are powers of 1000.
     | Si
 
+/// A way to ask whether a path exists, passed to `Value.existingFile` and friends. Parsing stays pure for the
+/// lookup it is given, like the environment lookup of `Command.tryParseWith`: tests pass a fake, and the real
+/// one (`FileSystem.system`, .NET only) is only created at the edge of the program. Under Fable, supply your own.
+type FileSystem =
+    { /// Whether a file exists at the path.
+      FileExists: string -> bool
+      /// Whether a directory exists at the path.
+      DirectoryExists: string -> bool }
+
+/// Builders for `FileSystem`.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module FileSystem =
+    /// A lookup from two functions.
+    let create (fileExists: string -> bool) (directoryExists: string -> bool) : FileSystem =
+        { FileExists = fileExists; DirectoryExists = directoryExists }
+
+#if !FABLE_COMPILER
+    /// The real file system (.NET only). Relative paths are relative to the current directory.
+    let system : FileSystem =
+        { FileExists = IO.File.Exists; DirectoryExists = IO.Directory.Exists }
+#endif
+
 /// Explicit value parsers (no reflection, so AOT/Fable safe).
 module Value =
     let string (s: string) : Result<string, string> = Ok s
@@ -503,6 +525,39 @@ module Value =
         elif s = "-" then Ok Input.Stdin
         else Ok(Input.Path s)
 
+    /// A file path: any non-empty value, returned as typed. Nothing is checked on disk, so it is pure and works
+    /// under Fable; see `existingFile` for the check.
+    let file (s: string) : Result<string, string> =
+        if s = "" then Error "expected a file path" else Ok s
+
+    /// A directory path: any non-empty value, returned as typed. Nothing is checked on disk; see `existingDir`.
+    let dir (s: string) : Result<string, string> =
+        if s = "" then Error "expected a directory path" else Ok s
+
+    /// A path of a file that exists according to `fs` (`FileSystem.system` on .NET).
+    let existingFile (fs: FileSystem) : string -> Result<string, string> =
+        file
+        |> andThen (fun p ->
+            if fs.FileExists p then Ok p
+            elif fs.DirectoryExists p then Error "is a directory, not a file"
+            else Error "file not found")
+
+    /// A path of a directory that exists according to `fs` (`FileSystem.system` on .NET).
+    let existingDir (fs: FileSystem) : string -> Result<string, string> =
+        dir
+        |> andThen (fun p ->
+            if fs.DirectoryExists p then Ok p
+            elif fs.FileExists p then Error "is a file, not a directory"
+            else Error "directory not found")
+
+    /// `fileOrStdin` where a path must be a file that exists according to `fs`; `-` needs no file.
+    let existingFileOrStdin (fs: FileSystem) : string -> Result<Input, string> =
+        fileOrStdin
+        |> andThen (fun i ->
+            match i with
+            | Input.Stdin -> Ok i
+            | Input.Path p -> existingFile fs p |> Result.map (fun _ -> i))
+
     // --- parsers with a default value name and hint ---
 
     /// The parsers above that have a sensible value name or completion hint, for `Arg.typedWith`.
@@ -516,6 +571,17 @@ module Value =
         let dateTimeOffset : ValueParser<DateTimeOffset> = describe "DATETIME" None dateTimeOffset
         let guid : ValueParser<Guid> = describe "GUID" None guid
         let uri : ValueParser<Uri> = describe "URI" None uri
+        /// A file path (not checked) with the `<FILE>` name and a file completion hint.
+        let file : ValueParser<string> = describe "FILE" (Some FilePath) file
+        /// A directory path (not checked) with the `<DIR>` name and a directory completion hint.
+        let dir : ValueParser<string> = describe "DIR" (Some DirPath) dir
+        /// A path of an existing file according to `fs`.
+        let existingFile (fs: FileSystem) : ValueParser<string> = describe "FILE" (Some FilePath) (existingFile fs)
+        /// A path of an existing directory according to `fs`.
+        let existingDir (fs: FileSystem) : ValueParser<string> = describe "DIR" (Some DirPath) (existingDir fs)
+        /// `-` or a path of an existing file according to `fs`; marks the arg as reading stdin.
+        let existingFileOrStdin (fs: FileSystem) : ValueParser<Input> =
+            { describe "FILE" (Some FilePath) (existingFileOrStdin fs) with ReadsStdin = true }
         /// A file path or `-` for standard input; completes paths and marks the arg as reading stdin.
         let fileOrStdin : ValueParser<Input> =
             { describe "FILE" (Some FilePath) fileOrStdin with ReadsStdin = true }

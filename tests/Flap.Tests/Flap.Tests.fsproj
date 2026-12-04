@@ -38,6 +38,7 @@
     <Compile Include="SpecTests.fs" />
     <Compile Include="ValueTests.fs" />
     <Compile Include="StdinTests.fs" />
+    <Compile Include="FileCheckTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
