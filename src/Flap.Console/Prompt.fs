@@ -40,6 +40,9 @@ type PromptEnv =
         IsCi: bool
     }
 
+/// How a prompt is drawn: the colour level of the terminal and its theme (already converted to that level).
+type Look = { Level: ColourLevel; Theme: Theme }
+
 /// The result of feeding one key to a prompt's state machine.
 [<RequireQualifiedAccess>]
 type PromptStep<'state, 'a> =
@@ -71,9 +74,9 @@ type PromptMachine<'state, 'a> =
         Init: 'state
         /// State and key to the next step. Pure.
         Update: Key -> 'state -> PromptStep<'state, 'a>
-        /// The lines to draw for a state, for a colour level and a width. Pure. The cursor ends on the last
+        /// The lines to draw for a state, for a look and a width. Pure. The cursor ends on the last
         /// line, so a prompt that takes typed input puts its input line last.
-        View: ColourLevel -> int -> 'state -> string list
+        View: Look -> int -> 'state -> string list
         /// The answer as shown in the collapsed line, `✔ Title › answer`.
         Answer: 'a -> string
         /// What to take when no terminal is available (`NonInteractive.UseDefault`): the default, or the
@@ -90,15 +93,29 @@ module Ask =
 
     // ---- styling shared by the prompts -------------------------------------------------------------------
 
-    let private paint (level: ColourLevel) (f: Style -> Style) (text: string) : string =
-        Style.renderAt level (f Style.empty) text
+    /// How to draw on `term`: its colour level and its theme converted to that level.
+    let look (term: Terminal) : Look =
+        { Level = term.ColourLevel
+          Theme = Theme.downgrade term.ColourLevel term.Theme }
 
-    let private questionMark level = paint level (Style.fg Cyan >> Style.bold) "?"
-    let private dim level text = paint level Style.dim text
-    let private accent level text = paint level (Style.fg Cyan) text
-    let private tick level = paint level (Style.fg Green) "✔"
-    let private cross level = paint level (Style.fg Red) "✘"
-    let private arrow level = dim level "›"
+    /// The look of the default theme on a terminal at `level`.
+    let defaultLook (level: ColourLevel) : Look =
+        { Level = level
+          Theme = Theme.downgrade level Theme.defaultTheme }
+
+    let private paint (look: Look) (f: Style -> Style) (text: string) : string =
+        Style.renderAt look.Level (f Style.empty) text
+
+    // An element of the theme, with attributes added on top.
+    let private themed (look: Look) (element: ThemeElement) (f: Style -> Style) (text: string) : string =
+        Style.renderAt look.Level (f (Theme.styleOf element look.Theme)) text
+
+    let private questionMark (look: Look) = themed look ThemeElement.Accent Style.bold "?"
+    let private dim (look: Look) text = themed look ThemeElement.Muted id text
+    let private accent (look: Look) text = themed look ThemeElement.Accent id text
+    let private tick (look: Look) = themed look ThemeElement.Success id "✔"
+    let private cross (look: Look) = themed look ThemeElement.Failure id "✘"
+    let private arrow look = dim look "›"
 
     /// The last `room` characters of `text` (the end is where the cursor is).
     let private tail (room: int) (text: string) : string =
@@ -113,30 +130,30 @@ module Ask =
         | EchoMode.Silent -> ""
 
     /// The line `? message hint › typed`, shortened from the left so the end of the input stays visible.
-    let private inputLine (level: ColourLevel) (width: int) (message: string) (hint: string) (shown: string) : string =
+    let private inputLine (look: Look) (width: int) (message: string) (hint: string) (shown: string) : string =
         let hintPlain = if hint = "" then "" else " " + hint
         let room = width - 1 - Width.display ("? " + message + hintPlain + " › ")
 
-        questionMark level
+        questionMark look
         + " "
-        + paint level Style.bold message
-        + (if hint = "" then "" else " " + dim level hint)
+        + paint look Style.bold message
+        + (if hint = "" then "" else " " + dim look hint)
         + " "
-        + arrow level
+        + arrow look
         + " "
         + tail room shown
 
-    let private errorLine (level: ColourLevel) (error: string) : string =
-        cross level + " " + paint level (Style.fg Red) error
+    let private errorLine (look: Look) (error: string) : string =
+        cross look + " " + themed look ThemeElement.Failure id error
 
     /// The line left behind once a prompt is answered: `✔ Name › Devon`.
-    let private answeredLine (level: ColourLevel) (width: int) (title: string) (answer: string) : string =
+    let private answeredLine (look: Look) (width: int) (title: string) (answer: string) : string =
         let room = width - 1 - Width.display ("✔ " + title + " › ")
-        tick level + " " + title + " " + arrow level + " " + accent level (Width.truncate (max 1 room) answer)
+        tick look + " " + title + " " + arrow look + " " + accent look (Width.truncate (max 1 room) answer)
 
     /// The line left behind when a prompt is cancelled: `✘ Name · cancelled`.
-    let private cancelledLine (level: ColourLevel) (title: string) : string =
-        cross level + " " + title + " " + dim level "· cancelled"
+    let private cancelledLine (look: Look) (title: string) : string =
+        cross look + " " + title + " " + dim look "· cancelled"
 
     // ---- text --------------------------------------------------------------------------------------------
 
@@ -217,21 +234,25 @@ module Ask =
             | _ -> PromptStep.Continue state
 
         /// The lines for a state: the error (if any), then the input line.
-        let view (cfg: Config<'T>) (level: ColourLevel) (width: int) (state: State) : string list =
+        let viewLook (cfg: Config<'T>) (look: Look) (width: int) (state: State) : string list =
             let hint =
                 match cfg.Default with
                 | Some d -> "(" + d + ")"
                 | None -> ""
 
-            (state.Error |> Option.map (errorLine level) |> Option.toList)
-            @ [ inputLine level width cfg.Message hint (echoed cfg.Echo state.Buffer) ]
+            (state.Error |> Option.map (errorLine look) |> Option.toList)
+            @ [ inputLine look width cfg.Message hint (echoed cfg.Echo state.Buffer) ]
+
+        /// As `viewLook`, with the default theme at colour level `level`.
+        let view (cfg: Config<'T>) (level: ColourLevel) (width: int) (state: State) : string list =
+            viewLook cfg (defaultLook level) width state
 
         /// The prompt as a `PromptMachine`; its answer is the value and the text it came from.
         let machine (cfg: Config<'T>) : PromptMachine<State, 'T * string> =
             { Title = cfg.Message
               Init = init
               Update = update cfg
-              View = view cfg
+              View = viewLook cfg
               Answer =
                 (fun (_, raw) ->
                     match cfg.Echo with
@@ -274,14 +295,18 @@ module Ask =
             | Key.Escape -> PromptStep.Abort
             | _ -> PromptStep.Continue()
 
+        let viewLook (cfg: Config) (look: Look) (width: int) (_: unit) : string list =
+            [ inputLine look width cfg.Message (hint cfg.Default) "" ]
+
+        /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config) (level: ColourLevel) (width: int) (_: unit) : string list =
-            [ inputLine level width cfg.Message (hint cfg.Default) "" ]
+            viewLook cfg (defaultLook level) width ()
 
         let machine (cfg: Config) : PromptMachine<unit, bool> =
             { Title = cfg.Message
               Init = ()
               Update = update cfg
-              View = view cfg
+              View = viewLook cfg
               Answer = (fun yes -> if yes then "Yes" else "No")
               Fallback = (fun () -> Ok cfg.Default)
               HideCursor = false
@@ -377,17 +402,21 @@ module Ask =
                               Error = Some "the values do not match, try again" }
             | _ -> PromptStep.Continue state
 
-        let view (cfg: Config) (level: ColourLevel) (width: int) (state: State) : string list =
+        let viewLook (cfg: Config) (look: Look) (width: int) (state: State) : string list =
             let message = if state.First.IsSome then cfg.ConfirmMessage else cfg.Message
 
-            (state.Error |> Option.map (errorLine level) |> Option.toList)
-            @ [ inputLine level width message "" (echoed cfg.Echo state.Buffer) ]
+            (state.Error |> Option.map (errorLine look) |> Option.toList)
+            @ [ inputLine look width message "" (echoed cfg.Echo state.Buffer) ]
+
+        /// As `viewLook`, with the default theme at colour level `level`.
+        let view (cfg: Config) (level: ColourLevel) (width: int) (state: State) : string list =
+            viewLook cfg (defaultLook level) width state
 
         let machine (cfg: Config) : PromptMachine<State, string> =
             { Title = cfg.Message
               Init = init
               Update = update cfg
-              View = view cfg
+              View = viewLook cfg
               Answer = (fun _ -> "********")
               Fallback = (fun () -> Error "a secret is never taken from a default; pass it as an argument or an environment variable")
               HideCursor = false
@@ -447,7 +476,7 @@ module Ask =
     /// The header line (`? message hint › query`), the visible window of rows (the cursor row marked with
     /// `❯`), and a position footer when the list is longer than a page.
     let private listView
-        (level: ColourLevel)
+        (look: Look)
         (width: int)
         (message: string)
         (hint: string)
@@ -462,7 +491,7 @@ module Ask =
 
         let body =
             if count = 0 then
-                [ "  " + dim level "no matches" ]
+                [ "  " + dim look "no matches" ]
             else
                 rows
                 |> List.skip start
@@ -471,17 +500,17 @@ module Ask =
                     let row = Width.truncate room row
 
                     if start + i = cursor then
-                        accent level ("❯ " + row)
+                        accent look ("❯ " + row)
                     else
                         "  " + row)
 
         let footer =
             if count > page then
-                [ "  " + dim level ("(" + string (cursor + 1) + "/" + string count + ")") ]
+                [ "  " + dim look ("(" + string (cursor + 1) + "/" + string count + ")") ]
             else
                 []
 
-        [ inputLine level width message hint query ] @ body @ footer
+        [ inputLine look width message hint query ] @ body @ footer
 
     /// Pick one item from a list with the arrow keys. Optionally type to filter.
     module Select =
@@ -554,7 +583,7 @@ module Ask =
                 | Key.Escape -> PromptStep.Abort
                 | _ -> PromptStep.Continue state
 
-        let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
+        let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows = visible cfg.Label cfg.Items state.Query |> List.map (snd >> cfg.Label)
 
             let hint =
@@ -562,13 +591,17 @@ module Ask =
                 elif cfg.Filterable then "(type to filter)"
                 else "(use the arrow keys)"
 
-            listView level width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+
+        /// As `viewLook`, with the default theme at colour level `level`.
+        let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
+            viewLook cfg (defaultLook level) width state
 
         let machine (cfg: Config<'a>) : PromptMachine<State, 'a> =
             { Title = cfg.Message
               Init = init cfg
               Update = update cfg
-              View = view cfg
+              View = viewLook cfg
               Answer = cfg.Label
               Fallback =
                 (fun () ->
@@ -682,7 +715,7 @@ module Ask =
                 | Key.Escape -> PromptStep.Abort
                 | _ -> PromptStep.Continue state
 
-        let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
+        let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows =
                 visible cfg.Label cfg.Items state.Query
                 |> List.map (fun (i, item) -> (if state.Chosen.Contains i then "◉ " else "◯ ") + cfg.Label item)
@@ -692,13 +725,17 @@ module Ask =
                 elif cfg.Filterable then "(space toggles, type to filter)"
                 else "(space toggles, enter confirms)"
 
-            listView level width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+
+        /// As `viewLook`, with the default theme at colour level `level`.
+        let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
+            viewLook cfg (defaultLook level) width state
 
         let machine (cfg: Config<'a>) : PromptMachine<State, 'a list> =
             { Title = cfg.Message
               Init = init cfg
               Update = update cfg
-              View = view cfg
+              View = viewLook cfg
               Answer =
                 (fun items ->
                     if List.isEmpty items then
@@ -747,12 +784,12 @@ module Ask =
 
     /// Ask with single key presses, redrawing in place, then collapse to one line.
     let private runKeys (e: PromptEnv) (m: PromptMachine<'s, 'a>) : Result<'a, PromptError> =
-        let level = e.Output.ColourLevel
+        let look = look e.Output
         let width = max 20 (e.Output.Width())
         let drawn = ref 0
 
         let draw (state: 's) =
-            let lines = m.View level width state
+            let lines = m.View look width state
             e.Output.Write(up drawn.Value + "\r\u001b[J" + String.concat "\n" lines)
             drawn.Value <- List.length lines
 
@@ -769,10 +806,10 @@ module Ask =
                     draw next
                     loop next
                 | PromptStep.Done a ->
-                    finish (answeredLine level width m.Title (m.Answer a))
+                    finish (answeredLine look width m.Title (m.Answer a))
                     Ok a
                 | PromptStep.Abort ->
-                    finish (cancelledLine level m.Title)
+                    finish (cancelledLine look m.Title)
                     Error PromptError.Cancelled
 
         try
@@ -791,7 +828,7 @@ module Ask =
         let width = max 20 (e.Output.Width())
 
         let show (state: 's) =
-            e.Output.Write(String.concat "\n" (m.View NoColour width state) + "\n> ")
+            e.Output.Write(String.concat "\n" (m.View { Level = NoColour; Theme = Theme.plain } width state) + "\n> ")
 
         let feed (line: string) (state: 's) : PromptStep<'s, 'a> =
             let typed =
@@ -986,7 +1023,7 @@ module Ask =
                     | Key.Ctrl 'c'
                     | Key.Escape -> PromptStep.Abort
                     | _ -> PromptStep.Continue())
-              View = (fun level width () -> [ inputLine level width cfg.Message "(press Enter to open the editor)" "" ])
+              View = (fun look width () -> [ inputLine look width cfg.Message "(press Enter to open the editor)" "" ])
               Answer = (fun () -> "edited in your editor")
               Fallback = (fun () -> Error "an editor needs a terminal")
               HideCursor = false

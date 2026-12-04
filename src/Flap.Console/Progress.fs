@@ -105,6 +105,23 @@ module Progress =
             else
                 draw (max 0 width)
 
+    /// Like `render`, with the filled part in the theme's `Accent` style and the empty part and the brackets in
+    /// `Muted`, for a terminal at `level` (the theme is converted to it; plain text at `NoColour`, so the result
+    /// then equals `render`). The label and percentage are not styled.
+    let renderThemed (theme: Theme) (level: ColourLevel) (b: ProgressBar) (progress: float) (width: int) : string =
+        let t = Theme.downgrade level theme
+        let paint (e: ThemeElement) (s: string) = Style.renderAt level (Theme.styleOf e t) s
+
+        let styled =
+            { b with
+                Style =
+                    { Fill = paint ThemeElement.Accent b.Style.Fill
+                      Empty = paint ThemeElement.Muted b.Style.Empty
+                      Left = paint ThemeElement.Muted b.Style.Left
+                      Right = paint ThemeElement.Muted b.Style.Right } }
+
+        render styled progress width
+
     /// An indeterminate ("pulsing") bar for work whose total is unknown: a short block bouncing back and forth,
     /// e.g. `[--##------]`. `tick` is any step counter (it wraps); the result is exactly `width` columns, or the
     /// block alone when there is no room for the brackets. Pure.

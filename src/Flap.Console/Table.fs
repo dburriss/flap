@@ -211,7 +211,7 @@ module Table =
     /// table is wider than `width`, wrap columns give up width before truncate columns are cut; see `fit`.
     /// Rows with wrapped cells span several lines: every other cell is padded with blank lines, and
     /// alignment applies to each line.
-    let render (t: Table) (width: int) : string =
+    let private renderCore (paintBorder: string -> string) (paintHeader: string -> string) (t: Table) (width: int) : string =
         match t.Columns with
         | [] -> ""
         | cols ->
@@ -229,7 +229,7 @@ module Table =
                     | None -> "")
 
             let body = t.Rows |> List.map normalise
-            let header = cols |> List.mapi (fun i c -> prep i c.Header)
+            let header = cols |> List.mapi (fun i c -> paintHeader (prep i c.Header))
 
             // The cells that size column i: the header only counts when it is shown.
             let column (i: int) =
@@ -293,13 +293,17 @@ module Table =
                 let g = if b = Unicode then unicode else ascii
 
                 let rule (l: string) (m: string) (r: string) =
-                    l
-                    + (widths |> Array.toList |> List.map (fun w -> String.replicate (w + 2) g.H) |> String.concat m)
-                    + r
+                    paintBorder (
+                        l
+                        + (widths |> Array.toList |> List.map (fun w -> String.replicate (w + 2) g.H) |> String.concat m)
+                        + r
+                    )
+
+                let v = paintBorder g.V
 
                 let lines (r: string list) =
                     rowLines r
-                    |> List.map (fun cs -> g.V + (cs |> List.map (fun c -> " " + c + " ") |> String.concat g.V) + g.V)
+                    |> List.map (fun cs -> v + (cs |> List.map (fun c -> " " + c + " ") |> String.concat v) + v)
 
                 [ rule g.TL g.TM g.TR ]
                 @ (if t.ShowHeader then lines header else [])
@@ -307,3 +311,20 @@ module Table =
                 @ (body |> List.collect lines)
                 @ [ rule g.BL g.BM g.BR ]
                 |> String.concat "\n"
+
+    /// Render the table to fit within `width` terminal columns. Lines are joined with `\n` (no trailing
+    /// newline). If even the narrowest layout does not fit, the table renders at its minimum width.
+    ///
+    /// Columns start at their natural width (the widest cell or header, capped by `MaxWidth`). If the
+    /// table is wider than `width`, wrap columns give up width before truncate columns are cut. Rows with
+    /// wrapped cells span several lines: every other cell is padded with blank lines, and alignment applies
+    /// to each line. See `renderThemed` for a coloured table.
+    let render (t: Table) (width: int) : string = renderCore id id t width
+
+    /// Like `render`, with the header row in the theme's `Header` style and the border lines in `Muted`, for a
+    /// terminal at `level` (the theme is converted to it). At `NoColour` the result equals `render`. Cells
+    /// are left as given, so they may carry their own styling.
+    let renderThemed (theme: Theme) (level: ColourLevel) (t: Table) (width: int) : string =
+        let d = Theme.downgrade level theme
+        let paint (e: ThemeElement) (s: string) = Style.renderAt level (Theme.styleOf e d) s
+        renderCore (paint ThemeElement.Muted) (paint ThemeElement.Header) t width

@@ -28,14 +28,14 @@ type ThemeElement =
     /// Something to be careful about.
     | Warning
     /// Something failed: `error:`, `✘`.
-    | Error
+    | Failure
     /// Neutral information.
     | Info
     /// A suggestion: `tip:`.
     | Tip
 
 /// A set of styles, one per `ThemeElement`. Elements are base styles: callers may add attributes on top (for
-/// example `error:` is the `Error` style made bold). Build one with `Theme.create`, or copy a named theme with
+/// example `error:` is the `Failure` style made bold). Build one with `Theme.create`, or copy a named theme with
 /// `{ Theme.winter with ... }`.
 type Theme =
     { /// The theme's name; `Theme.tryFind` matches it case-insensitively.
@@ -49,7 +49,7 @@ type Theme =
       Accent: Style
       Success: Style
       Warning: Style
-      Error: Style
+      Failure: Style
       Info: Style
       Tip: Style
       /// The theme to use on a terminal that only shows the 16 standard colours. Without one, colours are
@@ -78,7 +78,7 @@ module Theme =
           Accent = Style.empty
           Success = Style.empty
           Warning = Style.empty
-          Error = Style.empty
+          Failure = Style.empty
           Info = Style.empty
           Tip = Style.empty
           Basic = None }
@@ -95,7 +95,7 @@ module Theme =
             Accent = sty (Style.fg Cyan)
             Success = sty (Style.fg Green)
             Warning = sty (Style.fg Yellow)
-            Error = sty (Style.fg Red)
+            Failure = sty (Style.fg Red)
             Info = sty (Style.fg Cyan)
             Tip = sty (Style.fg Green) }
 
@@ -111,7 +111,7 @@ module Theme =
             Accent = sty (Style.fg Cyan)
             Success = sty (Style.fg Green)
             Warning = sty (Style.fg Yellow)
-            Error = sty (Style.fg Red)
+            Failure = sty (Style.fg Red)
             Info = sty (Style.fg Blue)
             Tip = sty (Style.fg Green) }
 
@@ -126,7 +126,7 @@ module Theme =
             Accent = sty (Style.fg BrightCyan)
             Success = sty (Style.fg BrightGreen)
             Warning = sty (Style.fg BrightYellow)
-            Error = sty (Style.fg BrightRed)
+            Failure = sty (Style.fg BrightRed)
             Info = sty (Style.fg BrightCyan)
             Tip = sty (Style.fg BrightGreen) }
 
@@ -148,7 +148,7 @@ module Theme =
               Accent = sty (hex accent)
               Success = sty (hex success)
               Warning = sty (hex warning)
-              Error = sty (hex error)
+              Failure = sty (hex error)
               Info = sty (hex info)
               Tip = sty (hex tip)
               Basic = Some basic }
@@ -205,7 +205,7 @@ module Theme =
           ThemeElement.Accent
           ThemeElement.Success
           ThemeElement.Warning
-          ThemeElement.Error
+          ThemeElement.Failure
           ThemeElement.Info
           ThemeElement.Tip ]
 
@@ -219,7 +219,7 @@ module Theme =
         | ThemeElement.Accent -> theme.Accent
         | ThemeElement.Success -> theme.Success
         | ThemeElement.Warning -> theme.Warning
-        | ThemeElement.Error -> theme.Error
+        | ThemeElement.Failure -> theme.Failure
         | ThemeElement.Info -> theme.Info
         | ThemeElement.Tip -> theme.Tip
 
@@ -240,7 +240,7 @@ module Theme =
         | ThemeElement.Accent -> { theme with Accent = style }
         | ThemeElement.Success -> { theme with Success = style }
         | ThemeElement.Warning -> { theme with Warning = style }
-        | ThemeElement.Error -> { theme with Error = style }
+        | ThemeElement.Failure -> { theme with Failure = style }
         | ThemeElement.Info -> { theme with Info = style }
         | ThemeElement.Tip -> { theme with Tip = style }
 
@@ -273,7 +273,7 @@ module Theme =
                 Accent = mapColours level source.Accent
                 Success = mapColours level source.Success
                 Warning = mapColours level source.Warning
-                Error = mapColours level source.Error
+                Failure = mapColours level source.Failure
                 Info = mapColours level source.Info
                 Tip = mapColours level source.Tip
                 Basic = None }

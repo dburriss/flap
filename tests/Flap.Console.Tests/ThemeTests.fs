@@ -90,7 +90,7 @@ let ``the default theme is the 16-colour styling output has always used`` () =
     Assert.Equal(Style.empty |> Style.dim, t.Muted)
     Assert.Equal(Style.empty |> Style.fg Cyan, t.Accent)
     Assert.Equal(Style.empty |> Style.fg Green, t.Success)
-    Assert.Equal(Style.empty |> Style.fg Red, t.Error)
+    Assert.Equal(Style.empty |> Style.fg Red, t.Failure)
     Assert.Equal(Style.empty |> Style.fg Green, t.Tip)
 
 [<Fact>]
@@ -143,7 +143,7 @@ let ``at 16 colours a named theme uses its basic variant with only standard colo
 let ``at 16 colours success, warning and error stay distinct`` () =
     for t in named do
         let d = Theme.downgrade Colour16 t
-        let ok, warn, err = fgOf d.Success, fgOf d.Warning, fgOf d.Error
+        let ok, warn, err = fgOf d.Success, fgOf d.Warning, fgOf d.Failure
         Assert.True(ok <> warn && warn <> err && ok <> err, t.Name)
         Assert.NotEqual(fgOf d.Literal, fgOf d.Placeholder)
 
@@ -156,7 +156,7 @@ let ``light themes use regular colours and dark themes bright ones at 16 colours
 
     for t in named do
         let d = Theme.downgrade Colour16 t
-        let isBright = bright (fgOf d.Error)
+        let isBright = bright (fgOf d.Failure)
         Assert.Equal(t.Background = Background.Dark, isBright)
 
 [<Fact>]
@@ -169,8 +169,8 @@ let ``with no colour every element is plain`` () =
 
 [<Fact>]
 let ``paint is plain text at no colour and styled otherwise`` () =
-    Assert.Equal("x", Theme.paint NoColour Theme.winter ThemeElement.Error "x")
-    let styled = Theme.paint TrueColour Theme.winter ThemeElement.Error "x"
+    Assert.Equal("x", Theme.paint NoColour Theme.winter ThemeElement.Failure "x")
+    let styled = Theme.paint TrueColour Theme.winter ThemeElement.Failure "x"
     Assert.Equal("\u001b[38;2;224;138;147mx\u001b[0m", styled)
 
 [<Fact>]
@@ -194,25 +194,25 @@ let ``withStyle sets one element and leaves the rest`` () =
     let pink = Style.empty |> Style.fg (Rgb(255uy, 105uy, 180uy))
     let t = Theme.create "mine" Background.Dark |> Theme.withStyle ThemeElement.Accent pink
     Assert.Equal(pink, t.Accent)
-    Assert.Equal(Style.empty, t.Error)
+    Assert.Equal(Style.empty, t.Failure)
 
 [<Fact>]
 let ``a named theme can be overridden with a record copy and renamed`` () =
     let red = Style.empty |> Style.fg (Rgb(200uy, 0uy, 0uy))
-    let t = { Theme.winter with Error = red } |> Theme.rename "winter-red"
+    let t = { Theme.winter with Failure = red } |> Theme.rename "winter-red"
     Assert.Equal("winter-red", t.Name)
-    Assert.Equal(red, t.Error)
+    Assert.Equal(red, t.Failure)
     Assert.Equal(Theme.winter.Literal, t.Literal)
     Assert.Equal(None, Theme.tryFind "winter-red")
 
 [<Fact>]
 let ``a custom theme without a basic variant is converted to the nearest 16 colours`` () =
-    let t = Theme.create "mine" Background.Dark |> Theme.withStyle ThemeElement.Error (Style.empty |> Style.fg (Rgb(255uy, 0uy, 0uy)))
-    Assert.Equal(BrightRed, fgOf (Theme.downgrade Colour16 t).Error)
+    let t = Theme.create "mine" Background.Dark |> Theme.withStyle ThemeElement.Failure (Style.empty |> Style.fg (Rgb(255uy, 0uy, 0uy)))
+    Assert.Equal(BrightRed, fgOf (Theme.downgrade Colour16 t).Failure)
 
 [<Fact>]
 let ``withBasic gives a custom theme its own 16-colour variant`` () =
-    let basic = Theme.create "b" Background.Dark |> Theme.withStyle ThemeElement.Error (Style.empty |> Style.fg Magenta)
-    let t = Theme.create "mine" Background.Dark |> Theme.withStyle ThemeElement.Error (Style.empty |> Style.fg (Rgb(255uy, 0uy, 0uy))) |> Theme.withBasic basic
-    Assert.Equal(Magenta, fgOf (Theme.downgrade Colour16 t).Error)
-    Assert.Equal(Rgb(255uy, 0uy, 0uy), fgOf (Theme.downgrade TrueColour t).Error)
+    let basic = Theme.create "b" Background.Dark |> Theme.withStyle ThemeElement.Failure (Style.empty |> Style.fg Magenta)
+    let t = Theme.create "mine" Background.Dark |> Theme.withStyle ThemeElement.Failure (Style.empty |> Style.fg (Rgb(255uy, 0uy, 0uy))) |> Theme.withBasic basic
+    Assert.Equal(Magenta, fgOf (Theme.downgrade Colour16 t).Failure)
+    Assert.Equal(Rgb(255uy, 0uy, 0uy), fgOf (Theme.downgrade TrueColour t).Failure)

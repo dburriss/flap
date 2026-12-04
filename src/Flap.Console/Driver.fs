@@ -97,8 +97,12 @@ module Driver =
                         guard.Dispose()
 
                     if term.IsTty then
-                        let style = Style.empty |> Style.fg (if ok then Green else Red)
-                        let symbol = Style.renderIf term.SupportsColour style (if ok then "✔" else "✘")
+                        let symbol =
+                            Theme.paint
+                                term.ColourLevel
+                                term.Theme
+                                (if ok then ThemeElement.Success else ThemeElement.Failure)
+                                (if ok then "✔" else "✘")
                         term.Write(clearLine + symbol + " " + final + "\n" + showCursor)
                     else
                         term.Write((if ok then "done: " else "failed: ") + final + "\n"))
@@ -274,7 +278,7 @@ module Driver =
                       Finished = t.Outcome.IsSome
                       Tick = tick } })
             |> List.ofSeq
-            |> fun ts -> Multi.render term.ColourLevel ts (max 1 (term.Width() - 1))
+            |> fun ts -> Multi.renderThemed term.Theme term.ColourLevel ts (max 1 (term.Width() - 1))
 
         // Redraw the block. Unless forced, skipped when too soon after the last redraw or when nothing changed.
         let draw (force: bool) =

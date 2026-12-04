@@ -36,7 +36,8 @@ let ``a Terminal literal still infers next to TerminalInput`` () =
           Width = fun () -> 80
           IsTty = true
           SupportsColour = false
-          ColourLevel = NoColour }
+          ColourLevel = NoColour
+          Theme = Theme.plain }
 
     let input = { IsInputTty = true; ReadKey = (fun () -> None); ReadLine = (fun () -> None) }
     Assert.True(term.IsTty && input.IsInputTty)

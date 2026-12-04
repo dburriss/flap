@@ -18,12 +18,18 @@ type Terminal =
         /// How many colours the terminal can show (see `Capability.colourLevel`). `Terminal.print` downgrades
         /// colours to this level.
         ColourLevel: ColourLevel
+        /// The theme for the styled output drawn to this terminal: spinner and progress outcomes (`✔`, `✘`)
+        /// and prompts. `Theme.defaultTheme` by default; see `Terminal.withTheme`.
+        Theme: Theme
     }
 
 /// Writing styled text to a `Terminal`, plus (on .NET only) the functions that read the real console and
 /// environment.
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Terminal =
+
+    /// The terminal with another theme, for example `Terminal.stderr () |> Terminal.withTheme Theme.winter`.
+    let withTheme (theme: Theme) (term: Terminal) : Terminal = { term with Theme = theme }
 
     /// Write `text` in `style` with no newline, downgraded to the terminal's `ColourLevel`. Plain text (no
     /// escape codes) when the terminal does not support colour, so callers need no `renderIf`. Pure apart from
@@ -92,7 +98,8 @@ module Terminal =
           Width = consoleWidth
           IsTty = Capability.supportsAnimation tty (env "TERM")
           SupportsColour = level <> NoColour
-          ColourLevel = level }
+          ColourLevel = level
+          Theme = Theme.defaultTheme }
 
     /// The real terminal on stdout, for data such as tables. `IsTty` is true only when stdout is a terminal
     /// and `TERM` is not `dumb` (see `Capability.supportsAnimation`); `SupportsColour` also honours `NO_COLOR`.

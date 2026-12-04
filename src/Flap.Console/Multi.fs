@@ -13,19 +13,28 @@ type TaskLine =
 /// Pure rendering of several progress lines at once, and the escape sequences that redraw them in place.
 module Multi =
 
-    /// `✔ message` (green) or `✘ message` (red), shortened to `width`.
-    let finishedLine (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
-        let style = Style.empty |> Style.fg (if ok then Green else Red)
-        let symbol = Style.renderAt level style (if ok then "✔" else "✘")
+    /// `✔ message` or `✘ message` in the theme's `Success` or `Error` style, shortened to `width`.
+    let finishedLineThemed (theme: Theme) (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
+        let symbol =
+            Theme.paint level theme (if ok then ThemeElement.Success else ThemeElement.Failure) (if ok then "✔" else "✘")
+
         symbol + " " + Width.truncate (width - 2) message
 
-    /// Render each task on its own line, each at most `width` columns.
-    let render (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =
+    /// `✔ message` (green) or `✘ message` (red), shortened to `width`. See `finishedLineThemed`.
+    let finishedLine (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
+        finishedLineThemed Theme.defaultTheme level ok message width
+
+    /// Render each task on its own line, each at most `width` columns, finished tasks in `theme`.
+    let renderThemed (theme: Theme) (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =
         tasks
         |> List.map (fun t ->
             match t.Outcome with
-            | Some(ok, message) -> finishedLine level ok message width
+            | Some(ok, message) -> finishedLineThemed theme level ok message width
             | None -> Line.render level t.Columns t.View width)
+
+    /// Render each task on its own line, each at most `width` columns. See `renderThemed`.
+    let render (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =
+        renderThemed Theme.defaultTheme level tasks width
 
     /// Move to the start of a block of `lines` lines (the cursor is just below it) and clear it and everything
     /// under it. Empty when there is no block.
