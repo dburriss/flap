@@ -46,6 +46,11 @@ module Completions =
     let private anyDescribed (cmd: Command) =
         all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> described (specOf a |> Option.map (fun s -> s.Values) |> Option.defaultValue [])))
 
+    /// Whether any arg in the tree filters paths by extension: only then do the scripts carry extension code,
+    /// so a command without `FileWithExt` generates the same script as before.
+    let private anyExts (cmd: Command) =
+        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> not (extsOf a).IsEmpty))
+
     /// `zsh` also sets `vdesc`, the display strings (`value -- description`) for `compadd -d`.
     let private shSpec (zsh: bool) (s: ValueSpec) =
         if s.Dynamic then "dyn=1" else
@@ -61,6 +66,7 @@ module Completions =
         @ (match s.Path with
            | Some p -> [ "hint=" + string p ]
            | None -> [])
+        @ (if s.Exts.IsEmpty then [] else [ "exts=(" + (s.Exts |> List.map sq |> String.concat " ") + ")" ])
         |> String.concat "; "
 
     /// True when any arg in the tree has a runtime completer (otherwise scripts stay fully static).
@@ -124,7 +130,7 @@ module Completions =
             "\n"
             ([ f + "() {"
                "    local cur=\"${COMP_WORDS[COMP_CWORD]}\" cmd=" + sq (ident cmd.Name) + " w i pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
-               "    local -a opts=() subs=() vals=()"
+               "    local -a opts=() subs=() vals=()" + (if anyExts cmd then " exts=()" else "")
                "    COMPREPLY=()" ]
              @ shBody false "" (all cmd) "    for ((i=1; i<COMP_CWORD; i++)); do\n        w=\"${COMP_WORDS[i]}\""
              @ [ "    # `--opt=` is split into `--opt` `=` by COMP_WORDBREAKS"
@@ -152,7 +158,10 @@ module Completions =
                  "        fi"
                  "        local IFS=$'\\n'"
                  "        case \"$hint\" in"
-                 "            f) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -f -- \"$cur\") ) ;;"
+                 if anyExts cmd then
+                     "            f) compopt -o filenames 2>/dev/null\n               if (( ${#exts[@]} )); then\n                   local f e\n                   for f in $(compgen -f -- \"$cur\"); do\n                       if [[ -d \"$f\" ]]; then COMPREPLY+=( \"$f\" ); else for e in \"${exts[@]}\"; do [[ \"$f\" == *.\"$e\" ]] && { COMPREPLY+=( \"$f\" ); break; }; done; fi\n                   done\n               else COMPREPLY+=( $(compgen -f -- \"$cur\") ); fi ;;"
+                 else
+                     "            f) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -f -- \"$cur\") ) ;;"
                  "            d) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -d -- \"$cur\") ) ;;"
                  "        esac"
                  "        return 0"
@@ -169,10 +178,10 @@ module Completions =
             ([ "#compdef " + cmd.Name
                f + "() {"
                "    local cur=\"${words[CURRENT]}\" cmd=" + sq (ident cmd.Name) + " w pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
-               "    local -a opts subs vals" + (if anyDescribed cmd then " vdesc" else "") ]
+               "    local -a opts subs vals" + (if anyDescribed cmd then " vdesc" else "") + (if anyExts cmd then " exts" else "") ]
              @ shBody true "" (all cmd) "    for w in \"${(@)words[2,CURRENT-1]}\"; do"
              @ [ "    if (( ! skip )) && [[ \"$cur\" == --*=* ]]; then"
-                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed cmd then "vdesc=(); " else "") + "hint=\"\"; dyn=0"
+                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed cmd then "vdesc=(); " else "") + (if anyExts cmd then "exts=(); " else "") + "hint=\"\"; dyn=0"
                  "        compset -P '*='"
                  "        case \"$cmd,$lastopt\" in" ]
              @ (all cmd
@@ -203,7 +212,10 @@ module Completions =
                       "        (( ${#vals} )) && compadd -- \"${vals[@]}\"")
                  "        (( skip || ! ${#subs} )) || compadd -- \"${subs[@]}\""
                  "        case \"$hint\" in"
-                 "            f) _files ;;"
+                 (if anyExts cmd then
+                      "            f) if (( ${#exts} )); then _files -g \"*.(${(j:|:)exts})\"; else _files; fi ;;"
+                  else
+                      "            f) _files ;;")
                  "            d) _files -/ ;;"
                  "        esac"
                  "        return 0"
@@ -234,6 +246,8 @@ module Completions =
             else
                 " -a " + fsq ("(printf \"%s\\n\" " + (vs |> List.map (fun c -> fdq c.Value) |> String.concat " ") + ")")
         let dirs = " -a " + fsq "(__fish_complete_directories (commandline -ct))"
+        let extFn = "__" + ident cmd.Name + "_flap_ext"
+        let extArgFor (exts: string list) = " -a " + fsq ("(" + extFn + " " + (exts |> List.map fsq |> String.concat " ") + ")")
         let dynFn = "__" + ident cmd.Name + "_flap_dyn"
         let dynArg = " -a " + fsq ("(" + dynFn + ")")
         let desc (h: string option) =
@@ -247,6 +261,15 @@ module Completions =
                   "    set -l prog $toks[1]"
                   "    set -e toks[1]"
                   "    env " + Complete.envVarName cmd + "=fish $prog $toks (commandline -ct) 2>/dev/null"
+                  "end" ]
+            else
+                []
+        let extHelper =
+            if anyExts cmd then
+                [ "function " + extFn
+                  "    set -l re (string join '|' (string escape --style=regex -- $argv))"
+                  "    set -l tok (string replace -r -- '^--[^=]*=' '' (commandline -ct))"
+                  "    __fish_complete_path $tok | string match -r -- '^[^\\t]*(?:/|\\.(?:'$re'))(?:\\t|$)'"
                   "end" ]
             else
                 []
@@ -308,6 +331,8 @@ module Completions =
                            | Some { Dynamic = true } -> " -r -f" + dynArg
                            | Some { Path = Some 'd'; Values = vs } ->
                                " -r -f" + dirs + (if vs.IsEmpty then "" else valuesArg vs)
+                           | Some { Path = Some _; Exts = es; Values = vs } when not es.IsEmpty ->
+                               " -r -f" + extArgFor es + (if vs.IsEmpty then "" else valuesArg vs)
                            | Some { Path = Some _; Values = vs } -> " -r -F" + (if vs.IsEmpty then "" else valuesArg vs)
                            | Some { Values = vs } -> " -r -f" + valuesArg vs))
             let subs =
@@ -324,10 +349,11 @@ module Completions =
                      else [ complete + cond range + " -f" + valuesArg s.Spec.Values ])
                     @ (match s.Spec.Path with
                        | Some 'd' -> [ complete + cond range + " -f" + dirs ]
+                       | Some _ when not s.Spec.Exts.IsEmpty -> [ complete + cond range + " -f" + extArgFor s.Spec.Exts ]
                        | Some _ -> [ complete + cond range + " -F" ]
                        | None -> []))
             opts @ subs @ positionals
-        String.concat "\n" (dynHelper @ helper @ (ctxs |> List.collect perCtx)) + "\n"
+        String.concat "\n" (dynHelper @ extHelper @ helper @ (ctxs |> List.collect perCtx)) + "\n"
 
     // ---------------------------------------------------------------------------------------------
     // PowerShell
@@ -346,6 +372,7 @@ module Completions =
             @ (match s.Path with
                | Some p -> [ "$hint = " + psq (string p) ]
                | None -> [])
+            @ (if s.Exts.IsEmpty then [] else [ "$exts = " + psArr s.Exts ])
             |> String.concat "; "
         let posCondPs (s: Slot) =
             match s.Last with
@@ -413,7 +440,7 @@ module Completions =
                  "        $i = $cur.IndexOf('=')"
                  "        $lastopt = $cur.Substring(0, $i); $prefix = $cur.Substring(0, $i + 1); $cur = $cur.Substring($i + 1); $skip = $true"
                  "    }"
-                 "    $vals = @(); " + (if anyDescribed cmd then "$vdesc = @(); " else "") + "$hint = ''; $opts = @(); $subs = @(); $dyn = $false"
+                 "    $vals = @(); " + (if anyDescribed cmd then "$vdesc = @(); " else "") + "$hint = ''; " + (if anyExts cmd then "$exts = @(); " else "") + "$opts = @(); $subs = @(); $dyn = $false"
                  "    if ($skip) {"
                  "        switch -casesensitive (\"$cmd,$lastopt\") {" ]
              @ values
@@ -462,6 +489,10 @@ module Completions =
                  "        }"
                  "        if ($hint) {"
                  "            $items = if ($hint -eq 'd') { Get-ChildItem -Path ($cur + '*') -Directory -ErrorAction SilentlyContinue } else { Get-ChildItem -Path ($cur + '*') -ErrorAction SilentlyContinue }"
+                 yield! (if anyExts cmd then
+                             [ "            if ($exts.Count -gt 0) { $items = @($items | Where-Object { $_.PSIsContainer -or ($exts -contains $_.Extension.TrimStart('.')) }) }" ]
+                         else
+                             [])
                  "            $sep = [Math]::Max($cur.LastIndexOf('/'), $cur.LastIndexOf('\\'))"
                  "            $dir = if ($sep -ge 0) { $cur.Substring(0, $sep + 1) } else { '' }"
                  "            foreach ($it in $items) {"

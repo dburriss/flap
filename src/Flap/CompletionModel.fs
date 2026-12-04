@@ -8,7 +8,7 @@ module internal CompletionModel =
     /// What to complete for a value: fixed values (visible ones, with their descriptions) and/or a path kind
     /// ('f' = any path/file, 'd' = directory).
     /// `Dynamic` means the arg has a runtime completer: the generated script calls back into the program.
-    type ValueSpec = { Values: Candidate list; Path: char option; Dynamic: bool }
+    type ValueSpec = { Values: Candidate list; Path: char option; Exts: string list; Dynamic: bool }
 
     /// A positional completion slot: 0-based first/last value slot (None = unbounded).
     type Slot = { First: int; Last: int option; Spec: ValueSpec }
@@ -66,13 +66,20 @@ module internal CompletionModel =
         match a.ValueHint with
         | Some AnyPath
         | Some FilePath -> Some 'f'
+        | Some(FileWithExt _) -> Some 'f'
         | Some DirPath -> Some 'd'
         | Some Other
         | None -> None
 
+    /// The extensions a `FileWithExt` hint allows (without dots or empty entries), else none.
+    let extsOf (a: Arg) : string list =
+        match a.ValueHint with
+        | Some(FileWithExt exts) -> exts |> List.map (fun e -> e.TrimStart '.') |> List.filter (fun e -> e <> "")
+        | _ -> []
+
     let specOf (a: Arg) : ValueSpec option =
         let values = Arg.visibleValues a |> List.map (fun pv -> { Value = pv.Name; Help = pv.Help })
-        let spec = { Values = values; Path = pathOf a; Dynamic = a.Completer.IsSome }
+        let spec = { Values = values; Path = pathOf a; Exts = extsOf a; Dynamic = a.Completer.IsSome }
         if spec.Values.IsEmpty && spec.Path.IsNone && not spec.Dynamic then None else Some spec
 
     /// Whether any of the values has a description (shells that show descriptions then get them).

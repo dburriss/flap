@@ -45,6 +45,8 @@ let main argv =
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         |> Command.argKey times
+        // only .json and .yaml files (and directories) are completed
+        |> Command.arg (Arg.create "config" |> Arg.long "config" |> Arg.valueHint (FileWithExt [ "json"; "yaml" ]) |> Arg.help "Config file")
         // a completer that sees the args typed so far: `sample --remote upstream --branch <TAB>`
         |> Command.arg (Arg.create "remote" |> Arg.long "remote" |> Arg.possibleValues [ "origin"; "upstream" ] |> Arg.help "Remote to use")
         |> Command.arg (

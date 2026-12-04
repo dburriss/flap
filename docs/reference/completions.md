@@ -63,15 +63,18 @@ A `PossibleValue.help` is shown next to the value where the shell supports it: Z
 | `AnyPath` | Files and directories |
 | `FilePath` | Files |
 | `DirPath` | Directories |
+| `FileWithExt [ "json"; "yaml" ]` | Files with one of these extensions (given without the dot), and directories so the user can navigate |
 | `Other` or unset | No path completion |
 
-Each shell uses its native mechanism for path completion.
+Each shell uses its native mechanism for path completion. `FileWithExt` filters by extension (case-sensitive) in Bash, Zsh, Fish and PowerShell; Nushell has no extension filter on `extern` definitions, so it completes every file (like `FilePath`). An empty list is the same as `FilePath`. A command without `FileWithExt` generates the same scripts as before.
 
 ## Per-shell notes
 
 | Shell | Notes |
 |---|---|
-| Fish | Multi-line help text is collapsed to one line |
+| Bash | `FileWithExt` filters `compgen -f` in the script |
+| Zsh | `FileWithExt` is `_files -g '*.(json\|yaml)'` |
+| Fish | `FileWithExt` uses a `__<name>_flap_ext` helper that filters `__fish_complete_path`. Multi-line help text is collapsed to one line |
 | Nushell | Emits an `export extern` per command level (and alias), `def "nu-complete ..."` completers for possible values, and `path` / `directory` types for value hints |
 
 ## Runtime completion

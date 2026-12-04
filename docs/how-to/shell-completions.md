@@ -33,7 +33,7 @@ With that definition:
 | `convert <TAB>` | files (the `input` positional) |
 
 - **Fixed choices:** `Arg.possibleValues` completes after `--format <TAB>`, `--format=<TAB>` and at a positional's slot. With [`PossibleValue.help`](possible-values.md), shells that show descriptions (Zsh, Fish, PowerShell, Nushell) show them next to each value.
-- **Paths:** `Arg.valueHint` takes `FilePath`, `DirPath` or `AnyPath`.
+- **Paths:** `Arg.valueHint` takes `FilePath`, `DirPath` or `AnyPath`. `FileWithExt [ "json"; "yaml" ]` completes only files with those extensions (and directories); Nushell completes every file.
 - **Values computed at runtime:** see [Offer values that are only known at runtime](dynamic-completions.md).
 
 ## Part 2: add the `completion` subcommand

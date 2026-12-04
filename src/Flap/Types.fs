@@ -55,6 +55,10 @@ type ValueHint =
     | FilePath
     /// A directory path.
     | DirPath
+    /// A file path with one of these extensions, given without the dot (`FileWithExt [ "json"; "yaml" ]`).
+    /// Directories are still offered so the user can navigate. Shells that cannot filter by extension (Nushell)
+    /// offer every file.
+    | FileWithExt of string list
     /// Anything else: no path completion.
     | Other
 
