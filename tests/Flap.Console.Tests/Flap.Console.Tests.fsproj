@@ -24,6 +24,7 @@
     <Compile Include="DriverTests.fs" />
     <Compile Include="MultiTests.fs" />
     <Compile Include="TerminalTests.fs" />
+    <Compile Include="InputTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -269,6 +269,21 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 | `SupportsColour` | `bool` | `ColourLevel <> NoColour` (from `Capability.colourLevel` on the stream in `system`/`stderr`) |
 | `ColourLevel` | `ColourLevel` | How many colours the stream supports |
 
+### `Key` and `TerminalInput`
+
+The input side of a terminal, used by the prompts. Like `Terminal`, a record of functions that can be faked; it compiles under Fable (only `system` is .NET only). Its field names differ from `Terminal`'s, so literals of both infer without annotations.
+
+| Member | Type | Notes |
+|---|---|---|
+| `Key` | union | `Character of char`, `Enter`, `Escape`, `Backspace`, `Delete`, `Tab`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Ctrl of char` (lower case: Ctrl+C is `Ctrl 'c'`). Always qualified: `Key.Enter` |
+| `TerminalInput.IsInputTty` | `bool` | stdin is a terminal and `TERM` is not `dumb` |
+| `TerminalInput.ReadKey` | `unit -> Key option` | Next key press; `None` at the end of the input. Only valid when `IsInputTty` |
+| `TerminalInput.ReadLine` | `unit -> string option` | Next line; `None` at the end of the input. Works for pipes |
+| `TerminalInput.scripted isTty keys lines` | `TerminalInput` | Pure. Hands out the given keys and lines, then `None` |
+| `TerminalInput.typeText text` | `Key list` | One `Key.Character` per character |
+| `TerminalInput.system ()` | `TerminalInput` | .NET only. The real stdin. While a key is awaited Ctrl+C arrives as `Ctrl 'c'` rather than ending the process; the setting is put back after each read |
+| `Terminal.isInputTty ()` | `bool` | .NET only. Whether stdin is a terminal (not redirected) |
+
 ### `Width`
 
 ANSI-aware display widths. Escape sequences and combining marks count as 0 columns, East Asian wide characters and emoji as 2. See [Tables](../how-to/tables.md).

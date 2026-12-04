@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Input, the groundwork for prompts: the `Key` union (`Character`, `Enter`, `Escape`, `Backspace`, `Delete`, `Tab`, arrows, `Home`, `End`, `PageUp`, `PageDown`, `Ctrl 'c'`; used qualified, `Key.Enter`) and the `TerminalInput` record (`IsInputTty`, `ReadKey`, `ReadLine`), a fakeable input side to go with `Terminal`. `TerminalInput.scripted isTty keys lines` and `typeText` build one for tests; `TerminalInput.system ()` reads the real stdin (.NET only): keys without echo, Ctrl+C delivered as `Ctrl 'c'` while a key is awaited and the previous setting put back afterwards. `Terminal.isInputTty ()` says whether stdin is a terminal. A separate record, so existing `Terminal` literals keep compiling. Pure and Fable-compatible apart from `system`.
 - `Progress.pulse style tick width`: an indeterminate bar, a block bouncing back and forth. A `Bar` column uses it automatically while a task has no length.
 - `Driver.asIProgress task` and `Driver.toIProgress report`: `IProgress<float>` adapters for APIs that report progress that way. .NET only.
 - More spinner styles: `dots2`, `dots3`, `simpleDots`, `balloon`, `bounce`, `star`, `grow`, `toggle`, `arc`, `circle`, `pipe` and `moon`, plus `Spinner.all`. `Spinner.tryName` finds any of them, so `{spinner:arc}` works in templates.

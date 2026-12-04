@@ -56,6 +56,10 @@ module Terminal =
         | null -> None
         | v -> Some v
 
+    /// Whether stdin is a terminal (not redirected). False when input is piped or read from a file, so
+    /// prompts know not to wait for a person.
+    let isInputTty () : bool = not System.Console.IsInputRedirected
+
     /// Whether stdout is a terminal (not redirected).
     let isOutputTty () : bool = not System.Console.IsOutputRedirected
 
