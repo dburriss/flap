@@ -259,7 +259,7 @@ module Colours =
 /// A piece of an argument's label, so a renderer can style the parts: `-n, --name <NAME>` is the name `-n`,
 /// the text `, `, the name `--name`, the text ` ` and the value `<NAME>`.
 [<RequireQualifiedAccess>]
-type internal LabelPart =
+type LabelPart =
     /// Punctuation and spacing.
     | Text of string
     /// A flag or option name such as `--name`.
@@ -267,7 +267,7 @@ type internal LabelPart =
     /// A value placeholder such as `<NAME>`.
     | Value of string
 
-module internal LabelPart =
+module LabelPart =
     /// The text of one part.
     let text (p: LabelPart) : string =
         match p with
@@ -279,7 +279,7 @@ module internal LabelPart =
     let plain (parts: LabelPart list) : string = parts |> List.map text |> String.concat ""
 
 /// One argument as a help page shows it.
-type internal HelpArg =
+type HelpArg =
     { /// The definition (for anything not copied below, such as `ValueHint` or `HelpHeading`).
       Arg: Arg
       /// How the arg is written: `-n, --name <NAME>`, `<FILE>...`. Without the padding help adds when an option
@@ -308,7 +308,7 @@ type internal HelpArg =
     member a.Required = a.Arg.Required
 
 /// A subcommand as a help page lists it.
-type internal HelpCommand =
+type HelpCommand =
     { Name: string
       Aliases: string list
       About: string option
@@ -318,10 +318,10 @@ type internal HelpCommand =
       Builtin: bool }
 
 /// A heading and the entries listed under it.
-type internal HelpGroup<'T> = { Heading: string; Items: 'T list }
+type HelpGroup<'T> = { Heading: string; Items: 'T list }
 
 /// The usage line: the command path, then the pieces after it (`--name <NAME>`, `[OPTIONS]`, `[COMMAND]`).
-type internal HelpUsage =
+type HelpUsage =
     { Command: string
       Parts: string list }
 
@@ -330,7 +330,7 @@ type internal HelpUsage =
 
 /// What help shows for one command, as data: the texts, the usage line and the entries under each heading,
 /// with hidden items already left out. Wrapping, colours and layout belong to the renderer.
-type internal HelpPage =
+type HelpPage =
     { /// The command path: `app remote add`.
       Path: string
       /// The `--help` variant (long texts); false for `-h`.
@@ -345,6 +345,15 @@ type internal HelpPage =
       /// Empty for `-h`.
       Examples: (string * string) list
       After: string option }
+
+/// What a help renderer is given besides the page: the theme to draw in (already converted to what the
+/// terminal can show; `Theme.plain` for plain text) and the width to wrap to (`None` = do not wrap).
+type HelpContext =
+    { Theme: Theme
+      Width: int option }
+
+/// Draws a `HelpPage` as text (see `Command.helpRenderer`). Pure: no I/O.
+type HelpRenderer = HelpContext -> HelpPage -> string
 
 /// A command (or subcommand) definition.
 type Command =
@@ -383,7 +392,10 @@ type Command =
       /// The colours of help, usage and errors (read from the root command only; subcommands use it too).
       Theme: Theme
       /// The environment variable the end user can name a theme in (`Command.themeFromEnv`); it wins over `Theme`.
-      ThemeEnv: string option }
+      ThemeEnv: string option
+      /// Draws help for `-h`, `--help` and `help <sub>` (read from the root command only; subcommands use it
+      /// too). `None` = the built-in layout (`Command.helpRenderer`).
+      HelpRenderer: HelpRenderer option }
 
 /// Why parsing did not produce matches.
 type ParseError =

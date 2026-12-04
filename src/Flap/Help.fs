@@ -117,8 +117,10 @@ module Help =
                 | None, false -> [ LabelPart.Text " "; LabelPart.Value v ]
             if Arg.takesValue a then names @ valueSegs else names
 
-    /// `sub` with the help width of its parent `parent` (only the root command's setting is used).
-    let inheritWidth (parent: Command) (sub: Command) : Command = { sub with HelpWidth = parent.HelpWidth }
+    /// `sub` with the help width and help renderer of its parent `parent` (only the root command's settings are
+    /// used).
+    let inheritWidth (parent: Command) (sub: Command) : Command =
+        { sub with HelpWidth = parent.HelpWidth; HelpRenderer = parent.HelpRenderer }
 
     /// Wrap a block of text to the command's help width; unchanged when there is none.
     let private wrapBlock (cmd: Command) (text: string) : string list =
@@ -148,7 +150,7 @@ module Help =
     /// (and required groups of options, as `<--a|--b>`) are listed by name, including the required global args
     /// in `globals` (the ones the command inherits); `[OPTIONS]` stands for the rest and is left out when there
     /// are none.
-    let internal usageOf (path: string) (cmd: Command) (globals: Arg list) : HelpUsage =
+    let usageOf (path: string) (cmd: Command) (globals: Arg list) : HelpUsage =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let args = cmd.Args @ inherited
         // An arg that is required unless another is given is not always required, so it is not spelled out.
@@ -346,7 +348,7 @@ module Help =
 
     /// What help shows for `cmd`, as data (see `HelpPage`). `globals` are the global args it inherits. `long`
     /// is the `--help` variant. Hidden args, commands and possible values are left out unless `inc`.
-    let internal pageWith (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
+    let pageWith (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
         let shown (a: Arg) = inc || not (Arg.hiddenIn long a)
         let own = cmd.Args |> List.filter shown
         let positionals =
@@ -400,11 +402,12 @@ module Help =
 
     /// What `-h` (or, with `long`, `--help`) shows for `cmd`, as data. `globals` are the global args it
     /// inherits.
-    let internal page (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
+    let page (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
         pageWith false long path cmd globals
 
     /// Draw a page in `theme`, wrapped to `width` columns (`None` = no wrapping). The built-in renderer.
-    let internal renderPage (theme: Theme) (width: int option) (page: HelpPage) : string =
+    let renderPage (ctx: HelpContext) (page: HelpPage) : string =
+        let theme, width = ctx.Theme, ctx.Width
         let long = page.Long
         let hasLongLayout =
             long
@@ -469,7 +472,14 @@ module Help =
 
     /// Full help text for a command, drawn in `theme`. `globals` are inherited global args.
     let renderThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
-        renderPage theme cmd.HelpWidth (page long path cmd globals)
+        renderPage { Theme = theme; Width = cmd.HelpWidth } (page long path cmd globals)
+
+    /// Help for a command as `-h`, `--help` and `help <sub>` show it: the command's renderer
+    /// (`Command.helpRenderer`) draws its page, or the built-in layout when it has none. `theme` is the theme to
+    /// draw in and the width is the command's help width.
+    let show (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
+        let render = defaultArg cmd.HelpRenderer renderPage
+        render { Theme = theme; Width = cmd.HelpWidth } (page long path cmd globals)
 
     /// Full help text for a command, in the default theme when `colour` is true. `globals` are inherited global
     /// args. See `renderThemed`.

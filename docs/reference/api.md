@@ -29,6 +29,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Only the root command's setting is used; subcommands inherit it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
 | `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
 | `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
+| `helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r: HelpRenderer` (a function from a `HelpPage` to text). Only the root command's renderer is used; subcommands inherit it. See [Draw help yourself](../how-to/custom-help-renderer.md) |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `validate f` | Add a `Matches -> Result<unit, string>` check across arguments. Runs after a successful parse, outermost command first; a failure is a `Custom` error. See [Custom validation and errors](../how-to/custom-validation-and-errors.md) |
 | `error cmd msg` / `errorAt path root msg` | Build a `Custom` parse error for the app: `error:`, the message and the usage of `cmd` (or of the subcommand at `path`) |
@@ -191,6 +192,10 @@ Help text is built as a string by the parser, so colour is decided when it is re
 | `usageWithGlobals colour path cmd globals` | Same, including the required global args the command inherits |
 | `render path cmd globals long` / `renderWith colour path cmd globals long` | Full help text, plain or coloured |
 | `usageThemed theme path cmd` / `usageWithGlobalsThemed theme path cmd globals` / `renderThemed theme path cmd globals long` | The same, drawn in a `Theme` (already converted to the terminal's colour level; `Theme.plain` gives plain text). The `colour: bool` versions use the default theme |
+
+| `page long path cmd globals` / `pageWith includeHidden long path cmd globals` | The help of a command as data: a `HelpPage` of usage, texts and `HelpGroup`s of `HelpArg` / `HelpCommand`. See the [help model reference](help-model.md) |
+| `renderPage ctx page` | Flap's own renderer for a page (a `HelpRenderer`); `render*` draw `page` with it |
+| `show theme path cmd globals long` | Help as `-h` prints it: through the command's `helpRenderer`, or `renderPage` |
 
 `Command.tryParse*`/`parse*` use these for you; call them directly only to render help yourself.
 

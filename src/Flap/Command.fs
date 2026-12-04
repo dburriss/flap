@@ -30,7 +30,8 @@ module Command =
           Colour = ColourChoice.Auto
           HelpWidth = None
           Theme = Flap.Console.Theme.defaultTheme
-          ThemeEnv = None }
+          ThemeEnv = None
+          HelpRenderer = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
     let about (a: string) (c: Command) = { c with About = Some a }
@@ -133,6 +134,12 @@ module Command =
     /// wraps to the terminal width (at most 100) when stdout is a terminal, and the other parse functions
     /// do not wrap.
     let helpWidth (width: int) (c: Command) = { c with HelpWidth = Some width }
+
+    /// Draw help yourself. `-h`, `--help` and `help <sub>` call `renderer` with the `HelpPage` of the command
+    /// asked about (see `Help.page`) and a `HelpContext` with the theme and width, and print what it returns.
+    /// Set it on the root command: subcommands use it too. Errors, usage lines in errors and `--version` are
+    /// not drawn by it. `Help.renderPage` is the built-in renderer, so a custom one can fall back to it.
+    let helpRenderer (renderer: HelpRenderer) (c: Command) = { c with HelpRenderer = Some renderer }
 
     /// List this command under a custom heading in its parent's help instead of `Commands:`.
     /// Affects help output only; parsing and shell completion are unchanged.

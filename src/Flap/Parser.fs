@@ -249,7 +249,7 @@ module Parser =
             | None -> more st 0 rest
 
         let helpFor long =
-            DisplayHelp(Help.renderThemed colours.OutTheme path cmd globals long)
+            DisplayHelp(Help.show colours.OutTheme path cmd globals long)
 
         let nextSlot (st: State) =
             positionals
@@ -372,7 +372,7 @@ module Parser =
                 // global args visible to `c`; a subcommand sees the ones `c` inherits plus `c`'s own globals.
                 let rec descend (c: Command) (p: string) (gl: Arg list) (names: string list) =
                     match names with
-                    | [] -> Error(DisplayHelp(Help.renderThemed colours.OutTheme p c gl true))
+                    | [] -> Error(DisplayHelp(Help.show colours.OutTheme p c gl true))
                     | name :: more ->
                         match c.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
                         | Some sub ->
