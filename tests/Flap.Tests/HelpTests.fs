@@ -111,3 +111,126 @@ let ``usage with required options wraps to the width and colours`` () =
     let col = helpOf [ "-h" ] (req |> Command.colour ColourChoice.Always)
     Assert.Contains("\u001b[", col)
     Assert.Equal("Usage: app --name <NAME> [OPTIONS] <INPUT>", usageLine (Flap.Console.Width.stripAnsi col))
+
+// --- H3: per-arg long help ---
+
+let private plain (t: string) = Flap.Console.Width.stripAnsi t
+
+let private lh =
+    Command.create "app"
+    |> Command.arg (
+        Arg.create "name" |> Arg.long "name" |> Arg.help "The name"
+        |> Arg.longHelp "The name of the thing.\n\nSecond paragraph with more detail."
+        |> Arg.defaultValue "x"
+    )
+    |> Command.arg (Arg.create "plain" |> Arg.long "plain" |> Arg.help "Plain opt")
+    |> Command.arg (Arg.create "file" |> Arg.positional 1 |> Arg.help "A file" |> Arg.longHelp "A file to read.")
+
+[<Fact>]
+let ``short help shows help and long help shows longHelp in the long layout`` () =
+    let s = helpOf [ "-h" ] lh
+    Assert.Contains("The name [default: x]", s)
+    Assert.DoesNotContain("Second paragraph", s)
+    Assert.DoesNotContain("The name of the thing", s)
+    let l = helpOf [ "--help" ] lh
+    let expected =
+        String.concat "\n"
+            [ "Usage: app [OPTIONS] [<FILE>]"
+              ""
+              "Arguments:"
+              "  <FILE>"
+              "          A file to read."
+              ""
+              "Options:"
+              "      --name <NAME>"
+              "          The name of the thing."
+              ""
+              "          Second paragraph with more detail."
+              ""
+              "          [default: x]"
+              ""
+              "      --plain <PLAIN>"
+              "          Plain opt"
+              ""
+              "  -h, --help"
+              "          Print help (see a summary with '-h')"
+              "" ]
+    Assert.Equal(expected, l)
+
+[<Fact>]
+let ``the long layout applies only when some arg has long help`` () =
+    let c = Command.create "app" |> Command.arg (Arg.create "plain" |> Arg.long "plain" |> Arg.help "Plain opt")
+    Assert.Contains("      --plain <PLAIN>  Plain opt", helpOf [ "--help" ] c)
+
+[<Fact>]
+let ``long help falls back to help and help falls back to the first paragraph of long help`` () =
+    let only = Arg.create "only" |> Arg.long "only" |> Arg.longHelp "First line.\n\nMore."
+    let c = Command.create "app" |> Command.arg only
+    Assert.Contains("      --only <ONLY>  First line.", helpOf [ "-h" ] c)
+    Assert.DoesNotContain("More.", helpOf [ "-h" ] c)
+    let l = helpOf [ "--help" ] c
+    Assert.Contains("          First line.\n\n          More.", l)
+    // help only: --help shows it too (in the long layout, because another arg has long help)
+    let both = c |> Command.arg (Arg.create "p" |> Arg.long "p" |> Arg.help "Just help")
+    Assert.Contains("--p <P>\n          Just help", helpOf [ "--help" ] both)
+
+[<Fact>]
+let ``long help wraps to the width and the layout keeps blank lines`` () =
+    let c =
+        lh |> Command.helpWidth 40
+    let l = helpOf [ "--help" ] c
+    Assert.All(l.Split('\n'), fun x -> Assert.True(Flap.Console.Width.display x <= 40, x))
+    Assert.Contains("          The name of the thing.\n\n          Second paragraph with more\n          detail.", l)
+    // -h with a width still uses the short layout
+    Assert.Contains("--name <NAME>", helpOf [ "-h" ] c)
+
+[<Fact>]
+let ``long layout with colour has the same text`` () =
+    let col = helpOf [ "--help" ] (lh |> Command.colour ColourChoice.Always)
+    Assert.Contains("\u001b[", col)
+    Assert.Equal(helpOf [ "--help" ] lh, plain col)
+
+let private subWithLong =
+    Command.create "app"
+    |> Command.subcommand (
+        Command.create "build"
+        |> Command.arg (Arg.create "out" |> Arg.long "out" |> Arg.help "Output" |> Arg.longHelp "Where the output goes.")
+        |> Command.subcommand (Command.create "inner" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.help "X" |> Arg.longHelp "Long X."))
+    )
+
+[<Fact>]
+let ``subcommand help uses the long layout for help sub and sub --help`` () =
+    for argv in [ [ "help"; "build" ]; [ "build"; "--help" ] ] do
+        Assert.Contains("      --out <OUT>\n          Where the output goes.", helpOf argv subWithLong)
+    Assert.Contains("      --out <OUT>  Output", helpOf [ "build"; "-h" ] subWithLong)
+
+[<Fact>]
+let ``nested usage path and long help`` () =
+    let t = helpOf [ "help"; "build"; "inner" ] subWithLong
+    Assert.Contains("Usage: app build inner [OPTIONS]", t)
+    Assert.Contains("--x <X>\n          Long X.", t)
+    Assert.Contains("--x <X>  X", helpOf [ "build"; "inner"; "-h" ] subWithLong)
+
+[<Fact>]
+let ``long help is in global args too`` () =
+    let g = Arg.create "g" |> Arg.long "g" |> Arg.global' |> Arg.help "G" |> Arg.longHelp "Global long."
+    let c = Command.create "app" |> Command.arg g |> Command.subcommand (Command.create "sub")
+    Assert.Contains("--g <G>\n          Global long.", helpOf [ "sub"; "--help" ] c)
+    Assert.Contains("--g <G>  G", helpOf [ "sub"; "-h" ] c)
+
+[<Fact>]
+let ``completions use the short help`` () =
+    let fish = Completions.generate Fish lh
+    Assert.Contains("The name", fish)
+    Assert.DoesNotContain("Second paragraph", fish)
+    Assert.DoesNotContain("The name of the thing", fish)
+    let onlyLong = Command.create "app" |> Command.arg (Arg.create "only" |> Arg.long "only" |> Arg.longHelp "First line.\n\nMore.")
+    for shell in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
+        let t = Completions.generate shell onlyLong
+        Assert.DoesNotContain("More.", t)
+    Assert.Contains("First line.", Completions.generate Fish onlyLong)
+
+[<Fact>]
+let ``check rejects long help on a hidden arg`` () =
+    let c = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.hidden |> Arg.longHelp "never shown")
+    Assert.Contains("has longHelp but is hidden", String.concat ";" (Command.check c))

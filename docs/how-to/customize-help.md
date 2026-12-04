@@ -10,6 +10,40 @@ Command.create "myapp"
 |> Command.longAbout "Does things, in much more detail than fits in -h."
 ```
 
+## Longer help for one option
+
+`Arg.help` shows in both `-h` and `--help`. Use `Arg.longHelp` for more detail in `--help` only. Separate paragraphs with a blank line:
+
+```fsharp
+Arg.create "format" |> Arg.long "format"
+|> Arg.help "Output format"
+|> Arg.longHelp "The output format.\n\nUse json for scripts; the table format is meant for people."
+```
+
+`-h` keeps the compact table. When any visible option or argument has long help, `--help` switches its Arguments and Options sections to the long layout, like clap:
+
+```text
+Options:
+      --format <FORMAT>
+          The output format.
+
+          Use json for scripts; the table format is meant for people.
+
+          [default: table]
+
+  -h, --help
+          Print help (see a summary with '-h')
+```
+
+The fallbacks are:
+
+- An arg with only `help` shows it in both (in the long layout, below its name, under `--help`).
+- An arg with only `longHelp` shows its **first paragraph** in `-h` and in shell completions, and all of it in `--help`. Write the first paragraph as a one-line summary.
+- Shell completions always use the short text, so a multi-paragraph long help never ends up in a completion menu (Fish's single-line description included).
+- `Command.check` rejects `longHelp` on an `Arg.hidden` arg, since it would never be shown.
+
+The long layout wraps to `Command.helpWidth` like the rest of the help, and `app help sub` and `app sub --help` both use it.
+
 ## Add examples or notes around the help
 
 ```fsharp

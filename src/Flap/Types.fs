@@ -51,6 +51,8 @@ type Arg =
       Long: string option
       Aliases: string list
       HelpText: string option
+      /// Longer help shown by `--help` only (`-h` shows `HelpText`, or the first paragraph of this).
+      LongHelp: string option
       ValueName: string option
       Action: ArgAction
       Required: bool

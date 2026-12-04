@@ -10,6 +10,7 @@ module Arg =
           Long = None
           Aliases = []
           HelpText = None
+          LongHelp = None
           ValueName = None
           Action = Set
           Required = false
@@ -42,6 +43,12 @@ module Arg =
     let long (l: string) (a: Arg) = { a with Long = Some l }
     let alias (l: string) (a: Arg) = { a with Aliases = a.Aliases @ [ l ] }
     let help (h: string) (a: Arg) = { a with HelpText = Some h }
+
+    /// Longer help shown by `--help` only; `-h` and shell completions show `help`. Separate paragraphs with a
+    /// blank line. Without `help`, `-h` and completions show the first paragraph of this. Without `longHelp`,
+    /// `--help` shows `help`. When any arg has long help, `--help` lists its args one per block, the
+    /// description below the name with a blank line between args, like clap.
+    let longHelp (h: string) (a: Arg) = { a with LongHelp = Some h }
     let valueName (n: string) (a: Arg) = { a with ValueName = Some n }
     let action (act: ArgAction) (a: Arg) = { a with Action = act }
     let required (a: Arg) = { a with Required = true }

@@ -48,6 +48,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `create id` | New argument |
 | `short c` / `long l` / `alias l` | Option spellings (`-c`, `--l`); long aliases are listed after the long name in help (`-c, --colour, --color`) |
 | `help h` / `valueName n` | Help text / placeholder name |
+| `longHelp h` | Longer help for `--help` only; `-h` and completions use `help` (or the first paragraph of `longHelp` when there is no `help`). Paragraphs are separated by a blank line |
 | `helpHeading h` | Group under a custom help section |
 | `hidden` | Hide from help and completions |
 | `global'` | Propagate to all subcommands |

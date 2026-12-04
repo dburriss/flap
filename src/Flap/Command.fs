@@ -231,6 +231,11 @@ module Command =
                            | Error e ->
                                Some(c.Name + ": default missing value '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
                            | Ok() -> None)))
+        // Long help of a hidden arg is never shown.
+        let hiddenLongHelp =
+            c.Args
+            |> List.filter (fun a -> a.Hidden && a.LongHelp.IsSome)
+            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden, so it is never shown; remove one of them")
         let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
@@ -239,7 +244,7 @@ module Command =
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ badDefaults @ requiredWithDefault
-            @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues
+            @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (checkWith forSubs))
 

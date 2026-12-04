@@ -55,6 +55,34 @@ module Help =
         (if cmd.HelpFlag then [ builtinHelp false ] else [])
         @ (if cmd.VersionFlag && cmd.VersionText.IsSome then [ builtinVersion ] else [])
 
+    /// Text up to the first blank line.
+    let private firstParagraph (t: string) : string =
+        let t = t.Replace("\r\n", "\n").Trim()
+        match t.IndexOf "\n\n" with
+        | -1 -> t
+        | i -> t.Substring(0, i).Trim()
+
+    /// The paragraphs of a text, split at blank lines.
+    let private paragraphs (t: string) : string list =
+        let rec go (rest: string) =
+            match rest.IndexOf "\n\n" with
+            | -1 -> [ rest ]
+            | i -> rest.Substring(0, i) :: go (rest.Substring(i + 2))
+        go (t.Replace("\r\n", "\n")) |> List.map (fun p -> p.Trim('\n', ' ')) |> List.filter (fun p -> p <> "")
+
+    /// What `-h` and shell completions show for an arg: its `help`, or the first paragraph of its `longHelp`.
+    let shortText (a: Arg) : string option =
+        match a.HelpText, a.LongHelp with
+        | Some _ as h, _ -> h
+        | None, Some l -> Some(firstParagraph l)
+        | None, None -> None
+
+    /// What `--help` shows for an arg: its `longHelp`, or its `help`.
+    let longText (a: Arg) : string option =
+        match a.LongHelp with
+        | Some _ as l -> l
+        | None -> a.HelpText
+
     let valueNameOf (a: Arg) =
         match a.ValueName with
         | Some n -> n
@@ -206,20 +234,39 @@ module Help =
                 ("  " + styled)
                 :: (if h = "" then [] else Width.wrapIndented nextLineIndent nextLineIndent total h))
 
-    let private annotate (a: Arg) : string =
-        let h = defaultArg a.HelpText ""
-        let extra =
-            (match a.Default with
-             | Some d when Arg.takesValue a -> [ "[default: " + d + "]" ]
-             | _ -> [])
-            @ (match a.DefaultMissing with
-               | Some d when Arg.takesValue a -> [ "[default missing: " + d + "]" ]
-               | _ -> [])
-            @ (match a.Env with
-               | Some e -> [ "[env: " + e + "]" ]
-               | None -> [])
-            @ (if a.PossibleValues.IsEmpty then [] else [ "[possible values: " + String.concat ", " a.PossibleValues + "]" ])
-        String.concat " " (List.filter (fun s -> s <> "") (h :: extra))
+    /// Blocks of lines with a blank line between them.
+    let private joinBlank (blocks: string list list) : string list =
+        if blocks.IsEmpty then [] else blocks |> List.reduce (fun a b -> a @ [ "" ] @ b)
+
+    let private extras (a: Arg) : string list =
+        (match a.Default with
+         | Some d when Arg.takesValue a -> [ "[default: " + d + "]" ]
+         | _ -> [])
+        @ (match a.DefaultMissing with
+           | Some d when Arg.takesValue a -> [ "[default missing: " + d + "]" ]
+           | _ -> [])
+        @ (match a.Env with
+           | Some e -> [ "[env: " + e + "]" ]
+           | None -> [])
+        @ (if a.PossibleValues.IsEmpty then [] else [ "[possible values: " + String.concat ", " a.PossibleValues + "]" ])
+
+    let private annotate (long: bool) (a: Arg) : string =
+        let h = defaultArg (if long then longText a else shortText a) ""
+        String.concat " " (List.filter (fun s -> s <> "") (h :: extras a))
+
+    /// The long layout: each entry is the label, then its paragraphs on the lines below, indented, with a blank
+    /// line between entries. The `[default: ..]`-style notes are a paragraph of their own.
+    let private longTable (width: int option) (rows: (string * string list) list) : string list =
+        let body (paras: string list) =
+            paras
+            |> List.map (fun p ->
+                match width with
+                | Some w -> Width.wrapIndented nextLineIndent nextLineIndent w p
+                | None -> p.Split('\n') |> List.ofArray |> List.map (fun l -> (nextLineIndent + l).TrimEnd()))
+            |> joinBlank
+        rows
+        |> List.map (fun (styled, paras) -> ("  " + styled) :: (if paras.IsEmpty then [] else body paras))
+        |> joinBlank
 
     /// Full help text for a command, coloured when `colour` is true. `globals` are inherited global args.
     let renderWith (colour: bool) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
@@ -235,9 +282,21 @@ module Help =
         let visibleSubs = cmd.Subcommands |> List.filter (fun s -> not s.HiddenCommand)
         let subs = visibleSubs |> List.filter (fun s -> s.CommandHelpHeading.IsNone)
         let subHeadings = visibleSubs |> List.choose (fun s -> s.CommandHelpHeading) |> List.distinct
+        // With `--help`, an arg with long help switches the arg sections to the long layout.
+        let longLayout = long && (positionals @ allOptions) |> List.exists (fun a -> a.LongHelp.IsSome)
         let argRow (a: Arg) =
             let segs = argSegs a
-            plainOf segs, styledOf colour segs, annotate a
+            plainOf segs, styledOf colour segs, annotate long a
+        let argTable (xs: Arg list) : string list =
+            if longLayout then
+                xs
+                |> List.map (fun a ->
+                    let notes = extras a
+                    let paras = paragraphs (defaultArg (longText a) "") @ (if notes.IsEmpty then [] else [ String.concat " " notes ])
+                    styledOf colour (argSegs a), paras)
+                |> longTable cmd.HelpWidth
+            else
+                table cmd.HelpWidth (xs |> List.map argRow)
         let subRow (s: Command) =
             let names = s.Name :: s.CommandAliases
             String.concat ", " names, String.concat ", " (names |> List.map (nameStyle colour)), defaultArg s.About ""
@@ -266,13 +325,13 @@ module Help =
                    let xs = visibleSubs |> List.filter (fun s -> s.CommandHelpHeading = Some name)
                    h (name + ":") :: table (xs |> List.map subRow) @ [ "" ]))
               (if positionals.IsEmpty then []
-               else h "Arguments:" :: table (positionals |> List.map argRow) @ [ "" ])
+               else h "Arguments:" :: argTable positionals @ [ "" ])
               (if options.IsEmpty then []
-               else h "Options:" :: table (options |> List.map argRow) @ [ "" ])
+               else h "Options:" :: argTable options @ [ "" ])
               (headings
                |> List.collect (fun name ->
                    let xs = allOptions |> List.filter (fun a -> a.HelpHeading = Some name)
-                   h (name + ":") :: table (xs |> List.map argRow) @ [ "" ]))
+                   h (name + ":") :: argTable xs @ [ "" ]))
               (match cmd.AfterHelp with
                | Some a -> block a
                | None -> []) ]

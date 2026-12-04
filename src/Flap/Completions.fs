@@ -268,7 +268,7 @@ module Completions =
                     + (a.Short |> Option.map (fun s -> " -s " + string s) |> Option.defaultValue "")
                     + (a.Long |> Option.map (fun l -> " -l " + l) |> Option.defaultValue "")
                     + (a.Aliases |> List.map (fun l -> " -l " + l) |> String.concat "")
-                    + desc a.HelpText
+                    + desc (Help.shortText a)
                     + (if not (Arg.takesValue a) then ""
                        else
                            match specOf a with
@@ -455,7 +455,7 @@ module Completions =
                 | Some _ -> "path"
                 | None -> "string"
         let comment (a: Arg) =
-            match a.HelpText with
+            match Help.shortText a with
             | Some h when oneLine h <> "" -> " # " + oneLine h
             | _ -> ""
         let flagLine (c: Ctx) (a: Arg) =
