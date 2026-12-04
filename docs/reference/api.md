@@ -28,7 +28,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `validate f` | Add a `Matches -> Result<unit, string>` check across arguments. Runs after a successful parse, outermost command first; a failure is a `Custom` error. See [Custom validation and errors](../how-to/custom-validation-and-errors.md) |
 | `error cmd msg` / `errorAt path root msg` | Build a `Custom` parse error for the app: `error:`, the message and the usage of `cmd` (or of the subcommand at `path`) |
-| `check cmd` | List definition errors (`string list`): duplicate ids, shorts, longs, positional indexes or subcommand names/aliases; unknown `requires`/`conflictsWith`/`requiredUnless` refs; non-contiguous positionals, a misplaced `trailingVarArg` or a positional after an unbounded one; args with no short, long or index; invalid defaults or `required` with a default; args hiding the built-in `-h`/`--help`/`-V`/`--version`; subcommand args reusing an inherited global's flag. Every parse runs it and fails with `DefinitionError` |
+| `check cmd` | List definition errors (`string list`): duplicate ids, shorts, longs, positional indexes or subcommand names/aliases; unknown `requires`/`conflictsWith`/`requiredUnless`/`requiredIfEq`/`requiredUnlessAll`/`requiresIf`/`defaultValueIf` refs, condition values outside the possible values, and invalid `defaultValueIf` defaults; non-contiguous positionals, a misplaced `trailingVarArg` or a positional after an unbounded one; args with no short, long or index; invalid defaults or `required` with a default; args hiding the built-in `-h`/`--help`/`-V`/`--version`; subcommand args reusing an inherited global's flag. Every parse runs it and fails with `DefinitionError` |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |
 
 ### Parsing
@@ -69,6 +69,10 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `parser p` | Check each value with a typed parser `string -> Result<'T, string>` (e.g. `Value.int`) during parsing; a value that does not convert is an `InvalidValue` error (exit code 2). Runs before `validate` |
 | `validate f` | Custom `string -> Result<unit, string>` |
 | `requires id` / `conflictsWith id` / `requiredUnless id` | Relationships to other args |
+| `requiredIfEq id v` / `requiredIfEqAny pairs` / `requiredIfEqAll pairs` | Required when arg `id` has value `v` (any pair / all pairs). Error `MissingRequiredIf`. See [Argument relationships](../how-to/argument-relationships.md) |
+| `requiredUnlessAll ids` | Required unless all of these args (or groups) are present |
+| `requiresIf v id` / `requiresIfs pairs` | When this arg has value `v`, arg or group `id` must be present |
+| `defaultValueIf id v d` / `defaultValueIfPresent id d` / `defaultValueIfs rules` | Default `d` when arg `id` has value `v` (or is present); the first match wins over `defaultValue` |
 | `group g` | Add to argument group `g` |
 | `valueHint h` | Hint for path completion |
 | `completer f` | Runtime completer `string -> Candidate list` (see [Completions reference](completions.md)) |
@@ -157,6 +161,7 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values. `InvalidValue(arg, value, reason, suggestion, usage)` has an optional did-you-mean for a value outside the possible values |
 | `RequiresEquals` | An option with `requireEquals` was given a separate value; carries the `--opt=value` tip |
 | `ArgumentConflict`, `MissingRequiredBy` | `conflictsWith` / `requires` violations |
+| `MissingRequiredIf(arg, reason, usage)` | A conditionally required arg is missing (`requiredIfEq`, `requiredUnlessAll`, `requiresIf`); `reason` is e.g. `required when '--mode' is 'remote'` |
 | `GroupConflict`, `GroupRequired` | Group violations |
 | `Custom(message, tip, usage)` | An error raised by the app (`Command.error`) or a `Command.validate` validator. `ParseError.withTip` sets the tip |
 | `DefinitionError` | The command definition is invalid |

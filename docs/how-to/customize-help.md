@@ -142,7 +142,7 @@ Usage: myapp --name <NAME> [OPTIONS] <INPUT>
 
 - A required option shows its long name (or short name when it has no long one) and its value placeholder: `--name <NAME>`, `--name=<NAME>` with `Arg.requireEquals`, `--name <NAME>...` when repeatable. A required flag is just `--force`.
 - A required group whose members are all options shows as alternatives, `<--json|--yaml>` (followed by `...` when the group allows several). A group with positional members is not spelled out.
-- An option that is `Arg.requiredUnless` another is not always required, so it stays under `[OPTIONS]`.
+- An option that is `Arg.requiredUnless` another, or conditionally required (`requiredUnlessAll`, `requiredIfEq`), is not always required, so it stays under `[OPTIONS]`.
 - `[OPTIONS]` is left out when no optional option is left to list (for example when the built-in help flag is disabled).
 - A required **global** option is listed in the usage of every subcommand, because the subcommand needs it too.
 - A required option that is `Arg.hidden` is still listed, so the usage and the "missing required" error agree.

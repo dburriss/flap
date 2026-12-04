@@ -122,6 +122,16 @@ type Arg =
       Requires: string list
       ConflictsWith: string list
       RequiredUnless: string list
+      /// Required when these args have these values: any one group matching is enough, and a group matches
+      /// when all its `(id, value)` pairs do (`Arg.requiredIfEq`, `requiredIfEqAny`, `requiredIfEqAll`).
+      RequiredIfEq: (string * string) list list
+      /// Required unless all of these args (or groups) are present (`Arg.requiredUnlessAll`).
+      RequiredUnlessAll: string list
+      /// `(value, id)`: when this arg has `value`, arg or group `id` must be present too (`Arg.requiresIf`).
+      RequiresIf: (string * string) list
+      /// `(id, value, default)`: the default taken when arg `id` has `value` (or is present, when `value` is
+      /// `None`). The first match wins over `Default` (`Arg.defaultValueIf`).
+      DefaultIf: (string * string option * string) list
       Group: string list
       AllowHyphenValues: bool
       TrailingVarArg: bool
@@ -224,6 +234,8 @@ type ParseError =
     | RequiresEquals of arg: string * suggestion: string * usage: string
     | ArgumentConflict of arg: string * other: string * usage: string
     | MissingRequiredBy of arg: string * required: string * usage: string
+    /// A conditionally required arg is missing; `reason` says why, e.g. `required when '--mode' is 'remote'`.
+    | MissingRequiredIf of arg: string * reason: string * usage: string
     | MissingSubcommand of usage: string
     | GroupConflict of group: string * usage: string
     | GroupRequired of group: string * usage: string
@@ -270,6 +282,7 @@ module ParseError =
             err + " equal sign is needed when assigning a value to '" + a + "'\n\n  " + tip + " use '" + s + "'\n\n" + u
         | ArgumentConflict(a, o, u) -> err + " the argument '" + a + "' cannot be used with '" + o + "'\n\n" + u
         | MissingRequiredBy(a, r, u) -> err + " the argument '" + a + "' requires '" + r + "' to also be provided\n\n" + u
+        | MissingRequiredIf(a, r, u) -> err + " the argument '" + a + "' is " + r + "\n\n" + u
         | MissingSubcommand u -> err + " a subcommand is required but one was not provided\n\n" + u
         | GroupConflict(g, u) -> err + " the arguments in group '" + g + "' cannot be used together\n\n" + u
         | GroupRequired(g, u) -> err + " one of the arguments in group '" + g + "' is required\n\n" + u

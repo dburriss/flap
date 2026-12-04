@@ -34,6 +34,10 @@ module Arg =
           Requires = []
           ConflictsWith = []
           RequiredUnless = []
+          RequiredIfEq = []
+          RequiredUnlessAll = []
+          RequiresIf = []
+          DefaultIf = []
           Group = []
           AllowHyphenValues = false
           TrailingVarArg = false
@@ -179,6 +183,44 @@ module Arg =
     let requires (id: string) (a: Arg) = { a with Requires = a.Requires @ [ id ] }
     let conflictsWith (id: string) (a: Arg) = { a with ConflictsWith = a.ConflictsWith @ [ id ] }
     let requiredUnless (id: string) (a: Arg) = { a with RequiredUnless = a.RequiredUnless @ [ id ] }
+
+    /// Required when arg `id` has `value` (given on the command line or by its environment variable; a default
+    /// does not count). Repeated calls are alternatives: any one of them makes this arg required. The value is
+    /// matched like the other arg's possible values, so an alias or a different case (`ignoreCase`) works.
+    let requiredIfEq (id: string) (value: string) (a: Arg) =
+        { a with RequiredIfEq = a.RequiredIfEq @ [ [ id, value ] ] }
+
+    /// Required when any of these `(id, value)` pairs matches. Same as one `requiredIfEq` per pair.
+    let requiredIfEqAny (pairs: (string * string) list) (a: Arg) =
+        { a with RequiredIfEq = a.RequiredIfEq @ (pairs |> List.map (fun p -> [ p ])) }
+
+    /// Required when all of these `(id, value)` pairs match.
+    let requiredIfEqAll (pairs: (string * string) list) (a: Arg) =
+        if pairs.IsEmpty then a else { a with RequiredIfEq = a.RequiredIfEq @ [ pairs ] }
+
+    /// Required unless all of these args (or groups) are present. `requiredUnless` is the "any" form:
+    /// required unless at least one is present.
+    let requiredUnlessAll (ids: string list) (a: Arg) = { a with RequiredUnlessAll = a.RequiredUnlessAll @ ids }
+
+    /// When this arg has `value`, arg or group `id` must be present too (`requires` without the condition).
+    let requiresIf (value: string) (id: string) (a: Arg) = { a with RequiresIf = a.RequiresIf @ [ value, id ] }
+
+    /// `requiresIf` for several `(value, id)` pairs.
+    let requiresIfs (pairs: (string * string) list) (a: Arg) = { a with RequiresIf = a.RequiresIf @ pairs }
+
+    /// When this arg is absent and arg `id` has `value` (command line or environment), take `default`
+    /// instead of `defaultValue`. The first matching rule wins. The default is checked like `defaultValue`.
+    let defaultValueIf (id: string) (value: string) (default': string) (a: Arg) =
+        { a with DefaultIf = a.DefaultIf @ [ id, Some value, default' ] }
+
+    /// Like `defaultValueIf`, with the condition "arg `id` is present".
+    let defaultValueIfPresent (id: string) (default': string) (a: Arg) =
+        { a with DefaultIf = a.DefaultIf @ [ id, None, default' ] }
+
+    /// `defaultValueIf` / `defaultValueIfPresent` for several `(id, value option, default)` rules.
+    let defaultValueIfs (rules: (string * string option * string) list) (a: Arg) =
+        { a with DefaultIf = a.DefaultIf @ rules }
+
     let group (g: string) (a: Arg) = { a with Group = a.Group @ [ g ] }
 
     /// Positional argument at 1-based index.

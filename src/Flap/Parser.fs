@@ -112,6 +112,21 @@ module Parser =
                 | Some a when a.Negatable -> Map.tryFind id st.Vals <> Some [ "false" ]
                 | _ -> true
 
+        // Values given on the command line or by environment variable (a default is not a condition).
+        let explicitValues (st: State) (id: string) : string list =
+            match Map.tryFind id st.Src with
+            | Some DefaultValue
+            | None -> []
+            | _ -> Map.tryFind id st.Vals |> Option.defaultValue []
+
+        // Whether arg `id` has `v` (resolved through its possible values, so aliases and case work).
+        let hasValue (st: State) (id: string) (v: string) : bool =
+            let canonical =
+                match allArgs |> List.tryFind (fun a -> a.Id = id) with
+                | Some other -> Arg.tryFindValue other v |> Option.map (fun pv -> pv.Name) |> Option.defaultValue v
+                | None -> v
+            explicitValues st id |> List.contains canonical
+
         let splitRaw (a: Arg) (raw: string) =
             match a.Delimiter with
             | Some d -> raw.Split d |> List.ofArray
@@ -435,6 +450,56 @@ module Parser =
                     |> List.tryPick (fun r ->
                         if expand st [ r ] |> List.exists isPresent then None
                         else Some(MissingRequiredBy(argDisplayName a, nameOf r, usage))))
+            let bare id =
+                match allArgs |> List.tryFind (fun a -> a.Id = id) with
+                | Some a when a.Index.IsNone ->
+                    (match a.Long, a.Short with
+                     | Some l, _ -> "--" + l
+                     | None, Some c -> "-" + string c
+                     | None, None -> id)
+                | Some a -> argDisplayName a
+                | None -> id
+            let given (a: Arg) = isPresent a.Id || Map.containsKey a.Id st.Vals
+            let eqText (pairs: (string * string) list) =
+                pairs |> List.map (fun (id, v) -> "'" + bare id + "' is '" + v + "'") |> String.concat " and "
+            let listText (ids: string list) =
+                let names = ids |> List.map (fun id -> "'" + bare id + "'")
+                match names with
+                | [ one ] -> one + " is given"
+                | [ x; y ] -> "both " + x + " and " + y + " are given"
+                | _ ->
+                    (names |> List.take (names.Length - 1) |> String.concat ", ") + " and " + List.last names
+                    + " are all given"
+            // a conditionally required arg that is missing, with the reason it is required
+            let requiredIf =
+                if negated then
+                    None
+                else
+                    allArgs
+                    |> List.filter (fun a -> not (given a))
+                    |> List.tryPick (fun a ->
+                        let byEq =
+                            a.RequiredIfEq
+                            |> List.tryFind (fun pairs -> pairs |> List.forall (fun (id, v) -> hasValue st id v))
+                            |> Option.map (fun pairs -> "required when " + eqText pairs)
+                        let byUnless =
+                            if not a.RequiredUnlessAll.IsEmpty
+                               && not (a.RequiredUnlessAll |> List.forall (fun id -> expand st [ id ] |> List.exists isPresent)) then
+                                Some("required unless " + listText a.RequiredUnlessAll)
+                            else
+                                None
+                        Option.orElse byUnless byEq
+                        |> Option.map (fun r -> MissingRequiredIf(argDisplayName a, r, usage)))
+            // an arg whose value requires another arg that is missing
+            let requiresIfErr =
+                allArgs
+                |> List.tryPick (fun a ->
+                    a.RequiresIf
+                    |> List.tryPick (fun (v, id) ->
+                        if hasValue st a.Id v && not (expand st [ id ] |> List.exists isPresent) then
+                            Some(MissingRequiredIf(nameOf id, "required when " + eqText [ a.Id, v ], usage))
+                        else
+                            None))
             let tooFew =
                 positionals
                 |> List.tryPick (fun a ->
@@ -443,10 +508,12 @@ module Parser =
                         Some(TooFewValues(argDisplayName a, usage))
                     | _ -> None)
             if not missing.IsEmpty then Error(MissingRequired(missing, usage))
+            elif requiredIf.IsSome then Error requiredIf.Value
             elif tooFew.IsSome then Error tooFew.Value
             elif groupErr.IsSome then Error groupErr.Value
             elif conflict.IsSome then Error conflict.Value
             elif requiresErr.IsSome then Error requiresErr.Value
+            elif requiresIfErr.IsSome then Error requiresIfErr.Value
             elif cmd.SubcommandRequired && st.Sub.IsNone then Error(MissingSubcommand usage)
             else Ok st
 
@@ -505,7 +572,18 @@ module Parser =
                     (Ok st)
             // Defaults go through the same possible-values and validator checks as command-line values.
             let applyDefault (st: State) (a: Arg) : Result<State, ParseError> =
-                match a.Default with
+                // the first matching `defaultValueIf` rule wins over `defaultValue`
+                let chosen =
+                    if Map.containsKey a.Id st.Vals then
+                        None
+                    else
+                        a.DefaultIf
+                        |> List.tryPick (fun (id, value, d) ->
+                            match value with
+                            | Some v -> if hasValue st id v then Some d else None
+                            | None -> if present st id then Some d else None)
+                        |> Option.orElse a.Default
+                match chosen with
                 | Some d when not (Map.containsKey a.Id st.Vals) ->
                     let bad =
                         splitRaw a d

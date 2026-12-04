@@ -20,6 +20,7 @@
     <Compile Include="HelpTests.fs" />
     <Compile Include="PossibleValueTests.fs" />
     <Compile Include="ValidationTests.fs" />
+    <Compile Include="ConditionalTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

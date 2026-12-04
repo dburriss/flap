@@ -10,6 +10,7 @@ The docs are split by what you are trying to do.
 | Ship shell completions | [Shell completions](how-to/shell-completions.md) |
 | Offer values that are only known at runtime | [Dynamic completions](how-to/dynamic-completions.md) |
 | Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |
+| Require an arg only for certain values, or default it by another arg | [Argument relationships](how-to/argument-relationships.md) |
 | Validate across arguments or raise your own error | [Custom validation and errors](how-to/custom-validation-and-errors.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |

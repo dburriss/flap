@@ -121,6 +121,65 @@ module Command =
                 (a.Requires @ a.ConflictsWith @ a.RequiredUnless @ a.OverridesWith)
                 |> List.filter (fun r -> not (known.Contains r) && not (groupIds.Contains r))
                 |> List.map (fun r -> c.Name + ": arg '" + a.Id + "' references unknown arg '" + r + "'"))
+        // Conditions compare values, so they name args (not groups); `requiredUnlessAll` / `requiresIf` targets may be groups.
+        let condRefs =
+            let argRef (a: Arg) (what: string) (id: string) =
+                if id = a.Id then
+                    [ c.Name + ": arg '" + a.Id + "' uses itself in " + what ]
+                elif known.Contains id then
+                    []
+                elif groupIds.Contains id then
+                    [ c.Name + ": arg '" + a.Id + "' uses group '" + id + "' in " + what + ", which needs an arg" ]
+                else
+                    [ c.Name + ": arg '" + a.Id + "' references unknown arg '" + id + "' in " + what ]
+            let targetRef (a: Arg) (what: string) (id: string) =
+                if id = a.Id then [ c.Name + ": arg '" + a.Id + "' uses itself in " + what ]
+                elif known.Contains id || groupIds.Contains id then []
+                else [ c.Name + ": arg '" + a.Id + "' references unknown arg '" + id + "' in " + what ]
+            c.Args
+            |> List.collect (fun a ->
+                (a.RequiredIfEq |> List.collect (List.collect (fun (id, _) -> argRef a "requiredIfEq" id)))
+                @ (a.RequiredUnlessAll |> List.collect (targetRef a "requiredUnlessAll"))
+                @ (a.RequiresIf |> List.collect (fun (_, id) -> targetRef a "requiresIf" id))
+                @ (a.DefaultIf |> List.collect (fun (id, _, _) -> argRef a "defaultValueIf" id)))
+        // A condition value must be one the compared arg can have.
+        let condValues =
+            let findArg id = c.Args |> List.tryFind (fun x -> x.Id = id)
+            let bad (owner: Arg) (what: string) (other: Arg option) (v: string) =
+                match other with
+                | Some o when not o.PossibleValues.IsEmpty && (Arg.tryFindValue o v).IsNone ->
+                    [ c.Name + ": arg '" + owner.Id + "' uses " + what + " value '" + v + "' for arg '" + o.Id
+                      + "', which is not one of: " + (Arg.visibleValues o |> List.map (fun pv -> pv.Name) |> String.concat ", ") ]
+                | _ -> []
+            c.Args
+            |> List.collect (fun a ->
+                (a.RequiredIfEq |> List.collect (List.collect (fun (id, v) -> bad a "requiredIfEq" (findArg id) v)))
+                @ (a.RequiresIf |> List.collect (fun (v, _) -> bad a "requiresIf" (Some a) v))
+                @ (a.DefaultIf |> List.collect (fun (id, v, _) -> match v with Some v -> bad a "defaultValueIf" (findArg id) v | None -> [])))
+        // A `defaultValueIf` default goes through the same checks as `defaultValue`.
+        let badCondDefaults =
+            c.Args
+            |> List.collect (fun a ->
+                a.DefaultIf
+                |> List.collect (fun (_, _, d) ->
+                    (match a.Delimiter with
+                     | Some sep -> d.Split sep |> List.ofArray
+                     | None -> [ d ])
+                    |> List.choose (fun v ->
+                        match Arg.checkValue a v with
+                        | Error e -> Some(c.Name + ": defaultValueIf default '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
+                        | Ok() -> None)))
+        // A value from `defaultValueIf` or `defaultValue` would satisfy the requirement before it is checked.
+        let requiredWithCondDefault =
+            c.Args
+            |> List.filter (fun a ->
+                (not a.RequiredIfEq.IsEmpty || not a.RequiredUnlessAll.IsEmpty || a.Required)
+                && not a.DefaultIf.IsEmpty)
+            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is required and has a defaultValueIf rule; use one or the other")
+        let condRequiredWithDefault =
+            c.Args
+            |> List.filter (fun a -> (not a.RequiredIfEq.IsEmpty || not a.RequiredUnlessAll.IsEmpty) && a.Default.IsSome)
+            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is conditionally required and has a default value; use one or the other")
         let positional =
             let sorted = positions |> List.sort
             if sorted <> List.init sorted.Length (fun i -> i + 1) then
@@ -289,6 +348,7 @@ module Command =
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ requiredWithDefault
+            @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (checkWith forSubs))
