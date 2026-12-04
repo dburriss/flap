@@ -48,6 +48,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="Multi.fs" />
     <Compile Include="Terminal.fs" />
     <Compile Include="Input.fs" />
+    <Compile Include="Prompt.fs" />
     <Compile Include="Driver.fs" />
   </ItemGroup>
 </Project>

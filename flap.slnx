@@ -4,6 +4,7 @@
     <Project Path="samples/Flap.Progress/Ops.Domain/Ops.Domain.fsproj" />
     <Project Path="samples/Flap.Architecture/Todo.Cli/Todo.Cli.fsproj" />
     <Project Path="samples/Flap.Architecture/Todo.Domain/Todo.Domain.fsproj" />
+    <Project Path="samples/Flap.Prompts/Flap.Prompts.fsproj" />
     <Project Path="samples/Flap.Sample/Flap.Sample.fsproj" />
   </Folder>
   <Folder Name="/src/">

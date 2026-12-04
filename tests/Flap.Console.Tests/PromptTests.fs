@@ -1,0 +1,336 @@
+module Flap.Console.Tests.PromptTests
+
+open System
+open Xunit
+open Flap.Console
+
+/// A fake terminal that records everything written to it.
+let fakeTerm (isTty: bool) (level: ColourLevel) =
+    let log = ResizeArray<string>()
+
+    let term =
+        { Write = fun s -> log.Add s
+          Width = fun () -> 40
+          IsTty = isTty
+          SupportsColour = (level <> NoColour)
+          ColourLevel = level }
+
+    term, (fun () -> String.concat "" log)
+
+/// An environment whose input has these keys (a terminal) and lines (for `Ask` on a pipe).
+let envWith (isTty: bool) (keys: Key list) (lines: string list) =
+    let term, out = fakeTerm isTty NoColour
+    Ask.env term (TerminalInput.scripted isTty keys lines), out
+
+let keysEnv (keys: Key list) = envWith true keys []
+
+let typed (s: string) = TerminalInput.typeText s
+
+let asInt (s: string) =
+    match Int32.TryParse s with
+    | true, n -> Ok n
+    | _ -> Error "not a number"
+
+let collapse = "\r\u001b[J"
+
+// ---- text ----------------------------------------------------------------------------------------------
+
+[<Fact>]
+let ``text returns what was typed and collapses the prompt to one line`` () =
+    let env, out = keysEnv (typed "Devon" @ [ Key.Enter ])
+    let r = Ask.text env (Ask.Text.config "Name")
+    Assert.Equal(Ok "Devon", r)
+    Assert.EndsWith(collapse + "✔ Name › Devon\n", out ())
+
+[<Fact>]
+let ``text shows the prompt and the typed text as it goes`` () =
+    let env, out = keysEnv (typed "ab" @ [ Key.Enter ])
+    Ask.text env (Ask.Text.config "Name") |> ignore
+    Assert.Contains("? Name › ", out ())
+    Assert.Contains("? Name › ab", out ())
+
+[<Fact>]
+let ``text shows the default and takes it on empty input`` () =
+    let env, out = keysEnv [ Key.Enter ]
+    let r = Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world")
+    Assert.Equal(Ok "world", r)
+    Assert.Contains("? Name (world) › ", out ())
+    Assert.EndsWith("✔ Name › world\n", out ())
+
+[<Fact>]
+let ``typed text wins over the default`` () =
+    let env, _ = keysEnv (typed "x" @ [ Key.Enter ])
+    Assert.Equal(Ok "x", Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world"))
+
+[<Fact>]
+let ``backspace and ctrl+u edit the buffer`` () =
+    let env, _ = keysEnv (typed "abc" @ [ Key.Backspace; Key.Backspace; Key.Backspace; Key.Backspace ] @ typed "zz" @ [ Key.Ctrl 'u' ] @ typed "ok" @ [ Key.Enter ])
+    Assert.Equal(Ok "ok", Ask.text env (Ask.Text.config "Name"))
+
+[<Fact>]
+let ``a value that does not parse shows a styled error and asks again`` () =
+    let keys = typed "abc" @ [ Key.Enter; Key.Backspace; Key.Backspace; Key.Backspace ] @ typed "42" @ [ Key.Enter ]
+    let term, out = fakeTerm true Colour16
+    let env = Ask.env term (TerminalInput.scripted true keys [])
+    let r = Ask.text env (Ask.Text.config "Port" |> Ask.Text.withParser asInt)
+    Assert.Equal(Ok 42, r)
+    // the error is red, above the input line, and gone from the collapsed line
+    Assert.Contains("\u001b[31mnot a number\u001b[0m", out ())
+    Assert.DoesNotContain("not a number", (out ()).Substring((out ()).LastIndexOf collapse))
+
+[<Fact>]
+let ``editing after an error clears it and the buffer is kept`` () =
+    let cfg = Ask.Text.config "Port" |> Ask.Text.withParser asInt
+    let s0 = Ask.Text.init
+
+    let s1 =
+        [ Key.Character 'a'; Key.Enter ]
+        |> List.fold
+            (fun s k ->
+                match Ask.Text.update cfg k s with
+                | PromptStep.Continue n -> n
+                | _ -> failwith "expected Continue")
+            s0
+
+    Assert.Equal(Some "not a number", s1.Error)
+    Assert.Equal("a", s1.Buffer)
+
+    match Ask.Text.update cfg (Key.Character 'b') s1 with
+    | PromptStep.Continue s2 ->
+        Assert.Equal("ab", s2.Buffer)
+        Assert.Equal(None, s2.Error)
+    | _ -> failwith "expected Continue"
+
+[<Fact>]
+let ``the default goes through the parser too`` () =
+    let env, _ = keysEnv [ Key.Enter ]
+    let r = Ask.text env (Ask.Text.config "Port" |> Ask.Text.withDefault "8080" |> Ask.Text.withParser asInt)
+    Assert.Equal(Ok 8080, r)
+
+[<Fact>]
+let ``nonEmpty rejects a blank answer until something is typed`` () =
+    let env, _ = keysEnv ([ Key.Enter ] @ typed "x" @ [ Key.Enter ])
+    Assert.Equal(Ok "x", Ask.text env (Ask.Text.config "Name" |> Ask.Text.withParser Ask.Text.nonEmpty))
+
+[<Fact>]
+let ``text can mask what is typed`` () =
+    let env, out = keysEnv (typed "abc" @ [ Key.Enter ])
+    let r = Ask.text env (Ask.Text.config "Code" |> Ask.Text.masked '*')
+    Assert.Equal(Ok "abc", r)
+    Assert.Contains("? Code › ***", out ())
+    Assert.DoesNotContain("abc", out ())
+
+[<Fact>]
+let ``escape cancels, leaves a cancelled line and does not throw`` () =
+    let env, out = keysEnv (typed "ab" @ [ Key.Escape ])
+    Assert.Equal(Error PromptError.Cancelled, Ask.text env (Ask.Text.config "Name"))
+    Assert.EndsWith(collapse + "✘ Name · cancelled\n", out ())
+
+[<Fact>]
+let ``ctrl+c cancels and ctrl+d cancels only an empty buffer`` () =
+    let env, _ = keysEnv [ Key.Ctrl 'c' ]
+    Assert.Equal(Error PromptError.Cancelled, Ask.text env (Ask.Text.config "Name"))
+    let env2, _ = keysEnv [ Key.Ctrl 'd' ]
+    Assert.Equal(Error PromptError.Cancelled, Ask.text env2 (Ask.Text.config "Name"))
+    let env3, _ = keysEnv (typed "a" @ [ Key.Ctrl 'd'; Key.Enter ])
+    Assert.Equal(Ok "a", Ask.text env3 (Ask.Text.config "Name"))
+
+[<Fact>]
+let ``running out of keys is EndOfInput`` () =
+    let env, _ = keysEnv (typed "a")
+    Assert.Equal(Error PromptError.EndOfInput, Ask.text env (Ask.Text.config "Name"))
+
+[<Fact>]
+let ``a long answer is shown from its end so it never wraps`` () =
+    let env, out = keysEnv (typed (String('x', 100) + "END") @ [ Key.Enter ])
+    Ask.text env (Ask.Text.config "Name") |> ignore
+
+    for frame in (out ()).Split([| collapse |], StringSplitOptions.None) do
+        for line in frame.Split '\n' do
+            Assert.True(Width.display line < 40, line)
+
+[<Fact>]
+let ``colour is applied to the prompt and absent without it`` () =
+    let term, out = fakeTerm true Colour16
+    let env = Ask.env term (TerminalInput.scripted true (typed "a" @ [ Key.Enter ]) [])
+    Ask.text env (Ask.Text.config "Name") |> ignore
+    Assert.Contains("\u001b[", out ())
+    Assert.Equal("✔ Name › a\n", Width.stripAnsi ((out ()).Substring((out ()).LastIndexOf collapse + collapse.Length)))
+
+    let env2, out2 = keysEnv (typed "a" @ [ Key.Enter ])
+    Ask.text env2 (Ask.Text.config "Name") |> ignore
+    Assert.DoesNotContain("\u001b[3", out2 ())
+
+// ---- confirm -------------------------------------------------------------------------------------------
+
+[<Fact>]
+let ``confirm hint shows the default`` () =
+    Assert.Equal("[Y/n]", Ask.Confirm.hint true)
+    Assert.Equal("[y/N]", Ask.Confirm.hint false)
+
+[<Fact>]
+let ``confirm answers on y and n in either case`` () =
+    for k, expected in [ 'y', true; 'Y', true; 'n', false; 'N', false ] do
+        let env, _ = keysEnv [ Key.Character k ]
+        Assert.Equal(Ok expected, Ask.confirm env (Ask.Confirm.config "Go?" (not expected)))
+
+[<Fact>]
+let ``confirm takes the default on Enter`` () =
+    let env, out = keysEnv [ Key.Enter ]
+    Assert.Equal(Ok false, Ask.confirm env (Ask.Confirm.config "Overwrite?" false))
+    Assert.Contains("? Overwrite? [y/N] › ", out ())
+    Assert.EndsWith("✔ Overwrite? › No\n", out ())
+
+[<Fact>]
+let ``confirm ignores other keys`` () =
+    let env, _ = keysEnv [ Key.Character 'x'; Key.Up; Key.Tab; Key.Character 'y' ]
+    Assert.Equal(Ok true, Ask.confirm env (Ask.Confirm.config "Go?" false))
+
+[<Fact>]
+let ``confirm cancels on escape and ctrl+c`` () =
+    for k in [ Key.Escape; Key.Ctrl 'c' ] do
+        let env, out = keysEnv [ k ]
+        Assert.Equal(Error PromptError.Cancelled, Ask.confirm env (Ask.Confirm.config "Go?" true))
+        Assert.EndsWith("✘ Go? · cancelled\n", out ())
+
+// ---- not interactive -----------------------------------------------------------------------------------
+
+[<Fact>]
+let ``off a terminal the default is taken without drawing or reading`` () =
+    let env, out = envWith false [ Key.Character 'x' ] []
+    Assert.Equal(Ok "world", Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world"))
+    Assert.Equal("", out ())
+
+[<Fact>]
+let ``off a terminal confirm takes its default`` () =
+    let env, _ = envWith false [] []
+    Assert.Equal(Ok true, Ask.confirm env (Ask.Confirm.config "Go?" true))
+
+[<Fact>]
+let ``off a terminal without a default it fails with a message naming the prompt`` () =
+    let env, out = envWith false [] []
+
+    match Ask.text env (Ask.Text.config "Name") with
+    | Error(PromptError.NotInteractive msg) ->
+        Assert.Contains("Name", msg)
+        Assert.Contains("no default", msg)
+    | other -> failwithf "unexpected %s" (string other)
+
+    Assert.Equal("", out ())
+
+[<Fact>]
+let ``an invalid default is reported not interactive`` () =
+    let env, _ = envWith false [] []
+
+    match Ask.text env (Ask.Text.config "Port" |> Ask.Text.withDefault "x" |> Ask.Text.withParser asInt) with
+    | Error(PromptError.NotInteractive msg) -> Assert.Contains("not a number", msg)
+    | _ -> failwith "expected NotInteractive"
+
+[<Fact>]
+let ``the Fail policy fails even with a default`` () =
+    let env, _ = envWith false [] []
+    let env = env |> Ask.withNonInteractive NonInteractive.Fail
+
+    match Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world") with
+    | Error(PromptError.NotInteractive _) -> ()
+    | _ -> failwith "expected NotInteractive"
+
+[<Fact>]
+let ``CI counts as not interactive even on a terminal`` () =
+    let env, out = envWith true [ Key.Character 'x' ] []
+    let env = env |> Ask.withCi true
+    Assert.Equal(Ok "world", Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world"))
+    Assert.Equal("", out ())
+
+[<Fact>]
+let ``Fail on a terminal still asks`` () =
+    let env, _ = keysEnv (typed "a" @ [ Key.Enter ])
+    let env = env |> Ask.withNonInteractive NonInteractive.Fail
+    Assert.Equal(Ok "a", Ask.text env (Ask.Text.config "Name"))
+
+[<Fact>]
+let ``Ask reads a line per question when there is no terminal`` () =
+    let env, out = envWith false [] [ "Devon" ]
+    let env = env |> Ask.withNonInteractive NonInteractive.Ask
+    Assert.Equal(Ok "Devon", Ask.text env (Ask.Text.config "Name"))
+    Assert.Equal("? Name › \n> ", out ())
+
+[<Fact>]
+let ``Ask on a pipe uses the default for an empty line`` () =
+    let env, _ = envWith false [] [ "" ]
+    let env = env |> Ask.withNonInteractive NonInteractive.Ask
+    Assert.Equal(Ok "world", Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world"))
+
+[<Fact>]
+let ``Ask on a pipe asks again after an invalid line and shows the error`` () =
+    let env, out = envWith false [] [ "abc"; "7" ]
+    let env = env |> Ask.withNonInteractive NonInteractive.Ask
+    Assert.Equal(Ok 7, Ask.text env (Ask.Text.config "Port" |> Ask.Text.withParser asInt))
+    Assert.Contains("✘ not a number", out ())
+
+[<Fact>]
+let ``Ask on a pipe answers confirm from a line`` () =
+    let env, _ = envWith false [] [ "y" ]
+    let env = env |> Ask.withNonInteractive NonInteractive.Ask
+    Assert.Equal(Ok true, Ask.confirm env (Ask.Confirm.config "Go?" false))
+
+[<Fact>]
+let ``Ask on a pipe is EndOfInput when stdin runs out`` () =
+    let env, _ = envWith false [] []
+    let env = env |> Ask.withNonInteractive NonInteractive.Ask
+    Assert.Equal(Error PromptError.EndOfInput, Ask.text env (Ask.Text.config "Name"))
+
+[<Fact>]
+let ``Ask in CI on a terminal still reads keys`` () =
+    let env, _ = keysEnv (typed "k" @ [ Key.Enter ])
+    let env = env |> Ask.withNonInteractive NonInteractive.Ask |> Ask.withCi true
+    Assert.Equal(Ok "k", Ask.text env (Ask.Text.config "Name"))
+
+[<Fact>]
+let ``output that is not a terminal is not interactive`` () =
+    let term, out = fakeTerm false NoColour
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'x' ] [])
+    Assert.Equal(Ok "d", Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "d"))
+    Assert.Equal("", out ())
+
+// ---- arg or prompt -------------------------------------------------------------------------------------
+
+[<Fact>]
+let ``ifMissing uses the argument and never asks`` () =
+    let asked = ref false
+
+    let r =
+        Ask.ifMissing (Some "from-arg") (fun () ->
+            asked.Value <- true
+            Ok "x")
+
+    Assert.Equal(Ok "from-arg", r)
+    Assert.False asked.Value
+
+[<Fact>]
+let ``ifMissing asks when there is no argument`` () =
+    let env, _ = keysEnv (typed "typed" @ [ Key.Enter ])
+    let r = Ask.ifMissing None (fun () -> Ask.text env (Ask.Text.config "Name"))
+    Assert.Equal(Ok "typed", r)
+
+[<Fact>]
+let ``ifMissing passes a failure through`` () =
+    let env, _ = envWith false [] []
+    let r = Ask.ifMissing None (fun () -> Ask.text env (Ask.Text.config "Name"))
+    Assert.True(Result.isError r)
+
+[<Fact>]
+let ``isCi reads the CI variable`` () =
+    let look (v: string option) = fun (name: string) -> if name = "CI" then v else None
+    Assert.True(Ask.isCi (look (Some "true")))
+    Assert.True(Ask.isCi (look (Some "1")))
+    Assert.False(Ask.isCi (look (Some "")))
+    Assert.False(Ask.isCi (look (Some "0")))
+    Assert.False(Ask.isCi (look (Some "False")))
+    Assert.False(Ask.isCi (look None))
+
+[<Fact>]
+let ``describe gives a sentence for each error`` () =
+    Assert.Equal("cancelled", Ask.describe PromptError.Cancelled)
+    Assert.Equal("no more input", Ask.describe PromptError.EndOfInput)
+    Assert.Equal("x", Ask.describe (PromptError.NotInteractive "x"))

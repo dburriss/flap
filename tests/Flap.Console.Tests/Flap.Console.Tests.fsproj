@@ -25,6 +25,7 @@
     <Compile Include="MultiTests.fs" />
     <Compile Include="TerminalTests.fs" />
     <Compile Include="InputTests.fs" />
+    <Compile Include="PromptTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

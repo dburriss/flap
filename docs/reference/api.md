@@ -284,6 +284,34 @@ The input side of a terminal, used by the prompts. Like `Terminal`, a record of 
 | `TerminalInput.system ()` | `TerminalInput` | .NET only. The real stdin. While a key is awaited Ctrl+C arrives as `Ctrl 'c'` rather than ending the process; the setting is put back after each read |
 | `Terminal.isInputTty ()` | `bool` | .NET only. Whether stdin is a terminal (not redirected) |
 
+### `Ask` (prompts)
+
+Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `Ask.run`, `update` and `view` compile under Fable; `system` is .NET only.
+
+| Member | Type | Notes |
+|---|---|---|
+| `Ask.system ()` | `PromptEnv` | .NET only. Output `Terminal.stderr ()`, input `TerminalInput.system ()`, `NonInteractive.UseDefault`, `IsCi` from `CI` |
+| `Ask.env output input` | `PromptEnv` | `UseDefault`, not CI. For tests and other platforms |
+| `Ask.withNonInteractive policy env` / `Ask.withCi isCi env` | `PromptEnv` | Change the policy / the CI flag |
+| `Ask.isCi lookup` | `bool` | Pure. `CI` set to anything but empty, `0` or `false` |
+| `Ask.text env cfg` | `Result<'T, PromptError>` | Text prompt (`cfg` from `Ask.Text.config`) |
+| `Ask.confirm env cfg` | `Result<bool, PromptError>` | Yes/no (`cfg` from `Ask.Confirm.config message defaultValue`) |
+| `Ask.ifMissing value ask` | `Result<'T, PromptError>` | `Ok v` for `Some v`, otherwise `ask ()`. Arg or prompt |
+| `Ask.run env machine` | `Result<'a, PromptError>` | Run any `PromptMachine` |
+| `Ask.describe error` | `string` | A sentence for a `PromptError` |
+| `Ask.Text.config message` | `Config<string>` | Then `withDefault`, `withParser (string -> Result<'U, string>)`, `masked char`; `nonEmpty` is a ready-made parser |
+| `Ask.Text.init` / `update cfg key state` / `view cfg level width state` | | The pure state machine: edit the buffer or parse on Enter, and the lines to draw |
+| `Ask.Confirm.config`, `hint`, `update`, `view` | | `[Y/n]` / `[y/N]`; `y`/`n` answer at once |
+
+| Type | Cases |
+|---|---|
+| `PromptError` | `Cancelled`, `EndOfInput`, `NotInteractive of string` |
+| `NonInteractive` | `UseDefault`, `Fail`, `Ask` |
+| `PromptEnv` | `Output: Terminal`, `Input: TerminalInput`, `NonInteractive`, `IsCi` |
+| `PromptStep<'state, 'a>` | `Continue of 'state`, `Done of 'a`, `Abort` |
+| `PromptMachine<'state, 'a>` | `Title`, `Init`, `Update`, `View`, `Answer`, `Fallback`, `HideCursor` |
+| `EchoMode` | `Plain`, `Masked of char`, `Silent` |
+
 ### `Width`
 
 ANSI-aware display widths. Escape sequences and combining marks count as 0 columns, East Asian wide characters and emoji as 2. See [Tables](../how-to/tables.md).
