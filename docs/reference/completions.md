@@ -4,7 +4,7 @@
 Completions.generate : Shell -> Command -> string
 ```
 
-`Shell` is one of `Bash`, `Zsh`, `Fish`, `PowerShell`, `Nushell`. The function is pure and returns the script text.
+`Shell` is one of `Bash`, `Zsh`, `Fish`, `PowerShell`, `Nushell`, `Elvish`. The function is pure and returns the script text.
 
 ## The `completion` subcommand
 
@@ -38,6 +38,7 @@ Completions.shellName   : Shell -> string
 | Fish | `tool completion fish \| source` in `config.fish` | `~/.config/fish/completions/tool.fish` |
 | PowerShell | `tool completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE` | |
 | Nushell | save to `$nu.default-config-dir/completions/tool.nu`, then `source` it in `config.nu` | |
+| Elvish | `eval (tool completion elvish \| slurp)` in `~/.config/elvish/rc.elv` | |
 
 ## What is completed
 
@@ -54,7 +55,7 @@ Hidden arguments and hidden subcommands are omitted.
 
 ### Possible value descriptions
 
-A `PossibleValue.help` is shown next to the value where the shell supports it: Zsh (`value -- description` through `compadd -d`), Fish (`value<TAB>description`), PowerShell (the completion's tooltip) and Nushell (`{ value, description }` records). Bash has no descriptions. Hidden values and aliases are never offered, and the descriptions are collapsed to one line. A command with no descriptions generates the same script as before. With `Arg.ignoreCase`, runtime completion matches the typed prefix in any case; the static scripts leave prefix matching to the shell. Values are scoped to the subcommand (and inherited global args) they belong to.
+A `PossibleValue.help` is shown next to the value where the shell supports it: Zsh (`value -- description` through `compadd -d`), Elvish (the candidate's display text), Fish (`value<TAB>description`), PowerShell (the completion's tooltip) and Nushell (`{ value, description }` records). Bash has no descriptions. Hidden values and aliases are never offered, and the descriptions are collapsed to one line. A command with no descriptions generates the same script as before. With `Arg.ignoreCase`, runtime completion matches the typed prefix in any case; the static scripts leave prefix matching to the shell. Values are scoped to the subcommand (and inherited global args) they belong to.
 
 ## `Arg.valueHint`
 
@@ -66,7 +67,7 @@ A `PossibleValue.help` is shown next to the value where the shell supports it: Z
 | `FileWithExt [ "json"; "yaml" ]` | Files with one of these extensions (given without the dot), and directories so the user can navigate |
 | `Other` or unset | No path completion |
 
-Each shell uses its native mechanism for path completion. `FileWithExt` filters by extension (case-sensitive) in Bash, Zsh, Fish and PowerShell; Nushell has no extension filter on `extern` definitions, so it completes every file (like `FilePath`). An empty list is the same as `FilePath`. A command without `FileWithExt` generates the same scripts as before.
+Each shell uses its native mechanism for path completion. `FileWithExt` filters by extension (case-sensitive) in Bash, Zsh, Fish, PowerShell and Elvish; Nushell has no extension filter on `extern` definitions, so it completes every file (like `FilePath`). An empty list is the same as `FilePath`. A command without `FileWithExt` generates the same scripts as before.
 
 ## Directives
 
@@ -81,11 +82,11 @@ Arg.keepOrder        : Arg -> Arg
 
 A directive belongs to an arg and applies to everything that arg completes: fixed values, paths and the runtime completer. (Unlike cobra's `ShellCompDirective`, a completer cannot change it per call.) Scripts of commands without directives are unchanged.
 
-| Directive | Bash | Zsh | Fish | PowerShell | Nushell |
-|---|---|---|---|---|---|
-| `NoSpace`: no space after the value | yes (`compopt -o nospace`) | yes (`compadd -S ''`) | no | no | no |
-| `NoFileFallback`: no file names when nothing matches | yes (`compopt +o default +o bashdefault`) | always (no fallback) | always, for values | always | no |
-| `KeepOrder`: keep the given order | Bash 4.4+ (`compopt -o nosort`) | yes (`compadd -V`) | yes (`complete -k`) | always (results keep their order) | yes (`options: { sort: false }`) |
+| Directive | Bash | Zsh | Fish | PowerShell | Nushell | Elvish |
+|---|---|---|---|---|---|---|
+| `NoSpace`: no space after the value | yes (`compopt -o nospace`) | yes (`compadd -S ''`) | no | no | no | yes (`&code-suffix=''`) |
+| `NoFileFallback`: no file names when nothing matches | yes (`compopt +o default +o bashdefault`) | always (no fallback) | always, for values | always | no | always |
+| `KeepOrder`: keep the given order | Bash 4.4+ (`compopt -o nosort`) | yes (`compadd -V`) | yes (`complete -k`) | always (results keep their order) | yes (`options: { sort: false }`) | no |
 
 "Always" means the shell does that whether or not the directive is set. A shell that cannot do something ignores the directive. Bash's `compopt` only exists in Bash 4 and later; the script ignores the error on Bash 3.2.
 
@@ -96,6 +97,7 @@ A directive belongs to an arg and applies to everything that arg completes: fixe
 | Bash | `FileWithExt` filters `compgen -f` in the script |
 | Zsh | `FileWithExt` is `_files -g '*.(json\|yaml)'` |
 | Fish | `FileWithExt` uses a `__<name>_flap_ext` helper that filters `__fish_complete_path`. Multi-line help text is collapsed to one line |
+| Elvish | Registers `edit:completion:arg-completer[name]`. The script walks the words like the Bash and Zsh ones, over data tables: subcommand transitions, value-taking options, per-option and per-positional values, path hints and directives. Needs Elvish 0.18 or newer (`set`, `var`, the `str:` module). Not verified against a running Elvish; see the changelog |
 | Nushell | Emits an `export extern` per command level (and alias), `def "nu-complete ..."` completers for possible values, and `path` / `directory` types for value hints |
 
 ## Runtime completion
@@ -162,7 +164,7 @@ The shell name is matched case-insensitively. `pwsh` and `nu` are accepted as al
 | Shell | Output, one candidate per line |
 |---|---|
 | Bash | `value` |
-| Zsh, Fish, PowerShell, Nushell | `value<TAB>description` (the description may be empty) |
+| Zsh, Fish, PowerShell, Nushell, Elvish | `value<TAB>description` (the description may be empty) |
 
 Tabs and newlines inside a value or description are replaced by spaces.
 
@@ -179,3 +181,4 @@ A script calls the program only for options and positionals that have a complete
 | Fish | A `__<name>_flap_dyn` helper added as the completion source; Fish reads the descriptions itself |
 | PowerShell | Sets the variable for the call and removes it afterwards |
 | Nushell | A `nu-complete ...` completer taking `[context: string]`; reads the output with `from tsv --no-infer` so values stay strings |
+| Elvish | Sets `<NAME>_COMPLETE=elvish` around the call and splits each line at the tab |

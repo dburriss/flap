@@ -26,7 +26,7 @@ Your function decides what to return, so it has to do the filtering. `Arg.comple
 
 ### 2. Optionally add a description to each value
 
-`Arg.completer` returns `Candidate` values, which can carry a description. Shells that support descriptions (Zsh, Fish, PowerShell and Nushell) show it next to the value.
+`Arg.completer` returns `Candidate` values, which can carry a description. Shells that support descriptions (Zsh, Fish, PowerShell, Nushell and Elvish) show it next to the value.
 
 ```fsharp
 let knownHostsWithNotes (typed: string) : Candidate list =

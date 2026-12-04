@@ -9,7 +9,7 @@ let app =
     |> Command.subcommand (Command.create "build")
     |> Command.withCompletionCommand
 
-let shells = [ Bash; Zsh; Fish; PowerShell; Nushell ]
+let shells = [ Bash; Zsh; Fish; PowerShell; Nushell; Elvish ]
 
 let text argv cmd =
     match Command.tryParse argv cmd with
@@ -38,6 +38,7 @@ let ``--instructions prints setup text per shell`` () =
     Assert.Contains("config.fish", text [ "completion"; "fish"; "--instructions" ] app)
     Assert.Contains("$PROFILE", text [ "completion"; "powershell"; "--instructions" ] app)
     Assert.Contains("config.nu", text [ "completion"; "nushell"; "--instructions" ] app)
+    Assert.Contains("rc.elv", text [ "completion"; "elvish"; "--instructions" ] app)
 
 [<Fact>]
 let ``display completion exits 0`` () =

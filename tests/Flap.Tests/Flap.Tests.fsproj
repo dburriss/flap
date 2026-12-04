@@ -19,6 +19,7 @@
     <Compile Include="ContextCompleterTests.fs" />
     <Compile Include="ExtensionHintTests.fs" />
     <Compile Include="DirectiveTests.fs" />
+    <Compile Include="ElvishTests.fs" />
     <Compile Include="ColourTests.fs" />
     <Compile Include="OverrideTests.fs" />
     <Compile Include="HelpTests.fs" />

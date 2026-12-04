@@ -9,6 +9,7 @@ type Shell =
     | Fish
     | PowerShell
     | Nushell
+    | Elvish
 
 /// How the built-in completion subcommand looks (`Command.withCompletionCommand`).
 type CompletionOptions =

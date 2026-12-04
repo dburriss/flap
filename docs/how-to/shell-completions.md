@@ -1,6 +1,6 @@
 # How to ship shell completions
 
-Flap generates completion scripts for Bash, Zsh, Fish, PowerShell and Nushell from your command definition. This page uses a small tool called `convert`:
+Flap generates completion scripts for Bash, Zsh, Fish, PowerShell, Nushell and Elvish from your command definition. This page uses a small tool called `convert`:
 
 ```sh
 convert photo.png --format webp --out ./images
@@ -89,6 +89,7 @@ To control the subcommand completely, skip `withCompletionCommand` and call `Com
 | Zsh | `source <(convert completion zsh)` (after `compinit`) | `~/.zshrc` |
 | Fish | `convert completion fish \| source` | `~/.config/fish/config.fish` |
 | PowerShell | `convert completion powershell \| Out-String \| Invoke-Expression` | `$PROFILE` |
+| Elvish | `eval (convert completion elvish \| slurp)` | `~/.config/elvish/rc.elv` |
 | Nushell | `convert completion nushell \| save -f ($nu.default-config-dir \| path join completions convert.nu)`, then `source ($nu.default-config-dir \| path join completions convert.nu)` | `config.nu` |
 
 You can also install the script as a file once instead of generating it at every start: Bash `~/.local/share/bash-completion/completions/convert`, Zsh `_convert` in a directory on `$fpath`, Fish `~/.config/fish/completions/convert.fish`.

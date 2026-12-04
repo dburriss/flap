@@ -20,6 +20,7 @@ module Complete =
         | "fish" -> Some Fish
         | "powershell" | "pwsh" -> Some PowerShell
         | "nushell" | "nu" -> Some Nushell
+        | "elvish" | "elv" -> Some Elvish
         | _ -> None
 
     let private startsWith(prefix: string) (s: string) = s.StartsWith(prefix, System.StringComparison.Ordinal)
@@ -176,7 +177,8 @@ module Complete =
             | Zsh
             | Fish
             | PowerShell
-            | Nushell -> v + "\t" + (c.Help |> Option.map oneLine |> Option.defaultValue "") + "\n")
+            | Nushell
+            | Elvish -> v + "\t" + (c.Help |> Option.map oneLine |> Option.defaultValue "") + "\n")
         |> String.concat ""
 
     /// If `env` says this is a completion request (`<NAME>_COMPLETE=<shell>`), the text to print for

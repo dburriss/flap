@@ -66,7 +66,7 @@ The suggestion uses the same similarity as unknown arguments, over visible names
 
 ## Completions
 
-Every shell that can show a description does: Zsh, Fish, PowerShell and Nushell. Bash offers the names only. Runtime completion (`<NAME>_COMPLETE`) returns the description in its second column. Aliases and hidden values are not offered. See the [Completions reference](../reference/completions.md).
+Every shell that can show a description does: Zsh, Fish, PowerShell, Nushell and Elvish. Bash offers the names only. Runtime completion (`<NAME>_COMPLETE`) returns the description in its second column. Aliases and hidden values are not offered. See the [Completions reference](../reference/completions.md).
 
 ## Check the definition
 

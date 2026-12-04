@@ -637,6 +637,185 @@ module Completions =
         let visible = ctxs |> List.filter (fun c -> not (hiddenPath cmd c.Path.Tail))
         String.concat "\n" (visible |> List.collect block)
 
+    // ---------------------------------------------------------------------------------------------
+    // Elvish (`edit:completion:arg-completer`): the same word walk as Bash and Zsh over data tables
+    // ---------------------------------------------------------------------------------------------
+
+    /// Elvish single-quoted string.
+    let private esq (s: string) = "'" + s.Replace("'", "''") + "'"
+
+    let private elist (xs: string list) = "[" + (xs |> List.map esq |> String.concat " ") + "]"
+
+    let private elvish (cmd: Command) =
+        let ctxs = all cmd
+        let spec (s: ValueSpec) =
+            "[&vals=" + elist (s.Values |> List.map (fun c -> c.Value))
+            + " &descs=" + elist (s.Values |> List.map (fun c -> defaultArg (descOf c) ""))
+            + (match s.Path with
+               | Some p -> " &hint=" + esq (string p)
+               | None -> "")
+            + (if s.Exts.IsEmpty then "" else " &exts=" + elist s.Exts)
+            + (if s.Dynamic then " &dyn=$true" else "")
+            + (if s.Dir.NoSpace then " &nospace=$true" else "")
+            + "]"
+        let trans =
+            ctxs |> List.collect (fun c -> transitionsOf c |> List.map (fun (w, child) -> "&" + esq (c.CtxId + "," + w) + "=" + esq child))
+        let valopts =
+            ctxs |> List.collect (fun c -> valueOptions c |> List.collect optNames |> List.map (fun n -> "&" + esq (c.CtxId + "," + n) + "=$true"))
+        let optspecs =
+            ctxs |> List.collect (fun c ->
+                optionSpecs c |> List.collect (fun (ns, s) -> ns |> List.map (fun n -> "&" + esq (c.CtxId + "," + n) + "=" + spec s)))
+        let ctxData =
+            ctxs |> List.map (fun c ->
+                let slotsText =
+                    slots c
+                    |> List.map (fun s ->
+                        "[&first=" + string s.First + " &last=" + (match s.Last with Some l -> string l | None -> "-1") + " &spec=" + spec s.Spec + "]")
+                    |> String.concat " "
+                "&" + esq c.CtxId + "=[&opts=" + elist (flagsOf c) + " &subs=" + elist (subNames c.Cmd) + " &slots=[" + slotsText + "]]")
+        let env = Complete.envVarName cmd
+        String.concat
+            "\n"
+            [ "use str"
+              "set edit:completion:arg-completer[" + esq cmd.Name + "] = {|@words|"
+              "    var trans = [" + (if trans.IsEmpty then "&" else String.concat " " trans) + "]"
+              "    var valopts = [" + (if valopts.IsEmpty then "&" else String.concat " " valopts) + "]"
+              "    var optspecs = [" + (if optspecs.IsEmpty then "&" else String.concat " " optspecs) + "]"
+              "    var ctxs = [" + String.concat " " ctxData + "]"
+              "    var cmd = " + esq (ident cmd.Name)
+              "    var pos = 0"
+              "    var skip = $false"
+              "    var lastopt = ''"
+              "    var cur = $words[-1]"
+              "    for w $words[1..-1] {"
+              "        if $skip {"
+              "            set skip = $false"
+              "            continue"
+              "        }"
+              "        var key = $cmd','$w"
+              "        if (has-key $trans $key) {"
+              "            set cmd = $trans[$key]"
+              "            set pos = 0"
+              "        } elif (has-key $valopts $key) {"
+              "            set skip = $true"
+              "            set lastopt = $w"
+              "        } elif (not (str:has-prefix $w '-')) {"
+              "            set pos = (+ $pos 1)"
+              "        }"
+              "    }"
+              "    var ctx = $ctxs[$cmd]"
+              "    var prefix = ''"
+              "    var spec = $nil"
+              "    if (and (not $skip) (str:has-prefix $cur '--') (str:contains $cur '=')) {"
+              "        var eq = (str:index $cur '=')"
+              "        var name = $cur[..$eq]"
+              "        if (has-key $optspecs $cmd','$name) {"
+              "            set spec = $optspecs[$cmd','$name]"
+              "            set prefix = $cur[..(+ $eq 1)]"
+              "            set cur = $cur[(+ $eq 1)..]"
+              "        }"
+              "    } elif $skip {"
+              "        if (has-key $optspecs $cmd','$lastopt) {"
+              "            set spec = $optspecs[$cmd','$lastopt]"
+              "        }"
+              "    } elif (not (str:has-prefix $cur '-')) {"
+              "        for s $ctx[slots] {"
+              "            if (and (>= $pos $s[first]) (or (< $s[last] 0) (<= $pos $s[last]))) {"
+              "                set spec = $s[spec]"
+              "                break"
+              "            }"
+              "        }"
+              "    }"
+              "    if (not-eq $spec $nil) {"
+              "        var nospace = (has-key $spec nospace)"
+              "        var cand = {|v d|"
+              "            var disp = $v"
+              "            if (not-eq $d '') {"
+              "                set disp = $v' ('$d')'"
+              "            }"
+              "            if $nospace {"
+              "                edit:complex-candidate $prefix$v &display=$disp &code-suffix=''"
+              "            } else {"
+              "                edit:complex-candidate $prefix$v &display=$disp"
+              "            }"
+              "        }"
+              "        if (has-key $spec dyn) {"
+              "            # runtime completer: ask the program (it re-walks the words itself)"
+              "            var prog = (external $words[0])"
+              "            var rest = $words[1..]"
+              "            var lines = []"
+              "            set E:" + env + " = elvish"
+              "            try {"
+              "                set lines = [($prog $@rest | from-lines)]"
+              "            } catch e {"
+              "                nop"
+              "            }"
+              "            del E:" + env
+              "            for l $lines {"
+              "                var parts = [(str:split &max=2 \"\\t\" $l)]"
+              "                if (== (count $parts) 0) {"
+              "                    continue"
+              "                }"
+              "                var d = ''"
+              "                if (> (count $parts) 1) {"
+              "                    set d = $parts[1]"
+              "                }"
+              "                $cand $parts[0] $d"
+              "            }"
+              "        } else {"
+              "            for i [(range (count $spec[vals]))] {"
+              "                var v = $spec[vals][$i]"
+              "                if (str:has-prefix $v $cur) {"
+              "                    $cand $v $spec[descs][$i]"
+              "                }"
+              "            }"
+              "            if (has-key $spec hint) {"
+              "                for c [(edit:complete-filename $cur)] {"
+              "                    var stem = $c[stem]"
+              "                    var isdir = (str:has-suffix $stem '/')"
+              "                    var keep = $true"
+              "                    if (eq $spec[hint] 'd') {"
+              "                        set keep = $isdir"
+              "                    } elif (and (has-key $spec exts) (not $isdir)) {"
+              "                        set keep = $false"
+              "                        for e $spec[exts] {"
+              "                            if (str:has-suffix $stem '.'$e) {"
+              "                                set keep = $true"
+              "                            }"
+              "                        }"
+              "                    }"
+              "                    if $keep {"
+              "                        edit:complex-candidate $prefix$stem &display=$c[display] &code-suffix=$c[code-suffix]"
+              "                    }"
+              "                }"
+              "            }"
+              "        }"
+              "    }"
+              "    if (and (not $skip) (eq $prefix '')) {"
+              "        if (str:has-prefix $cur '-') {"
+              "            for f $ctx[opts] {"
+              "                if (str:has-prefix $f $cur) {"
+              "                    put $f"
+              "                }"
+              "            }"
+              "        } else {"
+              "            if (== $pos 0) {"
+              "                for s $ctx[subs] {"
+              "                    if (str:has-prefix $s $cur) {"
+              "                        put $s"
+              "                    }"
+              "                }"
+              "            }"
+              "            if (and (eq $spec $nil) (eq $cur '')) {"
+              "                for f $ctx[opts] {"
+              "                    put $f"
+              "                }"
+              "            }"
+              "        }"
+              "    }"
+              "}"
+              "" ]
+
     /// Generate a completion script for the given shell.
     let generate (shell: Shell) (cmd: Command) : string =
         match shell with
@@ -645,6 +824,7 @@ module Completions =
         | Fish -> fish cmd
         | PowerShell -> powershell cmd
         | Nushell -> nushell cmd
+        | Elvish -> elvish cmd
 
     /// The name a shell goes by on the command line (`bash`, `zsh`, `fish`, `powershell`, `nushell`).
     let shellName (shell: Shell) : string =
@@ -654,6 +834,7 @@ module Completions =
         | Fish -> "fish"
         | PowerShell -> "powershell"
         | Nushell -> "nushell"
+        | Elvish -> "elvish"
 
     /// One line about each shell, shown as the description of the shell value in help and completions.
     let shellDescription (shell: Shell) : string =
@@ -663,6 +844,7 @@ module Completions =
         | Fish -> "Fish"
         | PowerShell -> "PowerShell 5.1 or newer, and pwsh"
         | Nushell -> "Nushell"
+        | Elvish -> "Elvish 0.18 or newer"
 
     /// How to set the completion script up for `shell`: where to put it or what to add to the shell's
     /// startup file. `sub` is how the script is printed, e.g. `completion` for `tool completion bash`.
@@ -708,6 +890,10 @@ module Completions =
                   run + " | save -f ($nu.default-config-dir | path join completions " + n + ".nu)"
                   "# add to config.nu:"
                   "source ($nu.default-config-dir | path join completions " + n + ".nu)" ]
+        | Elvish ->
+            String.concat "\n"
+                [ "# Elvish: add this line to ~/.config/elvish/rc.elv (open it with: vi ~/.config/elvish/rc.elv)"
+                  "eval (" + run + " | slurp)" ]
 
     /// `installWith "completion"`.
     let install (shell: Shell) (cmd: Command) : string = installWith "completion" shell cmd
