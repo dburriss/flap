@@ -483,6 +483,16 @@ module Command =
             |> List.filter (fun a -> a.LongHelp.IsSome && (a.Hidden || a.HideLongHelp))
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden from --help, so it is never shown; remove one of them")
         let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
+        // Standard input can only be read once.
+        let stdinReaders =
+            match
+                (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ c.Args
+                |> List.filter (fun a -> a.ReadsStdin)
+            with
+            | _ :: _ :: _ as xs ->
+                [ c.Name + ": args " + (xs |> List.map (fun a -> "'" + a.Id + "'") |> String.concat ", ")
+                  + " can all read standard input ('-'), but it can only be read once" ]
+            | _ -> []
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
             @ (dups shorts |> List.map (fun d -> c.Name + ": duplicate short '-" + string d + "'"))
@@ -491,7 +501,7 @@ module Command =
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
-            @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
+            @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (fun s -> checkWith forSubs (Help.inheritWidth c s)))
 

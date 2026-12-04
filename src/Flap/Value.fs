@@ -81,7 +81,7 @@ module Value =
 
     /// Wrap a parser with a default value name and completion hint, for `Arg.typedWith` / `Arg.parserWith`.
     let describe (name: string) (hint: ValueHint option) (p: string -> Result<'T, string>) : ValueParser<'T> =
-        { Run = p; DefaultName = Some name; DefaultHint = hint }
+        { Run = p; DefaultName = Some name; DefaultHint = hint; ReadsStdin = false }
 
     // --- shared scanning helpers (ASCII only and culture free, so .NET and Fable agree) ---
 
@@ -493,6 +493,16 @@ module Value =
     /// A byte size with binary single-letter units (`512k` is 524288); see `sizeWith`.
     let size (s: string) : Result<int64, string> = sizeWith Binary s
 
+    // --- files and standard input ---
+
+    /// A file path, or `-` for standard input. Parsing never reads anything: it only says which of the two was
+    /// given (`Input.Stdin` or `Input.Path`); open it at the edge with `Input.openRead` or `Input.readAllText`.
+    /// An empty value is rejected.
+    let fileOrStdin (s: string) : Result<Input, string> =
+        if s = "" then Error "expected a file path, or - for standard input"
+        elif s = "-" then Ok Input.Stdin
+        else Ok(Input.Path s)
+
     // --- parsers with a default value name and hint ---
 
     /// The parsers above that have a sensible value name or completion hint, for `Arg.typedWith`.
@@ -506,3 +516,35 @@ module Value =
         let dateTimeOffset : ValueParser<DateTimeOffset> = describe "DATETIME" None dateTimeOffset
         let guid : ValueParser<Guid> = describe "GUID" None guid
         let uri : ValueParser<Uri> = describe "URI" None uri
+        /// A file path or `-` for standard input; completes paths and marks the arg as reading stdin.
+        let fileOrStdin : ValueParser<Input> =
+            { describe "FILE" (Some FilePath) fileOrStdin with ReadsStdin = true }
+
+/// Opening an `Input` at the edge of the program (.NET only: Fable has no standard input stream).
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module Input =
+    /// Whether the input is standard input.
+    let isStdin (i: Input) : bool =
+        match i with
+        | Input.Stdin -> true
+        | Input.Path _ -> false
+
+#if !FABLE_COMPILER
+    /// Open the input for reading, taking standard input from `stdin` (a fake in tests).
+    let openReadWith (stdin: unit -> IO.Stream) (i: Input) : IO.Stream =
+        match i with
+        | Input.Stdin -> stdin ()
+        | Input.Path p -> upcast IO.File.OpenRead p
+
+    /// Open the input for reading: the file, or the process's standard input for `-`.
+    let openRead (i: Input) : IO.Stream = openReadWith Console.OpenStandardInput i
+
+    /// Read all of the input as UTF-8 text (a byte order mark is honoured), taking standard input from `stdin`.
+    let readAllTextWith (stdin: unit -> IO.Stream) (i: Input) : string =
+        use stream = openReadWith stdin i
+        use reader = new IO.StreamReader(stream, Text.UTF8Encoding(false), true)
+        reader.ReadToEnd()
+
+    /// Read all of the input as UTF-8 text: the file, or the process's standard input for `-`.
+    let readAllText (i: Input) : string = readAllTextWith Console.OpenStandardInput i
+#endif

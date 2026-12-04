@@ -194,6 +194,9 @@ type Arg =
       /// Must be used on its own: no other arg (except globals) and no subcommand on the command line
       /// (`Arg.exclusive`).
       Exclusive: bool
+      /// The arg's value can be `-`, meaning standard input (set by `Arg.readsStdin`, or by a parser that
+      /// reads it such as `Value.Described.fileOrStdin`). `Command.check` reports two such args.
+      ReadsStdin: bool
       /// `(id, value, default)`: the default taken when arg `id` has `value` (or is present, when `value` is
       /// `None`). The first match wins over `Default` (`Arg.defaultValueIf`).
       DefaultIf: (string * string option * string) list
@@ -226,6 +229,15 @@ type ArgKey<'T> =
       /// Converts a raw value to `'T`.
       Parse: string -> Result<'T, string> }
 
+/// Where an input comes from: standard input (the value `-`) or a path. Made by `Value.fileOrStdin`; the parser
+/// never reads it. Open it at the edge of the program with `Input.openRead` / `Input.readAllText` (.NET only).
+[<RequireQualifiedAccess>]
+type Input =
+    /// The value was `-`.
+    | Stdin
+    /// A file path, as typed.
+    | Path of string
+
 /// A value parser with what to show for an arg that uses it: a value name and a completion hint, applied
 /// by `Arg.parserWith` / `Arg.typedWith` only when the arg has set none of its own. Build one with
 /// `Value.describe`; `Value.Described` has the built-in ones (`Value.Described.duration`, ...).
@@ -235,7 +247,9 @@ type ValueParser<'T> =
       /// The value name used in help (`DURATION` shows as `<DURATION>`) when the arg has none.
       DefaultName: string option
       /// The completion hint used when the arg has none.
-      DefaultHint: ValueHint option }
+      DefaultHint: ValueHint option
+      /// Whether a value can mean standard input (`-`); sets `Arg.ReadsStdin`.
+      ReadsStdin: bool }
 
 /// A named set of arguments.
 type ArgGroup =

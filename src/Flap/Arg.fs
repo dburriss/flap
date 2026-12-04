@@ -39,6 +39,7 @@ module Arg =
           RequiresIf = []
           DefaultIf = []
           Exclusive = false
+          ReadsStdin = false
           Group = []
           AllowHyphenValues = false
           TrailingVarArg = false
@@ -138,10 +139,15 @@ module Arg =
     /// `Command.argKey` and `Matches.get`. Put it last in the pipeline.
     let typed (p: string -> Result<'T, string>) (a: Arg) : ArgKey<'T> = { Arg = parser p a; Parse = p }
 
+    /// Mark the arg as one whose value can be `-`, meaning standard input, for a parser of your own (the built-in
+    /// `Value.Described.fileOrStdin` does it for you). `Command.check` reports a command where two args do.
+    let readsStdin (a: Arg) = { a with ReadsStdin = true }
+
     let private withMeta (p: ValueParser<'T>) (a: Arg) =
         { a with
             ValueName = (match a.ValueName with None -> p.DefaultName | n -> n)
-            ValueHint = (match a.ValueHint with None -> p.DefaultHint | h -> h) }
+            ValueHint = (match a.ValueHint with None -> p.DefaultHint | h -> h)
+            ReadsStdin = a.ReadsStdin || p.ReadsStdin }
 
     /// Like `parser`, for a `ValueParser`: also sets its value name and completion hint, unless the arg
     /// already has its own. Put `valueName` / `valueHint` before it, or after it to override.
