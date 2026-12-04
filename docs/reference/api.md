@@ -70,6 +70,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `positional i` | Positional at 1-based index |
 | `required` | Must be supplied |
 | `defaultValue v` | Value when absent |
+| `defaultTyped format v` / `defaultWith f` | A typed default (formatted once) / a default computed when needed (parse time, help, `Command.check`). `defaultOf a` reads it. See [Value parsers](value-parsers.md#defaults) |
 | `env name` | Read from environment variable when absent |
 | `delimiter c` | Split a value on `c` |
 | `possibleValues vs` | Restrict (and complete) to these names; each becomes a `PossibleValue.create` |
@@ -77,6 +78,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `ignoreCase` | Possible values (names and aliases) match in any case; the declared name is stored |
 | `hidePossibleValues` / `hideDefaultValue` / `hideEnv` | Leave `[possible values: ..]` (and the `--help` list) / `[default: ..]` / `[env: ..]` out of help |
 | `typed p` | Finish the arg as a typed handle `ArgKey<'T>` (sets `parser p`); put it last. See [Typed handles](#typed-handles) |
+| `typedWith vp` / `parserWith vp` | Like `typed` / `parser` for a `ValueParser` (`Value.Described.duration`, `Value.describe`): also sets its default value name and completion hint unless the arg has its own |
+| `readsStdin` | The value can be `-` (standard input); `Command.check` rejects two such args in one command |
 | `parser p` | Check each value with a typed parser `string -> Result<'T, string>` (e.g. `Value.int`) during parsing; a value that does not convert is an `InvalidValue` error (exit code 2). Runs before `validate` |
 | `validate f` | Custom `string -> Result<unit, string>` |
 | `requires id` / `conflictsWith id` / `requiredUnless id` | Relationships to other args |
@@ -164,8 +167,13 @@ reading it cannot fail. No reflection is involved: the key holds your parser fun
 
 ## `Value` parsers
 
-`Value.string`, `Value.int`, `Value.int64`, `Value.float`, `Value.bool` (`true/yes/1/on`, `false/no/0/off`),
-and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `string -> Result<'T, string>`.
+`Value.string`, `int`, `int64`, `uint`, `uint64`, `float`, `decimal`, `bool` (`true/yes/1/on`, `false/no/0/off`),
+`oneOf [ "a", A; "b", B ]`, `guid`, `uri`, `duration`, `timeSpan`, `date`, `dateTime`, `dateTimeOffset`, `size`, `file`, `dir`,
+`existingFile fs`, `existingDir fs` and `fileOrStdin` (`-` is `Input.Stdin`). Each is `string -> Result<'T, string>`.
+Combinators build your own: `map`, `andThen` / `bind`, `filter pred message`, `mapError`, `range lo hi`, `atLeast`, `atMost`.
+`Value.describe` and `Value.Described.*` bring a default value name and completion hint (`Arg.typedWith`). Accepted
+formats, grammars and messages are in [Value parsers](value-parsers.md); to write your own, see
+[Write your own value parser](../how-to/write-a-value-parser.md).
 
 ## `ParseError`
 

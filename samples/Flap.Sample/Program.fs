@@ -62,6 +62,12 @@ let generateDocs (dir: string) (cmd: Command) =
 
 let times = Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.typed Value.int
 
+// The value parsers: a duration (`5s`, `1h30m`), a byte size (`10MB`, `1.5GiB`), a port in a range, and a file or `-` for stdin.
+let timeout = Arg.create "timeout" |> Arg.long "timeout" |> Arg.help "Wait at most this long, e.g. 5s, 250ms, 1h30m" |> Arg.typedWith Value.Described.duration
+let maxSize = Arg.create "max-size" |> Arg.long "max-size" |> Arg.help "Largest input to read, e.g. 10MB, 1.5GiB, 512k" |> Arg.typedWith Value.Described.size
+let port = Arg.create "port" |> Arg.long "port" |> Arg.valueName "PORT" |> Arg.defaultTyped string 8080 |> Arg.help "Port to listen on" |> Arg.typed (Value.uint |> Value.map int |> Value.range 1 65535)
+let input = Arg.create "input" |> Arg.short 'i' |> Arg.long "input" |> Arg.help "Read this file, or - for standard input" |> Arg.typedWith Value.Described.fileOrStdin
+
 [<EntryPoint>]
 let main argv =
     let cmd =
@@ -70,6 +76,10 @@ let main argv =
         |> Command.about "Flap sample (Native AOT)"
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.help "Who to greet" |> Arg.defaultValue "world")
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
+        |> Command.argKey timeout
+        |> Command.argKey maxSize
+        |> Command.argKey port
+        |> Command.argKey input
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
         |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
@@ -114,6 +124,14 @@ let main argv =
         demo theme
         0
     else
+    // The parser only says `-` or a path; reading stdin happens here, at the edge.
+    match Matches.tryGet input m with
+    | Some i ->
+        let text = Input.readAllText i
+        let limit = Matches.tryGet maxSize m |> Option.defaultValue System.Int64.MaxValue
+        System.Console.WriteLine("read " + string text.Length + " characters" + (if int64 text.Length > limit then " (over --max-size)" else ""))
+    | None -> ()
+    Matches.tryGet timeout m |> Option.iter (fun t -> System.Console.WriteLine("timeout: " + string t.TotalSeconds + "s"))
     for _ in 1 .. Matches.get times m do
         let msg = "Hello, " + name + "!"
         System.Console.WriteLine(if Matches.flag "loud" m then msg.ToUpperInvariant() else msg)

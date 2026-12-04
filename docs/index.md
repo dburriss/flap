@@ -11,6 +11,7 @@ The docs are split by what you are trying to do.
 | Offer values that are only known at runtime | [Dynamic completions](how-to/dynamic-completions.md) |
 | Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |
 | Require an arg only for certain values, default it by another arg, or make it exclusive | [Argument relationships](how-to/argument-relationships.md) |
+| Write a value parser of my own (ranges, durations, sizes, your own types) | [Write your own value parser](how-to/write-a-value-parser.md) |
 | Validate across arguments or raise your own error | [Custom validation and errors](how-to/custom-validation-and-errors.md) |
 | Generate man pages, Markdown docs or a JSON spec from the command definition | [Generate documentation](how-to/generate-docs.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
@@ -28,5 +29,5 @@ The docs are split by what you are trying to do.
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
 | Add `--no-x`, last-one-wins overrides, optional option values or `--opt=value` only | [Negatable flags and overrides](how-to/negatable-flags-and-overrides.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |
