@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Terminal.printMarkup term markup` and `Terminal.printlnMarkup`: write markup to a `Terminal`, rendered for its `ColourLevel` (plain text when colour is off). They compile under Fable.
 - A markup language for styled text, mapped onto `Style`: `"[bold red]Error:[/] file [underline]x[/] not found"`. Tags combine every attribute and colour `Style` supports (`[bold red on blue]`, `[#ff8800]`, `[dim italic]`, `[on ansi256:17]`), `[/]` closes the most recent tag and restores the outer style, and `[[` / `]]` are literal brackets. New `Markup.tryParse` (strict, returns `Result<MarkupSpan list, MarkupError>`), `Markup.parse` (lenient: invalid markup stays as literal text), `Markup.escape` (for untrusted text), `Markup.render level` / `tryRender` (colours downgraded to the `ColourLevel`, plain at `NoColour`), `Markup.renderSpans`, `Markup.strip`, `Markup.width` and `Markup.describe`. Pure and Fable-compatible.
 - `Terminal.print term style text` and `Terminal.println`: write styled text to a `Terminal`, downgraded to its `ColourLevel` and as plain text when colour is off, so callers no longer need `Style.renderIf` by hand. They compile under Fable (the rest of the `Terminal` module stays .NET only).
 - Colour level detection: `ColourLevel` (`NoColour | Colour16 | Colour256 | TrueColour`), the pure `Capability.colourLevel env isTty` (from `COLORTERM`, `TERM`, `WT_SESSION`, `TERM_PROGRAM`, `GITHUB_ACTIONS` and `ConEmuANSI`) and the .NET-only `Terminal.colourLevel ()`.

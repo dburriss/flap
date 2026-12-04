@@ -77,6 +77,18 @@ match Markup.tryParse "[bold]careful" with
 | `StrayClose pos` | A `[/]` with nothing open |
 | `StrayBracket pos` | A lone `]` |
 
+## Print markup
+
+`Terminal.printMarkup` and `Terminal.printlnMarkup` render for a `Terminal`'s colour level, so you never pick a level or check for colour yourself. Output is plain when piped, with `NO_COLOR`, or `TERM=dumb`:
+
+```fsharp
+let term = Terminal.stderr ()
+
+Terminal.printlnMarkup term $"[bold red]Error:[/] file [underline]{Markup.escape name}[/] not found"
+```
+
+They use the lenient renderer, so a typo in a tag shows up as literal text rather than throwing. They work with any `Terminal` record (a fake in tests too) and compile under Fable.
+
 ## Plain text and width
 
 `Markup.strip` returns the text without tags, and `Markup.width` its [display width](tables.md), ignoring tags:

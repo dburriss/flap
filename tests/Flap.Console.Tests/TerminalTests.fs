@@ -94,3 +94,37 @@ let ``println appends a newline, also when plain`` () =
     let termC, outC = fake Colour16
     Terminal.println termC (Style.empty |> Style.fg Red) "x"
     Assert.Equal("\u001b[31mx\u001b[0m\n", outC ())
+
+[<Fact>]
+let ``printMarkup writes plain text when colour is off`` () =
+    let term, out = fake NoColour
+    Terminal.printMarkup term "[bold red]Error:[/] file [underline]x[/] not found"
+    Assert.Equal("Error: file x not found", out ())
+
+[<Fact>]
+let ``printMarkup renders at the terminal's colour level`` () =
+    let term, out = fake Colour16
+    Terminal.printMarkup term "[#ff8800]warm[/]"
+    Assert.Equal("\u001b[33mwarm\u001b[0m", out ())
+    let termT, outT = fake TrueColour
+    Terminal.printMarkup termT "[#ff8800]warm[/]"
+    Assert.Equal("\u001b[38;2;255;136;0mwarm\u001b[0m", outT ())
+
+[<Fact>]
+let ``printlnMarkup appends a newline`` () =
+    let term, out = fake NoColour
+    Terminal.printlnMarkup term "[bold]a[/]"
+    Terminal.printlnMarkup term "b"
+    Assert.Equal("a\nb\n", out ())
+
+[<Fact>]
+let ``printMarkup keeps invalid markup as literal text`` () =
+    let term, out = fake TrueColour
+    Terminal.printMarkup term "a [foo] b"
+    Assert.Equal("a [foo] b", out ())
+
+[<Fact>]
+let ``printMarkup with an escaped name cannot inject styling`` () =
+    let term, out = fake TrueColour
+    Terminal.printMarkup term ("file " + Markup.escape "[red]x[/]")
+    Assert.Equal("file [red]x[/]", out ())

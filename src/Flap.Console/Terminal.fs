@@ -35,6 +35,16 @@ module Terminal =
     let println (term: Terminal) (style: Style) (text: string) : unit =
         term.Write(Style.renderAt term.ColourLevel style text + "\n")
 
+    /// Write markup (see `Markup`) with no newline, rendered for the terminal's `ColourLevel`: colours are
+    /// downgraded to it and tags are dropped when colour is off. Lenient: invalid markup is written as
+    /// literal text. Escape untrusted text with `Markup.escape` first.
+    let printMarkup (term: Terminal) (markup: string) : unit =
+        term.Write(Markup.render term.ColourLevel markup)
+
+    /// Like `printMarkup`, followed by a newline.
+    let printlnMarkup (term: Terminal) (markup: string) : unit =
+        term.Write(Markup.render term.ColourLevel markup + "\n")
+
 #if !FABLE_COMPILER
     let private env (name: string) =
         match System.Environment.GetEnvironmentVariable name with
