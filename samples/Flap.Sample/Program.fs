@@ -1,11 +1,22 @@
 open Flap
+open Flap.Console
 
-/// Shows the Flap.Console table, progress bar and spinner. On a pipe it prints plain static lines.
-let demo () =
-    let term = Flap.Console.Terminal.system ()
+/// The theme named by `--theme NAME` or `--theme=NAME` in the arguments. Help and errors are drawn while the
+/// command line is parsed, so the theme has to be known before parsing: look for it in `argv` first.
+let themeFromArgs (argv: string list) : Theme option =
+    let rec go (args: string list) =
+        match args with
+        | "--theme" :: name :: _ -> Theme.tryFind name
+        | a :: rest ->
+            if a.StartsWith "--theme=" then Theme.tryFind (a.Substring 8) else go rest
+        | [] -> None
+    go argv
 
-    let done' =
-        Flap.Console.Style.renderIf term.SupportsColour (Flap.Console.Style.empty |> Flap.Console.Style.fg Flap.Console.Green) "done"
+/// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
+let demo (theme: Theme) =
+    let term = Terminal.system () |> Terminal.withTheme theme
+
+    let done' = Theme.paint term.ColourLevel theme ThemeElement.Success "done"
 
     let table =
         Flap.Console.Table.empty
@@ -15,10 +26,10 @@ let demo () =
         |> Flap.Console.Table.row [ "Progress bars"; done' ]
         |> Flap.Console.Table.row [ "Spinners"; done' ]
 
-    term.Write(Flap.Console.Table.render table (term.Width()) + "\n")
+    term.Write(Flap.Console.Table.renderThemed theme term.ColourLevel table (term.Width()) + "\n")
 
-    // Status output goes to stderr, so `sample --demo | cat` pipes only the table.
-    let status = Flap.Console.Terminal.stderr ()
+    // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
+    let status = Flap.Console.Terminal.stderr () |> Terminal.withTheme theme
 
     let report = Flap.Console.Driver.progress status (Flap.Console.Progress.bar |> Flap.Console.Progress.withLabel "Copy")
     for i in 0..10 do
@@ -60,6 +71,8 @@ let main argv =
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.help "Who to greet" |> Arg.defaultValue "world")
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
+        // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
+        |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
         |> Command.argKey times
         // `sample --generate-docs docs/` writes the man pages, Markdown docs and JSON spec (hidden: it is for the maintainer, not the user)
         |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages, Markdown docs and JSON spec to DIR")
@@ -81,13 +94,24 @@ let main argv =
         // `sample completion <shell>` prints a completion script; `--instructions` says how to install it
         |> Command.withCompletionCommand
 
+    // `--theme` wins over `SAMPLE_THEME`, which `Command.themeFromEnv` reads for help and errors.
+    let fromArgs = themeFromArgs (List.ofArray argv)
+    let cmd =
+        match fromArgs with
+        | Some t -> cmd |> Command.theme t
+        | None -> cmd |> Command.themeFromEnv "SAMPLE_THEME"
+    let theme =
+        fromArgs
+        |> Option.orElse (Option.ofObj (System.Environment.GetEnvironmentVariable "SAMPLE_THEME") |> Option.bind Theme.tryFind)
+        |> Option.defaultValue Theme.defaultTheme
+
     let m = cmd |> Command.parse (List.ofArray argv)
     let name = Matches.getString "name" m
     if Matches.tryString "docs" m |> Option.isSome then
         generateDocs (Matches.getString "docs" m) cmd
         0
     elif Matches.flag "demo" m then
-        demo ()
+        demo theme
         0
     else
     for _ in 1 .. Matches.get times m do
