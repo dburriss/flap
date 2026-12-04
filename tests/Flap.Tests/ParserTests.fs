@@ -712,6 +712,81 @@ let ``Command.check accepts a valid default`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json" ] |> Arg.defaultValue "json")
     Assert.Empty(Command.check c)
 
+// --- broader Command.check ---
+
+let private problemsOf (c: Command) = String.concat ";" (Command.check c)
+
+[<Fact>]
+let ``Command.check rejects duplicate subcommand names and aliases`` () =
+    let c =
+        Command.create "app"
+        |> Command.subcommand (Command.create "build" |> Command.alias "b")
+        |> Command.subcommand (Command.create "bench" |> Command.alias "b")
+        |> Command.subcommand (Command.create "build")
+    let p = problemsOf c
+    Assert.Contains("duplicate subcommand name or alias 'b'", p)
+    Assert.Contains("duplicate subcommand name or alias 'build'", p)
+
+[<Fact>]
+let ``Command.check rejects a required arg with a default`` () =
+    let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.required |> Arg.defaultValue "json")
+    Assert.Contains("'fmt' is required and has a default value", problemsOf c)
+
+[<Fact>]
+let ``Command.check rejects user args that hide the built-in help and version flags`` () =
+    let c =
+        Command.create "app"
+        |> Command.version "1.0"
+        |> Command.arg (Arg.create "host" |> Arg.short 'h' |> Arg.long "host")
+        |> Command.arg (Arg.create "verbose" |> Arg.short 'V' |> Arg.flag)
+    let p = problemsOf c
+    Assert.Contains("'host' uses '-h', which hides the built-in help flag", p)
+    Assert.Contains("'verbose' uses '-V', which hides the built-in version flag", p)
+
+[<Fact>]
+let ``Command.check allows -h and -V once the built-ins are disabled or absent`` () =
+    let c =
+        Command.create "app"
+        |> Command.disableHelpFlag
+        |> Command.arg (Arg.create "host" |> Arg.short 'h' |> Arg.long "host")
+        |> Command.arg (Arg.create "verbose" |> Arg.short 'V' |> Arg.flag) // no version text, so no built-in -V
+    Assert.Empty(Command.check c)
+
+[<Fact>]
+let ``Command.check rejects a positional after an unbounded one`` () =
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "files" |> Arg.positional 1 |> Arg.manyValues)
+        |> Command.arg (Arg.create "dest" |> Arg.positional 2)
+    Assert.Contains("positional 'dest' comes after 'files'", problemsOf c)
+
+[<Fact>]
+let ``Command.check accepts an unbounded last positional`` () =
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "dest" |> Arg.positional 1)
+        |> Command.arg (Arg.create "files" |> Arg.positional 2 |> Arg.manyValues)
+    Assert.Empty(Command.check c)
+
+[<Fact>]
+let ``Command.check rejects a subcommand arg that reuses a global's flag`` () =
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "verbose" |> Arg.short 'v' |> Arg.long "verbose" |> Arg.flag |> Arg.global')
+        |> Command.subcommand (
+            Command.create "deploy"
+            |> Command.subcommand (Command.create "now" |> Command.arg (Arg.create "version-tag" |> Arg.short 'v'))
+        )
+    Assert.Contains("now: arg 'version-tag' uses '-v', which is already used by global arg 'verbose'", problemsOf c)
+
+[<Fact>]
+let ``Command.check allows a subcommand to redefine a global by id`` () =
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.global')
+        |> Command.subcommand (Command.create "deploy" |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.count))
+    Assert.Empty(Command.check c)
+
 [<Fact>]
 let ``the parser rejects an invalid default and says it is the default`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")

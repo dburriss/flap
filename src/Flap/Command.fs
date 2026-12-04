@@ -65,8 +65,12 @@ module Command =
     let private dups (xs: 'a list) =
         xs |> List.countBy id |> List.filter (fun (_, n) -> n > 1) |> List.map fst
 
-    /// Validate a command definition. Returns a list of problems (empty when OK).
-    let rec check (c: Command) : string list =
+    let private flagNames (a: Arg) : string list =
+        (a.Short |> Option.map (fun s -> "-" + string s) |> Option.toList)
+        @ (Option.toList a.Long @ a.Aliases |> List.map (fun l -> "--" + l))
+
+    // `inherited` are the global args visible to `c` from its ancestors, as the parser sees them.
+    let rec private checkWith (inherited: Arg list) (c: Command) : string list =
         let ids = c.Args |> List.map (fun a -> a.Id)
         let shorts = c.Args |> List.choose (fun a -> a.Short)
         let longs = c.Args |> List.collect (fun a -> Option.toList a.Long @ a.Aliases)
@@ -123,13 +127,62 @@ module Command =
                             match Arg.checkValue a v with
                             | Error e -> Some(c.Name + ": default '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
                             | Ok() -> None))
+        // A default is applied before required args are checked, so `required` would never fire.
+        let requiredWithDefault =
+            c.Args
+            |> List.filter (fun a -> a.Required && a.Default.IsSome)
+            |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' is required and has a default value; use one or the other")
+        // Positionals are filled in order, so one that takes unbounded values leaves nothing for later ones.
+        let afterUnbounded =
+            let sorted = c.Args |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
+            match sorted |> List.tryFindIndex (fun a -> a.MaxValues = System.Int32.MaxValue) with
+            | Some i when i < sorted.Length - 1 ->
+                sorted
+                |> List.skip (i + 1)
+                |> List.map (fun a ->
+                    c.Name + ": positional '" + a.Id + "' comes after '" + sorted.[i].Id
+                    + "', which takes unbounded values, so it can never be filled")
+            | _ -> []
+        // A user arg with the built-in -h/--help or -V/--version name silently replaces the built-in one.
+        let shadowsBuiltins =
+            let builtins =
+                (if c.HelpFlag then [ "-h", "help", "Command.disableHelpFlag"; "--help", "help", "Command.disableHelpFlag" ] else [])
+                @ (if c.VersionFlag && c.VersionText.IsSome then
+                       [ "-V", "version", "Command.disableVersionFlag"; "--version", "version", "Command.disableVersionFlag" ]
+                   else
+                       [])
+            c.Args
+            |> List.collect (fun a ->
+                builtins
+                |> List.filter (fun (n, _, _) -> List.contains n (flagNames a))
+                |> List.map (fun (n, what, fix) ->
+                    c.Name + ": arg '" + a.Id + "' uses '" + n + "', which hides the built-in " + what
+                    + " flag; use " + fix + " to replace it"))
+        // An inherited global whose flag a different arg here reuses is unreachable in this command.
+        let shadowsGlobals =
+            inherited
+            |> List.filter (fun g -> not (List.contains g.Id ids))
+            |> List.collect (fun g ->
+                c.Args
+                |> List.collect (fun a ->
+                    flagNames a
+                    |> List.filter (fun n -> List.contains n (flagNames g))
+                    |> List.map (fun n ->
+                        c.Name + ": arg '" + a.Id + "' uses '" + n + "', which is already used by global arg '" + g.Id + "'")))
+        let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
             @ (dups shorts |> List.map (fun d -> c.Name + ": duplicate short '-" + string d + "'"))
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
-            @ refs @ positional @ trailing @ noSpec @ badDefaults
-        mine @ (c.Subcommands |> List.collect check)
+            @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
+            @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ badDefaults @ requiredWithDefault
+            @ shadowsBuiltins @ shadowsGlobals
+        let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
+        mine @ (c.Subcommands |> List.collect (checkWith forSubs))
+
+    /// Validate a command definition. Returns a list of problems (empty when OK).
+    let check (c: Command) : string list = checkWith [] c
 
     /// Throw if the definition is invalid (use in tests / at startup, like clap's debug_assert).
     let debugAssert (c: Command) : Command =

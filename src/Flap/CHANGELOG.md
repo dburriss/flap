@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Arg.checkValue`: checks one value against an arg's possible values, parser and validator.
 - Typed argument handles: `Arg.typed` returns an `ArgKey<'T>`, added with `Command.argKey` and read with `Matches.get`, `Matches.tryGet` and `Matches.getAll` as `'T` values, without string ids.
 
+### Changed
+
+- `Command.check` (and so every parse) now also rejects: duplicate subcommand names or aliases; an arg that is both `required` and has a default (the default always satisfied it); a user arg named `-h`/`--help` or `-V`/`--version` while the built-in flag is on (use `Command.disableHelpFlag` / `disableVersionFlag` to replace it); a positional after one that takes unbounded values (it could never be filled); and a subcommand arg reusing the short or long name of a different inherited global arg. A subcommand may still redefine a global arg with the same id. Definitions like these used to parse with the later arg silently unreachable; they now fail with `DefinitionError`.
+
 ### Fixed
 
 - A default value on an arg with `Arg.delimiter` is now split into separate values, like command-line and environment values. It was stored as one unsplit string.
