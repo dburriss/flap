@@ -14,11 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking for code that builds a `Column` record literal:** `Column` has a new `Overflow` field. Tables built with `Table.column` and the `Table.*` builders are unaffected and render byte-for-byte as before.
 - Spinners and progress bars now default to stderr: the docs and samples pass `Terminal.stderr ()`, so piping stdout (`tool | jq`) no longer captures spinner or progress lines, and they still animate on the terminal. `Terminal.system ()` still writes to stdout and is meant for data such as tables; pass it to `Driver` to keep the old behaviour.
 - `Driver.progress` on a terminal now redraws at most every 50 ms and skips a redraw that would write the same line, so reporting from a tight loop no longer floods the terminal. The first and final (1.0) updates are always drawn.
 
 ### Added
 
+- Wrapped table cells: `Overflow` (`Truncate` | `Wrap`), `Column.Overflow`, `Table.overflowAs` and `Table.wrapCol`. A wrap column word-wraps its cells (ANSI-aware, wide-character aware, over-long words broken) and a row grows to its tallest cell, with the other cells padded and alignment applied per line, for all borders. `\n` and `\r\n` start a new line in a wrap column; truncate columns, the default, still flatten newlines to a space. When the table is too wide, wrap columns give up width first (down to their longest word, capped at 10 columns), then truncate columns are cut, then wrap columns shrink further.
 - `Terminal.stderr ()`: the real terminal on stderr for status output (spinners, progress, prompts). TTY, animation and colour are decided from stderr.
 - `Driver.Guard`, `Driver.interruptGuard` and `Driver.startWithGuard`: the hook that restores the cursor, injectable like `Driver.Ticker` (`startWith` uses `interruptGuard`).
 - `Driver.progressWith`, `Driver.Clock` and `Driver.systemClock`: a progress reporter with an injectable clock and redraw interval.

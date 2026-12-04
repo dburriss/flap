@@ -26,7 +26,7 @@
 - **Shell completions.** Bash, Zsh, Fish, PowerShell and Nushell, value-aware. Values can also be computed at runtime. See [Shell completions](docs/how-to/shell-completions.md) and [Offer values that are only known at runtime](docs/how-to/dynamic-completions.md).
 - **Pure core.** `Command.tryParse*` returns a `Result` with no console I/O; only `Command.parse` prints and exits.
 - **Coloured help and errors.** Automatic on a terminal; off for pipes, `NO_COLOR` and `TERM=dumb`, and overridable with `Command.colour`. Built on the standalone `Flap.Console` package, which you can also use for your own output. See [Customize help](docs/how-to/customize-help.md#colour) and [Colour console output](docs/how-to/colour-output.md).
-- **Tables, progress bars and spinners.** `Flap.Console` also renders aligned tables and progress bars (pure), and drives spinners and progress on stderr (so they never end up in piped stdout), falling back to plain static lines when redirected. See [Tables](docs/how-to/tables.md), [Progress bars](docs/how-to/progress-bars.md) and [Spinners](docs/how-to/spinners.md).
+- **Tables, progress bars and spinners.** `Flap.Console` also renders aligned tables (truncating or wrapping long cells) and progress bars (pure), and drives spinners and progress on stderr (so they never end up in piped stdout), falling back to plain static lines when redirected. See [Tables](docs/how-to/tables.md), [Progress bars](docs/how-to/progress-bars.md) and [Spinners](docs/how-to/spinners.md).
 - **Native AOT and Fable.** Reflection-free, so it publishes as Native AOT and runs under Fable. See [AOT and Fable](docs/how-to/aot-and-fable.md).
 
 ## Get started

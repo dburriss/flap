@@ -209,7 +209,7 @@ ANSI-aware display widths. Escape sequences and combining marks count as 0 colum
 
 ### `Table`
 
-See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorder`), `Column` `{ Header; Align; MinWidth; MaxWidth }`, `Table` `{ Columns; Rows; Border; ShowHeader }`.
+See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorder`), `Overflow` (`Truncate`, `Wrap`), `Column` `{ Header; Align; MinWidth; MaxWidth; Overflow }`, `Table` `{ Columns; Rows; Border; ShowHeader }`.
 
 | Function | Returns | Notes |
 |---|---|---|
@@ -217,9 +217,11 @@ See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorde
 | `Table.column header` | `Table -> Table` | Appends a left-aligned column |
 | `Table.alignAs col align` | `Table -> Table` | 0-based column index |
 | `Table.maxWidth col w` / `Table.minWidth col w` | `Table -> Table` | Bounds when fitting to a width |
+| `Table.wrapCol col` | `Table -> Table` | Wrap the column's cells onto several lines instead of truncating them. Newlines in the cell are honoured |
+| `Table.overflowAs col o` | `Table -> Table` | `Truncate` (the default) or `Wrap` |
 | `Table.row cells` / `Table.rows rows` | `Table -> Table` | Missing cells render empty, extras are dropped |
 | `Table.border b` / `Table.noHeader` | `Table -> Table` | |
-| `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` |
+| `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` in `Truncate` columns (newlines become a space) and wrap in `Wrap` columns, which makes the row several lines. Wrap columns shrink first when fitting; see [Tables](../how-to/tables.md#how-width-is-shared) |
 
 ### `Progress`
 
