@@ -27,6 +27,8 @@
     <Compile Include="ValidationTests.fs" />
     <Compile Include="ConditionalTests.fs" />
     <Compile Include="ExclusiveTests.fs" />
+    <Compile Include="DocsFixture.fs" />
+    <Compile Include="ManTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

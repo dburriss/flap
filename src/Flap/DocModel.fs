@@ -17,6 +17,7 @@ module internal DocModel =
     /// A fact about an arg that help shows in brackets (`[default: x]`).
     type Note =
         | NRequired
+        | NHidden
         | NDefault of string
         | NDefaultMissing of string
         | NEnv of string
@@ -68,6 +69,7 @@ module internal DocModel =
         let takes = Arg.takesValue a
         let notes =
             (if a.Required then [ NRequired ] else [])
+            @ (if Arg.hiddenIn true a then [ NHidden ] else [])
             @ (match a.Default with
                | Some d when takes && (inc || not a.HideDefaultValue) -> [ NDefault d ]
                | _ -> [])
@@ -144,6 +146,7 @@ module internal DocModel =
             |> List.map (fun n ->
                 match n with
                 | NRequired -> "[required]"
+                | NHidden -> "[hidden]"
                 | NDefault d -> "[default: " + d + "]"
                 | NDefaultMissing d -> "[default missing: " + d + "]"
                 | NEnv e -> "[env: " + e + "]"

@@ -24,6 +24,7 @@
 - **Flag conveniences.** `--no-x` negation, last-one-wins overrides, optional option values (`--color` / `--color=never`) and `--opt=value` only.
 - **Help and version.** Generated `--help`/`--version` wrapped to the terminal width, did-you-mean suggestions and room to customize.
 - **Shell completions.** Bash, Zsh, Fish, PowerShell, Nushell and Elvish, value-aware, with a built-in `completion <shell>` subcommand (`Command.withCompletionCommand`) that prints the script or how to install it. Values can also be computed at runtime. See [Shell completions](docs/how-to/shell-completions.md) and [Offer values that are only known at runtime](docs/how-to/dynamic-completions.md).
+- **Generated docs.** Man pages from the command tree (`Docs.manPages`, `Docs.man`): one page per command or one for the whole tree, with the usage line, options, defaults, env, possible values, examples and exit status. Pure functions; you write the files. See [Generate documentation](docs/how-to/generate-docs.md).
 - **Pure core.** `Command.tryParse*` returns a `Result` with no console I/O; only `Command.parse` prints and exits.
 - **Coloured help and errors.** Automatic on a terminal; off for pipes, `NO_COLOR`, `CLICOLOR=0` and `TERM=dumb`, forced on with `FORCE_COLOR` or `CLICOLOR_FORCE`, and overridable with `Command.colour`. Built on the standalone `Flap.Console` package, which you can also use for your own output. See [Customize help](docs/how-to/customize-help.md#colour) and [Colour console output](docs/how-to/colour-output.md).
 - **Tables, progress bars and spinners.** `Flap.Console` also renders aligned tables (truncating or wrapping long cells) and progress bars and lines with ETA, rate, byte sizes and `{msg} {bar} {pos}/{len} {eta}` templates (pure), and drives several bars and spinners at once with log lines above them (`Driver.group`) or around a sequence (`items |> Driver.track`), spinners and progress on stderr (so they never end up in piped stdout), falling back to plain static lines when redirected. See [Tables](docs/how-to/tables.md), [Progress bars](docs/how-to/progress-bars.md) and [Spinners](docs/how-to/spinners.md).
@@ -75,8 +76,8 @@ Organised by [Diataxis](https://diataxis.fr/), starting at the [docs index](docs
 | I want to... | Go to |
 | --- | --- |
 | Learn Flap by doing | [Getting started](docs/tutorials/getting-started.md) |
-| Get a specific job done | [Structure an application](docs/how-to/structure-an-application.md), [Shell completions](docs/how-to/shell-completions.md), [Dynamic completions](docs/how-to/dynamic-completions.md), [AOT and Fable](docs/how-to/aot-and-fable.md), [Colour output](docs/how-to/colour-output.md) |
-| Look up a function or type | [API reference](docs/reference/api.md), [Completions reference](docs/reference/completions.md) |
+| Get a specific job done | [Structure an application](docs/how-to/structure-an-application.md), [Shell completions](docs/how-to/shell-completions.md), [Dynamic completions](docs/how-to/dynamic-completions.md), [Generate documentation](docs/how-to/generate-docs.md), [AOT and Fable](docs/how-to/aot-and-fable.md), [Colour output](docs/how-to/colour-output.md) |
+| Look up a function or type | [API reference](docs/reference/api.md), [Completions reference](docs/reference/completions.md), [Documentation generation reference](docs/reference/docs.md) |
 | Understand why it works this way | [Design](docs/explanation/design.md) |
 
 More: changelogs: [Flap](src/Flap/CHANGELOG.md), [Flap.Console](src/Flap.Console/CHANGELOG.md) · [contributing](AGENTS.md)

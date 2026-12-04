@@ -33,6 +33,16 @@ let demo () =
           "ascii", Flap.Console.Spinner.ascii ] do
         Flap.Console.Driver.run status spinner ("Spinner: " + name) (fun () -> System.Threading.Thread.Sleep 1200)
 
+/// Writes the app's own documentation into `dir`. Flap's generators are pure; writing the files is the app's job.
+let generateDocs (dir: string) (cmd: Command) =
+    System.IO.Directory.CreateDirectory dir |> ignore
+    let write (name: string) (content: string) =
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name), content)
+    // The date is an input so the same command always gives the same page; here it is today's.
+    let date = System.DateTime.UtcNow.ToString "yyyy-MM-dd"
+    for name, page in Docs.manPages (ManOptions.create date) cmd do
+        write name page
+
 let times = Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.typed Value.int
 
 [<EntryPoint>]
@@ -45,6 +55,8 @@ let main argv =
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         |> Command.argKey times
+        // `sample --generate-docs docs/` writes the man pages (hidden: it is for the maintainer, not the user)
+        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages to DIR")
         // only .json and .yaml files (and directories) are completed
         |> Command.arg (Arg.create "config" |> Arg.long "config" |> Arg.valueHint (FileWithExt [ "json"; "yaml" ]) |> Arg.help "Config file")
         // directives: keep this order instead of sorting; complete `key=` without a trailing space
@@ -65,7 +77,10 @@ let main argv =
 
     let m = cmd |> Command.parse (List.ofArray argv)
     let name = Matches.getString "name" m
-    if Matches.flag "demo" m then
+    if Matches.tryString "docs" m |> Option.isSome then
+        generateDocs (Matches.getString "docs" m) cmd
+        0
+    elif Matches.flag "demo" m then
         demo ()
         0
     else

@@ -12,6 +12,7 @@ The docs are split by what you are trying to do.
 | Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |
 | Require an arg only for certain values, default it by another arg, or make it exclusive | [Argument relationships](how-to/argument-relationships.md) |
 | Validate across arguments or raise your own error | [Custom validation and errors](how-to/custom-validation-and-errors.md) |
+| Generate man pages, Markdown docs or a JSON spec from the command definition | [Generate documentation](how-to/generate-docs.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
 | Write styled text with markup | [Markup](how-to/markup.md) |
@@ -24,5 +25,5 @@ The docs are split by what you are trying to do.
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
 | Add `--no-x`, last-one-wins overrides, optional option values or `--opt=value` only | [Negatable flags and overrides](how-to/negatable-flags-and-overrides.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Completions reference](reference/completions.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |

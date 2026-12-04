@@ -1,0 +1,87 @@
+.TH "GREET" 1 "2026-12-04" "greet 1.2.0" "User Commands"
+.SH NAME
+greet \- Greets people
+.SH SYNOPSIS
+\fBgreet\fR \fB\-\-name\fR <\fINAME\fR> [\fIOPTIONS\fR] [<\fIFILE\fR>]... [COMMAND]
+.SH DESCRIPTION
+Says hello to everyone you name.
+.PP
+Second paragraph with a back\eslash and a 'quote'.
+\&.not a macro
+.SH ARGUMENTS
+.TP
+\fI<FILE>...\fR
+Files to greet
+.SH OPTIONS
+.TP
+\fB\-n\fR, \fB\-\-name\fR \fI<NAME>\fR
+Who to greet [required] [env: GREET_NAME]
+.TP
+\fB\-\-style\fR \fI<STYLE>\fR
+Output style [default: plain]
+.RS
+.TP
+\fBplain\fR
+Plain text [aliases: p]
+.TP
+\fBfancy\fR
+Boxed output
+.TP
+\fBsecret\fR
+Not for you (hidden)
+.RE
+.TP
+\fB\-\-[no\-]colour\fR, \fB\-\-[no\-]color\fR
+Colour the output
+.TP
+\fB\-\-trace\fR
+Trace everything [hidden]
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Print more
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SS "Tuning"
+.TP
+\fB\-\-mode\fR \fI<MODE>\fR
+Speed, as a | b *c* `d` <e> [possible values: fast, slow]
+.SH SUBCOMMANDS
+.TP
+\fBgreet\-send\fR(1)
+Send a greeting [aliases: s]
+.TP
+\fBgreet\-debug\fR(1)
+Internal [hidden]
+.SH EXAMPLES
+Greet Ada.
+.RS 4
+.nf
+greet \-\-name Ada
+.fi
+.RE
+.RS 4
+.nf
+greet \-\-name 'it''s' \-v
+.fi
+.RE
+.SH ENVIRONMENT
+.TP
+\fBGREET_NAME\fR
+Used for \fB\-\-name\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+1.2.0
+.SH AUTHOR
+Ada <ada@example.com>
+.SH SEE ALSO
+\fBgreet\-send\fR(1), \fBgreet\-debug\fR(1)

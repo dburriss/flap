@@ -1,0 +1,40 @@
+.TH "GREET\-SEND" 1 "2026-12-04" "greet 1.2.0" "User Commands"
+.SH NAME
+greet\-send \- Send a greeting
+.SH SYNOPSIS
+\fBgreet send\fR \fB\-\-to\fR <\fIADDR\fR> <\fB\-\-by\-post\fR|\fB\-\-by\-mail\fR> [\fIOPTIONS\fR]
+.SH OPTIONS
+.TP
+\fB\-\-to\fR \fI<ADDR>\fR
+Where to send it [required]
+.TP
+\fB\-\-by\-post\fR
+.TP
+\fB\-\-by\-mail\fR
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Print more
+.SH EXAMPLES
+Post it.
+.RS 4
+.nf
+greet send \-\-to bob \-\-by\-post
+.fi
+.RE
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+1.2.0
+.SH AUTHOR
+Ada <ada@example.com>
+.SH SEE ALSO
+\fBgreet\fR(1)
