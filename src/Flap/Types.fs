@@ -256,6 +256,96 @@ module Colours =
           OutTheme = Theme.plain
           ErrTheme = Theme.plain }
 
+/// A piece of an argument's label, so a renderer can style the parts: `-n, --name <NAME>` is the name `-n`,
+/// the text `, `, the name `--name`, the text ` ` and the value `<NAME>`.
+[<RequireQualifiedAccess>]
+type internal LabelPart =
+    /// Punctuation and spacing.
+    | Text of string
+    /// A flag or option name such as `--name`.
+    | Name of string
+    /// A value placeholder such as `<NAME>`.
+    | Value of string
+
+module internal LabelPart =
+    /// The text of one part.
+    let text (p: LabelPart) : string =
+        match p with
+        | LabelPart.Text t
+        | LabelPart.Name t
+        | LabelPart.Value t -> t
+
+    /// The plain text of a label.
+    let plain (parts: LabelPart list) : string = parts |> List.map text |> String.concat ""
+
+/// One argument as a help page shows it.
+type internal HelpArg =
+    { /// The definition (for anything not copied below, such as `ValueHint` or `HelpHeading`).
+      Arg: Arg
+      /// How the arg is written: `-n, --name <NAME>`, `<FILE>...`. Without the padding help adds when an option
+      /// has no short name.
+      Label: LabelPart list
+      /// The built-in `-h` / `-V`, added by Flap.
+      Builtin: bool
+      /// A global arg of a parent command.
+      Inherited: bool
+      /// Hidden from this variant of help (only listed when the page was built with `IncludeHidden`).
+      Hidden: bool
+      /// The help text, split into paragraphs: the long text for `--help`, the short text for `-h`
+      /// (a single paragraph).
+      Paragraphs: string list
+      /// `[default: ..]`, unless the arg hides it.
+      Default: string option
+      /// `[default missing: ..]`.
+      DefaultMissing: string option
+      /// `[env: ..]`, unless the arg hides it.
+      Env: string option
+      /// The possible values to show (none when the arg hides them).
+      PossibleValues: PossibleValue list }
+
+    member a.Id = a.Arg.Id
+    member a.Positional = a.Arg.Index.IsSome
+    member a.Required = a.Arg.Required
+
+/// A subcommand as a help page lists it.
+type internal HelpCommand =
+    { Name: string
+      Aliases: string list
+      About: string option
+      /// Listed only when the page was built with `IncludeHidden`.
+      Hidden: bool
+      /// The `help` subcommand Flap adds.
+      Builtin: bool }
+
+/// A heading and the entries listed under it.
+type internal HelpGroup<'T> = { Heading: string; Items: 'T list }
+
+/// The usage line: the command path, then the pieces after it (`--name <NAME>`, `[OPTIONS]`, `[COMMAND]`).
+type internal HelpUsage =
+    { Command: string
+      Parts: string list }
+
+    /// The line without `Usage: `, on one line.
+    member u.Text = String.concat " " (u.Command :: u.Parts)
+
+/// What help shows for one command, as data: the texts, the usage line and the entries under each heading,
+/// with hidden items already left out. Wrapping, colours and layout belong to the renderer.
+type internal HelpPage =
+    { /// The command path: `app remote add`.
+      Path: string
+      /// The `--help` variant (long texts); false for `-h`.
+      Long: bool
+      Before: string option
+      About: string option
+      Usage: HelpUsage
+      /// `Commands` first (with the built-in `help`), then the commands with a help heading.
+      Commands: HelpGroup<HelpCommand> list
+      /// `Arguments`, `Options` (own args, inherited globals, `-h` / `-V`), then each custom heading.
+      Args: HelpGroup<HelpArg> list
+      /// Empty for `-h`.
+      Examples: (string * string) list
+      After: string option }
+
 /// A command (or subcommand) definition.
 type Command =
     { Name: string

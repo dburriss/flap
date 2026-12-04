@@ -7,13 +7,6 @@ module internal DocModel =
 
     open CompletionModel
 
-    /// One possible value of an option.
-    type DocValue =
-        { Name: string
-          Aliases: string list
-          Help: string option
-          Hidden: bool }
-
     /// A fact about an arg that help shows in brackets (`[default: x]`).
     type Note =
         | NRequired
@@ -23,20 +16,6 @@ module internal DocModel =
         | NEnv of string
         | NValues of string list
 
-    type DocArg =
-        { Arg: Arg
-          /// `-h` / `-V`, added by Flap.
-          Builtin: bool
-          /// `-n, --name <NAME>` as help writes it, in styled pieces.
-          Label: Help.Seg list
-          /// The long help (or help) split into paragraphs.
-          Paragraphs: string list
-          Notes: Note list
-          /// Possible values to list one per line: only when at least one has a description.
-          Values: DocValue list
-          /// The env var, unless hidden.
-          Env: string option }
-
     type DocNode =
         { Path: string list
           Cmd: Command
@@ -44,86 +23,74 @@ module internal DocModel =
           Usage: string
           /// Before-help, the long about (or about) and after-help, as paragraphs.
           Description: string list
-          Positionals: DocArg list
+          Positionals: HelpArg list
           /// Own options, then the built-in `-h` / `-V`.
-          Options: DocArg list
+          Options: HelpArg list
           /// Global options of the parent commands.
-          Inherited: DocArg list
+          Inherited: HelpArg list
           Subs: DocNode list }
 
-    let private docArg (inc: bool) (builtin: bool) (a: Arg) : DocArg =
-        let label =
-            match Help.argSegs a with
-            | Help.Lit "    " :: rest -> rest
-            | segs -> segs
-        let values =
-            (if inc then a.PossibleValues else Arg.visibleValues a)
-            |> List.map (fun pv ->
-                { Name = pv.Name; Aliases = pv.Aliases; Help = pv.Help; Hidden = pv.Hidden })
-        let shown = if a.HidePossibleValues && not inc then [] else values
-        let described = shown |> List.exists (fun v -> v.Help.IsSome)
-        let env =
-            match a.Env with
-            | Some e when inc || not a.HideEnv -> Some e
-            | _ -> None
-        let takes = Arg.takesValue a
-        let notes =
-            (if a.Required then [ NRequired ] else [])
-            @ (if Arg.hiddenIn true a then [ NHidden ] else [])
-            @ (match a.Default with
-               | Some d when takes && (inc || not a.HideDefaultValue) -> [ NDefault d ]
-               | _ -> [])
-            @ (match a.DefaultMissing with
-               | Some d when takes -> [ NDefaultMissing d ]
-               | _ -> [])
-            @ (match env with
-               | Some e -> [ NEnv e ]
-               | None -> [])
-            @ (if shown.IsEmpty || described then []
-               else [ NValues(shown |> List.map (fun v -> if v.Hidden then v.Name + " (hidden)" else v.Name)) ])
-        { Arg = a
-          Builtin = builtin
-          Label = label
-          Paragraphs = Help.paragraphs (defaultArg (Help.longText a) "")
-          Notes = notes
-          Values = if described then shown else []
-          Env = env }
+    /// The possible values to list one per line: only when at least one has a description.
+    let values (a: HelpArg) : PossibleValue list =
+        if a.PossibleValues |> List.exists (fun v -> v.Help.IsSome) then a.PossibleValues else []
 
-    let private builtinArgs (inc: bool) (cmd: Command) : DocArg list =
-        Help.builtins cmd
-        |> List.map (fun a ->
-            let a = if a.Id = "help" then { a with HelpText = Some "Print help" } else a
-            docArg inc true a)
+    /// The facts help shows in brackets: `[required] [default: x] [env: X] [possible values: a, b]`.
+    let notes (a: HelpArg) : Note list =
+        let described = not (values a).IsEmpty
+        (if a.Required then [ NRequired ] else [])
+        @ (if a.Hidden then [ NHidden ] else [])
+        @ (match a.Default with
+           | Some d -> [ NDefault d ]
+           | None -> [])
+        @ (match a.DefaultMissing with
+           | Some d -> [ NDefaultMissing d ]
+           | None -> [])
+        @ (match a.Env with
+           | Some e -> [ NEnv e ]
+           | None -> [])
+        @ (if a.PossibleValues.IsEmpty || described then []
+           else [ NValues(a.PossibleValues |> List.map (fun v -> if v.Hidden then v.Name + " (hidden)" else v.Name)) ])
+
+    // The docs describe `-h` as "Print help", not the hint help prints.
+    let private plainHelp (a: HelpArg) : HelpArg =
+        if a.Builtin && a.Id = "help" then
+            { a with
+                Arg = { a.Arg with HelpText = Some "Print help" }
+                Paragraphs = [ "Print help" ] }
+        else
+            a
 
     /// The tree of `root`. Hidden args (hidden from `--help`), hidden commands and hidden possible values are
     /// left out unless `includeHidden`.
     let build (includeHidden: bool) (root: Command) : DocNode =
         let ctxs = CompletionModel.all root
-        let shown (a: Arg) = includeHidden || not (Arg.hiddenIn true a)
         let paras (t: string option) = t |> Option.map Help.paragraphs |> Option.defaultValue []
         let rec node (ctx: Ctx) : DocNode =
             let cmd = ctx.Cmd
             // `Ctx.Args` is the command's own args followed by the inherited globals.
             let inherited = ctx.Args |> List.skip cmd.Args.Length
             let path = String.concat " " ctx.Path
-            let usage = Help.usageWithGlobals false path { cmd with HelpWidth = None } inherited
-            let own = cmd.Args |> List.filter shown
+            // The same page `--help` is drawn from, with what is hidden from it left in on request.
+            let page = Help.pageWith includeHidden true path cmd inherited
+            // A page lists args by heading; the docs keep the order they were declared in (own args, then
+            // the inherited globals, then `-h` / `-V`), and group by heading themselves.
+            let declared =
+                (cmd.Args |> List.map (fun a -> a.Id)) @ (inherited |> List.map (fun a -> a.Id))
+            let rank (a: HelpArg) =
+                if a.Builtin then List.length declared + (if a.Id = "help" then 0 else 1)
+                else List.findIndex (fun id -> id = a.Id) declared
+            let args =
+                page.Args
+                |> List.collect (fun g -> g.Items)
+                |> List.sortBy rank
+                |> List.map plainHelp
             { Path = ctx.Path
               Cmd = cmd
-              Usage = usage.Substring("Usage: ".Length)
-              Description =
-                paras cmd.BeforeHelp
-                @ paras (match cmd.LongAbout with Some _ as l -> l | None -> cmd.About)
-                @ paras cmd.AfterHelp
-              Positionals =
-                own
-                |> List.filter (fun a -> a.Index.IsSome)
-                |> List.sortBy (fun a -> a.Index.Value)
-                |> List.map (docArg includeHidden false)
-              Options =
-                (own |> List.filter (fun a -> a.Index.IsNone) |> List.map (docArg includeHidden false))
-                @ builtinArgs includeHidden cmd
-              Inherited = inherited |> List.filter shown |> List.map (docArg includeHidden false)
+              Usage = page.Usage.Text
+              Description = paras page.Before @ paras page.About @ paras page.After
+              Positionals = args |> List.filter (fun a -> a.Positional)
+              Options = args |> List.filter (fun a -> not a.Positional && not a.Inherited)
+              Inherited = args |> List.filter (fun a -> a.Inherited)
               Subs =
                 cmd.Subcommands
                 |> List.filter (fun s -> includeHidden || not s.HiddenCommand)
@@ -137,12 +104,12 @@ module internal DocModel =
     let stem (n: DocNode) : string = String.concat "-" n.Path
 
     /// All args shown for a node: positionals, options, inherited globals.
-    let allArgs (n: DocNode) : DocArg list = n.Positionals @ n.Options @ n.Inherited
+    let allArgs (n: DocNode) : HelpArg list = n.Positionals @ n.Options @ n.Inherited
 
     /// The help's bracketed notes: `[required] [default: x] [env: X] [possible values: a, b]`.
-    let noteText (a: DocArg) : string option =
+    let noteText (a: HelpArg) : string option =
         let parts =
-            a.Notes
+            notes a
             |> List.map (fun n ->
                 match n with
                 | NRequired -> "[required]"

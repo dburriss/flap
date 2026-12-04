@@ -77,13 +77,13 @@ module Docs =
         let bold (s: string) = "\\fB" + name s + "\\fR"
         let italic (s: string) = "\\fI" + name s + "\\fR"
 
-        let segs (ss: Help.Seg list) : string =
+        let segs (ss: LabelPart list) : string =
             ss
             |> List.map (fun s ->
                 match s with
-                | Help.Lit t -> text t
-                | Help.Name t -> bold t
-                | Help.Ph t -> italic t)
+                | LabelPart.Text t -> text t
+                | LabelPart.Name t -> bold t
+                | LabelPart.Value t -> italic t)
             |> String.concat ""
 
         /// The usage line: the command path in bold, `<PLACEHOLDERS>` in italics and options in bold.
@@ -120,19 +120,19 @@ module Docs =
     let private prose (sep: string) (paras: string list) : string list =
         paras |> List.map Roff.text |> intersperse sep
 
-    let private valueEntries (a: DocArg) : string list =
-        if a.Values.IsEmpty then
+    let private valueEntries (a: HelpArg) : string list =
+        if (values a).IsEmpty then
             []
         else
-            let entry (v: DocValue) =
+            let entry (v: PossibleValue) =
                 let extra =
                     (if v.Aliases.IsEmpty then "" else " [aliases: " + String.concat ", " v.Aliases + "]")
                     + (if v.Hidden then " (hidden)" else "")
                 [ ".TP"; Roff.bold v.Name; Roff.text (defaultArg v.Help "" + extra) ]
-            ".RS" :: (a.Values |> List.collect entry) @ [ ".RE" ]
+            ".RS" :: (values a |> List.collect entry) @ [ ".RE" ]
 
     /// One option or argument as a `.TP` entry; the bracketed notes end its last paragraph.
-    let private argEntry (a: DocArg) : string list =
+    let private argEntry (a: HelpArg) : string list =
         let paras = a.Paragraphs |> List.map Roff.text
         let paras =
             match noteText a |> Option.map Roff.text, List.rev paras with
@@ -142,7 +142,7 @@ module Docs =
         ".TP" :: Roff.segs a.Label :: intersperse ".sp" paras @ valueEntries a
 
     /// A section of entries; args with a help heading go under `.SS` of their own.
-    let private argSection (title: string) (xs: DocArg list) : string list =
+    let private argSection (title: string) (xs: HelpArg list) : string list =
         if xs.IsEmpty then
             []
         else
@@ -176,7 +176,7 @@ module Docs =
           "Usage error: an unknown, invalid or missing argument." ]
 
     /// `(variable, arg)` pairs, one per variable.
-    let private envOf (nodes: DocNode list) : (string * DocArg) list =
+    let private envOf (nodes: DocNode list) : (string * HelpArg) list =
         nodes
         |> List.collect (fun n -> allArgs n |> List.choose (fun a -> a.Env |> Option.map (fun e -> e, a)))
         |> List.distinctBy fst
@@ -373,8 +373,8 @@ module Docs =
                 else None)
             |> String.concat ""
 
-        let label (a: DocArg) : string =
-            a.Label |> List.map (fun s -> match s with Help.Lit t | Help.Name t | Help.Ph t -> t) |> String.concat ""
+        let label (a: HelpArg) : string =
+            LabelPart.plain a.Label
 
         let note (n: Note) : string =
             match n with
@@ -389,9 +389,9 @@ module Docs =
 
         /// A list item: label, an em dash and the description; further paragraphs are indented under it, the
         /// notes end the last one, and described possible values are a nested list.
-        let bullet (a: DocArg) : string list =
+        let bullet (a: HelpArg) : string list =
             let paras = a.Paragraphs |> List.map text
-            let notes = a.Notes |> List.map note |> String.concat " "
+            let notes = notes a |> List.map note |> String.concat " "
             let paras =
                 match notes, List.rev paras with
                 | "", _ -> paras
@@ -401,7 +401,7 @@ module Docs =
                     let stop = if ".!?:".IndexOf(last.[last.Length - 1]) >= 0 then "" else "."
                     List.rev ((last + stop + " " + n) :: before)
             let values =
-                a.Values
+                values a
                 |> List.map (fun v ->
                     let extra =
                         (if v.Aliases.IsEmpty then "" else " (aliases: " + (v.Aliases |> List.map code |> String.concat ", ") + ")")
@@ -418,7 +418,7 @@ module Docs =
             body @ (if values.IsEmpty then [] else (if paras.Length > 1 then [ "" ] else []) @ values)
 
         /// A `**Title:**` list of args, with help headings as lists of their own.
-        let argList (title: string) (xs: DocArg list) : string list =
+        let argList (title: string) (xs: HelpArg list) : string list =
             if xs.IsEmpty then
                 []
             else
@@ -634,7 +634,7 @@ module Docs =
         | FileWithExt _ -> "fileWithExt"
         | Other -> "other"
 
-    let private specArg (inc: bool) (d: DocArg) : Json.J =
+    let private specArg (inc: bool) (d: HelpArg) : Json.J =
         let a = d.Arg
         let kind = if a.Index.IsSome then "positional" elif Arg.takesValue a then "option" else "flag"
         let extensions = match a.ValueHint with Some(FileWithExt xs) -> xs | _ -> []
