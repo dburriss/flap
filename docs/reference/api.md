@@ -26,6 +26,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `disableHelpFlag` / `disableVersionFlag` | Remove the built-in flags |
 | `hidden` | Hide from help and completions |
 | `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
+| `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Only the root command's setting is used; subcommands inherit it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
+| `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
 | `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `validate f` | Add a `Matches -> Result<unit, string>` check across arguments. Runs after a successful parse, outermost command first; a failure is a `Custom` error. See [Custom validation and errors](../how-to/custom-validation-and-errors.md) |
@@ -175,6 +177,8 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | `Custom(message, tip, usage)` | An error raised by the app (`Command.error`) or a `Command.validate` validator. `ParseError.withTip` sets the tip |
 | `DefinitionError` | The command definition is invalid |
 
+`ParseError.renderThemed theme e` is the same with the `error:` and `tip:` prefixes in a theme (`ParseError.renderWith colour e` uses the default theme).
+
 `ParseError.render e` gives the user-facing message. `ParseError.exitCode e` gives `0` for help/version and `2` otherwise.
 
 ## `Help`
@@ -186,6 +190,7 @@ Help text is built as a string by the parser, so colour is decided when it is re
 | `usage path cmd` / `usageWith colour path cmd` | The `Usage: ...` line, plain or coloured. Required options are spelled out: `app --name <NAME> [OPTIONS] <INPUT>` |
 | `usageWithGlobals colour path cmd globals` | Same, including the required global args the command inherits |
 | `render path cmd globals long` / `renderWith colour path cmd globals long` | Full help text, plain or coloured |
+| `usageThemed theme path cmd` / `usageWithGlobalsThemed theme path cmd globals` / `renderThemed theme path cmd globals long` | The same, drawn in a `Theme` (already converted to the terminal's colour level; `Theme.plain` gives plain text). The `colour: bool` versions use the default theme |
 
 `Command.tryParse*`/`parse*` use these for you; call them directly only to render help yourself.
 
@@ -268,6 +273,11 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 | `IsTty` | `bool` | Interactive: a terminal and `TERM` not `dumb` (`system`/`stderr` use `Capability.supportsAnimation` on their own stream) |
 | `SupportsColour` | `bool` | `ColourLevel <> NoColour` (from `Capability.colourLevel` on the stream in `system`/`stderr`) |
 | `ColourLevel` | `ColourLevel` | How many colours the stream supports |
+| `Theme` | `Theme` | The theme prompts and the driver draw with; `Terminal.withTheme theme term` sets it. `system`/`stderr` use `Theme.defaultTheme`. See [Themes](themes.md) |
+
+### `Theme`
+
+A style for each element of console output (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`), six named themes and builders for your own. See [How to theme console output](../how-to/themes.md) and the [Themes reference](themes.md) for every function, element and named theme.
 
 ### `Key` and `TerminalInput`
 
@@ -350,6 +360,7 @@ See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorde
 | `Table.overflowAs col o` | `Table -> Table` | `Truncate` (the default) or `Wrap` |
 | `Table.row cells` / `Table.rows rows` | `Table -> Table` | Missing cells render empty, extras are dropped |
 | `Table.border b` / `Table.noHeader` | `Table -> Table` | |
+| `Table.renderThemed theme level table width` | `string` | Like `render`, with the header in the theme's `Header` style and the borders in `Muted`; equals `render` at `NoColour` |
 | `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` in `Truncate` columns (newlines become a space) and wrap in `Wrap` columns, which makes the row several lines. Wrap columns shrink first when fitting; see [Tables](../how-to/tables.md#how-width-is-shared) |
 
 ### `Progress`
@@ -364,6 +375,7 @@ See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empt
 | `Progress.clamp p` | `float` | To 0.0..1.0; `NaN` is 0.0 |
 | `Progress.percent p` | `int` | Clamped, rounded half up |
 | `Progress.pulse style tick width` | `string` | An indeterminate bar: a block bouncing with `tick`; exactly `width` columns |
+| `Progress.renderThemed theme level bar p width` | `string` | Like `render`, with the filled part in `Accent` and the empty part and brackets in `Muted`; equals `render` at `NoColour` |
 | `Progress.render bar p width` | `string` | At most `width` columns; shortens the label, then drops it, the percentage and the brackets as space runs out |
 
 ### `Format`, `Line` (progress lines)
@@ -400,7 +412,7 @@ See [Spinners](../how-to/spinners.md). Types: `Spinner` `{ Frames }`, `SpinnerSt
 
 ### `Multi`
 
-Pure. `Multi.render level tasks width` (one `string` per `TaskLine`), `Multi.finishedLine level ok message width`, `Multi.erase lines` and `Multi.redraw previous lines` (the cursor-up and clear sequences). `TaskLine` is `{ Columns; View; Outcome }`.
+Pure. `Multi.render level tasks width` (one `string` per `TaskLine`), `Multi.finishedLine level ok message width` (`Multi.renderThemed theme` and `Multi.finishedLineThemed theme` take a `Theme` for the `✔` and `✘`), `Multi.erase lines` and `Multi.redraw previous lines` (the cursor-up and clear sequences). `TaskLine` is `{ Columns; View; Outcome }`.
 
 ### `Driver` (.NET only)
 

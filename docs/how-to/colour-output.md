@@ -6,6 +6,8 @@
 dotnet add package Flap.Console
 ```
 
+To colour whole programs consistently (help, errors, prompts, tables, progress), see [How to theme console output](themes.md).
+
 ## Style text
 
 Build a `Style` in a pipeline and render it:

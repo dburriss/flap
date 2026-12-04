@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="360" viewBox="0 0 560 360" role="img" aria-label="Help output in the vampire theme">
+  <title>vampire</title>
+  <rect width="560" height="360" rx="8" fill="#282A36"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#F8F8F2">
+    <text x="20" y="34" xml:space="preserve"><tspan fill="#F8F8F2" font-weight="bold" text-decoration="underline">Usage:</tspan><tspan> </tspan><tspan fill="#FF79C6">demo</tspan><tspan> </tspan><tspan fill="#8BE9FD">[OPTIONS] &lt;FILE&gt; [COMMAND]</tspan></text>
+    <text x="20" y="56" xml:space="preserve"></text>
+    <text x="20" y="78" xml:space="preserve"><tspan fill="#F8F8F2" font-weight="bold" text-decoration="underline">Commands:</tspan></text>
+    <text x="20" y="100" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF79C6">build</tspan><tspan>    Build the project</tspan></text>
+    <text x="20" y="122" xml:space="preserve"></text>
+    <text x="20" y="144" xml:space="preserve"><tspan fill="#F8F8F2" font-weight="bold" text-decoration="underline">Options:</tspan></text>
+    <text x="20" y="166" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF79C6">-v, --verbose</tspan><tspan>          Print more </tspan><tspan fill="#A3A8C0">[default: off]</tspan></text>
+    <text x="20" y="188" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF79C6">-o, --output</tspan><tspan> </tspan><tspan fill="#8BE9FD">&lt;PATH&gt;</tspan><tspan>   Where to write </tspan><tspan fill="#A3A8C0">[env: DEMO_OUT]</tspan></text>
+    <text x="20" y="210" xml:space="preserve"></text>
+    <text x="20" y="232" xml:space="preserve"><tspan fill="#FF6E6E" font-weight="bold">error:</tspan><tspan> unexpected argument '--bogus' found</tspan></text>
+    <text x="20" y="254" xml:space="preserve"><tspan>  </tspan><tspan fill="#FFB86C">tip:</tspan><tspan> a similar argument exists: '--bag'</tspan></text>
+    <text x="20" y="276" xml:space="preserve"></text>
+    <text x="20" y="298" xml:space="preserve"><tspan fill="#50FA7B">✔</tspan><tspan> built   </tspan><tspan fill="#FF6E6E">✘</tspan><tspan> failed   </tspan><tspan fill="#F1FA8C">!</tspan><tspan> careful   </tspan><tspan fill="#8BE9FD">i</tspan><tspan> note</tspan></text>
+    <text x="20" y="320" xml:space="preserve"><tspan fill="#BD93F9">?</tspan><tspan> Name </tspan><tspan fill="#A3A8C0">(world)</tspan><tspan> </tspan><tspan fill="#A3A8C0">›</tspan><tspan> </tspan><tspan fill="#BD93F9">Devon</tspan></text>
+  </g>
+</svg>

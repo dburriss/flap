@@ -15,6 +15,7 @@ The docs are split by what you are trying to do.
 | Generate man pages, Markdown docs or a JSON spec from the command definition | [Generate documentation](how-to/generate-docs.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
+| Colour help, errors and console output with a theme (named or your own), and let users choose | [Themes](how-to/themes.md), [Themes reference](reference/themes.md) |
 | Write styled text with markup | [Markup](how-to/markup.md) |
 | Print a table | [Tables](how-to/tables.md) |
 | Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
@@ -25,5 +26,5 @@ The docs are split by what you are trying to do.
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
 | Add `--no-x`, last-one-wins overrides, optional option values or `--opt=value` only | [Negatable flags and overrides](how-to/negatable-flags-and-overrides.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |

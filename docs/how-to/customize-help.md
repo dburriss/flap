@@ -108,6 +108,8 @@ Command.create "myapp"
 
 `Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` and `Command.parseWith` have no TTY information, so `Auto` is plain there; pass it yourself with `Command.tryParseWithTty` / `Command.parseWithTty`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
 
+To change the colours, give the root command a theme: `Command.theme Theme.winter`, or let users choose with `Command.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
+
 ## Wrap help to the terminal width
 
 `Command.parse` wraps help to the terminal width (at most 100 columns) when stdout is a terminal. Piped or redirected help (`myapp --help > help.txt`) is not wrapped.
