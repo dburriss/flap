@@ -27,6 +27,8 @@ module Command =
           HelpFlag = true
           VersionFlag = true
           HiddenCommand = false
+          DisplayOrder = 0
+          SortHelp = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -77,6 +79,16 @@ module Command =
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
     let hidden (c: Command) = { c with HiddenCommand = true }
+
+    /// Where this subcommand is listed in its parent's help among the commands under its heading: lower numbers
+    /// first. Commands with the same number keep the order they were added (or go alphabetically with
+    /// `Command.sortHelp`). Default 0. Help only; it does not affect parsing or completions.
+    let displayOrder (n: int) (c: Command) = { c with DisplayOrder = n }
+
+    /// List args and subcommands alphabetically within each heading, instead of in the order they were added.
+    /// Args are sorted by long name (or short name, or id) and commands by name, ignoring case; `displayOrder`
+    /// still comes first. Opt-in. Only the root command's setting is used. `-h` and `-V` stay last.
+    let sortHelp (c: Command) = { c with SortHelp = true }
 
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values

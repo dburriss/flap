@@ -209,6 +209,9 @@ type Arg =
       /// The option takes its value only as `--opt=value` (or `-o=value`), never as the next word.
       RequireEquals: bool
       HelpHeading: string option
+      /// Where the arg is listed among the args under its heading: lower first, ties in the order they were added
+      /// (`Arg.displayOrder`). Default 0.
+      DisplayOrder: int
       ValueHint: ValueHint option
       /// How shells treat this arg's candidates (`Arg.directive`).
       Directive: Directive
@@ -384,6 +387,11 @@ type Command =
       HelpFlag: bool
       VersionFlag: bool
       HiddenCommand: bool
+      /// Where the command is listed among its parent's commands under its heading: lower first, ties in the
+      /// order they were added (`Command.displayOrder`). Default 0.
+      DisplayOrder: int
+      /// List args and subcommands alphabetically within each heading (`Command.sortHelp`; root command only).
+      SortHelp: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).

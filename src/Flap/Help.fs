@@ -129,6 +129,7 @@ module Help =
             HelpWidth = parent.HelpWidth
             HelpRenderer = parent.HelpRenderer
             PropagateVersion = parent.PropagateVersion || sub.PropagateVersion
+            SortHelp = parent.SortHelp || sub.SortHelp
             VersionText = if propagate then parent.VersionText else sub.VersionText
             LongVersion = if propagate then parent.LongVersion else sub.LongVersion }
 
@@ -327,6 +328,22 @@ module Help =
 
     // --- the page ---
 
+    /// `args` in help order: by `displayOrder`, then as given, or alphabetically with `Command.sortHelp`.
+    let orderArgs (cmd: Command) (args: Arg list) : Arg list =
+        let key (a: Arg) =
+            (match a.Long, a.Short with
+             | Some l, _ -> l
+             | None, Some s -> string s
+             | None, None -> a.Id)
+                .ToLowerInvariant()
+        if cmd.SortHelp then args |> List.sortBy (fun a -> a.DisplayOrder, key a)
+        else args |> List.sortBy (fun a -> a.DisplayOrder)
+
+    /// `subs` in help order: by `displayOrder`, then as given, or alphabetically with `Command.sortHelp`.
+    let orderCommands (cmd: Command) (subs: Command list) : Command list =
+        if cmd.SortHelp then subs |> List.sortBy (fun s -> s.DisplayOrder, s.Name.ToLowerInvariant())
+        else subs |> List.sortBy (fun s -> s.DisplayOrder)
+
     /// The model of one arg. `inc` includes what the arg hides (`IncludeHidden`).
     let private helpArg (inc: bool) (long: bool) (builtin: bool) (inherited: bool) (a: Arg) : HelpArg =
         let takes = Arg.takesValue a
@@ -367,15 +384,18 @@ module Help =
             |> List.sortBy (fun a -> a.Index.Value)
             |> List.map (helpArg inc long false false)
         let options =
-            (own |> List.filter (fun a -> a.Index.IsNone) |> List.map (helpArg inc long false false))
-            @ (globals |> List.filter shown |> List.map (helpArg inc long false true))
+            (let ownOpts = own |> List.filter (fun a -> a.Index.IsNone)
+             let inheritedOpts = globals |> List.filter shown
+             // Own args and inherited globals are ordered together; the order tells them apart again.
+             orderArgs cmd (ownOpts @ inheritedOpts)
+             |> List.map (fun a -> helpArg inc long false (List.exists (fun g -> obj.ReferenceEquals(g, a)) inheritedOpts) a))
             @ (builtins cmd
                |> List.map (fun a -> helpArg inc long true false (if a.Id = "help" then builtinHelp long else a)))
         let plain = options |> List.filter (fun a -> a.Arg.HelpHeading.IsNone)
         let headings = options |> List.choose (fun a -> a.Arg.HelpHeading) |> List.distinct
         let nonEmpty (heading: string) (items: 'T list) =
             if items.IsEmpty then [] else [ { Heading = heading; Items = items } ]
-        let subs = cmd.Subcommands |> List.filter (fun s -> inc || not s.HiddenCommand)
+        let subs = cmd.Subcommands |> List.filter (fun s -> inc || not s.HiddenCommand) |> orderCommands cmd
         let subOf (s: Command) : HelpCommand =
             { Name = s.Name; Aliases = s.CommandAliases; About = s.About; Hidden = s.HiddenCommand; Builtin = false }
         let helpSub : HelpCommand =

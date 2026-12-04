@@ -95,6 +95,22 @@ Subcommands with the same heading appear together under `Explore:` and `Generate
 
 The heading applies in the parent's help only, so nested subcommands group their own children independently. It does not affect parsing or shell completion.
 
+## Order the options and commands
+
+Help lists args and subcommands in the order you added them. To change that:
+
+```fsharp
+Command.create "app"
+|> Command.sortHelp                                   // alphabetical within each heading
+|> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.displayOrder 10)   // later
+|> Command.subcommand (Command.create "init" |> Command.displayOrder -1)                         // first
+```
+
+- `Arg.displayOrder n` and `Command.displayOrder n`: lower numbers are listed first (default 0, negatives before the rest). Equal numbers keep the order they were added.
+- `Command.sortHelp` (opt-in, root command's setting): alphabetical by long name (or short name, or id; commands by name), ignoring case. `displayOrder` still comes first.
+- Ordering is per heading: each `helpHeading` section is ordered on its own. Inherited global args are ordered together with the command's own.
+- Positionals stay in index order, and `-h` / `-V` stay last. Parsing and completions are unaffected; man pages, Markdown and the help model follow the help order.
+
 ## Colour
 
 Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb` and piped output turn it off, so redirected output stays clean; `FORCE_COLOR` and `CLICOLOR_FORCE` turn it on even when piped (`NO_COLOR` wins).

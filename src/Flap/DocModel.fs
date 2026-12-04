@@ -72,13 +72,12 @@ module internal DocModel =
             let path = String.concat " " ctx.Path
             // The same page `--help` is drawn from, with what is hidden from it left in on request.
             let page = Help.pageWith includeHidden true path cmd inherited
-            // A page lists args by heading; the docs keep the order they were declared in (own args, then
-            // the inherited globals, then `-h` / `-V`), and group by heading themselves.
-            let declared =
-                (cmd.Args |> List.map (fun a -> a.Id)) @ (inherited |> List.map (fun a -> a.Id))
+            // A page lists args by heading; the docs keep one list in help order (own args and the inherited
+            // globals ordered together, then `-h` / `-V`), and group by heading themselves.
+            let order = Help.orderArgs cmd (cmd.Args @ inherited) |> List.map (fun a -> a.Id)
             let rank (a: HelpArg) =
-                if a.Builtin then List.length declared + (if a.Id = "help" then 0 else 1)
-                else List.findIndex (fun id -> id = a.Id) declared
+                if a.Builtin then List.length order + (if a.Id = "help" then 0 else 1)
+                else List.findIndex (fun id -> id = a.Id) order
             let args =
                 page.Args
                 |> List.collect (fun g -> g.Items)
@@ -94,6 +93,7 @@ module internal DocModel =
               Subs =
                 cmd.Subcommands
                 |> List.filter (fun s -> includeHidden || not s.HiddenCommand)
+                |> Help.orderCommands cmd
                 |> List.map (fun s -> ctxs |> List.find (fun c -> c.Path = ctx.Path @ [ s.Name ]) |> node) }
         node (List.head ctxs)
 

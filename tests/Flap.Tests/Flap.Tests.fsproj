@@ -26,6 +26,7 @@
     <Compile Include="HelpTests.fs" />
     <Compile Include="HelpModelTests.fs" />
     <Compile Include="VersionTests.fs" />
+    <Compile Include="DisplayOrderTests.fs" />
     <Compile Include="PossibleValueTests.fs" />
     <Compile Include="ValidationTests.fs" />
     <Compile Include="ConditionalTests.fs" />

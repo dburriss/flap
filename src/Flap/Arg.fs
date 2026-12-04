@@ -47,6 +47,7 @@ module Arg =
           DefaultMissing = None
           RequireEquals = false
           HelpHeading = None
+          DisplayOrder = 0
           ValueHint = None
           Directive = Directive.none
           Completer = None }
@@ -67,6 +68,11 @@ module Arg =
     let defaultValue (v: string) (a: Arg) = { a with Default = Some v }
     let env (name: string) (a: Arg) = { a with Env = Some name }
     let helpHeading (h: string) (a: Arg) = { a with HelpHeading = Some h }
+
+    /// Where the arg is listed in help among the args under its heading: lower numbers first, negative ones
+    /// before the rest. Args with the same number keep the order they were added (or go alphabetically with
+    /// `Command.sortHelp`). Default 0. Positionals are always listed by index; `-h` and `-V` stay last.
+    let displayOrder (n: int) (a: Arg) = { a with DisplayOrder = n }
     /// Hint the kind of value (e.g. `FilePath`, `DirPath`) so shell completions can complete paths.
     let valueHint (h: ValueHint) (a: Arg) = { a with ValueHint = Some h }
     /// Tell shells how to treat this arg's candidates (fixed values, paths and runtime completers).

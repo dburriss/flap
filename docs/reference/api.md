@@ -30,6 +30,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
 | `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Only the root command's setting is used; subcommands inherit it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
 | `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
+| `displayOrder n` | Where this subcommand is listed in its parent's help among the commands under its heading: lower first (default 0). Help only |
+| `sortHelp` | List args and subcommands alphabetically within each heading (`displayOrder` still first). Opt-in; root command only. `-h` / `-V` stay last |
 | `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
 | `helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r: HelpRenderer` (a function from a `HelpPage` to text). Only the root command's renderer is used; subcommands inherit it. See [Draw help yourself](../how-to/custom-help-renderer.md) |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
@@ -60,6 +62,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `help h` / `valueName n` | Help text / placeholder name |
 | `longHelp h` | Longer help for `--help` only; `-h` and completions use `help` (or the first paragraph of `longHelp` when there is no `help`). Paragraphs are separated by a blank line |
 | `helpHeading h` | Group under a custom help section |
+| `displayOrder n` | Where the arg is listed among the args under its heading: lower first (default 0); ties keep insertion order, or go alphabetical with `Command.sortHelp`. Positionals are listed by index |
 | `hideShortHelp` / `hideLongHelp` | Leave the arg out of `-h` only / `--help` only. It still parses and completes. Both together equal `hidden` |
 | `hidden` | Hide from help and completions |
 | `global'` | Propagate to all subcommands |
