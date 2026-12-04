@@ -99,3 +99,28 @@ let ``output never exceeds the width`` (width: int) =
 
     for p in [ 0.0; 0.33; 0.5; 1.0 ] do
         Assert.True(Width.display (Progress.render b p width) <= max 0 width)
+
+// ---- pulse ----
+
+[<Theory>]
+[<InlineData(0, "[##--------]")>]
+[<InlineData(1, "[-##-------]")>]
+[<InlineData(8, "[--------##]")>]
+[<InlineData(9, "[-------##-]")>]
+[<InlineData(15, "[-##-------]")>]
+[<InlineData(16, "[##--------]")>]
+[<InlineData(-1, "[-##-------]")>]
+let ``pulse bounces a block`` (tick: int, expected: string) =
+    Assert.Equal(expected, Progress.pulse Progress.ascii tick 12)
+
+[<Fact>]
+let ``pulse is always exactly as wide as asked`` () =
+    for w in [ 0; 1; 2; 3; 4; 5; 8; 20; 60 ] do
+        for tick in [ -7; 0; 1; 5; 33; 1000 ] do
+            Assert.Equal(w, Width.display (Progress.pulse Progress.blocks tick w))
+
+[<Fact>]
+let ``pulse in a bar with no room for the block`` () =
+    Assert.Equal("", Progress.pulse Progress.ascii 3 0)
+    Assert.Equal("#", Progress.pulse Progress.ascii 3 1)
+    Assert.Equal("[#]", Progress.pulse Progress.ascii 3 3)

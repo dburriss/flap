@@ -36,7 +36,8 @@ type LineColumn =
     | Length
     /// `42/100`.
     | PosLen
-    /// A bar. Without a width it takes whatever space is left.
+    /// A bar. Without a width it takes whatever space is left. While the length is unknown it pulses
+    /// (`Progress.pulse`, one step per `Tick`) instead of filling.
     | Bar of BarStyle * int option
     /// The classic bar line (`label [███░░]  42%`), exactly what `Progress.render` draws; takes the rest of the line.
     | Classic of ProgressBar
@@ -101,6 +102,12 @@ module Line =
             p
             (max 1 w)
 
+    // A bar for a known length; a pulsing one while the length is unknown.
+    let private barOf (s: BarStyle) (v: TaskView) (w: int) : string =
+        match v.Len with
+        | None -> Progress.pulse s v.Tick (max 1 w)
+        | Some _ -> barLine s (fraction v) w
+
     let rec private text (u: ProgressUnit) (v: TaskView) (c: LineColumn) : string option =
         match c with
         | Text t -> Some t
@@ -141,14 +148,14 @@ module Line =
         match c with
         | Styled(s, inner) -> eval (styles @ [ s ]) u v inner
         | As(u2, inner) -> eval styles u2 v inner
-        | Bar(s, Some w) -> [ Lit(styles, barLine s (fraction v) w) ]
-        | Bar(s, None) -> [ Flex(styles, barLine s (fraction v)) ]
+        | Bar(s, Some w) -> [ Lit(styles, barOf s v w) ]
+        | Bar(s, None) -> [ Flex(styles, barOf s v) ]
         | Classic b ->
             let b =
                 if v.Message = "" then b else { b with Label = Some v.Message }
 
             [ Flex(styles, fun w -> Progress.render b (fraction v) (max 1 w)) ]
-        | Fixed(n, Bar(s, _)) -> [ Lit(styles, barLine s (fraction v) n) ]
+        | Fixed(n, Bar(s, _)) -> [ Lit(styles, barOf s v n) ]
         | Fixed(n, inner) ->
             let t = defaultArg (text u v inner) ""
             let align = (match inner with Message | Text _ -> Left | _ -> Right)

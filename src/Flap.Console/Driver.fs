@@ -524,4 +524,31 @@ module Driver =
     /// Like `track`, with the length given for a sequence that does not know its own.
     let trackN (term: Terminal) (message: string) (len: int64) (source: seq<'a>) : seq<'a> =
         trackCore (fun () -> group term, true) message (Some len) source
+
+    // ---- IProgress ----
+
+    /// An `IProgress<float>` for a task, for APIs that report progress that way (`HttpClient` helpers, your
+    /// own libraries). `Report p` takes 0.0 to 1.0 (clamped) and sets the position to `round (p * length)`; a
+    /// task with no length gets one of 100, so the bar and percentage work. Reports are applied on the calling
+    /// thread (unlike `System.Progress<T>`, which posts to a synchronization context), and are ignored once
+    /// the task is finished.
+    let asIProgress (h: TaskHandle) : IProgress<float> =
+        { new IProgress<float> with
+            member _.Report(p: float) =
+                h.Group.Update(
+                    h.Id,
+                    fun t ->
+                        let len =
+                            match t.Len with
+                            | Some l when l > 0L -> l
+                            | _ ->
+                                t.Len <- Some 100L
+                                100L
+
+                        t.Pos <- int64 (Math.Floor(Progress.clamp p * float len + 0.5))) }
+
+    /// An `IProgress<float>` from a reporter such as `Driver.progress term bar`.
+    let toIProgress (report: float -> unit) : IProgress<float> =
+        { new IProgress<float> with
+            member _.Report(p: float) = report p }
 #endif

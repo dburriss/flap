@@ -2,6 +2,10 @@
 
 A spinner has a pure half (frames and `tick`) and an effectful half (`Driver`) that owns the timer and the terminal.
 
+## Pick a style
+
+`Spinner.dots` is the default. Others: `dots2`, `dots3`, `bounce`, `star`, `grow`, `toggle`, `arc`, `circle`, `pipe` and `moon` (Unicode), and `line`, `simpleDots`, `balloon` and `ascii` (ASCII only, for terminals and logs that cannot show Braille). `Spinner.all` lists them with their names, `Spinner.tryName "arc"` finds one by name, and templates take the name too: `{spinner:arc}`. Every frame of a spinner is the same width, so the text next to it does not jiggle. `Spinner.ofFrames` makes your own.
+
 ## Run work under a spinner (.NET)
 
 ```fsharp

@@ -219,3 +219,16 @@ let ``the documented example`` () =
           Tick = 0 }
 
     Assert.Equal("download   [███████████████░░░░░░░░░░░░░░] 61.2 MiB/118 MiB 7.0 MiB/s eta 0:08", render cols v 78)
+
+[<Fact>]
+let ``a bar pulses while the length is unknown`` () =
+    let cols = [ Bar(Progress.ascii, Some 12) ]
+    let v = { view with Len = None; Pos = 0L }
+    Assert.Equal("[##--------]", render cols { v with Tick = 0 } 12)
+    Assert.Equal("[-##-------]", render cols { v with Tick = 1 } 12)
+    // a known length is a normal bar, whatever the tick
+    Assert.Equal("[#####-----]", render cols { view with Tick = 1 } 12)
+
+[<Fact>]
+let ``spinner template argument takes any built-in name`` () =
+    Assert.Equal<LineColumn list>([ Spin Spinner.moon ], tpl "{spinner:moon}")

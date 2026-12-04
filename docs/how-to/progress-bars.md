@@ -40,6 +40,10 @@ Line.render Colour16 cols view 78
 - ETA and rate are the average since the start. They show `--:--` and `-/s` while nothing is done, no time has passed, or the length is unknown or 0.
 - `Line.classic` is the default: exactly what `Progress.render` draws. `Format.bytes`, `Format.duration`, `Format.eta` and `Format.rate` are public if you want the numbers.
 
+## When the total is unknown
+
+`Progress.pulse style tick width` draws a short block bouncing back and forth, `[--##------]`, for work with no known length. `tick` is any step counter (it wraps). In a progress line, a `Bar` column pulses by itself while the task has no length (`Len = None`); the driver advances the tick for you.
+
 ## Report progress to a terminal (.NET)
 
 ```fsharp

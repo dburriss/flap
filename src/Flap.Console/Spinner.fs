@@ -20,17 +20,70 @@ module Spinner =
     let arrow =
         { Frames = [ "←"; "↖"; "↑"; "↗"; "→"; "↘"; "↓"; "↙" ] }
 
+    /// `⣾⣽⣻⢿⡿⣟⣯⣷` (Braille, a thicker dot).
+    let dots2 = { Frames = [ "⣾"; "⣽"; "⣻"; "⢿"; "⡿"; "⣟"; "⣯"; "⣷" ] }
+
+    /// `⠋⠙⠚⠞⠖⠦⠴⠲⠳⠓` (Braille, a wave).
+    let dots3 =
+        { Frames = [ "⠋"; "⠙"; "⠚"; "⠞"; "⠖"; "⠦"; "⠴"; "⠲"; "⠳"; "⠓" ] }
+
+    /// `.  `, `.. `, `...`, three columns wide each. ASCII only.
+    let simpleDots = { Frames = [ ".  "; ".. "; "..."; "   " ] }
+
+    /// `.oO@*`. ASCII only.
+    let balloon = { Frames = [ "."; "o"; "O"; "@"; "*" ] }
+
+    /// `⠁⠂⠄⡀⢀⠠⠐⠈` (a Braille dot bouncing).
+    let bounce = { Frames = [ "⠁"; "⠂"; "⠄"; "⡀"; "⢀"; "⠠"; "⠐"; "⠈" ] }
+
+    /// `✶✸✹✺✹✷`
+    let star = { Frames = [ "✶"; "✸"; "✹"; "✺"; "✹"; "✷" ] }
+
+    /// `▁▃▄▅▆▇▆▅▄▃`
+    let grow =
+        { Frames = [ "▁"; "▃"; "▄"; "▅"; "▆"; "▇"; "▆"; "▅"; "▄"; "▃" ] }
+
+    /// `⊶⊷`
+    let toggle = { Frames = [ "⊶"; "⊷" ] }
+
+    /// `◜◠◝◞◡◟` (an arc turning).
+    let arc = { Frames = [ "◜"; "◠"; "◝"; "◞"; "◡"; "◟" ] }
+
+    /// `◡⊙◠`
+    let circle = { Frames = [ "◡"; "⊙"; "◠" ] }
+
+    /// `┤┘┴└├┌┬┐`
+    let pipe = { Frames = [ "┤"; "┘"; "┴"; "└"; "├"; "┌"; "┬"; "┐" ] }
+
+    /// `🌑🌒🌓🌔🌕🌖🌗🌘` (two columns wide each).
+    let moon =
+        { Frames = [ "🌑"; "🌒"; "🌓"; "🌔"; "🌕"; "🌖"; "🌗"; "🌘" ] }
+
     /// ASCII only (same frames as `line`).
     let ascii = line
 
-    /// A built-in spinner by name (`dots`, `line`, `arrow`, `ascii`).
+    /// Every built-in spinner with its name, as used by `tryName` and the `{spinner:name}` template argument.
+    let all: (string * Spinner) list =
+        [ "dots", dots
+          "dots2", dots2
+          "dots3", dots3
+          "line", line
+          "arrow", arrow
+          "ascii", ascii
+          "simpleDots", simpleDots
+          "balloon", balloon
+          "bounce", bounce
+          "star", star
+          "grow", grow
+          "toggle", toggle
+          "arc", arc
+          "circle", circle
+          "pipe", pipe
+          "moon", moon ]
+
+    /// A built-in spinner by name (see `all`), or `None`.
     let tryName (name: string) : Spinner option =
-        match name with
-        | "dots" -> Some dots
-        | "line" -> Some line
-        | "arrow" -> Some arrow
-        | "ascii" -> Some ascii
-        | _ -> None
+        all |> List.tryFind (fun (n, _) -> n = name) |> Option.map snd
 
     /// A spinner from your own frames.
     let ofFrames (frames: string list) : Spinner = { Frames = frames }

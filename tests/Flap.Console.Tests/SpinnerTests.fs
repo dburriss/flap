@@ -56,3 +56,23 @@ let ``a negative index is normalised`` () =
 [<Fact>]
 let ``custom frames`` () =
     Assert.Equal<string list>([ "a"; "b"; "a" ], take 3 (Spinner.ofFrames [ "a"; "b" ]))
+
+[<Fact>]
+let ``every built-in spinner has frames of one width and a name`` () =
+    for name, s in Spinner.all do
+        Assert.NotEmpty s.Frames
+        let widths = s.Frames |> List.map Width.display |> List.distinct
+        Assert.True(widths.Length = 1, name + " has frames of different widths")
+        Assert.Equal(Some s, Spinner.tryName name)
+
+[<Fact>]
+let ``spinner names are unique and unknown names are None`` () =
+    let names = Spinner.all |> List.map fst
+    Assert.Equal(names.Length, (List.distinct names).Length)
+    Assert.Equal(None, Spinner.tryName "nope")
+
+[<Fact>]
+let ``ASCII spinners have only ASCII frames`` () =
+    for s in [ Spinner.line; Spinner.simpleDots; Spinner.balloon ] do
+        for f in s.Frames do
+            Assert.True(f |> Seq.forall (fun c -> int c < 128))

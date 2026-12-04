@@ -377,3 +377,43 @@ let ``off a terminal track prints static lines`` () =
     let r = Rig false
     [| 1; 2 |] |> Driver.trackIn r.Group "copy" |> Seq.length |> ignore
     Assert.Equal("copy...\ndone: copy\n", r.Out)
+
+// ---- IProgress ----
+
+[<Fact>]
+let ``asIProgress sets the position from a fraction`` () =
+    let r = Rig(true, 0)
+    let t = Driver.addTask r.Group [ PosLen ] "n" (Some 200L)
+    let p = Driver.asIProgress t
+    r.Clear()
+    p.Report 0.25
+    Assert.Equal(up 1 + "50/200\n", r.Out)
+    r.Clear()
+    p.Report 2.0 // clamped
+    Assert.Equal(up 1 + "200/200\n", r.Out)
+    r.Clear()
+    p.Report Double.NaN // counts as 0
+    Assert.Equal(up 1 + "0/200\n", r.Out)
+
+[<Fact>]
+let ``asIProgress gives a task without a length one of 100`` () =
+    let r = Rig(true, 0)
+    let t = Driver.addTask r.Group [ PosLen; Text " "; Percent ] "n" None
+    r.Clear()
+    (Driver.asIProgress t).Report 0.42
+    Assert.Equal(up 1 + "42/100  42%\n", r.Out)
+
+[<Fact>]
+let ``asIProgress is ignored after the task finishes`` () =
+    let r = Rig(true, 0)
+    let t = Driver.addTask r.Group [ PosLen ] "n" (Some 10L)
+    Driver.finish t "done"
+    r.Clear()
+    (Driver.asIProgress t).Report 0.5
+    Assert.Equal("", r.Out)
+
+[<Fact>]
+let ``toIProgress forwards to a reporter`` () =
+    let got = ResizeArray<float>()
+    (Driver.toIProgress got.Add).Report 0.3
+    Assert.Equal<float list>([ 0.3 ], List.ofSeq got)

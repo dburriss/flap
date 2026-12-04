@@ -302,6 +302,7 @@ See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empt
 | `Progress.withLabel l` / `withPercent b` / `withStyle s` | `ProgressBar -> ProgressBar` | |
 | `Progress.clamp p` | `float` | To 0.0..1.0; `NaN` is 0.0 |
 | `Progress.percent p` | `int` | Clamped, rounded half up |
+| `Progress.pulse style tick width` | `string` | An indeterminate bar: a block bouncing with `tick`; exactly `width` columns |
 | `Progress.render bar p width` | `string` | At most `width` columns; shortens the label, then drops it, the percentage and the brackets as space runs out |
 
 ### `Format`, `Line` (progress lines)
@@ -328,10 +329,12 @@ See [Spinners](../how-to/spinners.md). Types: `Spinner` `{ Frames }`, `SpinnerSt
 | Function | Returns | Notes |
 |---|---|---|
 | `Spinner.dots` / `line` / `arrow` / `ascii` | `Spinner` | Built-in frame sequences |
+| `Spinner.dots2` / `dots3` / `simpleDots` / `balloon` / `bounce` / `star` / `grow` / `toggle` / `arc` / `circle` / `pipe` / `moon` | `Spinner` | More styles; `line`, `simpleDots`, `balloon` and `ascii` are ASCII only |
+| `Spinner.all` | `(string * Spinner) list` | Every built-in with its name |
 | `Spinner.ofFrames frames` | `Spinner` | Your own; an empty list is a blank frame |
 | `Spinner.start spinner` | `SpinnerState` | |
 | `Spinner.frameAt spinner tick` | `string` | The frame for a step counter, wrapping; no state needed |
-| `Spinner.tryName name` | `Spinner option` | `dots`, `line`, `arrow`, `ascii` |
+| `Spinner.tryName name` | `Spinner option` | Any name in `Spinner.all` |
 | `Spinner.tick state` | `SpinnerState * string` | Pure: the next state and the frame to draw. Wraps |
 
 ### `Multi`
@@ -374,3 +377,5 @@ See [Several progress bars](../how-to/multiple-progress-bars.md). Safe from seve
 | `Driver.dispose g` | `unit` | Final state, cursor restored. Safe to call twice |
 | `Driver.track term message source` / `trackN term message len source` | `seq<'a>` | Wraps a sequence on a group of its own: a bar with ETA when the length is known, a spinner with a count otherwise. Items unchanged |
 | `Driver.trackIn g message source` / `trackInN g message len source` | `seq<'a>` | Same, as a task of an existing group |
+| `Driver.asIProgress h` | `IProgress<float>` | `Report p` sets the position to `p` of the length (100 if none); synchronous |
+| `Driver.toIProgress report` | `IProgress<float>` | Wraps a `float -> unit` reporter such as `Driver.progress term bar` |

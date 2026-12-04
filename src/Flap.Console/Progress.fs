@@ -104,3 +104,28 @@ module Progress =
                 framed (width - frame)
             else
                 draw (max 0 width)
+
+    /// An indeterminate ("pulsing") bar for work whose total is unknown: a short block bouncing back and forth,
+    /// e.g. `[--##------]`. `tick` is any step counter (it wraps); the result is exactly `width` columns, or the
+    /// block alone when there is no room for the brackets. Pure.
+    let pulse (style: BarStyle) (tick: int) (width: int) : string =
+        let frame = Width.display style.Left + Width.display style.Right
+
+        let draw (inner: int) =
+            if inner <= 0 then
+                ""
+            else
+                let block = min 5 (max 1 (inner / 4))
+                let travel = inner - block
+                let period = 2 * travel
+
+                let step =
+                    if period = 0 then 0 else ((tick % period) + period) % period
+
+                let at = if step <= travel then step else period - step
+                String.replicate at style.Empty + String.replicate block style.Fill + String.replicate (inner - block - at) style.Empty
+
+        if width - frame >= 1 then
+            style.Left + draw (width - frame) + style.Right
+        else
+            draw (max 0 width)

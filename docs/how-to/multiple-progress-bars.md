@@ -62,6 +62,15 @@ for file in files |> Driver.track (Terminal.stderr ()) "copy" do
 - When the sequence ends the line becomes `✔ copy`. If the consumer stops early or throws it becomes `✘ copy (stopped at 2/5)`.
 - Nothing is drawn until you start enumerating, and the group is created and disposed with the enumeration. To share a group with other bars (and `println` through it) use `Driver.trackIn group message source`.
 
+## Pass progress to an `IProgress<float>` API
+
+`Driver.asIProgress task` gives an `IProgress<float>` for a task: `Report 0.42` sets the position to 42% of its length (a task without a length gets one of 100). It runs on the calling thread, unlike `System.Progress<T>`. For a single bar from `Driver.progress`, wrap the reporter with `Driver.toIProgress`.
+
+```fsharp
+let task = Driver.addBar group "upload" 100L
+do! client.UploadAsync(file, Driver.asIProgress task)
+```
+
 ## Test it
 
 `Driver.groupWith clock ticker guard minIntervalMs term` takes the clock (milliseconds), the ticker that advances spinners and the guard that restores the cursor, so a test needs no timer and no sleeping. See `tests/Flap.Console.Tests/MultiTests.fs`.
