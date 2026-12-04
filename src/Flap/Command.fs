@@ -28,7 +28,9 @@ module Command =
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
-          HelpWidth = None }
+          HelpWidth = None
+          Theme = Flap.Console.Theme.defaultTheme
+          ThemeEnv = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
     let about (a: string) (c: Command) = { c with About = Some a }
@@ -114,6 +116,19 @@ module Command =
     /// setting is used. `Always` wins over `NO_COLOR`.
     let colour (choice: ColourChoice) (c: Command) = { c with Colour = choice }
 
+    /// Choose the colours of help, usage and error output: a `Flap.Console.Theme` such as `Theme.winter` or
+    /// your own. Only the root command's setting is used, and subcommands show their help in it too. The default
+    /// is `Theme.defaultTheme`, the 16 standard colours. The theme is converted to what the terminal can show
+    /// (see `Theme.downgrade`), and nothing is coloured when colour is off (see `colour`). With
+    /// `ColourChoice.Always` the level the environment advertises is used, or 16 colours when it advertises
+    /// none.
+    let theme (t: Flap.Console.Theme) (c: Command) = { c with Theme = t }
+
+    /// Let the end user choose the theme by name in the environment variable `name`, for example
+    /// `MYAPP_THEME=winter` (see `Theme.names`; case-insensitive). A name that is not a theme is ignored. The
+    /// variable wins over `theme`. Only the root command's setting is used.
+    let themeFromEnv (name: string) (c: Command) = { c with ThemeEnv = Some name }
+
     /// Wrap help text to `width` columns. Only the root command's setting is used. Without it, `parse`
     /// wraps to the terminal width (at most 100) when stdout is a terminal, and the other parse functions
     /// do not wrap.
@@ -127,20 +142,28 @@ module Command =
     let group (id: string) (members: string list) (required: bool) (multiple: bool) (c: Command) =
         { c with Groups = c.Groups @ [ { GroupId = id; Members = members; GroupRequired = required; Multiple = multiple } ] }
 
+    // The theme of a usage line built without a terminal at hand: coloured only with `ColourChoice.Always`,
+    // at 16 colours.
+    let private alwaysTheme (cmd: Command) : Flap.Console.Theme =
+        if cmd.Colour = ColourChoice.Always then
+            Flap.Console.Theme.downgrade Flap.Console.Colour16 cmd.Theme
+        else
+            Flap.Console.Theme.plain
+
     /// An error raised by the app in the parser's style: `error: <msg>`, then the usage line of `cmd` (as a
     /// root command). The usage is coloured only with `ColourChoice.Always`. Add a tip with `ParseError.withTip`;
     /// `ParseError.exitCode` is 2.
     let error (cmd: Command) (msg: string) : ParseError =
-        Custom(msg, None, Help.usageWith (cmd.Colour = ColourChoice.Always) cmd.Name cmd)
+        Custom(msg, None, Help.usageThemed (alwaysTheme cmd) cmd.Name cmd)
 
     /// Like `error`, for a subcommand: `path` is the subcommand names from `root` (`["remote"; "add"]`). The usage
     /// shows the full path and the inherited global args. An unknown name is a `DefinitionError`.
     let errorAt (path: string list) (root: Command) (msg: string) : ParseError =
-        let colour = root.Colour = ColourChoice.Always
+        let theme = alwaysTheme root
         let rec go (p: string) (cmd: Command) (globals: Arg list) (names: string list) =
             let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
             match names with
-            | [] -> Custom(msg, None, Help.usageWithGlobals colour p cmd inherited)
+            | [] -> Custom(msg, None, Help.usageWithGlobalsThemed theme p cmd inherited)
             | n :: rest ->
                 match cmd.Subcommands |> List.tryFind (fun s -> s.Name = n || List.contains n s.CommandAliases) with
                 | Some sub ->
@@ -445,16 +468,34 @@ module Command =
                 if text.EndsWith "\n" then text else text + "\n")
         | _ -> None
 
-    // `Always`/`Never` are fixed; `Auto` uses the pure capability rule (TTY, NO_COLOR, FORCE_COLOR, CLICOLOR, CLICOLOR_FORCE, TERM).
-    let private resolveColour (env: string -> string option) (isTty: bool) (choice: ColourChoice) : bool =
+    // How many colours a stream shows. `Never` is none; `Auto` uses the pure capability rule (TTY, NO_COLOR,
+    // FORCE_COLOR, CLICOLOR, CLICOLOR_FORCE, TERM); `Always` colours even when that rule says none, at the level
+    // the environment advertises (as if on a TTY), or 16 colours when it advertises none (NO_COLOR, TERM=dumb).
+    let private resolveLevel (env: string -> string option) (isTty: bool) (choice: ColourChoice) : Flap.Console.ColourLevel =
         match choice with
-        | ColourChoice.Always -> true
-        | ColourChoice.Never -> false
-        | ColourChoice.Auto -> Flap.Console.Capability.colourLevel env isTty <> Flap.Console.NoColour
+        | ColourChoice.Never -> Flap.Console.NoColour
+        | ColourChoice.Auto -> Flap.Console.Capability.colourLevel env isTty
+        | ColourChoice.Always ->
+            match Flap.Console.Capability.colourLevel env true with
+            | Flap.Console.NoColour -> Flap.Console.Colour16
+            | level -> level
+
+    // The theme the end user named in the environment wins over the app's.
+    let private chosenTheme (env: string -> string option) (cmd: Command) : Flap.Console.Theme =
+        cmd.ThemeEnv
+        |> Option.bind env
+        |> Option.bind Flap.Console.Theme.tryFind
+        |> Option.defaultValue cmd.Theme
 
     let private coloursFor (env: string -> string option) (outTty: bool) (errTty: bool) (cmd: Command) : Colours =
-        { Out = resolveColour env outTty cmd.Colour
-          Err = resolveColour env errTty cmd.Colour }
+        let theme = chosenTheme env cmd
+        let out = resolveLevel env outTty cmd.Colour
+        let err = resolveLevel env errTty cmd.Colour
+
+        { Out = out <> Flap.Console.NoColour
+          Err = err <> Flap.Console.NoColour
+          OutTheme = Flap.Console.Theme.downgrade out theme
+          ErrTheme = Flap.Console.Theme.downgrade err theme }
 
     /// Parse without side effects. `outTty`/`errTty` say whether stdout/stderr are terminals, which
     /// `ColourChoice.Auto` uses to decide whether the help/error text in the result is coloured.
@@ -507,7 +548,7 @@ module Command =
         match tryParseWithTty outTty errTty env argv cmd with
         | Ok m -> m
         | Error e ->
-            let rendered = ParseError.renderWith (coloursFor env outTty errTty cmd).Err e
+            let rendered = ParseError.renderThemed (coloursFor env outTty errTty cmd).ErrTheme e
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then out text else err text
             exit (ParseError.exitCode e)

@@ -76,7 +76,7 @@ module Parser =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let allArgs = cmd.Args @ inherited
         let builtin = Help.builtins cmd
-        let usage = Help.usageWithGlobals colours.Err path cmd inherited
+        let usage = Help.usageWithGlobalsThemed colours.ErrTheme path cmd inherited
         let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
         let positionals =
             allArgs |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
@@ -249,7 +249,7 @@ module Parser =
             | None -> more st 0 rest
 
         let helpFor long =
-            DisplayHelp(Help.renderWith colours.Out path cmd globals long)
+            DisplayHelp(Help.renderThemed colours.OutTheme path cmd globals long)
 
         let nextSlot (st: State) =
             positionals
@@ -372,7 +372,7 @@ module Parser =
                 // global args visible to `c`; a subcommand sees the ones `c` inherits plus `c`'s own globals.
                 let rec descend (c: Command) (p: string) (gl: Arg list) (names: string list) =
                     match names with
-                    | [] -> Error(DisplayHelp(Help.renderWith colours.Out p c gl true))
+                    | [] -> Error(DisplayHelp(Help.renderThemed colours.OutTheme p c gl true))
                     | name :: more ->
                         match c.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
                         | Some sub ->
@@ -385,7 +385,7 @@ module Parser =
                                 UnknownSubcommand(
                                     name,
                                     suggest name (c.Subcommands |> List.map (fun s -> s.Name)),
-                                    Help.usageWithGlobals colours.Err p c gl
+                                    Help.usageWithGlobalsThemed colours.ErrTheme p c gl
                                 )
                             )
                 match rest with
@@ -681,7 +681,7 @@ module Parser =
             if cmd.Validators.IsEmpty then
                 None
             else
-                let usage = Help.usageWithGlobals colours.Err path cmd inherited
+                let usage = Help.usageWithGlobalsThemed colours.ErrTheme path cmd inherited
                 cmd.Validators
                 |> List.tryPick (fun v ->
                     match v m with

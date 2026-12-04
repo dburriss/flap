@@ -4,15 +4,16 @@ open Flap.Console
 
 module Help =
 
-    // Colour roles. All no-ops when `colour` is false, so plain output is unchanged.
-    let private heading (colour: bool) (text: string) =
-        Style.renderIf colour (Style.empty |> Style.bold |> Style.underline) text
+    // The theme to draw help in. It is already converted to the terminal's colour level; `Theme.plain` styles
+    // nothing, so plain output is unchanged.
+    let private ofColour (colour: bool) : Theme =
+        if colour then Theme.defaultTheme else Theme.plain
 
-    let private nameStyle (colour: bool) (text: string) =
-        Style.renderIf colour (Style.empty |> Style.fg Color.Green) text
+    let private heading (theme: Theme) (text: string) = Style.render theme.Header text
 
-    let private placeholder (colour: bool) (text: string) =
-        Style.renderIf colour (Style.empty |> Style.fg Color.Cyan) text
+    let private nameStyle (theme: Theme) (text: string) = Style.render theme.Literal text
+
+    let private placeholder (theme: Theme) (text: string) = Style.render theme.Placeholder text
 
     /// A piece of a label, so its plain width and its styled text can both be produced.
     type internal Seg =
@@ -23,13 +24,13 @@ module Help =
     let private plainOf (segs: Seg list) : string =
         segs |> List.map (fun s -> match s with Lit t | Name t | Ph t -> t) |> String.concat ""
 
-    let private styledOf (colour: bool) (segs: Seg list) : string =
+    let private styledOf (theme: Theme) (segs: Seg list) : string =
         segs
         |> List.map (fun s ->
             match s with
             | Lit t -> t
-            | Name t -> nameStyle colour t
-            | Ph t -> placeholder colour t)
+            | Name t -> nameStyle theme t
+            | Ph t -> placeholder theme t)
         |> String.concat ""
 
     let private builtinHelp (long: bool) : Arg =
@@ -150,11 +151,11 @@ module Help =
             | None, eq ->
                 name + (if eq then "=" else " ") + v + (if a.Action = Append || a.MaxValues > 1 then "..." else "")
 
-    /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true. Required options
+    /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, drawn in `theme`. Required options
     /// (and required groups of options, as `<--a|--b>`) are listed by name, including the required global args
     /// in `globals` (the ones the command inherits); `[OPTIONS]` stands for the rest and is left out when there
     /// are none. Wrapped to the command's help width with continuation lines aligned after `Usage: `.
-    let usageWithGlobals (colour: bool) (path: string) (cmd: Command) (globals: Arg list) : string =
+    let usageWithGlobalsThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) : string =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let args = cmd.Args @ inherited
         // An arg that is required unless another is given is not always required, so it is not spelled out.
@@ -192,18 +193,26 @@ module Help =
             |> List.map (fun (g, ms) ->
                 "<" + (ms |> List.map usageOption |> String.concat "|") + ">" + (if g.Multiple then "..." else ""))
         let parts =
-            [ nameStyle colour path ]
+            [ nameStyle theme path ]
             @ ((List.map usageOption required @ groupParts
                 @ (if hasOpts then [ "[OPTIONS]" ] else [])
                 @ positionals @ sub)
-               |> List.map (placeholder colour))
-        let line = heading colour "Usage:" + " " + String.concat " " parts
+               |> List.map (placeholder theme))
+        let line = heading theme "Usage:" + " " + String.concat " " parts
         match cmd.HelpWidth with
         | Some w -> Width.wrapIndented "" (String.replicate 7 " ") w line |> String.concat "\n"
         | None -> line
 
-    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true. See `usageWithGlobals`.
-    let usageWith (colour: bool) (path: string) (cmd: Command) : string = usageWithGlobals colour path cmd []
+    /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, in the default theme when `colour` is true. See
+    /// `usageWithGlobalsThemed`.
+    let usageWithGlobals (colour: bool) (path: string) (cmd: Command) (globals: Arg list) : string =
+        usageWithGlobalsThemed (ofColour colour) path cmd globals
+
+    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, drawn in `theme`. See `usageWithGlobalsThemed`.
+    let usageThemed (theme: Theme) (path: string) (cmd: Command) : string = usageWithGlobalsThemed theme path cmd []
+
+    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, in the default theme when `colour` is true. See `usageWithGlobals`.
+    let usageWith (colour: bool) (path: string) (cmd: Command) : string = usageThemed (ofColour colour) path cmd
 
     /// `Usage: app [OPTIONS] <ARG> [COMMAND]`
     let usage (path: string) (cmd: Command) : string = usageWith false path cmd
@@ -296,8 +305,8 @@ module Help =
             ("  " + styled) :: (if paras.IsEmpty && values.IsEmpty then [] else body paras values))
         |> joinBlank
 
-    /// Full help text for a command, coloured when `colour` is true. `globals` are inherited global args.
-    let renderWith (colour: bool) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
+    /// Full help text for a command, drawn in `theme`. `globals` are inherited global args.
+    let renderThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
         let visible = cmd.Args |> List.filter (fun a -> not (Arg.hiddenIn long a))
         let positionals =
             visible |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
@@ -316,21 +325,21 @@ module Help =
             long && (positionals @ allOptions) |> List.exists (fun a -> a.LongHelp.IsSome || hasValueHelp a)
         let argRow (a: Arg) =
             let segs = argSegs a
-            plainOf segs, styledOf colour segs, annotate long a
+            plainOf segs, styledOf theme segs, annotate long a
         let argTable (xs: Arg list) : string list =
             if longLayout then
                 xs
                 |> List.map (fun a ->
                     let notes = extras long a
                     let paras = paragraphs (defaultArg (longText a) "") @ (if notes.IsEmpty then [] else [ String.concat " " notes ])
-                    styledOf colour (argSegs a), paras, valueList cmd.HelpWidth a)
+                    styledOf theme (argSegs a), paras, valueList cmd.HelpWidth a)
                 |> longTable cmd.HelpWidth
             else
                 table cmd.HelpWidth (xs |> List.map argRow)
         let subRow (s: Command) =
             let names = s.Name :: s.CommandAliases
-            String.concat ", " names, String.concat ", " (names |> List.map (nameStyle colour)), defaultArg s.About ""
-        let h (text: string) = heading colour text
+            String.concat ", " names, String.concat ", " (names |> List.map (nameStyle theme)), defaultArg s.About ""
+        let h (text: string) = heading theme text
         let table = table cmd.HelpWidth
         let block (text: string) = wrapBlock cmd text @ [ "" ]
         let about = if long then (match cmd.LongAbout with Some _ as l -> l | None -> cmd.About) else cmd.About
@@ -341,13 +350,13 @@ module Help =
               (match about with
                | Some a -> block a
                | None -> [])
-              [ usageWithGlobals colour path cmd globals; "" ]
+              [ usageWithGlobalsThemed theme path cmd globals; "" ]
               (if visibleSubs.IsEmpty then []
                else
                    h "Commands:"
                    :: table (
                        (subs |> List.map subRow)
-                       @ [ "help", nameStyle colour "help", "Print this message or the help of the given subcommand(s)" ]
+                       @ [ "help", nameStyle theme "help", "Print this message or the help of the given subcommand(s)" ]
                    )
                    @ [ "" ])
               (subHeadings
@@ -378,6 +387,11 @@ module Help =
                | Some a -> block a
                | None -> []) ]
         (sections |> List.concat |> String.concat "\n").TrimEnd() + "\n"
+
+    /// Full help text for a command, in the default theme when `colour` is true. `globals` are inherited global
+    /// args. See `renderThemed`.
+    let renderWith (colour: bool) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
+        renderThemed (ofColour colour) path cmd globals long
 
     /// Full help text for a command. `globals` are inherited global args.
     let render (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =

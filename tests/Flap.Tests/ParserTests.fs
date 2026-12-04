@@ -790,14 +790,14 @@ let ``Command.check allows a subcommand to redefine a global by id`` () =
 [<Fact>]
 let ``the parser rejects an invalid default and says it is the default`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
-    match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [] with
+    match Parser.parseCommand Colours.none (fun _ -> None) "c" c [] [] with
     | Error(InvalidValue(_, "yaml", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 
 [<Fact>]
 let ``an invalid default is not reported when the user supplies a value`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
-    match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
+    match Parser.parseCommand Colours.none (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
     | Ok m -> Assert.Equal("json", Matches.getString "fmt" m)
     | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
 
@@ -899,7 +899,7 @@ let ``Arg.parser checks env values`` () =
 let ``Arg.parser checks defaults at parse time and in Command.check`` () =
     let c = portCmd (Arg.parser Value.int >> Arg.defaultValue "abc")
     Assert.Contains("not a valid integer", String.concat ";" (Command.check c))
-    match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [] with
+    match Parser.parseCommand Colours.none (fun _ -> None) "c" c [] [] with
     | Error(InvalidValue(_, "abc", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 

@@ -240,12 +240,21 @@ type ColourChoice =
     /// Never colour.
     | Never
 
-/// Whether to colour help/version output (stdout) and error output (stderr).
-type Colours = { Out: bool; Err: bool }
+/// Whether to colour help/version output (stdout) and error output (stderr), and the theme each is drawn
+/// in (already converted to what that stream's terminal can show; `Theme.plain` when it is not coloured).
+type Colours =
+    { Out: bool
+      Err: bool
+      OutTheme: Theme
+      ErrTheme: Theme }
 
 module Colours =
     /// No colour on either stream.
-    let none : Colours = { Out = false; Err = false }
+    let none : Colours =
+        { Out = false
+          Err = false
+          OutTheme = Theme.plain
+          ErrTheme = Theme.plain }
 
 /// A command (or subcommand) definition.
 type Command =
@@ -280,7 +289,11 @@ type Command =
       Colour: ColourChoice
       /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless
       /// `Command.parse` detects a terminal).
-      HelpWidth: int option }
+      HelpWidth: int option
+      /// The colours of help, usage and errors (read from the root command only; subcommands use it too).
+      Theme: Theme
+      /// The environment variable the end user can name a theme in (`Command.themeFromEnv`); it wins over `Theme`.
+      ThemeEnv: string option }
 
 /// Why parsing did not produce matches.
 type ParseError =
@@ -311,11 +324,14 @@ type ParseError =
     | Custom of message: string * tip: string option * usage: string
 
 module ParseError =
-    /// The message to show the user, optionally coloured (`error:` and `tip:` prefixes).
-    /// Help/version text is returned as built; any colour in it was applied when it was rendered.
-    let renderWith (colour: bool) (e: ParseError) : string =
-        let err = Style.renderIf colour (Style.empty |> Style.bold |> Style.fg Color.Red) "error:"
-        let tip = Style.renderIf colour (Style.empty |> Style.fg Color.Green) "tip:"
+    /// The message to show the user, with `error:` (the theme's `Failure` style, bold) and `tip:` (`Tip`)
+    /// prefixes in `theme`. The theme should already be converted to the terminal's colour level (see
+    /// `Theme.downgrade`); `Theme.plain` gives plain text. Help/version text is returned as built; any colour in
+    /// it was applied when it was rendered.
+    let renderThemed (theme: Theme) (e: ParseError) : string =
+        // Bold on top of the theme's style; nothing at all for a theme that styles nothing (colour off).
+        let err = Style.render (if theme.Failure = Style.empty then Style.empty else Style.bold theme.Failure) "error:"
+        let tip = Style.render theme.Tip "tip:"
         match e with
         | DisplayHelp t -> t
         | DisplayVersion t -> t
@@ -368,6 +384,11 @@ module ParseError =
         match e with
         | Custom(m, _, u) -> Custom(m, Some tip, u)
         | other -> other
+
+    /// The message to show the user, optionally coloured (`error:` and `tip:` prefixes) in the default theme.
+    /// See `renderThemed`.
+    let renderWith (colour: bool) (e: ParseError) : string =
+        renderThemed (if colour then Theme.defaultTheme else Theme.plain) e
 
     /// The message to show the user (help/version text, or an `error:` message), uncoloured.
     let render (e: ParseError) : string = renderWith false e
