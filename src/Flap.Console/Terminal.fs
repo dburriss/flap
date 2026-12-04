@@ -20,11 +20,22 @@ type Terminal =
         ColourLevel: ColourLevel
     }
 
-#if !FABLE_COMPILER
-/// Thin .NET-only wrapper that reads the real console and environment. Not available under Fable.
+/// Writing styled text to a `Terminal`, plus (on .NET only) the functions that read the real console and
+/// environment.
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Terminal =
 
+    /// Write `text` in `style` with no newline, downgraded to the terminal's `ColourLevel`. Plain text (no
+    /// escape codes) when the terminal does not support colour, so callers need no `renderIf`. Pure apart from
+    /// calling `term.Write`; compiles under Fable.
+    let print (term: Terminal) (style: Style) (text: string) : unit =
+        term.Write(Style.renderAt term.ColourLevel style text)
+
+    /// Like `print`, followed by a newline.
+    let println (term: Terminal) (style: Style) (text: string) : unit =
+        term.Write(Style.renderAt term.ColourLevel style text + "\n")
+
+#if !FABLE_COMPILER
     let private env (name: string) =
         match System.Environment.GetEnvironmentVariable name with
         | null -> None

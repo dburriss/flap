@@ -208,6 +208,7 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 | Function | Returns | Notes |
 |---|---|---|
 | `Capability.colourLevel env isTty` | `ColourLevel` | Pure. `NoColour`, `Colour16`, `Colour256` or `TrueColour` from the `env` lookup (`NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE`, `CLICOLOR`, `TERM`, `COLORTERM`, `WT_SESSION`, ...). See [Colour output](../how-to/colour-output.md#respect-no_color-pipes-and-dumb-terminals) for the precedence |
+| `Terminal.print term style text` / `Terminal.println term style text` | `unit` | Writes `Style.renderAt term.ColourLevel style text` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
 | `Terminal.colourLevel ()` | `ColourLevel` | .NET only. `Capability.colourLevel` for stdout |
 | `Color.downgrade level c` | `Color option` | Pure. The colour a terminal at `level` can show; `None` at `NoColour` |
 | `Style.renderAt level style text` | `string` | Like `render`, with colours downgraded to `level`; plain text at `NoColour` |

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Terminal.print term style text` and `Terminal.println`: write styled text to a `Terminal`, downgraded to its `ColourLevel` and as plain text when colour is off, so callers no longer need `Style.renderIf` by hand. They compile under Fable (the rest of the `Terminal` module stays .NET only).
 - Colour level detection: `ColourLevel` (`NoColour | Colour16 | Colour256 | TrueColour`), the pure `Capability.colourLevel env isTty` (from `COLORTERM`, `TERM`, `WT_SESSION`, `TERM_PROGRAM`, `GITHUB_ACTIONS` and `ConEmuANSI`) and the .NET-only `Terminal.colourLevel ()`.
 - Automatic downgrade: `Color.downgrade level colour` (RGB to the nearest 256-palette entry or of the 16 standard colours, palette index to the nearest of the 16) and `Style.renderAt level style text`. `Style.render` and `renderIf` still emit colours exactly as given.
 - `FORCE_COLOR` (`0`/`false` off, `1`/`2`/`3` force 16/256/true colour, otherwise force at the detected level), `CLICOLOR_FORCE` and `CLICOLOR=0` are honoured by `Capability.colourLevel`, and so by `Terminal.system ()`, `Terminal.stderr ()` and `Terminal.supportsColour ()`. `NO_COLOR` (non-empty) still wins over all of them, and `TERM=dumb` and non-terminal output stay plain unless forced.

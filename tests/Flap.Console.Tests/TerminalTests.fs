@@ -49,3 +49,48 @@ type TerminalTests() =
 
         let expected = Capability.supportsAnimation (Terminal.isErrorTty ()) term
         Assert.Equal(expected, (Terminal.stderr ()).IsTty)
+
+let private fake (level: ColourLevel) =
+    let log = System.Collections.Generic.List<string>()
+
+    let term =
+        { Write = log.Add
+          Width = fun () -> 80
+          IsTty = true
+          SupportsColour = (level <> NoColour)
+          ColourLevel = level }
+
+    term, (fun () -> String.Join("", log))
+
+let private warn = Style.empty |> Style.bold |> Style.fg (Rgb(255uy, 136uy, 0uy))
+
+[<Fact>]
+let ``print writes plain text when colour is not supported`` () =
+    let term, out = fake NoColour
+    Terminal.print term warn "careful"
+    Assert.Equal("careful", out ())
+
+[<Fact>]
+let ``print writes styled text at true colour`` () =
+    let term, out = fake TrueColour
+    Terminal.print term warn "careful"
+    Assert.Equal(Style.render warn "careful", out ())
+
+[<Fact>]
+let ``print downgrades to the terminal's colour level`` () =
+    let term, out = fake Colour256
+    Terminal.print term warn "careful"
+    Assert.Equal("\u001b[1;38;5;208mcareful\u001b[0m", out ())
+    let term16, out16 = fake Colour16
+    Terminal.print term16 warn "careful"
+    Assert.Equal("\u001b[1;33mcareful\u001b[0m", out16 ())
+
+[<Fact>]
+let ``println appends a newline, also when plain`` () =
+    let term, out = fake NoColour
+    Terminal.println term warn "a"
+    Terminal.println term Style.empty "b"
+    Assert.Equal("a\nb\n", out ())
+    let termC, outC = fake Colour16
+    Terminal.println termC (Style.empty |> Style.fg Red) "x"
+    Assert.Equal("\u001b[31mx\u001b[0m\n", outC ())

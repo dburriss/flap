@@ -68,6 +68,19 @@ Otherwise the level is detected: true colour for `COLORTERM=truecolor` or `24bit
 
 Under Fable the `Terminal` functions are not available (the `Terminal` record type is); read your platform's equivalents and call `Capability.colourLevel` yourself.
 
+## Print without checking colour support yourself
+
+`Terminal.print` and `Terminal.println` take a `Terminal`, a style and text. They write plain text when the terminal does not support colour (piped, `NO_COLOR`, `TERM=dumb`) and downgrade colours to the terminal's level otherwise:
+
+```fsharp
+let term = Terminal.system ()
+
+Terminal.println term warning "careful"           // coloured on a terminal, plain when piped
+Terminal.print term (Style.empty |> Style.fg Red) "error: "
+```
+
+Use `Terminal.stderr ()` for status or error output. They work with any `Terminal` record, including a fake one in tests, and compile under Fable.
+
 ## Match the terminal's colour depth
 
 `Style.render` emits colours exactly as given. To downgrade them to what the terminal can show (true colour to 256 to 16), render with the detected level:
