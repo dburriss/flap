@@ -307,3 +307,46 @@ let ``check rejects long help on an arg hidden from long help`` () =
     Assert.Contains("longHelp", String.concat ";" (Command.check c))
     let ok = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.hideShortHelp |> Arg.longHelp "shown by --help")
     Assert.Empty(Command.check ok)
+
+// --- H7: examples ---
+
+let private ex =
+    Command.create "app"
+    |> Command.about "About"
+    |> Command.afterHelp "AFTER"
+    |> Command.example "app build --release" "Build for release"
+    |> Command.example "app run" ""
+    |> Command.subcommand (
+        Command.create "build"
+        |> Command.example "app build --release --out dist" "Build for release into a directory, which takes a good while on large projects"
+    )
+
+[<Fact>]
+let ``examples render in --help before the after-help`` () =
+    let l = helpOf [ "--help" ] ex
+    Assert.Contains("Examples:\n  # Build for release\n  app build --release\n\n  app run\n\nAFTER", l)
+    Assert.DoesNotContain("Examples:", helpOf [ "-h" ] ex)
+    Assert.Contains("Examples:", helpOf [ "help" ] ex)
+    Assert.True(l.IndexOf "Examples:" > l.IndexOf "Options:")
+
+[<Fact>]
+let ``examples without any description are compact`` () =
+    let c = Command.create "app" |> Command.example "app a" "" |> Command.example "app b" ""
+    Assert.Contains("Examples:\n  app a\n  app b\n", helpOf [ "--help" ] c)
+
+[<Fact>]
+let ``examples are per command and wrap descriptions but not command lines`` () =
+    let c = ex |> Command.helpWidth 30
+    for argv in [ [ "build"; "--help" ]; [ "help"; "build" ] ] do
+        let t = helpOf argv c
+        Assert.Contains("  # Build for release into a\n  # directory, which takes a\n", t)
+        Assert.Contains("  app build --release --out dist", t)
+        Assert.DoesNotContain("app run", t)
+    Assert.DoesNotContain("Examples:", helpOf [ "build"; "-h" ] c)
+    let nested = Command.create "app" |> Command.subcommand (Command.create "a" |> Command.subcommand (Command.create "b" |> Command.example "app a b" "Nested"))
+    Assert.Contains("Usage: app a b", helpOf [ "help"; "a"; "b" ] nested)
+    Assert.Contains("  # Nested\n  app a b", helpOf [ "help"; "a"; "b" ] nested)
+
+[<Fact>]
+let ``examples have the same text with colour`` () =
+    Assert.Equal(helpOf [ "--help" ] ex, plain (helpOf [ "--help" ] (ex |> Command.colour ColourChoice.Always)))

@@ -53,6 +53,26 @@ The long layout wraps to `Command.helpWidth` like the rest of the help, and `app
 
 `beforeHelp` prints above the help sections, `afterHelp` below.
 
+For examples, use `Command.example`, which lists them in an `Examples:` section of `--help`:
+
+```fsharp
+Command.create "myapp"
+|> Command.example "myapp build --release" "Build for release"
+|> Command.example "myapp run" ""
+```
+
+```text
+Examples:
+  # Build for release
+  myapp build --release
+
+  myapp run
+```
+
+- Examples show in `--help` and `myapp help`, not in `-h`, which stays a short summary like `Command.longAbout`.
+- The section goes after the options and before `afterHelp`. Each example belongs to the command that declares it, so `myapp help build` shows the examples on `build`.
+- The description wraps to `Command.helpWidth`; the command line never wraps, so it can be copied as is. An empty description prints just the command line.
+
 ## Group options under your own heading
 
 ```fsharp

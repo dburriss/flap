@@ -11,6 +11,7 @@ module Command =
           LongAbout = None
           BeforeHelp = None
           AfterHelp = None
+          Examples = []
           Author = None
           Args = []
           Subcommands = []
@@ -32,6 +33,10 @@ module Command =
     let longAbout (a: string) (c: Command) = { c with LongAbout = Some a }
     let beforeHelp (a: string) (c: Command) = { c with BeforeHelp = Some a }
     let afterHelp (a: string) (c: Command) = { c with AfterHelp = Some a }
+    /// Add an example to the `Examples:` section of `--help` (not `-h`), printed after the options and before
+    /// the after-help text: `example "app build --release" "Build for release"`. The description may be empty.
+    let example (commandLine: string) (description: string) (c: Command) =
+        { c with Examples = c.Examples @ [ commandLine, description ] }
     let author (a: string) (c: Command) = { c with Author = Some a }
     let arg (a: Arg) (c: Command) = { c with Args = c.Args @ [ a ] }
     let args (xs: Arg list) (c: Command) = { c with Args = c.Args @ xs }

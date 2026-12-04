@@ -132,6 +132,8 @@ type Command =
       LongAbout: string option
       BeforeHelp: string option
       AfterHelp: string option
+      /// Example command lines with a description, listed under `Examples:` in `--help`.
+      Examples: (string * string) list
       Author: string option
       Args: Arg list
       Subcommands: Command list

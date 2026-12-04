@@ -332,6 +332,18 @@ module Help =
                |> List.collect (fun name ->
                    let xs = allOptions |> List.filter (fun a -> a.HelpHeading = Some name)
                    h (name + ":") :: argTable xs @ [ "" ]))
+              (if not long || cmd.Examples.IsEmpty then []
+               else
+                   let anyDesc = cmd.Examples |> List.exists (fun (_, d) -> d <> "")
+                   let entry (line: string, desc: string) =
+                       (if desc = "" then []
+                        else
+                            match cmd.HelpWidth with
+                            | Some w -> Width.wrapIndented "  # " "  # " w desc
+                            | None -> [ "  # " + desc ])
+                       @ [ "  " + line ]
+                   let entries = cmd.Examples |> List.map entry
+                   h "Examples:" :: (if anyDesc then joinBlank entries else List.concat entries) @ [ "" ])
               (match cmd.AfterHelp with
                | Some a -> block a
                | None -> []) ]
