@@ -15,7 +15,7 @@ module Help =
         Style.renderIf colour (Style.empty |> Style.fg Color.Cyan) text
 
     /// A piece of a label, so its plain width and its styled text can both be produced.
-    type private Seg =
+    type internal Seg =
         | Lit of string
         | Name of string
         | Ph of string
@@ -63,7 +63,7 @@ module Help =
         | i -> t.Substring(0, i).Trim()
 
     /// The paragraphs of a text, split at blank lines.
-    let private paragraphs (t: string) : string list =
+    let internal paragraphs (t: string) : string list =
         let rec go (rest: string) =
             match rest.IndexOf "\n\n" with
             | -1 -> [ rest ]
@@ -96,7 +96,7 @@ module Help =
         | None, None, Some s -> "-" + string s
         | _ -> a.Id
 
-    let private argSegs (a: Arg) : Seg list =
+    let internal argSegs (a: Arg) : Seg list =
         match a.Index with
         | Some _ -> [ Ph("<" + valueNameOf a + (if a.MaxValues > 1 then ">..." else ">")) ]
         | None ->
