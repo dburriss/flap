@@ -207,7 +207,7 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 A small markup language mapped onto `Style` (see [Markup](../how-to/markup.md) for the syntax). Pure.
 
-Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`UnknownTag`, `BadColour`, `EmptyTag`, `UnterminatedTag`, `UnclosedTag`, `StrayClose`, `StrayBracket`; each carries its 0-based position).
+Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`UnknownTag`, `BadColour`, `EmptyTag`, `UnterminatedTag`, `UnclosedTag`, `StrayClose`, `MismatchedClose`, `StrayBracket`; each carries its 0-based position).
 
 | Function | Returns | Notes |
 |---|---|---|
@@ -219,6 +219,8 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 | `Markup.tryRender level text` | `Result<string, MarkupError>` | Strict `render` |
 | `Markup.renderSpans level spans` | `string` | Render already parsed spans |
 | `Terminal.printMarkup term text` / `Terminal.printlnMarkup term text` | `unit` | See `Terminal` below |
+| `Markup.wrap level width text` | `string list` | Renders for `level`, then word-wraps like `Width.wrap`; an open style is re-applied on each line |
+| `Markup.wrapIndented level initial subsequent width text` | `string list` | Like `wrap` with a plain-text hanging indent |
 | `Markup.strip text` | `string` | Text without tags, escapes resolved |
 | `Markup.width text` | `int` | Display width of the stripped text |
 
@@ -228,6 +230,7 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 |---|---|---|
 | `Capability.colourLevel env isTty` | `ColourLevel` | Pure. `NoColour`, `Colour16`, `Colour256` or `TrueColour` from the `env` lookup (`NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE`, `CLICOLOR`, `TERM`, `COLORTERM`, `WT_SESSION`, ...). See [Colour output](../how-to/colour-output.md#respect-no_color-pipes-and-dumb-terminals) for the precedence |
 | `Terminal.print term style text` / `Terminal.println term style text` | `unit` | Writes `Style.renderAt term.ColourLevel style text` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
+| `Terminal.markup term markup` | `string` | `Markup.render term.ColourLevel markup`, for spinner messages, progress labels and table cells. Compiles under Fable |
 | `Terminal.printMarkup term markup` / `Terminal.printlnMarkup term markup` | `unit` | Writes `Markup.render term.ColourLevel markup` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
 | `Terminal.colourLevel ()` | `ColourLevel` | .NET only. `Capability.colourLevel` for stdout |
 | `Color.downgrade level c` | `Color option` | Pure. The colour a terminal at `level` can show; `None` at `NoColour` |

@@ -12,7 +12,7 @@ let line = Markup.render TrueColour "[bold red]Error:[/] file [underline]report.
 
 ## Tags
 
-A tag is `[` words `]`. Words are separated by spaces and are case-insensitive. Close the most recent tag with `[/]`.
+A tag is `[` words `]`. Words are separated by spaces and are case-insensitive. Close the most recent tag with `[/]`, or name it: `[/bold red]` closes a `[bold red]` tag.
 
 | Word | Meaning |
 |---|---|
@@ -30,6 +30,8 @@ Tags nest. An inner tag adds to the style around it, and `[/]` restores what was
 Markup.render Colour16 "[bold red]a [underline]b[/] c[/] d"
 // "a " bold red, "b" bold red underlined, " c" bold red again, " d" plain
 ```
+
+A named close must have the same words as the innermost open tag (in any order and case): `[/red bold]` closes `[bold red]`, but `[/bold]` does not. It can't close an outer tag from inside an inner one; use `[/]` for the innermost, or close the inner tag first. A named close with nothing open is a stray close.
 
 ## Literal brackets and untrusted text
 
@@ -56,7 +58,8 @@ There are two ways to treat a mistake, depending on where the string comes from.
 | `[#12345]`, `[on reed]`, `[on]` | shown as literal text |
 | `[]` | shown as literal text |
 | `[bold` (no `]`) | shown as literal text |
-| a lone `]`, or `[/]` with nothing open | shown as literal text |
+| a lone `]`, or a close with nothing open | shown as literal text |
+| `[/red]` closing a `[bold]` tag | shown as literal text; the tag stays open |
 | `[bold]x` never closed | bold applies to the end |
 
 **Strict** (`tryParse`, `tryRender`) returns the first problem as a `MarkupError` with its position, for fixed strings where you want a typo caught, for example in a test:
@@ -74,7 +77,8 @@ match Markup.tryParse "[bold]careful" with
 | `EmptyTag pos` | `[]` |
 | `UnterminatedTag pos` | A `[` with no `]` |
 | `UnclosedTag(tag, pos)` | A tag never closed by `[/]` |
-| `StrayClose pos` | A `[/]` with nothing open |
+| `StrayClose pos` | A `[/]` or `[/words]` with nothing open |
+| `MismatchedClose(expected, found, pos)` | A named close whose words differ from the innermost open tag (`expected`) |
 | `StrayBracket pos` | A lone `]` |
 
 ## Print markup
@@ -98,11 +102,37 @@ Markup.strip "[bold]hi[/] [[there]]"   // "hi [there]"
 Markup.width "[bold]hi[/] [[there]]"   // 10
 ```
 
-## Use markup in tables and progress messages
+## Wrap markup
 
-Tables, spinners and progress messages take plain strings, and their width calculations already ignore ANSI codes. Render the markup first and pass the result:
+`Markup.wrap level width markup` word-wraps markup to a width and returns the lines. Tags take no room, and a style open at a line break is closed at the end of that line and re-applied on the next, so lines can be printed or indented independently:
 
 ```fsharp
-let level = Terminal.colourLevel ()
-let status = Markup.render level "[green]ok[/]"
+Markup.wrap level 40 "[red]a long red warning that needs more than one line[/]"
+|> List.iter (printfn "%s")
+
+// a hanging indent (plain text, not markup)
+Markup.wrapIndented level "- " "  " 40 "[bold]item[/] with a long description"
 ```
+
+## Use markup in spinners, progress bars and tables
+
+Spinner messages, progress labels and table cells take plain strings, and they measure and shorten text by display width, ignoring ANSI codes. So render the markup for the terminal first, with `Terminal.markup`:
+
+```fsharp
+let term = Terminal.stderr ()
+let say (m: string) = Terminal.markup term m
+
+let h = Driver.start term Spinner.dots (say "[cyan]Fetching[/] [bold]the data[/]")
+Driver.update h (say "[cyan]Parsing[/] [bold]the data[/]")
+Driver.succeed h (say "[green]Fetched[/] the data")
+
+let bar = Progress.bar |> Progress.withLabel (say "[bold]Build[/]")
+
+let table =
+    Table.empty
+    |> Table.column "Name"
+    |> Table.column "State"
+    |> Table.row [ "api"; say "[green]up[/]" ]
+```
+
+When the terminal does not support colour (piped, redirected, `NO_COLOR`) `Terminal.markup` returns plain text, so the static lines a spinner prints in that case stay clean. Render before you add text you did not write: `Driver.run` appends an exception message to your message, and rendering first means that message can never be read as markup.

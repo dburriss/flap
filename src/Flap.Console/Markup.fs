@@ -17,8 +17,10 @@ type MarkupError =
     | UnterminatedTag of position: int
     /// A tag that is never closed with `[/]`.
     | UnclosedTag of tag: string * position: int
-    /// A `[/]` with nothing open.
+    /// A `[/]` or `[/words]` with nothing open.
     | StrayClose of position: int
+    /// A named close such as `[/bold]` whose words differ from the innermost open tag (`expected`).
+    | MismatchedClose of expected: string * found: string * position: int
     /// A lone `]` (a literal one is written `]]`).
     | StrayBracket of position: int
 
@@ -26,7 +28,8 @@ type MarkupError =
 /// Pure: string in, string or `Result` out. Tags combine attributes (`bold`, `dim`, `italic`, `underline`,
 /// `blink`, `inverse`, `strikethrough`, `hidden`, `overline`), a foreground colour (a name such as `red` or
 /// `bright-red`, `#rgb`, `#rrggbb` or `ansi256:N`) and a background (`on` followed by a colour). `[/]` closes
-/// the most recent tag and restores the style outside it. `[[` and `]]` are literal brackets.
+/// the most recent tag and restores the style outside it; `[/bold red]` closes it too, but only when the
+/// words match the innermost open tag (in any order and case). `[[` and `]]` are literal brackets.
 module Markup =
 
     let private isSpace (c: char) = c = ' ' || c = '\t'
@@ -97,6 +100,11 @@ module Markup =
                         | Some col -> applyWords rest (Style.fg col style)
                         | None -> Error(fun _ pos -> UnknownTag(w, pos))
 
+    // Whether two tags have the same words, ignoring order, case and spacing.
+    let private sameWords (a: string) (b: string) : bool =
+        let norm (s: string) = words s |> List.map (fun w -> w.ToLowerInvariant()) |> List.sort
+        norm a = norm b
+
     let private run (lenient: bool) (input: string) : Result<MarkupSpan list, MarkupError> =
         let spans = ResizeArray<MarkupSpan>()
         let buf = StringBuilder()
@@ -146,13 +154,18 @@ module Markup =
                         let content = input.Substring(i0 + 1, j - i0 - 1)
                         let literal = input.Substring(i0, j - i0 + 1)
 
-                        if content = "/" then
+                        if content.Length > 0 && content.[0] = '/' then
+                            let closer = content.Substring(1).Trim()
+
                             match stack.Value with
-                            | (outer, _, _) :: rest ->
-                                flush ()
-                                cur.Value <- outer
-                                stack.Value <- rest
-                                i.Value <- j + 1
+                            | (outer, tag, _) :: rest ->
+                                if closer = "" || sameWords closer tag then
+                                    flush ()
+                                    cur.Value <- outer
+                                    stack.Value <- rest
+                                    i.Value <- j + 1
+                                else
+                                    fail (MismatchedClose(tag, closer, i0)) literal (j + 1)
                             | [] -> fail (StrayClose i0) literal (j + 1)
                         elif content.Trim() = "" then
                             fail (EmptyTag i0) literal (j + 1)
@@ -203,6 +216,8 @@ module Markup =
         | UnterminatedTag p -> "unterminated tag at " + string p
         | UnclosedTag(t, p) -> "tag '" + t + "' at " + string p + " is never closed"
         | StrayClose p -> "[/] at " + string p + " closes nothing"
+        | MismatchedClose(expected, found, p) ->
+            "[/" + found + "] at " + string p + " does not match the open tag '" + expected + "'"
         | StrayBracket p -> "stray ']' at " + string p + " (write ']]' for a literal bracket)"
 
     /// Escape text so it is shown literally: `[` becomes `[[` and `]` becomes `]]`. Use it on untrusted text
@@ -228,6 +243,15 @@ module Markup =
     /// Like `render`, but an invalid markup string is an error.
     let tryRender (level: ColourLevel) (input: string) : Result<string, MarkupError> =
         tryParse input |> Result.map (renderSpans level)
+
+    /// Word-wrap markup to `width` columns, returning the lines. Renders for `level` first; a style open at a
+    /// line break is reset at the end of the line and re-applied on the next one (see `Width.wrap`).
+    let wrap (level: ColourLevel) (width: int) (input: string) : string list = Width.wrap width (render level input)
+
+    /// Like `wrap`, with a hanging indent: the first line starts with `initial` and later lines with
+    /// `subsequent` (plain text, not markup; see `Width.wrapIndented`).
+    let wrapIndented (level: ColourLevel) (initial: string) (subsequent: string) (width: int) (input: string) : string list =
+        Width.wrapIndented initial subsequent width (render level input)
 
     /// The text without tags (leniently parsed; escapes resolved).
     let strip (input: string) : string =

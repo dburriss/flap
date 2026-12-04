@@ -35,6 +35,11 @@ module Terminal =
     let println (term: Terminal) (style: Style) (text: string) : unit =
         term.Write(Style.renderAt term.ColourLevel style text + "\n")
 
+    /// Render markup for this terminal's `ColourLevel` (see `Markup.render`), for passing to anything that
+    /// takes a plain string: a spinner message, a progress label or a table cell. The width of the result
+    /// ignores the styling.
+    let markup (term: Terminal) (input: string) : string = Markup.render term.ColourLevel input
+
     /// Write markup (see `Markup`) with no newline, rendered for the terminal's `ColourLevel`: colours are
     /// downgraded to it and tags are dropped when colour is off. Lenient: invalid markup is written as
     /// literal text. Escape untrusted text with `Markup.escape` first.
