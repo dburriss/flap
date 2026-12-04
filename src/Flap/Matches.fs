@@ -2,49 +2,6 @@ namespace Flap
 
 open System
 
-/// Explicit value parsers (no reflection, so AOT/Fable safe).
-module Value =
-    let string (s: string) : Result<string, string> = Ok s
-
-    let int (s: string) : Result<int, string> =
-#if FABLE_COMPILER
-        match Int32.TryParse s with
-#else
-        match Int32.TryParse(s, Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture) with
-#endif
-        | true, v -> Ok v
-        | _ -> Error "not a valid integer"
-
-    let int64 (s: string) : Result<int64, string> =
-#if FABLE_COMPILER
-        match Int64.TryParse s with
-#else
-        match Int64.TryParse(s, Globalization.NumberStyles.Integer, Globalization.CultureInfo.InvariantCulture) with
-#endif
-        | true, v -> Ok v
-        | _ -> Error "not a valid integer"
-
-    let float (s: string) : Result<float, string> =
-#if FABLE_COMPILER
-        match Double.TryParse s with
-#else
-        match Double.TryParse(s, Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture) with
-#endif
-        | true, v -> Ok v
-        | _ -> Error "not a valid number"
-
-    let bool (s: string) : Result<bool, string> =
-        match s.ToLowerInvariant() with
-        | "true" | "yes" | "1" | "on" -> Ok true
-        | "false" | "no" | "0" | "off" -> Ok false
-        | _ -> Error "expected true or false"
-
-    /// Map a string to one of the given cases.
-    let oneOf (cases: (string * 'T) list) (s: string) : Result<'T, string> =
-        match cases |> List.tryFind (fun (k, _) -> k = s) with
-        | Some(_, v) -> Ok v
-        | None -> Error("expected one of: " + (cases |> List.map fst |> String.concat ", "))
-
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Matches =
 
