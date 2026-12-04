@@ -8,7 +8,7 @@ module internal CompletionModel =
     /// What to complete for a value: fixed values (visible ones, with their descriptions) and/or a path kind
     /// ('f' = any path/file, 'd' = directory).
     /// `Dynamic` means the arg has a runtime completer: the generated script calls back into the program.
-    type ValueSpec = { Values: Candidate list; Path: char option; Exts: string list; Dynamic: bool }
+    type ValueSpec = { Values: Candidate list; Path: char option; Exts: string list; Dir: Directive; Dynamic: bool }
 
     /// A positional completion slot: 0-based first/last value slot (None = unbounded).
     type Slot = { First: int; Last: int option; Spec: ValueSpec }
@@ -79,8 +79,12 @@ module internal CompletionModel =
 
     let specOf (a: Arg) : ValueSpec option =
         let values = Arg.visibleValues a |> List.map (fun pv -> { Value = pv.Name; Help = pv.Help })
-        let spec = { Values = values; Path = pathOf a; Exts = extsOf a; Dynamic = a.Completer.IsSome }
+        let spec = { Values = values; Path = pathOf a; Exts = extsOf a; Dir = a.Directive; Dynamic = a.Completer.IsSome }
         if spec.Values.IsEmpty && spec.Path.IsNone && not spec.Dynamic then None else Some spec
+
+    /// The directive as the letters the scripts keep in `dir`: `n` no space, `f` no file fallback, `o` keep order.
+    let dirLetters (d: Directive) : string =
+        (if d.NoSpace then "n" else "") + (if d.NoFileFallback then "f" else "") + (if d.KeepOrder then "o" else "")
 
     /// Whether any of the values has a description (shells that show descriptions then get them).
     let described (vs: Candidate list) : bool = vs |> List.exists (fun c -> c.Help.IsSome)

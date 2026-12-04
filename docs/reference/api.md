@@ -80,6 +80,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `valueHint h` | Hint for path completion |
 | `completer f` | Runtime completer `string -> Candidate list` (see [Completions reference](completions.md)) |
 | `completerValues f` | Runtime completer `string -> string list`, without descriptions |
+| `directive d` | Tell shells how to treat the candidates: `Directive` with `NoSpace`, `NoFileFallback`, `KeepOrder` |
+| `noSpace` / `noFileFallback` / `keepOrder` | Set one directive. Shells ignore what they cannot do (see [Completions reference](completions.md#directives)) |
 | `completerWith f` | Runtime completer `CompletionContext -> Candidate list`: sees the args parsed so far, the word, the arg and the subcommand path |
 | `completerValuesWith f` | Like `completerWith`, without descriptions |
 | `negatable` | A `flag` with a long name also accepts `--no-<long>` (sets false); help shows `--[no-]long`. See [Negatable flags and overrides](../how-to/negatable-flags-and-overrides.md) |
@@ -114,7 +116,7 @@ A value an option or positional accepts. Not generic: turning the string into a 
 | `action a` | Set `ArgAction` directly | |
 
 `ArgAction`: `Set`, `Append`, `SetTrue`, `SetFalse`, `Count`, `Help`, `Version`.
-`ValueHint`: `AnyPath`, `FilePath`, `DirPath`, `Other`.
+`ValueHint`: `AnyPath`, `FilePath`, `DirPath`, `FileWithExt exts`, `Other`.
 
 ## `Matches`
 

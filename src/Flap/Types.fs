@@ -62,6 +62,21 @@ type ValueHint =
     /// Anything else: no path completion.
     | Other
 
+/// How a shell should treat the candidates of an argument (cobra's `ShellCompDirective`). Set with `Arg.directive`
+/// (or `Arg.noSpace`, `Arg.noFileFallback`, `Arg.keepOrder`). A shell that cannot do something ignores it; see the
+/// completions reference for what each shell honours.
+type Directive =
+    { /// Don't add a space after the completed value (for `host:` or `key=` style values).
+      NoSpace: bool
+      /// When there are no candidates, don't fall back to completing file names.
+      NoFileFallback: bool
+      /// Show the candidates in the order given instead of sorting them.
+      KeepOrder: bool }
+
+module Directive =
+    /// No directives: the shell's defaults.
+    let none : Directive = { NoSpace = false; NoFileFallback = false; KeepOrder = false }
+
 /// A completion suggestion returned by an argument's completer.
 type Candidate =
     { /// The text inserted when the candidate is chosen.
@@ -194,6 +209,8 @@ type Arg =
       RequireEquals: bool
       HelpHeading: string option
       ValueHint: ValueHint option
+      /// How shells treat this arg's candidates (`Arg.directive`).
+      Directive: Directive
       /// Computes completion candidates at runtime from the words typed so far (`Arg.completerWith`).
       Completer: (CompletionContext -> Candidate list) option }
 

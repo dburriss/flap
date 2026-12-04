@@ -51,9 +51,14 @@ module Completions =
     let private anyExts (cmd: Command) =
         all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> not (extsOf a).IsEmpty))
 
+    /// Whether any arg in the tree has a directive: only then do the scripts carry directive code.
+    let private anyDir (cmd: Command) =
+        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> a.Directive <> Directive.none))
+
     /// `zsh` also sets `vdesc`, the display strings (`value -- description`) for `compadd -d`.
     let private shSpec (zsh: bool) (s: ValueSpec) =
-        if s.Dynamic then "dyn=1" else
+        let dirPart = if s.Dir = Directive.none then [] else [ "dir=" + dirLetters s.Dir ]
+        if s.Dynamic then String.concat "; " ("dyn=1" :: dirPart) else
         (if s.Values.IsEmpty then [] else [ "vals=(" + (s.Values |> List.map (fun c -> sq c.Value) |> String.concat " ") + ")" ])
         @ (if zsh && described s.Values then
                [ "vdesc=("
@@ -67,6 +72,7 @@ module Completions =
            | Some p -> [ "hint=" + string p ]
            | None -> [])
         @ (if s.Exts.IsEmpty then [] else [ "exts=(" + (s.Exts |> List.map sq |> String.concat " ") + ")" ])
+        @ dirPart
         |> String.concat "; "
 
     /// True when any arg in the tree has a runtime completer (otherwise scripts stay fully static).
@@ -132,9 +138,18 @@ module Completions =
                "    local cur=\"${COMP_WORDS[COMP_CWORD]}\" cmd=" + sq (ident cmd.Name) + " w i pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
                "    local -a opts=() subs=() vals=()" + (if anyExts cmd then " exts=()" else "")
                "    COMPREPLY=()" ]
+             @ (if anyDir cmd then [ "    local dir=\"\"" ] else [])
              @ shBody false "" (all cmd) "    for ((i=1; i<COMP_CWORD; i++)); do\n        w=\"${COMP_WORDS[i]}\""
              @ [ "    # `--opt=` is split into `--opt` `=` by COMP_WORDBREAKS"
                  "    if (( skip )) && [[ \"$cur\" == \"=\" ]]; then cur=\"\"; fi" ]
+             @ (if anyDir cmd then
+                    [ "    if (( dyn || skip || ${#vals[@]} )) || [[ -n \"$hint\" ]]; then"
+                      "      if [[ \"$dir\" == *n* ]]; then compopt -o nospace 2>/dev/null; fi"
+                      "      if [[ \"$dir\" == *f* ]]; then compopt +o default +o bashdefault 2>/dev/null; fi"
+                      "      if [[ \"$dir\" == *o* ]]; then compopt -o nosort 2>/dev/null; fi"
+                      "    fi" ]
+                else
+                    [])
              @ (if hasDynamic cmd then
                     [
                  "    if (( dyn )); then"
@@ -178,10 +193,11 @@ module Completions =
             ([ "#compdef " + cmd.Name
                f + "() {"
                "    local cur=\"${words[CURRENT]}\" cmd=" + sq (ident cmd.Name) + " w pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
-               "    local -a opts subs vals" + (if anyDescribed cmd then " vdesc" else "") + (if anyExts cmd then " exts" else "") ]
+               "    local -a opts subs vals" + (if anyDescribed cmd then " vdesc" else "") + (if anyExts cmd then " exts" else "") + (if anyDir cmd then " cadd" else "") ]
+             @ (if anyDir cmd then [ "    local dir=\"\"" ] else [])
              @ shBody true "" (all cmd) "    for w in \"${(@)words[2,CURRENT-1]}\"; do"
              @ [ "    if (( ! skip )) && [[ \"$cur\" == --*=* ]]; then"
-                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed cmd then "vdesc=(); " else "") + (if anyExts cmd then "exts=(); " else "") + "hint=\"\"; dyn=0"
+                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed cmd then "vdesc=(); " else "") + (if anyExts cmd then "exts=(); " else "") + (if anyDir cmd then "dir=\"\"; " else "") + "hint=\"\"; dyn=0"
                  "        compset -P '*='"
                  "        case \"$cmd,$lastopt\" in" ]
              @ (all cmd
@@ -189,6 +205,11 @@ module Completions =
                     optionSpecs c |> List.map (fun (ns, s) -> "            " + casePat c.CtxId ns + ") " + shSpec true s + " ;;")))
              @ [ "        esac"
                  "    fi" ]
+             @ (if anyDir cmd then
+                    [ "    if [[ \"$dir\" == *n* ]]; then cadd+=( -S '' ); fi"
+                      "    if [[ \"$dir\" == *o* ]]; then cadd+=( -V values ); fi" ]
+                else
+                    [])
              @ (if hasDynamic cmd then
                     [
                  "    if (( dyn )); then"
@@ -199,7 +220,7 @@ module Completions =
                  "            dv+=( \"${l%%$'\\t'*}\" )"
                  "            dd+=( \"${l%%$'\\t'*}${${l#*$'\\t'}:+ -- ${l#*$'\\t'}}\" )"
                  "        done"
-                 "        (( ${#dv} )) && compadd -d dd -- \"${dv[@]}\""
+                 (if anyDir cmd then "        (( ${#dv} )) && compadd \"${cadd[@]}\" -d dd -- \"${dv[@]}\"" else "        (( ${#dv} )) && compadd -d dd -- \"${dv[@]}\"")
                  "        return 0"
                  "    fi"
                     ]
@@ -207,9 +228,12 @@ module Completions =
                     [])
              @ [ "    if (( skip || ${#vals} )) || [[ -n \"$hint\" ]]; then"
                  (if anyDescribed cmd then
-                      "        if (( ${#vdesc} )); then compadd -d vdesc -- \"${vals[@]}\"; elif (( ${#vals} )); then compadd -- \"${vals[@]}\"; fi"
+                      (if anyDir cmd then
+                           "        if (( ${#vdesc} )); then compadd \"${cadd[@]}\" -d vdesc -- \"${vals[@]}\"; elif (( ${#vals} )); then compadd \"${cadd[@]}\" -- \"${vals[@]}\"; fi"
+                       else
+                           "        if (( ${#vdesc} )); then compadd -d vdesc -- \"${vals[@]}\"; elif (( ${#vals} )); then compadd -- \"${vals[@]}\"; fi")
                   else
-                      "        (( ${#vals} )) && compadd -- \"${vals[@]}\"")
+                      (if anyDir cmd then "        (( ${#vals} )) && compadd \"${cadd[@]}\" -- \"${vals[@]}\"" else "        (( ${#vals} )) && compadd -- \"${vals[@]}\""))
                  "        (( skip || ! ${#subs} )) || compadd -- \"${subs[@]}\""
                  "        case \"$hint\" in"
                  (if anyExts cmd then
@@ -248,6 +272,7 @@ module Completions =
         let dirs = " -a " + fsq "(__fish_complete_directories (commandline -ct))"
         let extFn = "__" + ident cmd.Name + "_flap_ext"
         let extArgFor (exts: string list) = " -a " + fsq ("(" + extFn + " " + (exts |> List.map fsq |> String.concat " ") + ")")
+        let keep (sp: ValueSpec option) = match sp with Some { Dir = { KeepOrder = true } } -> " -k" | _ -> ""
         let dynFn = "__" + ident cmd.Name + "_flap_dyn"
         let dynArg = " -a " + fsq ("(" + dynFn + ")")
         let desc (h: string option) =
@@ -334,7 +359,8 @@ module Completions =
                            | Some { Path = Some _; Exts = es; Values = vs } when not es.IsEmpty ->
                                " -r -f" + extArgFor es + (if vs.IsEmpty then "" else valuesArg vs)
                            | Some { Path = Some _; Values = vs } -> " -r -F" + (if vs.IsEmpty then "" else valuesArg vs)
-                           | Some { Values = vs } -> " -r -f" + valuesArg vs))
+                           | Some { Values = vs } -> " -r -f" + valuesArg vs)
+                    + (if Arg.takesValue a then keep (specOf a) else ""))
             let subs =
                 c.Cmd.Subcommands
                 |> List.filter (fun s -> not s.HiddenCommand)
@@ -351,7 +377,8 @@ module Completions =
                        | Some 'd' -> [ complete + cond range + " -f" + dirs ]
                        | Some _ when not s.Spec.Exts.IsEmpty -> [ complete + cond range + " -f" + extArgFor s.Spec.Exts ]
                        | Some _ -> [ complete + cond range + " -F" ]
-                       | None -> []))
+                       | None -> [])
+                    |> List.map (fun l -> l + keep (Some s.Spec)))
             opts @ subs @ positionals
         String.concat "\n" (dynHelper @ extHelper @ helper @ (ctxs |> List.collect perCtx)) + "\n"
 
@@ -563,7 +590,10 @@ module Completions =
                     "def " + nq (completerName c a) + " [context: string] {\n"
                     + "    with-env { " + Complete.envVarName cmd + ": \"nushell\" } {\n"
                     + "        ^" + nq cmd.Name + " ...($context | split row \" \" | skip 1)\n"
-                    + "    } | from tsv --noheaders --no-infer | rename value description\n"
+                    + (if a.Directive.KeepOrder then
+                           "    } | from tsv --noheaders --no-infer | rename value description | { options: { sort: false }, completions: $in }\n"
+                       else
+                           "    } | from tsv --noheaders --no-infer | rename value description\n")
                     + "}"
                 else
                     let vs = Arg.visibleValues a |> List.map (fun pv -> { Value = pv.Name; Help = pv.Help })
@@ -572,7 +602,10 @@ module Completions =
                         | Some d -> "{ value: " + nq v.Value + ", description: " + nq d + " }"
                         | None when described vs -> "{ value: " + nq v.Value + " }"
                         | None -> nq v.Value
-                    "def " + nq (completerName c a) + " [] { [ " + (vs |> List.map item |> String.concat " ") + " ] }")
+                    let items = "[ " + (vs |> List.map item |> String.concat " ") + " ]"
+                    "def " + nq (completerName c a) + " [] { "
+                    + (if a.Directive.KeepOrder then "{ options: { sort: false }, completions: " + items + " }" else items)
+                    + " }")
         let namePaths (c: Ctx) : string list =
             // Walk the tree following c.Path (canonical names) and fan out over aliases at each level below the root.
             let rec go (cur: Command) (names: string list) : string list list =

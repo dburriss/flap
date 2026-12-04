@@ -47,6 +47,9 @@ let main argv =
         |> Command.argKey times
         // only .json and .yaml files (and directories) are completed
         |> Command.arg (Arg.create "config" |> Arg.long "config" |> Arg.valueHint (FileWithExt [ "json"; "yaml" ]) |> Arg.help "Config file")
+        // directives: keep this order instead of sorting; complete `key=` without a trailing space
+        |> Command.arg (Arg.create "level" |> Arg.long "level" |> Arg.possibleValues [ "trace"; "debug"; "info" ] |> Arg.keepOrder |> Arg.help "Log level")
+        |> Command.arg (Arg.create "set" |> Arg.long "set" |> Arg.completerValues (fun _ -> [ "name="; "mode=" ]) |> Arg.noSpace |> Arg.noFileFallback |> Arg.help "key=value")
         // a completer that sees the args typed so far: `sample --remote upstream --branch <TAB>`
         |> Command.arg (Arg.create "remote" |> Arg.long "remote" |> Arg.possibleValues [ "origin"; "upstream" ] |> Arg.help "Remote to use")
         |> Command.arg (

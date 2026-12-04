@@ -48,6 +48,7 @@ module Arg =
           RequireEquals = false
           HelpHeading = None
           ValueHint = None
+          Directive = Directive.none
           Completer = None }
 
     let short (c: char) (a: Arg) = { a with Short = Some c }
@@ -68,6 +69,15 @@ module Arg =
     let helpHeading (h: string) (a: Arg) = { a with HelpHeading = Some h }
     /// Hint the kind of value (e.g. `FilePath`, `DirPath`) so shell completions can complete paths.
     let valueHint (h: ValueHint) (a: Arg) = { a with ValueHint = Some h }
+    /// Tell shells how to treat this arg's candidates (fixed values, paths and runtime completers).
+    let directive (d: Directive) (a: Arg) = { a with Directive = d }
+    /// Don't add a space after a completed value (Bash, Zsh).
+    let noSpace (a: Arg) = { a with Directive = { a.Directive with NoSpace = true } }
+    /// Don't fall back to file names when there are no candidates (Bash; Zsh, Fish and PowerShell never do).
+    let noFileFallback (a: Arg) = { a with Directive = { a.Directive with NoFileFallback = true } }
+    /// Keep candidates in the given order (Bash 4.4+, Zsh, Fish, Nushell; PowerShell always does).
+    let keepOrder (a: Arg) = { a with Directive = { a.Directive with KeepOrder = true } }
+
     /// Hide from `-h`, `--help` and shell completions.
     let hidden (a: Arg) = { a with Hidden = true }
 

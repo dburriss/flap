@@ -68,6 +68,27 @@ A `PossibleValue.help` is shown next to the value where the shell supports it: Z
 
 Each shell uses its native mechanism for path completion. `FileWithExt` filters by extension (case-sensitive) in Bash, Zsh, Fish and PowerShell; Nushell has no extension filter on `extern` definitions, so it completes every file (like `FilePath`). An empty list is the same as `FilePath`. A command without `FileWithExt` generates the same scripts as before.
 
+## Directives
+
+```fsharp
+type Directive = { NoSpace: bool; NoFileFallback: bool; KeepOrder: bool }
+
+Arg.directive        : Directive -> Arg -> Arg
+Arg.noSpace          : Arg -> Arg
+Arg.noFileFallback   : Arg -> Arg
+Arg.keepOrder        : Arg -> Arg
+```
+
+A directive belongs to an arg and applies to everything that arg completes: fixed values, paths and the runtime completer. (Unlike cobra's `ShellCompDirective`, a completer cannot change it per call.) Scripts of commands without directives are unchanged.
+
+| Directive | Bash | Zsh | Fish | PowerShell | Nushell |
+|---|---|---|---|---|---|
+| `NoSpace`: no space after the value | yes (`compopt -o nospace`) | yes (`compadd -S ''`) | no | no | no |
+| `NoFileFallback`: no file names when nothing matches | yes (`compopt +o default +o bashdefault`) | always (no fallback) | always, for values | always | no |
+| `KeepOrder`: keep the given order | Bash 4.4+ (`compopt -o nosort`) | yes (`compadd -V`) | yes (`complete -k`) | always (results keep their order) | yes (`options: { sort: false }`) |
+
+"Always" means the shell does that whether or not the directive is set. A shell that cannot do something ignores the directive. Bash's `compopt` only exists in Bash 4 and later; the script ignores the error on Bash 3.2.
+
 ## Per-shell notes
 
 | Shell | Notes |
