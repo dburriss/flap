@@ -64,4 +64,4 @@ let page = Help.page true "myapp" cmd []
 
 `Help.pageWith true ...` also includes hidden items (they have `Hidden = true`).
 
-The [`Flap.Help` sample](../../samples/Flap.Help) renders help as Markdown or as a compact list, chosen with `HELP_STYLE=markdown` or `HELP_STYLE=compact`.
+The [`Flap.Help` sample](../../samples/Flap.Help) renders help as Markdown or as a compact list, chosen with `HELP_STYLE=markdown` or `HELP_STYLE=compact`, and takes its version from the build ([Version from the build](version-from-the-build.md)).

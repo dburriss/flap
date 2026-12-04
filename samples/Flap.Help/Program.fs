@@ -54,7 +54,9 @@ let command =
         |> Command.arg (Arg.create "release" |> Arg.long "release" |> Arg.flag |> Arg.help "Optimise")
     let app =
         Command.create "helpdemo"
-        |> Command.version "0.1.0"
+        |> Command.version BuildInfo.Version
+        |> Command.longVersion BuildInfo.LongVersion
+        |> Command.propagateVersion
         |> Command.about "Custom help renderers"
         |> Command.example "helpdemo build --release" "A release build"
         |> Command.arg (Arg.create "config" |> Arg.short 'c' |> Arg.long "config" |> Arg.env "HELPDEMO_CONFIG" |> Arg.defaultValue "app.toml" |> Arg.help "Config file")

@@ -14,6 +14,7 @@ The docs are split by what you are trying to do.
 | Validate across arguments or raise your own error | [Custom validation and errors](how-to/custom-validation-and-errors.md) |
 | Generate man pages, Markdown docs or a JSON spec from the command definition | [Generate documentation](how-to/generate-docs.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
+| Take the version from the project file, without reflection | [Version from the build](how-to/version-from-the-build.md) |
 | Draw help your own way (Markdown, compact, house style) | [Draw help yourself](how-to/custom-help-renderer.md), [Help model reference](reference/help-model.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
 | Colour help, errors and console output with a theme (named or your own), and let users choose | [Themes](how-to/themes.md), [Themes reference](reference/themes.md) |

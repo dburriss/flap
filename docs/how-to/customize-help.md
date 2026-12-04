@@ -151,6 +151,8 @@ Command.create "app"
 - `Command.propagateVersion` is opt-in. Subcommands without a version of their own then accept `-V` and `--version` and print their path with the inherited version (`app remote add 1.2.3`). A subcommand's own `version` wins and is passed on to its children. `Command.disableVersionFlag` on a subcommand opts it out.
 - With propagation on, `Command.check` reports a subcommand arg that uses `-V` or `--version`, because it would hide the built-in flag. Rename the arg or call `Command.disableVersionFlag` on that subcommand.
 
+To take the version from your project file instead of a string, see [Version from the build](version-from-the-build.md).
+
 ## Wrap help to the terminal width
 
 `Command.parse` wraps help to the terminal width (at most 100 columns) when stdout is a terminal. Piped or redirected help (`myapp --help > help.txt`) is not wrapped.
