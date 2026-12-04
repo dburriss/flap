@@ -248,7 +248,9 @@ Not compiled under Fable. On a terminal it redraws one line; otherwise it prints
 | `Driver.start term spinner message` | `Handle` | Starts an 80 ms spinner |
 | `Driver.update handle message` | `unit` | Changes the message (ignored when not a terminal) |
 | `Driver.succeed handle message` / `Driver.fail handle message` | `unit` | Stop, clear the line, restore the cursor, write the final line. Safe to call twice |
-| `Driver.progress term bar` | `float -> unit` | Reporter: redraws on a terminal; prints at 0% and 100% only otherwise |
+| `Driver.progress term bar` | `float -> unit` | Reporter: redraws on a terminal at most every 50 ms (first and final updates always drawn, unchanged lines skipped); prints at 0% and 100% only otherwise |
+| `Driver.progressWith clock minIntervalMs term bar` | `float -> unit` | Like `progress` with an injected `Driver.Clock` and redraw interval (for tests, or a different rate) |
+| `Driver.systemClock` | `Driver.Clock` | Monotonic milliseconds from `Stopwatch` |
 | `Driver.startWith` / `runWith` / `runTaskWith` `ticker ...` | | Like the above with an injected `Driver.Ticker` (for tests) |
 | `Driver.tickOnce handle` | `unit` | Advance one frame and redraw now |
 | `Driver.every ms` | `Driver.Ticker` | A `System.Threading.Timer` ticker |

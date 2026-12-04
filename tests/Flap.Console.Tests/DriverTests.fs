@@ -248,6 +248,63 @@ let ``progress clamps out of range values`` () =
     report 5.0
     Assert.Contains("100%", out ())
 
+/// A clock the test sets by hand.
+type ManualClock() =
+    member val Now = 0L with get, set
+    member c.Clock: Driver.Clock = fun () -> c.Now
+
+let private redraws (o: string) = o.Split(clear).Length - 1
+
+[<Fact>]
+let ``progress on a tty skips updates sooner than the interval`` () =
+    let term, out = fake true false
+    let clock = ManualClock()
+    let report = Driver.progressWith clock.Clock 50 term (Progress.bar |> Progress.withStyle Progress.ascii)
+    report 0.1 // first update: drawn
+    clock.Now <- 10L
+    report 0.2 // too soon: skipped
+    clock.Now <- 49L
+    report 0.3 // still too soon
+    Assert.Equal(1, redraws (out ()))
+    clock.Now <- 50L
+    report 0.4 // interval elapsed: drawn with the latest value
+    Assert.Equal(2, redraws (out ()))
+    Assert.Contains(" 40%", out ())
+    Assert.DoesNotContain(" 20%", out ())
+
+[<Fact>]
+let ``progress on a tty always draws the final update`` () =
+    let term, out = fake true false
+    let clock = ManualClock()
+    let report = Driver.progressWith clock.Clock 50 term (Progress.bar |> Progress.withStyle Progress.ascii)
+    report 0.5
+    report 1.0 // same instant, but final
+    Assert.Equal(2, redraws (out ()))
+    Assert.EndsWith("100%\n", out ())
+
+[<Fact>]
+let ``progress on a tty does not rewrite an unchanged line`` () =
+    let term, out = fake true false
+    let clock = ManualClock()
+    let report = Driver.progressWith clock.Clock 50 term (Progress.bar |> Progress.withStyle Progress.ascii)
+    report 0.5
+    clock.Now <- 100L
+    report 0.5001 // renders the same line as 0.5
+    Assert.Equal(1, redraws (out ()))
+
+[<Fact>]
+let ``progress from a tight loop writes a bounded number of lines`` () =
+    let term, out = fake true false
+    let clock = ManualClock()
+    let report = Driver.progressWith clock.Clock 50 term (Progress.bar |> Progress.withStyle Progress.ascii)
+    let n = 100000
+    for i in 0..n do
+        clock.Now <- int64 i / 100L // 1,000 ms in total
+        report (float i / float n)
+    // one per 50 ms window at most, plus the final line
+    Assert.InRange(redraws (out ()), 2, 22)
+    Assert.EndsWith("100%\n", out ())
+
 /// A guard the test fires by hand, standing in for Ctrl+C or process exit.
 type ManualGuard() =
     member val Restore: unit -> unit = ignore with get, set

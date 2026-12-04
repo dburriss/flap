@@ -28,7 +28,7 @@ for i in 0 .. 100 do
     report (float i / 100.0)
 ```
 
-On a terminal, each call redraws the line in place and a newline is written at `1.0`. When output is not a terminal (pipe, redirect, `TERM=dumb`), nothing is redrawn: one line is printed at 0% and one at 100%, so logs stay clean. Calls after completion are ignored.
+On a terminal, calls redraw the line in place and a newline is written at `1.0`. Redraws are limited to one every 50 ms, and a call that would draw the same line again writes nothing, so you can report from a tight loop (even millions of times) without flooding the terminal. The first update and the final one are always drawn; a skipped value shows on the next redraw. For a different rate use `Driver.progressWith Driver.systemClock <ms> term bar`. When output is not a terminal (pipe, redirect, `TERM=dumb`), nothing is redrawn: one line is printed at 0% and one at 100%, so logs stay clean. Calls after completion are ignored.
 
 Progress is status, not data, so it goes to stderr through `Terminal.stderr ()`: `mytool | jq` pipes only your real output while the bar still redraws on the terminal. The static-lines fallback applies when stderr is redirected. Use `Terminal.system ()` (stdout) for data.
 

@@ -175,13 +175,24 @@ module Driver =
     let runTask (term: Terminal) (spinner: Spinner) (message: string) (work: unit -> Task<'a>) : Task<'a> =
         runTaskWith (every 80) term spinner message work
 
-    /// A progress reporter for `bar`; call it with 0.0 to 1.0 (clamped). On a terminal it redraws the line
-    /// in place and ends it with a newline at 1.0. Otherwise it prints one line at 0% and one at 100%, so
-    /// logs are not flooded. Calls after completion are ignored.
-    let progress (term: Terminal) (bar: ProgressBar) : float -> unit =
+    /// Returns the current time in milliseconds, from any fixed starting point. Injected so tests control time.
+    type Clock = unit -> int64
+
+    /// A monotonic clock backed by `System.Diagnostics.Stopwatch`.
+    let systemClock: Clock =
+        let perMs = max 1L (Diagnostics.Stopwatch.Frequency / 1000L)
+        fun () -> Diagnostics.Stopwatch.GetTimestamp() / perMs
+
+    /// Like `progress`, but with an explicit `clock` and the minimum time between redraws, in milliseconds.
+    /// On a terminal the first update and the final one (1.0) are always drawn; an update sooner than
+    /// `minIntervalMs` after the last redraw is skipped without rendering, and a redraw that would write the
+    /// same line again is skipped too. A skipped update shows on the next one that is drawn.
+    let progressWith (clock: Clock) (minIntervalMs: int) (term: Terminal) (bar: ProgressBar) : float -> unit =
         let sync = obj ()
         let started = ref false
         let finished = ref false
+        let lastDraw = ref 0L
+        let lastLine = ref ""
 
         fun (p: float) ->
             lock sync (fun () ->
@@ -190,8 +201,17 @@ module Driver =
                     let line () = Progress.render bar p (max 1 (term.Width() - 1))
 
                     if term.IsTty then
-                        started.Value <- true
-                        term.Write(clearLine + line () + (if p >= 1.0 then "\n" else ""))
+                        let now = clock ()
+                        let final = p >= 1.0
+
+                        if final || not started.Value || now - lastDraw.Value >= int64 minIntervalMs then
+                            let l = line ()
+
+                            if final || not started.Value || l <> lastLine.Value then
+                                started.Value <- true
+                                lastDraw.Value <- now
+                                lastLine.Value <- l
+                                term.Write(clearLine + l + (if final then "\n" else ""))
                     elif p <= 0.0 && not started.Value then
                         started.Value <- true
                         term.Write(line () + "\n")
@@ -200,4 +220,11 @@ module Driver =
 
                     if p >= 1.0 then
                         finished.Value <- true)
+
+    /// A progress reporter for `bar`; call it with 0.0 to 1.0 (clamped). On a terminal it redraws the line
+    /// in place, at most every 50 ms (the first and final updates are always drawn), and ends it with a
+    /// newline at 1.0, so reporting from a tight loop does not flood the terminal. Otherwise it prints one
+    /// line at 0% and one at 100%, so logs are not flooded either. Calls after completion are ignored.
+    let progress (term: Terminal) (bar: ProgressBar) : float -> unit =
+        progressWith systemClock 50 term bar
 #endif
