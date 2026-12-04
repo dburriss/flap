@@ -56,10 +56,27 @@ let colour = Terminal.supportsColour ()   // .NET only: reads Console.IsOutputRe
 printfn "%s" (Style.renderIf colour warning "careful")   // plain text when colour is false
 ```
 
-`Terminal.supportsColour` is a thin wrapper over the pure `Capability.supportsColour isTty noColor term`, which is false when:
+`Terminal.supportsColour` is a thin wrapper over the pure `Capability.colourLevel env isTty`, which looks variables up through the `env` function you give it. In order of precedence:
 
-- output is not a terminal,
-- `NO_COLOR` is set to a non-empty value, or
-- `TERM` is `dumb`.
+1. `NO_COLOR` set to a non-empty value: no colour (it wins over everything below).
+2. `FORCE_COLOR`: `0` or `false` turns colour off; `1`, `2` and `3` force 16, 256 and true colour; anything else (empty, `true`) forces colour at the detected level.
+3. `CLICOLOR_FORCE` set to anything but empty or `0`: force colour at the detected level.
+4. `CLICOLOR=0`: no colour.
+5. Output is not a terminal, or `TERM` is `dumb`: no colour.
 
-Under Fable the `Terminal` functions are not available (the `Terminal` record type is); read your platform's equivalents and call `Capability.supportsColour` yourself.
+Otherwise the level is detected: true colour for `COLORTERM=truecolor` or `24bit`, `WT_SESSION` (Windows Terminal), `TERM=*-direct`, `GITHUB_ACTIONS`, `ConEmuANSI=ON` and some `TERM_PROGRAM`s (iTerm, VS Code, WezTerm, Hyper); 256 colours for `TERM=*256color` and Apple Terminal; 16 colours otherwise.
+
+Under Fable the `Terminal` functions are not available (the `Terminal` record type is); read your platform's equivalents and call `Capability.colourLevel` yourself.
+
+## Match the terminal's colour depth
+
+`Style.render` emits colours exactly as given. To downgrade them to what the terminal can show (true colour to 256 to 16), render with the detected level:
+
+```fsharp
+let level = Terminal.colourLevel ()   // NoColour | Colour16 | Colour256 | TrueColour
+
+let orange = Style.empty |> Style.fg (Rgb(255uy, 136uy, 0uy))
+printfn "%s" (Style.renderAt level orange "warm")
+```
+
+`Style.renderAt NoColour` returns plain text, like `renderIf false`. `Color.downgrade level colour` does the same for a single colour (`None` at `NoColour`). RGB maps to the nearest entry of the xterm 256 palette (colour cube or grey ramp) or the nearest of the 16 standard colours; palette indices 0 to 15 map straight to the standard colours.

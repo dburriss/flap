@@ -56,3 +56,60 @@ let ``toRgb of palette indices`` () =
     Assert.Equal((238uy, 238uy, 238uy), Color.toRgb (Ansi256 255uy))
     Assert.Equal(Color.toRgb Red, Color.toRgb (Ansi256 1uy))
     Assert.Equal((1uy, 2uy, 3uy), Color.toRgb (Rgb(1uy, 2uy, 3uy)))
+
+let private dg level c = Color.downgrade level c
+
+[<Fact>]
+let ``downgrade to truecolor changes nothing`` () =
+    for c in [ Red; Ansi256 200uy; Rgb(1uy, 2uy, 3uy) ] do
+        Assert.Equal(Some c, dg TrueColour c)
+
+[<Fact>]
+let ``downgrade to no colour drops the colour`` () =
+    Assert.Equal(None, dg NoColour Red)
+    Assert.Equal(None, dg NoColour (Rgb(1uy, 2uy, 3uy)))
+
+[<Theory>]
+[<InlineData(0, 0, 0, 16)>]
+[<InlineData(255, 255, 255, 231)>]
+[<InlineData(255, 0, 0, 196)>]
+[<InlineData(0, 255, 0, 46)>]
+[<InlineData(0, 0, 255, 21)>]
+[<InlineData(255, 136, 0, 208)>]
+[<InlineData(128, 128, 128, 244)>]
+[<InlineData(8, 8, 8, 232)>]
+[<InlineData(238, 238, 238, 255)>]
+let ``rgb maps to the nearest 256 palette entry`` (r: int, g: int, b: int, expected: int) =
+    Assert.Equal(Some(Ansi256(byte expected)), dg Colour256 (Rgb(byte r, byte g, byte b)))
+
+[<Fact>]
+let ``at 256 colours standard colours and palette indices pass through`` () =
+    Assert.Equal(Some Red, dg Colour256 Red)
+    Assert.Equal(Some(Ansi256 99uy), dg Colour256 (Ansi256 99uy))
+
+[<Theory>]
+[<InlineData(0, 0, 0, 0)>]
+[<InlineData(200, 0, 0, 1)>]
+[<InlineData(255, 136, 0, 3)>]
+[<InlineData(128, 128, 128, 8)>]
+[<InlineData(255, 0, 0, 9)>]
+[<InlineData(0, 255, 0, 10)>]
+[<InlineData(255, 255, 255, 15)>]
+let ``rgb maps to the nearest of the 16 colours`` (r: int, g: int, b: int, index: int) =
+    let all =
+        [ Black; Red; Green; Yellow; Blue; Magenta; Cyan; White
+          BrightBlack; BrightRed; BrightGreen; BrightYellow; BrightBlue; BrightMagenta; BrightCyan; BrightWhite ]
+
+    Assert.Equal(Some(List.item index all), dg Colour16 (Rgb(byte r, byte g, byte b)))
+
+[<Fact>]
+let ``palette indices map to the 16 colours`` () =
+    Assert.Equal(Some Red, dg Colour16 (Ansi256 1uy))
+    Assert.Equal(Some BrightWhite, dg Colour16 (Ansi256 15uy))
+    Assert.Equal(Some BrightWhite, dg Colour16 (Ansi256 231uy))
+    Assert.Equal(Some Black, dg Colour16 (Ansi256 16uy))
+    Assert.Equal(Some BrightRed, dg Colour16 (Ansi256 196uy))
+
+[<Fact>]
+let ``at 16 colours standard colours pass through`` () =
+    Assert.Equal(Some BrightCyan, dg Colour16 BrightCyan)

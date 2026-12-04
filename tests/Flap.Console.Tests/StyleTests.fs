@@ -133,3 +133,19 @@ let ``several inner resets each restore the outer style`` () =
 [<Fact>]
 let ``unnested text is unchanged`` () =
     Assert.Equal(e + "31mabc" + reset, Paint.red "abc")
+
+[<Fact>]
+let ``renderAt truecolor equals render`` () =
+    let s = Style.empty |> Style.bold |> Style.fg (Rgb(255uy, 136uy, 0uy))
+    Assert.Equal(Style.render s "x", Style.renderAt TrueColour s "x")
+
+[<Fact>]
+let ``renderAt downgrades foreground and background`` () =
+    let s = Style.empty |> Style.fg (Rgb(255uy, 136uy, 0uy)) |> Style.bg (Rgb(0uy, 0uy, 0uy))
+    Assert.Equal(e + "38;5;208;48;5;16mx" + reset, Style.renderAt Colour256 s "x")
+    Assert.Equal(e + "33;40mx" + reset, Style.renderAt Colour16 s "x")
+
+[<Fact>]
+let ``renderAt no colour returns plain text`` () =
+    let s = Style.empty |> Style.bold |> Style.fg Red
+    Assert.Equal("x", Style.renderAt NoColour s "x")

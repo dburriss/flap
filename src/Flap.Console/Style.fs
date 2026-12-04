@@ -141,3 +141,15 @@ module Style =
     /// Like `render`, but returns plain text when `enabled` is false (for piped output or NO_COLOR).
     let renderIf (enabled: bool) (s: Style) (text: string) : string =
         if enabled then render s text else text
+
+    /// Like `render`, but first downgrades the colours to what a terminal at `level` can show (see
+    /// `Color.downgrade`). At `NoColour` returns plain text, like `renderIf false`.
+    let renderAt (level: ColourLevel) (s: Style) (text: string) : string =
+        match level with
+        | NoColour -> text
+        | _ ->
+            render
+                { s with
+                    Fg = s.Fg |> Option.bind (Color.downgrade level)
+                    Bg = s.Bg |> Option.bind (Color.downgrade level) }
+                text

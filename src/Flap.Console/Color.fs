@@ -23,6 +23,17 @@ type Color =
     /// 6x6x6 colour cube and 232-255 a grey ramp.
     | Ansi256 of byte
 
+/// How many colours a terminal can show. Ordered from none to most.
+type ColourLevel =
+    /// No colour at all (piped output, `NO_COLOR`, `TERM=dumb`).
+    | NoColour
+    /// The 16 standard and bright colours.
+    | Colour16
+    /// The 256-colour palette.
+    | Colour256
+    /// 24-bit colour.
+    | TrueColour
+
 /// Parsing colours from text, and converting them to RGB. Pure.
 module Color =
 
@@ -88,7 +99,7 @@ module Color =
 
     /// Parse `#rrggbb`, `rrggbb`, `#rgb` or `rgb` (case-insensitive) into an `Rgb` colour.
     let tryHex (text: string) : Color option =
-        let t = if text.StartsWith "#" then text.Substring 1 else text
+        let t = if text.StartsWith("#", System.StringComparison.Ordinal) then text.Substring 1 else text
         let digits = t |> Seq.map hexDigit |> Seq.toList
 
         if digits |> List.exists Option.isNone then
@@ -130,7 +141,7 @@ module Color =
     let tryParse (text: string) : Color option =
         let t = text.Trim()
 
-        if t.ToLowerInvariant().StartsWith "ansi256:" then
+        if t.ToLowerInvariant().StartsWith("ansi256:", System.StringComparison.Ordinal) then
             let digits = t.Substring 8
 
             if digits <> "" && digits.Length <= 3 && digits |> Seq.forall (fun c -> c >= '0' && c <= '9') then
@@ -142,3 +153,81 @@ module Color =
             match tryName t with
             | Some c -> Some c
             | None -> tryHex t
+
+    let private ansi16 =
+        [| Black
+           Red
+           Green
+           Yellow
+           Blue
+           Magenta
+           Cyan
+           White
+           BrightBlack
+           BrightRed
+           BrightGreen
+           BrightYellow
+           BrightBlue
+           BrightMagenta
+           BrightCyan
+           BrightWhite |]
+
+    let private distance (r1: byte, g1: byte, b1: byte) (r2: byte, g2: byte, b2: byte) : int =
+        let d (a: byte) (b: byte) = int a - int b
+        d r1 r2 * d r1 r2 + d g1 g2 * d g1 g2 + d b1 b2 * d b1 b2
+
+    // The nearest of the 16 standard colours (ties go to the lower index).
+    let private nearest16 (rgb: byte * byte * byte) : Color =
+        let mutable best = 0
+        let mutable bestD = System.Int32.MaxValue
+
+        for i in 0..15 do
+            let d = distance rgb basic16.[i]
+
+            if d < bestD then
+                best <- i
+                bestD <- d
+
+        ansi16.[best]
+
+    // The index (0-5) of the cube level nearest to a channel value.
+    let private cubeIndex (v: byte) : int =
+        let mutable best = 0
+        let mutable bestD = System.Int32.MaxValue
+
+        for i in 0..5 do
+            let d = abs (int v - int (cubeLevel i))
+
+            if d < bestD then
+                best <- i
+                bestD <- d
+
+        best
+
+    // The nearest palette index in 16-255: the closest cube colour or grey-ramp entry, whichever is nearer.
+    let private nearest256 (r: byte, g: byte, b: byte) : Color =
+        let ri, gi, bi = cubeIndex r, cubeIndex g, cubeIndex b
+        let cube = (cubeLevel ri, cubeLevel gi, cubeLevel bi)
+        let avg = (int r + int g + int b) / 3
+        let greyIdx = max 0 (min 23 ((avg - 8 + 5) / 10))
+        let gv = byte (8 + 10 * greyIdx)
+        let grey = (gv, gv, gv)
+
+        if distance (r, g, b) grey < distance (r, g, b) cube then
+            Ansi256(byte (232 + greyIdx))
+        else
+            Ansi256(byte (16 + 36 * ri + 6 * gi + bi))
+
+    /// Convert a colour to what a terminal at `level` can show: `Rgb` goes to the nearest palette colour at
+    /// `Colour256` or the nearest of the 16 at `Colour16`; palette indices 16-255 go to the nearest of the 16
+    /// at `Colour16`; everything else is unchanged. `None` at `NoColour`.
+    let downgrade (level: ColourLevel) (c: Color) : Color option =
+        match level, c with
+        | NoColour, _ -> None
+        | TrueColour, _ -> Some c
+        | Colour256, Rgb(r, g, b) -> Some(nearest256 (r, g, b))
+        | Colour256, _ -> Some c
+        | Colour16, Ansi256 n when n < 16uy -> Some ansi16.[int n]
+        | Colour16, Ansi256 _
+        | Colour16, Rgb _ -> Some(nearest16 (toRgb c))
+        | Colour16, _ -> Some c

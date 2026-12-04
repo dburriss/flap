@@ -13,8 +13,11 @@ type Terminal =
         /// Whether output is an interactive terminal that can redraw a line. False for pipes, redirects
         /// and `TERM=dumb`; the driver then prints static lines instead of animating.
         IsTty: bool
-        /// Whether to emit colour.
+        /// Whether to emit colour. True when `ColourLevel` is not `NoColour`.
         SupportsColour: bool
+        /// How many colours the terminal can show (see `Capability.colourLevel`). `Terminal.print` downgrades
+        /// colours to this level.
+        ColourLevel: ColourLevel
     }
 
 #if !FABLE_COMPILER
@@ -33,9 +36,12 @@ module Terminal =
     /// Whether stderr is a terminal (not redirected).
     let isErrorTty () : bool = not System.Console.IsErrorRedirected
 
-    /// Whether stdout supports colour, from `Console.IsOutputRedirected`, `NO_COLOR` and `TERM`.
-    let supportsColour () : bool =
-        Capability.supportsColour (isOutputTty ()) (env "NO_COLOR") (env "TERM")
+    /// How many colours stdout supports, from `Console.IsOutputRedirected` and the environment
+    /// (see `Capability.colourLevel`).
+    let colourLevel () : ColourLevel = Capability.colourLevel env (isOutputTty ())
+
+    /// Whether stdout supports colour (`colourLevel () <> NoColour`).
+    let supportsColour () : bool = colourLevel () <> NoColour
 
     let private consoleWidth () : int =
         try
@@ -46,6 +52,8 @@ module Terminal =
 
     // The writer is looked up on every write, so `Console.SetOut`/`SetError` still take effect.
     let private make (writer: unit -> System.IO.TextWriter) (tty: bool) : Terminal =
+        let level = Capability.colourLevel env tty
+
         { Write =
             fun s ->
                 let w = writer ()
@@ -53,7 +61,8 @@ module Terminal =
                 w.Flush()
           Width = consoleWidth
           IsTty = Capability.supportsAnimation tty (env "TERM")
-          SupportsColour = Capability.supportsColour tty (env "NO_COLOR") (env "TERM") }
+          SupportsColour = level <> NoColour
+          ColourLevel = level }
 
     /// The real terminal on stdout, for data such as tables. `IsTty` is true only when stdout is a terminal
     /// and `TERM` is not `dumb` (see `Capability.supportsAnimation`); `SupportsColour` also honours `NO_COLOR`.

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Colour level detection: `ColourLevel` (`NoColour | Colour16 | Colour256 | TrueColour`), the pure `Capability.colourLevel env isTty` (from `COLORTERM`, `TERM`, `WT_SESSION`, `TERM_PROGRAM`, `GITHUB_ACTIONS` and `ConEmuANSI`) and the .NET-only `Terminal.colourLevel ()`.
+- Automatic downgrade: `Color.downgrade level colour` (RGB to the nearest 256-palette entry or of the 16 standard colours, palette index to the nearest of the 16) and `Style.renderAt level style text`. `Style.render` and `renderIf` still emit colours exactly as given.
+- `FORCE_COLOR` (`0`/`false` off, `1`/`2`/`3` force 16/256/true colour, otherwise force at the detected level), `CLICOLOR_FORCE` and `CLICOLOR=0` are honoured by `Capability.colourLevel`, and so by `Terminal.system ()`, `Terminal.stderr ()` and `Terminal.supportsColour ()`. `NO_COLOR` (non-empty) still wins over all of them, and `TERM=dumb` and non-terminal output stay plain unless forced.
 - A 256-colour palette: `Color.Ansi256 of byte` (rendered as `38;5;n` / `48;5;n`).
 - `Color.tryHex` (`#rrggbb`, `rrggbb`, `#rgb`), `Color.tryName` (the 16 ANSI names, `bright-red`, `gray`/`grey`), `Color.tryParse` (names, hex or `ansi256:N`) and `Color.toRgb`.
 - More text attributes: `Style.dim`, `italic`, `inverse`, `strikethrough`, `hidden`, `blink` and `overline`, and `Paint.dim`, `italic`, `inverse` and `strikethrough`.
@@ -21,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking for code that builds a `Terminal` record literal:** `Terminal` has a new `ColourLevel` field (`SupportsColour` stays, and is `ColourLevel <> NoColour` for `Terminal.system ()` and `stderr ()`). A real terminal now also turns colour off for `CLICOLOR=0`, and on for `FORCE_COLOR` / `CLICOLOR_FORCE`.
 - **Breaking for exhaustive matches on `Color`:** `Color` has a new `Ansi256` case.
 - **Breaking for code that builds a `Style` record literal:** `Style` has new `Dim`, `Italic`, `Inverse`, `Strikethrough`, `Hidden`, `Blink` and `Overline` fields. Styles built from `Style.empty` are unaffected, and existing output is byte-for-byte unchanged.
 - **Breaking for code that builds a `Column` record literal:** `Column` has a new `Overflow` field. Tables built with `Table.column` and the `Table.*` builders are unaffected and render byte-for-byte as before.

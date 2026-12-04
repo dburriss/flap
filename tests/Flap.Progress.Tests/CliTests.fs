@@ -24,7 +24,8 @@ let private fakeTerm (isTty: bool) =
         { Write = fun s -> log.Add s
           Width = fun () -> 40
           IsTty = isTty
-          SupportsColour = false }
+          SupportsColour = false
+          ColourLevel = NoColour }
 
     term, (fun () -> String.concat "" log)
 

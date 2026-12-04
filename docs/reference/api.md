@@ -178,6 +178,8 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 ### `Color` and `Style`
 
+`ColourLevel`: `NoColour | Colour16 | Colour256 | TrueColour`.
+
 `Color`: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, their `Bright*` variants, `Ansi256 of byte` (xterm palette index) and `Rgb of byte * byte * byte`.
 
 | Function | Returns | Notes |
@@ -205,8 +207,12 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 | Function | Returns | Notes |
 |---|---|---|
+| `Capability.colourLevel env isTty` | `ColourLevel` | Pure. `NoColour`, `Colour16`, `Colour256` or `TrueColour` from the `env` lookup (`NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE`, `CLICOLOR`, `TERM`, `COLORTERM`, `WT_SESSION`, ...). See [Colour output](../how-to/colour-output.md#respect-no_color-pipes-and-dumb-terminals) for the precedence |
+| `Terminal.colourLevel ()` | `ColourLevel` | .NET only. `Capability.colourLevel` for stdout |
+| `Color.downgrade level c` | `Color option` | Pure. The colour a terminal at `level` can show; `None` at `NoColour` |
+| `Style.renderAt level style text` | `string` | Like `render`, with colours downgraded to `level`; plain text at `NoColour` |
 | `Capability.supportsColour isTty noColor term` | `bool` | Pure. False when not a TTY, when `noColor` is `Some` non-empty (`NO_COLOR`), or when `term` is `Some "dumb"` |
-| `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). Reads `Console.IsOutputRedirected`, `NO_COLOR` and `TERM` |
+| `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). `Terminal.colourLevel () <> NoColour` (reads `Console.IsOutputRedirected` and the environment) |
 | `Capability.supportsAnimation isTty term` | `bool` | Pure. False when not a TTY or when `term` is `Some "dumb"`. `NO_COLOR` does not affect it |
 | `Terminal.isOutputTty ()` / `Terminal.isErrorTty ()` | `bool` | .NET only. Whether stdout / stderr is a terminal |
 | `Terminal.system ()` | `Terminal` | .NET only. The real stdout terminal, for data such as tables (see below) |
@@ -219,7 +225,8 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 | `Write` | `string -> unit` | Writes text as given, no newline added |
 | `Width` | `unit -> int` | Current width in columns (`system`/`stderr` fall back to 80) |
 | `IsTty` | `bool` | Interactive: a terminal and `TERM` not `dumb` (`system`/`stderr` use `Capability.supportsAnimation` on their own stream) |
-| `SupportsColour` | `bool` | From `Capability.supportsColour` on the stream in `system`/`stderr` |
+| `SupportsColour` | `bool` | `ColourLevel <> NoColour` (from `Capability.colourLevel` on the stream in `system`/`stderr`) |
+| `ColourLevel` | `ColourLevel` | How many colours the stream supports |
 
 ### `Width`
 

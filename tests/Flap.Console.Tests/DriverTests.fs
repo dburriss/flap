@@ -17,7 +17,8 @@ let private fake (isTty: bool) (colour: bool) =
         { Write = fun s -> log.Add s
           Width = fun () -> 40
           IsTty = isTty
-          SupportsColour = colour }
+          SupportsColour = colour
+          ColourLevel = (if colour then Colour16 else NoColour) }
 
     term, (fun () -> String.concat "" log)
 
