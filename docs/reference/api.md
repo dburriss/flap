@@ -295,12 +295,17 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.withNonInteractive policy env` / `Ask.withCi isCi env` | `PromptEnv` | Change the policy / the CI flag |
 | `Ask.isCi lookup` | `bool` | Pure. `CI` set to anything but empty, `0` or `false` |
 | `Ask.text env cfg` | `Result<'T, PromptError>` | Text prompt (`cfg` from `Ask.Text.config`) |
+| `Ask.select env cfg` | `Result<'a, PromptError>` | Pick one item (`cfg` from `Ask.Select.config message label items`) |
+| `Ask.multiSelect env cfg` | `Result<'a list, PromptError>` | Pick any number, in list order (`Ask.MultiSelect.config message label items`) |
 | `Ask.confirm env cfg` | `Result<bool, PromptError>` | Yes/no (`cfg` from `Ask.Confirm.config message defaultValue`) |
 | `Ask.ifMissing value ask` | `Result<'T, PromptError>` | `Ok v` for `Some v`, otherwise `ask ()`. Arg or prompt |
 | `Ask.run env machine` | `Result<'a, PromptError>` | Run any `PromptMachine` |
 | `Ask.describe error` | `string` | A sentence for a `PromptError` |
 | `Ask.Text.config message` | `Config<string>` | Then `withDefault`, `withParser (string -> Result<'U, string>)`, `masked char`; `nonEmpty` is a ready-made parser |
 | `Ask.Text.init` / `update cfg key state` / `view cfg level width state` | | The pure state machine: edit the buffer or parse on Enter, and the lines to draw |
+| `Ask.Select.withDefault index` / `withPageSize rows` / `withFilter` | `Config<'a>` | Start item (and the non-interactive answer); rows per page (default 7); typing filters (case-insensitive substring, start-of-label matches first) |
+| `Ask.MultiSelect.withSelected predicate` / `withPageSize` / `withFilter` | `Config<'a>` | Items selected at the start (and the non-interactive answer); as for `Select` |
+| `Ask.Select` / `Ask.MultiSelect` `init`, `update`, `view`, `machine` | | The pure state machines. Keys: arrows, PageUp/PageDown, Home/End, Enter; Space and Ctrl+A in multi-select |
 | `Ask.Confirm.config`, `hint`, `update`, `view` | | `[Y/n]` / `[y/N]`; `y`/`n` answer at once |
 
 | Type | Cases |

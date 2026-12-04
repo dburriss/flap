@@ -1,6 +1,6 @@
 # How to ask the user questions
 
-`Flap.Console` has prompts: ask for text, a yes/no answer, and (see below) pick from a list or read a secret. Each prompt is a pure state machine (a key and a state give a new state; a state gives lines to draw) with a thin driver that reads keys and writes the lines. The driver talks to a `Terminal` and a `TerminalInput`, both plain records, so a prompt can be tested with scripted keys and no real console.
+`Flap.Console` has prompts: ask for text, a yes/no answer, pick one or several items from a list, and (see below) read a secret. Each prompt is a pure state machine (a key and a state give a new state; a state gives lines to draw) with a thin driver that reads keys and writes the lines. The driver talks to a `Terminal` and a `TerminalInput`, both plain records, so a prompt can be tested with scripted keys and no real console.
 
 Prompts are drawn on **stderr**, like spinners and progress, so `tool | jq` still prompts on the terminal and stdout carries only data.
 
@@ -56,6 +56,64 @@ Ask.confirm env (Ask.Confirm.config "Continue?" true)     // [Y/n]
 ? Overwrite? [y/N] ›             →   ✔ Overwrite? › No
 ```
 
+## Pick from a list
+
+```fsharp
+let regions = [ "eu-west-1"; "us-east-1"; "us-west-2" ]
+
+Ask.select env (Ask.Select.config "Region" id regions)
+// Result<string, PromptError>
+```
+
+Up and Down move (wrapping), PageUp, PageDown, Home and End jump, Enter chooses. The second argument shows an item (`id` for strings), so the items can be any type:
+
+```fsharp
+Ask.select env (Ask.Select.config "Deploy to" (fun (e: Env) -> e.Name) environments)   // Result<Env, PromptError>
+```
+
+```
+? Region (use the arrow keys) ›          →   ✔ Region › eu-west-1
+❯ eu-west-1
+  us-east-1
+  us-west-2
+```
+
+| Option | Effect |
+|---|---|
+| `Ask.Select.withDefault index` | Start on that item; it is also the answer when there is no terminal (otherwise the first item) |
+| `Ask.Select.withPageSize n` | Show `n` rows at once (default 7); a longer list scrolls and shows `(3/20)` |
+| `Ask.Select.withFilter` | Typing narrows the list |
+
+### Filter as you type
+
+The filter is a case-insensitive substring match on the label; labels that start with what you typed come first. Backspace widens it again, Ctrl+U clears it, and when nothing matches Enter does nothing until you change the filter. Substring is simple to predict (fuzzy matching surprises people on short lists); it can be added behind the same option later.
+
+```
+? Region › west
+❯ eu-west-1
+  us-west-2
+```
+
+### Several items
+
+```fsharp
+Ask.multiSelect env (
+    Ask.MultiSelect.config "Features" id [ "auth"; "cache"; "logs" ]
+    |> Ask.MultiSelect.withSelected (fun f -> f = "logs"))
+// Result<string list, PromptError>, in list order
+```
+
+```
+? Features (space toggles, enter confirms) ›     →   ✔ Features › auth, logs
+❯ ◉ auth
+  ◯ cache
+  ◉ logs
+```
+
+Space toggles the item under the cursor and Ctrl+A selects every visible item (or clears them when all are selected). Navigation, `withPageSize` and `withFilter` work as for `select`; a selection survives changing the filter, and Space always toggles, so it cannot be typed into a filter. Without a terminal the answer is the items selected by default.
+
+The cursor is hidden while a list is shown and always restored, on Enter, Ctrl+C, end of input or an exception.
+
 ## Cancelling
 
 Ctrl+C and Escape return `Error PromptError.Cancelled` and leave `✘ Name · cancelled` on the screen. Nothing throws, so you decide the exit code (130 is the convention for Ctrl+C). If the input ends (EOF) you get `Error PromptError.EndOfInput`.
@@ -104,7 +162,7 @@ let env = Ask.env term input
 Ask.text env (Ask.Text.config "Name")   // Ok "Devon"
 ```
 
-`Ask.Text.update`, `Ask.Text.view` and the other prompts' `update` and `view` are pure and can be called directly. `Ask.run env machine` runs any `PromptMachine` you build yourself.
+`Ask.Text.update`, `Ask.Text.view` and the other prompts' `update` and `view` (`Ask.Select`, `Ask.MultiSelect`, `Ask.Confirm`) are pure and can be called directly. `Ask.run env machine` runs any `PromptMachine` you build yourself.
 
 ## Fable
 

@@ -280,6 +280,320 @@ module Ask =
               Fallback = (fun () -> Ok cfg.Default)
               HideCursor = false }
 
+    // ---- lists -------------------------------------------------------------------------------------------
+
+    // Plain substring search, ordinal and case-insensitive (the text is lower-cased with the invariant culture).
+    let private indexOfText (needle: string) (haystack: string) : int =
+        let last = haystack.Length - needle.Length
+
+        let rec go i =
+            if i > last then -1
+            elif haystack.Substring(i, needle.Length) = needle then i
+            else go (i + 1)
+
+        go 0
+
+    /// The items (with their position in the full list) whose label contains `query`, case-insensitively.
+    /// Labels that start with the query come first; otherwise the order is kept. An empty query keeps all.
+    let private visible (label: 'a -> string) (items: 'a list) (query: string) : (int * 'a) list =
+        let indexed = items |> List.mapi (fun i item -> i, item)
+
+        if query = "" then
+            indexed
+        else
+            let q = query.ToLowerInvariant()
+
+            indexed
+            |> List.choose (fun (i, item) ->
+                match indexOfText q ((label item).ToLowerInvariant()) with
+                | -1 -> None
+                | pos -> Some((if pos = 0 then 0 else 1), (i, item)))
+            |> List.sortBy fst
+            |> List.map snd
+
+    let private clampTo (lo: int) (hi: int) (v: int) : int = max lo (min hi v)
+
+    /// The first row of the window of `page` rows that keeps `cursor` in view, roughly centred.
+    let private windowStart (count: int) (page: int) (cursor: int) : int =
+        if count <= page then 0 else clampTo 0 (count - page) (cursor - page / 2)
+
+    /// Move the cursor for a navigation key over `count` rows, or None when the key is not navigation.
+    let private navigate (page: int) (count: int) (cursor: int) (key: Key) : int option =
+        if count = 0 then
+            None
+        else
+            match key with
+            | Key.Up -> Some((cursor - 1 + count) % count)
+            | Key.Down -> Some((cursor + 1) % count)
+            | Key.PageUp -> Some(max 0 (cursor - page))
+            | Key.PageDown -> Some(min (count - 1) (cursor + page))
+            | Key.Home -> Some 0
+            | Key.End -> Some(count - 1)
+            | _ -> None
+
+    /// The header line (`? message hint › query`), the visible window of rows (the cursor row marked with
+    /// `❯`), and a position footer when the list is longer than a page.
+    let private listView
+        (level: ColourLevel)
+        (width: int)
+        (message: string)
+        (hint: string)
+        (query: string)
+        (rows: string list)
+        (cursor: int)
+        (page: int)
+        : string list =
+        let count = List.length rows
+        let start = windowStart count page cursor
+        let room = max 1 (width - 3)
+
+        let body =
+            if count = 0 then
+                [ "  " + dim level "no matches" ]
+            else
+                rows
+                |> List.skip start
+                |> List.truncate page
+                |> List.mapi (fun i row ->
+                    let row = Width.truncate room row
+
+                    if start + i = cursor then
+                        accent level ("❯ " + row)
+                    else
+                        "  " + row)
+
+        let footer =
+            if count > page then
+                [ "  " + dim level ("(" + string (cursor + 1) + "/" + string count + ")") ]
+            else
+                []
+
+        [ inputLine level width message hint query ] @ body @ footer
+
+    /// Pick one item from a list with the arrow keys. Optionally type to filter.
+    module Select =
+
+        /// What to ask and what to offer.
+        type Config<'a> =
+            {
+                /// The question.
+                Message: string
+                /// The choices, in order.
+                Items: 'a list
+                /// How an item is shown (and filtered, and echoed once chosen).
+                Label: 'a -> string
+                /// The position of the item the cursor starts on, and the answer when there is no terminal.
+                Default: int option
+                /// How many rows to show at once; the list scrolls.
+                PageSize: int
+                /// Whether typing filters the list.
+                Filterable: bool
+            }
+
+        /// The filter text typed so far and the cursor position within the visible rows.
+        type State = { Query: string; Cursor: int }
+
+        /// Choose from `items`, shown with `label`. A page of 7, no filter.
+        let config (message: string) (label: 'a -> string) (items: 'a list) : Config<'a> =
+            { Message = message
+              Items = items
+              Label = label
+              Default = None
+              PageSize = 7
+              Filterable = false }
+
+        /// Start on (and, without a terminal, take) the item at this position.
+        let withDefault (index: int) (cfg: Config<'a>) : Config<'a> = { cfg with Default = Some index }
+
+        /// Show this many rows at once (at least 1).
+        let withPageSize (rows: int) (cfg: Config<'a>) : Config<'a> = { cfg with PageSize = max 1 rows }
+
+        /// Let typing narrow the list: case-insensitive substring match on the label, matches at the start
+        /// of the label first.
+        let withFilter (cfg: Config<'a>) : Config<'a> = { cfg with Filterable = true }
+
+        let init (cfg: Config<'a>) : State =
+            { Query = ""
+              Cursor = clampTo 0 (max 0 (List.length cfg.Items - 1)) (defaultArg cfg.Default 0) }
+
+        /// Up and Down (wrapping), PageUp, PageDown, Home and End move; Enter chooses (nothing when no item
+        /// matches the filter); with a filter, typing, Backspace and Ctrl+U edit it; Ctrl+C and Escape
+        /// cancel. Pure.
+        let update (cfg: Config<'a>) (key: Key) (state: State) : PromptStep<State, 'a> =
+            let rows = visible cfg.Label cfg.Items state.Query
+            let page = max 1 cfg.PageSize
+
+            match navigate page (List.length rows) state.Cursor key with
+            | Some cursor -> PromptStep.Continue { state with Cursor = cursor }
+            | None ->
+                match key with
+                | Key.Enter ->
+                    match List.tryItem state.Cursor rows with
+                    | Some(_, item) -> PromptStep.Done item
+                    | None -> PromptStep.Continue state
+                | Key.Character c when cfg.Filterable -> PromptStep.Continue { Query = state.Query + string c; Cursor = 0 }
+                | Key.Backspace when cfg.Filterable && state.Query <> "" ->
+                    PromptStep.Continue
+                        { Query = state.Query.Substring(0, state.Query.Length - 1)
+                          Cursor = 0 }
+                | Key.Ctrl 'u' when cfg.Filterable -> PromptStep.Continue { Query = ""; Cursor = 0 }
+                | Key.Ctrl 'c'
+                | Key.Escape -> PromptStep.Abort
+                | _ -> PromptStep.Continue state
+
+        let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
+            let rows = visible cfg.Label cfg.Items state.Query |> List.map (snd >> cfg.Label)
+
+            let hint =
+                if state.Query <> "" then ""
+                elif cfg.Filterable then "(type to filter)"
+                else "(use the arrow keys)"
+
+            listView level width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+
+        let machine (cfg: Config<'a>) : PromptMachine<State, 'a> =
+            { Title = cfg.Message
+              Init = init cfg
+              Update = update cfg
+              View = view cfg
+              Answer = cfg.Label
+              Fallback =
+                (fun () ->
+                    match List.tryItem (init cfg).Cursor cfg.Items with
+                    | Some item -> Ok item
+                    | None -> Error "there is nothing to choose from")
+              HideCursor = true }
+
+    /// Pick any number of items: Space toggles the item under the cursor.
+    module MultiSelect =
+
+        /// What to ask and what to offer.
+        type Config<'a> =
+            {
+                /// The question.
+                Message: string
+                /// The choices, in order.
+                Items: 'a list
+                /// How an item is shown (and filtered, and echoed once chosen).
+                Label: 'a -> string
+                /// Positions of the items that start selected, and the answer when there is no terminal.
+                Selected: Set<int>
+                /// How many rows to show at once; the list scrolls.
+                PageSize: int
+                /// Whether typing filters the list.
+                Filterable: bool
+            }
+
+        /// The filter text, the cursor position within the visible rows and the chosen positions (in the
+        /// full list, so a selection survives changing the filter).
+        type State =
+            { Query: string
+              Cursor: int
+              Chosen: Set<int> }
+
+        /// Choose any number of `items`, shown with `label`. Nothing selected, a page of 7, no filter.
+        let config (message: string) (label: 'a -> string) (items: 'a list) : Config<'a> =
+            { Message = message
+              Items = items
+              Label = label
+              Selected = Set.empty
+              PageSize = 7
+              Filterable = false }
+
+        /// Start with the items that satisfy `predicate` selected.
+        let withSelected (predicate: 'a -> bool) (cfg: Config<'a>) : Config<'a> =
+            { cfg with
+                Selected =
+                    cfg.Items
+                    |> List.mapi (fun i item -> i, item)
+                    |> List.filter (snd >> predicate)
+                    |> List.map fst
+                    |> Set.ofList }
+
+        /// Show this many rows at once (at least 1).
+        let withPageSize (rows: int) (cfg: Config<'a>) : Config<'a> = { cfg with PageSize = max 1 rows }
+
+        /// Let typing narrow the list (see `Select.withFilter`). Space always toggles, so it cannot be typed.
+        let withFilter (cfg: Config<'a>) : Config<'a> = { cfg with Filterable = true }
+
+        let init (cfg: Config<'a>) : State =
+            { Query = ""
+              Cursor = 0
+              Chosen = cfg.Selected }
+
+        let private chosenItems (cfg: Config<'a>) (chosen: Set<int>) : 'a list =
+            cfg.Items |> List.mapi (fun i item -> i, item) |> List.filter (fun (i, _) -> chosen.Contains i) |> List.map snd
+
+        /// Navigation as in `Select`; Space toggles the item under the cursor, Ctrl+A selects every visible
+        /// item (or clears them when all are selected), Enter finishes with the selection in list order.
+        /// Pure.
+        let update (cfg: Config<'a>) (key: Key) (state: State) : PromptStep<State, 'a list> =
+            let rows = visible cfg.Label cfg.Items state.Query
+            let page = max 1 cfg.PageSize
+
+            match navigate page (List.length rows) state.Cursor key with
+            | Some cursor -> PromptStep.Continue { state with Cursor = cursor }
+            | None ->
+                match key with
+                | Key.Enter -> PromptStep.Done(chosenItems cfg state.Chosen)
+                | Key.Character ' ' ->
+                    match List.tryItem state.Cursor rows with
+                    | Some(i, _) ->
+                        let chosen = if state.Chosen.Contains i then state.Chosen.Remove i else state.Chosen.Add i
+                        PromptStep.Continue { state with Chosen = chosen }
+                    | None -> PromptStep.Continue state
+                | Key.Ctrl 'a' ->
+                    let all = rows |> List.map fst
+                    let allChosen = not (List.isEmpty all) && all |> List.forall state.Chosen.Contains
+
+                    let chosen =
+                        if allChosen then
+                            all |> List.fold (fun (s: Set<int>) i -> s.Remove i) state.Chosen
+                        else
+                            all |> List.fold (fun (s: Set<int>) i -> s.Add i) state.Chosen
+
+                    PromptStep.Continue { state with Chosen = chosen }
+                | Key.Character c when cfg.Filterable ->
+                    PromptStep.Continue
+                        { state with
+                            Query = state.Query + string c
+                            Cursor = 0 }
+                | Key.Backspace when cfg.Filterable && state.Query <> "" ->
+                    PromptStep.Continue
+                        { state with
+                            Query = state.Query.Substring(0, state.Query.Length - 1)
+                            Cursor = 0 }
+                | Key.Ctrl 'u' when cfg.Filterable -> PromptStep.Continue { state with Query = ""; Cursor = 0 }
+                | Key.Ctrl 'c'
+                | Key.Escape -> PromptStep.Abort
+                | _ -> PromptStep.Continue state
+
+        let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
+            let rows =
+                visible cfg.Label cfg.Items state.Query
+                |> List.map (fun (i, item) -> (if state.Chosen.Contains i then "◉ " else "◯ ") + cfg.Label item)
+
+            let hint =
+                if state.Query <> "" then ""
+                elif cfg.Filterable then "(space toggles, type to filter)"
+                else "(space toggles, enter confirms)"
+
+            listView level width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+
+        let machine (cfg: Config<'a>) : PromptMachine<State, 'a list> =
+            { Title = cfg.Message
+              Init = init cfg
+              Update = update cfg
+              View = view cfg
+              Answer =
+                (fun items ->
+                    if List.isEmpty items then
+                        "none"
+                    else
+                        items |> List.map cfg.Label |> String.concat ", ")
+              Fallback = (fun () -> Ok(chosenItems cfg cfg.Selected))
+              HideCursor = true }
+
     // ---- running a machine -------------------------------------------------------------------------------
 
     /// A `PromptEnv` for any output and input, with `NonInteractive.UseDefault` and not CI. For tests and
@@ -416,6 +730,13 @@ module Ask =
     /// Ask for text, or any value the config's parser produces (`Text.withParser`).
     let text (e: PromptEnv) (cfg: Text.Config<'T>) : Result<'T, PromptError> =
         run e (Text.machine cfg) |> Result.map fst
+
+    /// Pick one item. Without a terminal, takes the default item (or the first).
+    let select (e: PromptEnv) (cfg: Select.Config<'a>) : Result<'a, PromptError> = run e (Select.machine cfg)
+
+    /// Pick any number of items. Without a terminal, takes the ones selected by default.
+    let multiSelect (e: PromptEnv) (cfg: MultiSelect.Config<'a>) : Result<'a list, PromptError> =
+        run e (MultiSelect.machine cfg)
 
     /// Ask a yes/no question; Enter takes the default.
     let confirm (e: PromptEnv) (cfg: Confirm.Config) : Result<bool, PromptError> = run e (Confirm.machine cfg)
