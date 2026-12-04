@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="TestTerminal.fs" />
     <Compile Include="ColorTests.fs" />
     <Compile Include="StyleTests.fs" />
     <Compile Include="CapabilityTests.fs" />

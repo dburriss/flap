@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Flap.Console.Tests/TestTerminal.fs" Link="TestTerminal.fs" />
     <Compile Include="DomainTests.fs" />
     <Compile Include="CliTests.fs" />
   </ItemGroup>

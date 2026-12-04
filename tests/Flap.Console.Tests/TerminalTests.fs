@@ -53,12 +53,7 @@ type TerminalTests() =
 let private fake (level: ColourLevel) =
     let log = System.Collections.Generic.List<string>()
 
-    let term =
-        { Write = log.Add
-          Width = fun () -> 80
-          IsTty = true
-          SupportsColour = (level <> NoColour)
-          ColourLevel = level }
+    let term = TestTerminal.make log.Add 80 true level
 
     term, (fun () -> String.Join("", log))
 

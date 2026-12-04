@@ -383,11 +383,7 @@ let ``wrapIndented indents later lines with plain text`` () =
 // --- markup in spinner messages, progress labels and table cells (render first) ----------------
 
 let private termAt (level: ColourLevel) : Terminal =
-    { Write = ignore
-      Width = fun () -> 80
-      IsTty = true
-      SupportsColour = (level <> NoColour)
-      ColourLevel = level }
+    TestTerminal.make ignore 80 true level
 
 [<Fact>]
 let ``Terminal.markup renders for the terminal's level`` () =

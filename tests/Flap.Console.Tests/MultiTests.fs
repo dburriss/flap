@@ -13,12 +13,7 @@ let private up (n: int) = "\r\u001b[" + string n + "A\u001b[0J"
 let private fake (isTty: bool) =
     let log = ResizeArray<string>()
 
-    let term =
-        { Write = fun s -> log.Add s
-          Width = fun () -> 40
-          IsTty = isTty
-          SupportsColour = false
-          ColourLevel = NoColour }
+    let term = TestTerminal.make log.Add 40 isTty NoColour
 
     term, log, (fun () -> String.concat "" log)
 

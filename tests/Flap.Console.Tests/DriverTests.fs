@@ -13,12 +13,7 @@ let private show = "\u001b[?25h"
 let private fake (isTty: bool) (colour: bool) =
     let log = ResizeArray<string>()
 
-    let term =
-        { Write = fun s -> log.Add s
-          Width = fun () -> 40
-          IsTty = isTty
-          SupportsColour = colour
-          ColourLevel = (if colour then Colour16 else NoColour) }
+    let term = TestTerminal.make log.Add 40 isTty (if colour then Colour16 else NoColour)
 
     term, (fun () -> String.concat "" log)
 

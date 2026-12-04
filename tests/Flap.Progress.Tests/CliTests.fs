@@ -20,12 +20,7 @@ let private frame n msg = Driver.frameLine 40 (List.item n Spinner.dots.Frames) 
 let private fakeTerm (isTty: bool) =
     let log = ResizeArray<string>()
 
-    let term =
-        { Write = fun s -> log.Add s
-          Width = fun () -> 40
-          IsTty = isTty
-          SupportsColour = false
-          ColourLevel = NoColour }
+    let term = TestTerminal.make log.Add 40 isTty NoColour
 
     term, (fun () -> String.concat "" log)
 

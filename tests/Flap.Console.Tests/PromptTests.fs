@@ -8,12 +8,7 @@ open Flap.Console
 let fakeTerm (isTty: bool) (level: ColourLevel) =
     let log = ResizeArray<string>()
 
-    let term =
-        { Write = fun s -> log.Add s
-          Width = fun () -> 40
-          IsTty = isTty
-          SupportsColour = (level <> NoColour)
-          ColourLevel = level }
+    let term = TestTerminal.make log.Add 40 isTty level
 
     term, (fun () -> String.concat "" log)
 
