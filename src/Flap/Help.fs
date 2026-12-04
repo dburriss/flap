@@ -130,6 +130,7 @@ module Help =
             HelpRenderer = parent.HelpRenderer
             PropagateVersion = parent.PropagateVersion || sub.PropagateVersion
             SortHelp = parent.SortHelp || sub.SortHelp
+            WindowsHelp = parent.WindowsHelp || sub.WindowsHelp
             VersionText = if propagate then parent.VersionText else sub.VersionText
             LongVersion = if propagate then parent.LongVersion else sub.LongVersion }
 

@@ -392,6 +392,8 @@ type Command =
       DisplayOrder: int
       /// List args and subcommands alphabetically within each heading (`Command.sortHelp`; root command only).
       SortHelp: bool
+      /// `-?` and `/?` also show short help (`Command.windowsHelp`).
+      WindowsHelp: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).

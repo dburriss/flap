@@ -29,6 +29,7 @@ module Command =
           HiddenCommand = false
           DisplayOrder = 0
           SortHelp = false
+          WindowsHelp = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -89,6 +90,12 @@ module Command =
     /// Args are sorted by long name (or short name, or id) and commands by name, ignoring case; `displayOrder`
     /// still comes first. Opt-in. Only the root command's setting is used. `-h` and `-V` stay last.
     let sortHelp (c: Command) = { c with SortHelp = true }
+
+    /// Also show short help for the Windows-style `-?` and `/?`, as `-h` does. Opt-in. Only the whole words
+    /// `-?` and `/?` count: `-v?` is still an unknown argument, and after `--` they are plain values.
+    /// `Command.check` reports an arg that uses `-?` as its short flag, which the alias would hide. Subcommands
+    /// inherit it; it does nothing on a command with `disableHelpFlag`.
+    let windowsHelp (c: Command) = { c with WindowsHelp = true }
 
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values
@@ -394,6 +401,15 @@ module Command =
                 |> List.map (fun (n, what, fix) ->
                     c.Name + ": arg '" + a.Id + "' uses '" + n + "', which hides the built-in " + what
                     + " flag; use " + fix + " to replace it"))
+        let shadowsWindowsHelp =
+            if c.WindowsHelp && c.HelpFlag then
+                c.Args
+                |> List.filter (fun a -> List.contains "-?" (flagNames a))
+                |> List.map (fun a ->
+                    c.Name + ": arg '" + a.Id + "' uses '-?', which hides the Windows-style help alias enabled by"
+                    + " Command.windowsHelp; use another short name or leave windowsHelp out")
+            else
+                []
         // An inherited global whose flag a different arg here reuses is unreachable in this command.
         let shadowsGlobals =
             inherited
@@ -475,7 +491,7 @@ module Command =
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
-            @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
+            @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (fun s -> checkWith forSubs (Help.inheritWidth c s)))
 

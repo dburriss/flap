@@ -288,6 +288,9 @@ module Parser =
                     match addValue st p CommandLine tok with
                     | Ok st -> loop st rest
                     | Error e -> Error e
+            // `-?` and `/?` as whole words (`Command.windowsHelp`); never inside a cluster.
+            | tok :: _ when not st.ForcePositional && cmd.WindowsHelp && cmd.HelpFlag && (tok = "-?" || tok = "/?") ->
+                Error(helpFor false)
             | tok :: rest when not st.ForcePositional && hyphenPositional st tok && tok <> "--" ->
                 handlePositional st tok rest
             | "--" :: rest when not st.ForcePositional -> loop { st with ForcePositional = true } rest

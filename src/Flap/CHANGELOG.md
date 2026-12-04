@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Command.windowsHelp` (opt-in): `-?` and `/?` show short help like `-h`, on the command and its subcommands. Only the whole words count, so `-v?` is still an unknown argument and short-flag clustering is unchanged; after `--` and as an option's value they are plain values. `Command.check` reports an arg that uses `-?` as its short flag. Help text and default behaviour are unchanged.
 - Display order in help: `Arg.displayOrder n` and `Command.displayOrder n` (lower first, default 0, ties keep insertion order) and the opt-in `Command.sortHelp`, which lists args and subcommands alphabetically (case-insensitive, by long name for args) within each heading. Ordering is per heading; inherited globals are ordered with the command's own args; positionals stay by index and `-h` / `-V` stay last. It applies to the help model, so custom renderers, man pages, Markdown and the JSON spec see the same order. Help only: parsing and completions are unchanged. Default output (insertion order) is unchanged.
 - `Command.propagateVersion` (opt-in, like clap's `propagate_version`): subcommands without a version of their own accept `-V` and `--version` and print their path with the inherited version (`app remote add 1.2.3`); a subcommand's own `version` wins and is passed on to its children, and a root with `disableVersionFlag` propagates nothing. The built-in flag then shows in the subcommand's help and in generated completions and docs. `Command.check` reports a subcommand arg that uses `-V` or `--version` (it would hide the built-in), with the `Command.disableVersionFlag` hint.
 - `Command.longVersion`: the text `--version` prints after the command name, while `-V` keeps the short `version` (clap's `long_version`). With only a long version, both flags print it. It propagates with the version.
@@ -56,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** `Arg` has a new `DisplayOrder` field, and `Command` new `DisplayOrder` and `SortHelp` fields. Code that builds an `Arg` or `Command` record literal needs `DisplayOrder = 0` (and `SortHelp = false`); `Arg.create` and `Command.create` are unchanged.
+- **Breaking:** `Arg` has a new `DisplayOrder` field, and `Command` new `DisplayOrder`, `SortHelp` and `WindowsHelp` fields. Code that builds an `Arg` or `Command` record literal needs `DisplayOrder = 0` (and `SortHelp = false`, `WindowsHelp = false`); `Arg.create` and `Command.create` are unchanged.
 - **Breaking:** `Command` has two new fields, `LongVersion` and `PropagateVersion`. Code that builds a `Command` record literal needs `LongVersion = None` and `PropagateVersion = false`; `Command.create` is unchanged. Version output is unchanged unless you opt in.
 - **Breaking:** `Command` has a new `HelpRenderer` field. Code that builds a `Command` record literal needs `HelpRenderer = None`; `Command.create` is unchanged. Default help output is unchanged, with any theme.
 - **Breaking:** new `Shell.Elvish` case (exhaustive matches on `Shell` need a new branch). The default shells of the `completion` subcommand now include it.

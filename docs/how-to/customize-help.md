@@ -111,6 +111,16 @@ Command.create "app"
 - Ordering is per heading: each `helpHeading` section is ordered on its own. Inherited global args are ordered together with the command's own.
 - Positionals stay in index order, and `-h` / `-V` stay last. Parsing and completions are unaffected; man pages, Markdown and the help model follow the help order.
 
+## Accept `-?` and `/?`
+
+Windows tools often answer `/?` and `-?`. Opt in with `Command.windowsHelp`:
+
+```fsharp
+Command.create "app" |> Command.windowsHelp
+```
+
+Both show the short help, like `-h`, for the root command and every subcommand. Only the whole words `-?` and `/?` count: `-v?` is still an unknown argument (so short-flag clusters are untouched), and after `--` or as an option's value they are plain values. The help text itself does not list them. `Command.check` reports an arg that uses `-?` as its short flag, because the alias would hide it. A command with `Command.disableHelpFlag` ignores them.
+
 ## Colour
 
 Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb` and piped output turn it off, so redirected output stays clean; `FORCE_COLOR` and `CLICOLOR_FORCE` turn it on even when piped (`NO_COLOR` wins).
