@@ -7,7 +7,7 @@ A spinner has a pure half (frames and `tick`) and an effectful half (`Driver`) t
 ```fsharp
 open Flap.Console
 
-let term = Terminal.system ()
+let term = Terminal.stderr ()
 
 let result =
     Driver.run term Spinner.dots "Fetching data" (fun () -> fetch ())
@@ -43,7 +43,9 @@ To see each one run, use the sample: `dotnet run --project samples/Flap.Sample -
 
 ## Pipes and logs
 
-When output is not a terminal (piped, redirected, or `TERM=dumb`) nothing is animated and no escape codes are written. You get `Fetching data...` once, then `done: Fetching data` (or `failed: ...`). `Driver.update` is ignored there so logs stay clean.
+A spinner is status, not data, so write it to stderr with `Terminal.stderr ()`. Then `mytool | jq` pipes only your real output, and the spinner keeps animating on the terminal. `Terminal.system ()` writes to stdout; use it for data such as tables.
+
+When output is not a terminal (piped, redirected, or `TERM=dumb`) nothing is animated and no escape codes are written. You get `Fetching data...` once, then `done: Fetching data` (or `failed: ...`). `Driver.update` is ignored there so logs stay clean. With `Terminal.stderr ()` this applies when stderr is redirected (for example `2> build.log`).
 
 ## Testing
 

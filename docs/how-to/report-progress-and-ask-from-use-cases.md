@@ -50,7 +50,7 @@ The host maps `Progress` onto the existing `Driver` and implements `Ask` on the 
 | Finished(false, s)   -> Driver.fail h s
 ```
 
-Build the ports once in `main` and pass them in `Deps`. Pass `Ctrl+C` in through a token:
+Build `term` with `Terminal.stderr ()`: spinners and prompts are status, so stdout stays clean for the command's result. Build the ports once in `main` and pass them in `Deps`. Pass `Ctrl+C` in through a token:
 
 ```fsharp
 Console.CancelKeyPress.Add(fun e -> e.Cancel <- true; cts.Cancel())

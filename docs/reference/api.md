@@ -176,16 +176,17 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 | `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). Reads `Console.IsOutputRedirected`, `NO_COLOR` and `TERM` |
 | `Capability.supportsAnimation isTty term` | `bool` | Pure. False when not a TTY or when `term` is `Some "dumb"`. `NO_COLOR` does not affect it |
 | `Terminal.isOutputTty ()` / `Terminal.isErrorTty ()` | `bool` | .NET only. Whether stdout / stderr is a terminal |
-| `Terminal.system ()` | `Terminal` | .NET only. The real stdout terminal (see below) |
+| `Terminal.system ()` | `Terminal` | .NET only. The real stdout terminal, for data such as tables (see below) |
+| `Terminal.stderr ()` | `Terminal` | .NET only. The real stderr terminal, for spinners, progress and prompts. TTY and colour are decided from stderr |
 
 `Terminal` is also a record, so output can be faked or implemented for another platform. It compiles under Fable.
 
 | Field | Type | Notes |
 |---|---|---|
 | `Write` | `string -> unit` | Writes text as given, no newline added |
-| `Width` | `unit -> int` | Current width in columns (`system` falls back to 80) |
-| `IsTty` | `bool` | Interactive: a terminal and `TERM` not `dumb` (`system` uses `Capability.supportsAnimation`) |
-| `SupportsColour` | `bool` | From `Capability.supportsColour` in `system` |
+| `Width` | `unit -> int` | Current width in columns (`system`/`stderr` fall back to 80) |
+| `IsTty` | `bool` | Interactive: a terminal and `TERM` not `dumb` (`system`/`stderr` use `Capability.supportsAnimation` on their own stream) |
+| `SupportsColour` | `bool` | From `Capability.supportsColour` on the stream in `system`/`stderr` |
 
 ### `Width`
 

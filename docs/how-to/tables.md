@@ -27,7 +27,7 @@ printfn "%s" (Table.render table 80)
 └───────┴─────┘
 ```
 
-The second argument is the width in terminal columns. On .NET, pass the real one with `Terminal.system ()`:
+The second argument is the width in terminal columns. On .NET, pass the real one with `Terminal.system ()`, which writes to stdout (a table is data; spinners and progress go to `Terminal.stderr ()`):
 
 ```fsharp
 let term = Terminal.system ()

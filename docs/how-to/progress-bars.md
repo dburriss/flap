@@ -21,7 +21,7 @@ Progress.render bar 0.42 40
 ## Report progress to a terminal (.NET)
 
 ```fsharp
-let term = Terminal.system ()
+let term = Terminal.stderr ()
 let report = Driver.progress term (Progress.bar |> Progress.withLabel "Copy")
 
 for i in 0 .. 100 do
@@ -29,5 +29,7 @@ for i in 0 .. 100 do
 ```
 
 On a terminal, each call redraws the line in place and a newline is written at `1.0`. When output is not a terminal (pipe, redirect, `TERM=dumb`), nothing is redrawn: one line is printed at 0% and one at 100%, so logs stay clean. Calls after completion are ignored.
+
+Progress is status, not data, so it goes to stderr through `Terminal.stderr ()`: `mytool | jq` pipes only your real output while the bar still redraws on the terminal. The static-lines fallback applies when stderr is redirected. Use `Terminal.system ()` (stdout) for data.
 
 Under Fable use `Progress.render` with your own output; `Driver` is .NET-only.

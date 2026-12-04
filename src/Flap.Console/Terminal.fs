@@ -1,8 +1,9 @@
 namespace Flap.Console
 
 /// Everything the effectful layer needs from a terminal. A plain record of functions, so it can be faked
-/// in tests or implemented for another platform (it compiles under Fable). `Terminal.system` builds the
-/// real one on .NET.
+/// in tests or implemented for another platform (it compiles under Fable). On .NET, `Terminal.stderr`
+/// builds the real one for status output (spinners, progress, prompts) and `Terminal.system` the real one
+/// on stdout for data.
 type Terminal =
     {
         /// Write text exactly as given (no newline is added).
@@ -43,16 +44,26 @@ module Terminal =
         with _ ->
             80
 
-    /// The real terminal on stdout. `IsTty` is true only when stdout is a terminal and `TERM` is not `dumb`
-    /// (see `Capability.supportsAnimation`); `SupportsColour` also honours `NO_COLOR`.
-    let system () : Terminal =
-        let tty = isOutputTty ()
-
+    // The writer is looked up on every write, so `Console.SetOut`/`SetError` still take effect.
+    let private make (writer: unit -> System.IO.TextWriter) (tty: bool) : Terminal =
         { Write =
             fun s ->
-                System.Console.Out.Write s
-                System.Console.Out.Flush()
+                let w = writer ()
+                w.Write s
+                w.Flush()
           Width = consoleWidth
           IsTty = Capability.supportsAnimation tty (env "TERM")
           SupportsColour = Capability.supportsColour tty (env "NO_COLOR") (env "TERM") }
+
+    /// The real terminal on stdout, for data such as tables. `IsTty` is true only when stdout is a terminal
+    /// and `TERM` is not `dumb` (see `Capability.supportsAnimation`); `SupportsColour` also honours `NO_COLOR`.
+    /// For spinners and progress use `stderr` instead, so they stay out of piped output.
+    let system () : Terminal =
+        make (fun () -> System.Console.Out) (isOutputTty ())
+
+    /// The real terminal on stderr, for status output: spinners, progress bars and prompts. With stdout
+    /// piped (`tool | jq`) they still animate on the terminal and the data stays clean. `IsTty` and
+    /// `SupportsColour` are decided from stderr, the same way as `system` does for stdout.
+    let stderr () : Terminal =
+        make (fun () -> System.Console.Error) (isErrorTty ())
 #endif

@@ -8,6 +8,7 @@ open System.Threading.Tasks
 /// The effectful layer: drives a spinner or progress bar on a `Terminal`. .NET only (not compiled under
 /// Fable). On a terminal it redraws the current line; when output is not a terminal (pipe, redirect,
 /// `TERM=dumb`) it never animates and prints only a start line and a final line, so logs stay clean.
+/// Pass `Terminal.stderr ()` so spinners and progress stay out of stdout, which is for data.
 module Driver =
 
     let private clearLine = "\r\u001b[2K"

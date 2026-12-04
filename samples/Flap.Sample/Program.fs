@@ -17,7 +17,10 @@ let demo () =
 
     term.Write(Flap.Console.Table.render table (term.Width()) + "\n")
 
-    let report = Flap.Console.Driver.progress term (Flap.Console.Progress.bar |> Flap.Console.Progress.withLabel "Copy")
+    // Status output goes to stderr, so `sample --demo | cat` pipes only the table.
+    let status = Flap.Console.Terminal.stderr ()
+
+    let report = Flap.Console.Driver.progress status (Flap.Console.Progress.bar |> Flap.Console.Progress.withLabel "Copy")
     for i in 0..10 do
         report (float i / 10.0)
         System.Threading.Thread.Sleep 40
@@ -28,7 +31,7 @@ let demo () =
           "line", Flap.Console.Spinner.line
           "arrow", Flap.Console.Spinner.arrow
           "ascii", Flap.Console.Spinner.ascii ] do
-        Flap.Console.Driver.run term spinner ("Spinner: " + name) (fun () -> System.Threading.Thread.Sleep 1200)
+        Flap.Console.Driver.run status spinner ("Spinner: " + name) (fun () -> System.Threading.Thread.Sleep 1200)
 
 let times = Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.typed Value.int
 

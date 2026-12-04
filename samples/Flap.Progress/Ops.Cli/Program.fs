@@ -20,7 +20,8 @@ let private dispatch (deps: Deps) (m: Matches) : int =
 
 [<EntryPoint>]
 let main argv =
-    let term = Terminal.system ()
+    // Spinners, progress and prompts are status output: stderr, so stdout stays clean for pipes.
+    let term = Terminal.stderr ()
     use cts = new CancellationTokenSource()
 
     // First Ctrl+C asks the use case to stop, so it can finish its spinner and restore the cursor.

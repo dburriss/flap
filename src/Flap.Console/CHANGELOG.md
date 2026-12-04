@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Width.display`, `truncate` and `pad` now count common emoji such as ✅ ⭐ ❌ ⚡ ⌚ and the 🟢 🥳 🪐 blocks as two columns, matching terminals, so table columns containing them stay aligned.
 - A spinner no longer leaves the terminal cursor hidden when the process is interrupted (Ctrl+C) or exits before the spinner is stopped. `Driver.startWith` now restores the cursor on `Console.CancelKeyPress` and `AppDomain.ProcessExit`; the interrupt is not cancelled.
 
+### Changed
+
+- Spinners and progress bars now default to stderr: the docs and samples pass `Terminal.stderr ()`, so piping stdout (`tool | jq`) no longer captures spinner or progress lines, and they still animate on the terminal. `Terminal.system ()` still writes to stdout and is meant for data such as tables; pass it to `Driver` to keep the old behaviour.
+
 ### Added
 
+- `Terminal.stderr ()`: the real terminal on stderr for status output (spinners, progress, prompts). TTY, animation and colour are decided from stderr.
 - `Driver.Guard`, `Driver.interruptGuard` and `Driver.startWithGuard`: the hook that restores the cursor, injectable like `Driver.Ticker` (`startWith` uses `interruptGuard`).
 
 ## [0.0.2] - 2026-11-30
