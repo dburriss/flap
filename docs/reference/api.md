@@ -65,6 +65,10 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `valueHint h` | Hint for path completion |
 | `completer f` | Runtime completer `string -> Candidate list` (see [Completions reference](completions.md)) |
 | `completerValues f` | Runtime completer `string -> string list`, without descriptions |
+| `negatable` | A `flag` with a long name also accepts `--no-<long>` (sets false); help shows `--[no-]long`. See [Negatable flags and overrides](../how-to/negatable-flags-and-overrides.md) |
+| `overridesWith id` | When given, remove arg or group `id`: the later one wins. Own id keeps the last occurrence of an `append` option |
+| `defaultMissingValue v` | Value when the option is given without one (`--color` = `v`); allows 0 values |
+| `requireEquals` | Option takes its value only as `--opt=v` / `-o=v` |
 | `allowHyphenValues` | Value may start with `-` |
 | `trailingVarArg` | Last positional takes everything after its first value verbatim |
 
@@ -130,6 +134,7 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion |
 | `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values |
+| `RequiresEquals` | An option with `requireEquals` was given a separate value; carries the `--opt=value` tip |
 | `ArgumentConflict`, `MissingRequiredBy` | `conflictsWith` / `requires` violations |
 | `GroupConflict`, `GroupRequired` | Group violations |
 | `DefinitionError` | The command definition is invalid |

@@ -21,6 +21,7 @@
 - **Flags, counts, options and positionals.** Short and long forms, repeated flags as counts, multi-value args. See the [API reference](docs/reference/api.md).
 - **Subcommands.** Nested commands, global args, aliases and external subcommands. See [Structure an application](docs/how-to/structure-an-application.md).
 - **Validation.** Defaults, env vars, possible values, validators, conflicts, requires and groups.
+- **Flag conveniences.** `--no-x` negation, last-one-wins overrides, optional option values (`--color` / `--color=never`) and `--opt=value` only.
 - **Help and version.** Generated `--help`/`--version` wrapped to the terminal width, did-you-mean suggestions and room to customize.
 - **Shell completions.** Bash, Zsh, Fish, PowerShell and Nushell, value-aware. Values can also be computed at runtime. See [Shell completions](docs/how-to/shell-completions.md) and [Offer values that are only known at runtime](docs/how-to/dynamic-completions.md).
 - **Pure core.** `Command.tryParse*` returns a `Result` with no console I/O; only `Command.parse` prints and exits.

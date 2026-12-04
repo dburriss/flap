@@ -30,6 +30,10 @@ module Arg =
           Group = []
           AllowHyphenValues = false
           TrailingVarArg = false
+          Negatable = false
+          OverridesWith = []
+          DefaultMissing = None
+          RequireEquals = false
           HelpHeading = None
           ValueHint = None
           Completer = None }
@@ -120,6 +124,26 @@ module Arg =
             { a with TrailingVarArg = true }
         else
             { a with TrailingVarArg = true; Action = Append; MinValues = 1; MaxValues = System.Int32.MaxValue }
+
+    /// Let a boolean flag with a long name also be turned off with `--no-<long>` (and `--no-<alias>`).
+    /// `--color --no-color` and `--no-color --color` are not errors: the last one given wins, and either
+    /// beats the arg's environment variable. A negated flag counts as not given for `requires`,
+    /// `conflictsWith` and groups (but still satisfies `required`). Help shows `--[no-]color`.
+    let negatable (a: Arg) = { a with Negatable = true }
+
+    /// When this arg is given, remove `id` (an arg or group id) as if it was not: the later one wins
+    /// instead of causing a conflict or both being set. Give an arg its own id to keep only the last
+    /// occurrence of an `append` option. An overridden arg's environment variable is ignored too.
+    let overridesWith (id: string) (a: Arg) = { a with OverridesWith = a.OverridesWith @ [ id ] }
+
+    /// The value an option takes when given without one: `--color` = `always`, `--color=never` = `never`,
+    /// absent = `defaultValue`. Allows zero values (`numArgs 0 1`). Without `requireEquals`, a
+    /// following word that is not a flag is taken as the value, so `--color file` reads `file` as the value.
+    let defaultMissingValue (v: string) (a: Arg) = { a with DefaultMissing = Some v; MinValues = 0 }
+
+    /// The option takes its value only as `--opt=value` or `-o=value`. `--opt value` is a usage error with a
+    /// tip, and `--opt` alone uses `defaultMissingValue` if there is one. Avoids the ambiguity of an optional value.
+    let requireEquals (a: Arg) = { a with RequireEquals = true }
 
     let isPositional (a: Arg) = a.Index.IsSome
     let takesValue (a: Arg) =

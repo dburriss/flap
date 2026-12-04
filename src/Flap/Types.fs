@@ -72,6 +72,14 @@ type Arg =
       Group: string list
       AllowHyphenValues: bool
       TrailingVarArg: bool
+      /// A `SetTrue` flag with a long name also accepts `--no-<long>`, which sets it to false.
+      Negatable: bool
+      /// Ids of args (or groups) this arg overrides when it is given: the later one wins instead of conflicting.
+      OverridesWith: string list
+      /// The value taken when the option is given without one (`--color` = `always`).
+      DefaultMissing: string option
+      /// The option takes its value only as `--opt=value` (or `-o=value`), never as the next word.
+      RequireEquals: bool
       HelpHeading: string option
       ValueHint: ValueHint option
       /// Computes completion candidates at runtime from the partial word being completed.
@@ -149,6 +157,7 @@ type ParseError =
     | InvalidValue of arg: string * value: string * reason: string * usage: string
     | TooManyValues of arg: string * value: string * usage: string
     | TooFewValues of arg: string * usage: string
+    | RequiresEquals of arg: string * suggestion: string * usage: string
     | ArgumentConflict of arg: string * other: string * usage: string
     | MissingRequiredBy of arg: string * required: string * usage: string
     | MissingSubcommand of usage: string
@@ -186,6 +195,8 @@ module ParseError =
         | InvalidValue(a, v, r, u) -> err + " invalid value '" + v + "' for '" + a + "': " + r + "\n\n" + u
         | TooManyValues(a, v, u) -> err + " unexpected value '" + v + "' for '" + a + "' found; no more were expected\n\n" + u
         | TooFewValues(a, u) -> err + " more values required for '" + a + "'\n\n" + u
+        | RequiresEquals(a, s, u) ->
+            err + " equal sign is needed when assigning a value to '" + a + "'\n\n  " + tip + " use '" + s + "'\n\n" + u
         | ArgumentConflict(a, o, u) -> err + " the argument '" + a + "' cannot be used with '" + o + "'\n\n" + u
         | MissingRequiredBy(a, r, u) -> err + " the argument '" + a + "' requires '" + r + "' to also be provided\n\n" + u
         | MissingSubcommand u -> err + " a subcommand is required but one was not provided\n\n" + u

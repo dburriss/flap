@@ -73,17 +73,27 @@ module Help =
         | Some _ -> [ Ph("<" + valueNameOf a + (if a.MaxValues > 1 then ">..." else ">")) ]
         | None ->
             // Long aliases follow the primary long name, like subcommand aliases: `-c, --colour, --color`.
+            // A negatable flag shows both spellings at once: `--[no-]color`.
+            let longName (l: string) = Name((if a.Negatable then "--[no-]" else "--") + l)
             let aliasSegs =
                 match a.Long with
-                | Some _ -> a.Aliases |> List.collect (fun al -> [ Lit ", "; Name("--" + al) ])
+                | Some _ -> a.Aliases |> List.collect (fun al -> [ Lit ", "; longName al ])
                 | None -> []
             let names =
                 match a.Short, a.Long with
-                | Some s, Some l -> [ Name("-" + string s); Lit ", "; Name("--" + l) ] @ aliasSegs
+                | Some s, Some l -> [ Name("-" + string s); Lit ", "; longName l ] @ aliasSegs
                 | Some s, None -> [ Name("-" + string s) ]
-                | None, Some l -> [ Lit "    "; Name("--" + l) ] @ aliasSegs
+                | None, Some l -> [ Lit "    "; longName l ] @ aliasSegs
                 | None, None -> [ Name a.Id ]
-            if Arg.takesValue a then names @ [ Lit " "; Ph("<" + valueNameOf a + ">") ] else names
+            // `--opt <V>`, `--opt=<V>` (requireEquals), `--opt [<V>]` / `--opt[=<V>]` (optional value).
+            let valueSegs =
+                let v = "<" + valueNameOf a + ">"
+                match a.DefaultMissing, a.RequireEquals with
+                | Some _, true -> [ Lit "[="; Ph v; Lit "]" ]
+                | Some _, false -> [ Lit " ["; Ph v; Lit "]" ]
+                | None, true -> [ Lit "="; Ph v ]
+                | None, false -> [ Lit " "; Ph v ]
+            if Arg.takesValue a then names @ valueSegs else names
 
     /// `sub` with the help width of its parent `parent` (only the root command's setting is used).
     let inheritWidth (parent: Command) (sub: Command) : Command = { sub with HelpWidth = parent.HelpWidth }
@@ -152,6 +162,9 @@ module Help =
             (match a.Default with
              | Some d when Arg.takesValue a -> [ "[default: " + d + "]" ]
              | _ -> [])
+            @ (match a.DefaultMissing with
+               | Some d when Arg.takesValue a -> [ "[default missing: " + d + "]" ]
+               | _ -> [])
             @ (match a.Env with
                | Some e -> [ "[env: " + e + "]" ]
                | None -> [])

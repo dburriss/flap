@@ -18,7 +18,9 @@ module Parser =
         { Vals: Map<string, string list>
           Src: Map<string, ValueSource>
           Sub: (string * Matches) option
-          ForcePositional: bool }
+          ForcePositional: bool
+          /// Args removed by `overridesWith`: their environment variable is ignored too.
+          Overridden: Set<string> }
 
     let private editDistance (a: string) (b: string) : int =
         let n = b.Length
@@ -67,15 +69,34 @@ module Parser =
         let findLong (name: string) =
             (allArgs @ builtin)
             |> List.tryFind (fun a -> a.Long = Some name || List.contains name a.Aliases)
+        // `--no-<long>` (or `--no-<alias>`) of a negatable flag.
+        let findNegated (name: string) =
+            if name.StartsWith "no-" then
+                let rest = name.Substring 3
+                allArgs |> List.tryFind (fun a -> a.Negatable && (a.Long = Some rest || List.contains rest a.Aliases))
+            else
+                None
         let findShort (c: char) = (allArgs @ builtin) |> List.tryFind (fun a -> a.Short = Some c)
         let findSub (name: string) =
             cmd.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases)
 
+        let expand (st: State) (ids: string list) : string list =
+            let groups = ArgGroup.all cmd
+            ids
+            |> List.collect (fun id ->
+                match groups |> List.tryFind (fun g -> g.GroupId = id) with
+                | Some g -> g.Members
+                | None -> [ id ])
+
+        // A negated negatable flag (`--no-x`, or a false env value) counts as not given for relationships.
         let present (st: State) (id: string) =
             match Map.tryFind id st.Src with
             | Some DefaultValue
             | None -> false
-            | _ -> true
+            | _ ->
+                match allArgs |> List.tryFind (fun a -> a.Id = id) with
+                | Some a when a.Negatable -> Map.tryFind id st.Vals <> Some [ "false" ]
+                | _ -> true
 
         let splitRaw (a: Arg) (raw: string) =
             match a.Delimiter with
@@ -124,8 +145,44 @@ module Parser =
                 set (string (n + 1))
             | _ -> st
 
+        let applyNegated (st: State) (a: Arg) : State =
+            { st with
+                Vals = Map.add a.Id [ "false" ] st.Vals
+                Src = Map.add a.Id CommandLine st.Src }
+
+        // `a` was given on the command line: remove the args it overrides, and the given args that override it.
+        let applyOverrides (st: State) (a: Arg) : State =
+            let overriddenBy =
+                allArgs
+                |> List.filter (fun x ->
+                    x.Id <> a.Id
+                    && Map.tryFind x.Id st.Src = Some CommandLine
+                    && (expand st x.OverridesWith |> List.contains a.Id))
+                |> List.map (fun x -> x.Id)
+            (expand st a.OverridesWith @ overriddenBy)
+            |> List.fold
+                (fun st id ->
+                    { st with
+                        Vals = Map.remove id st.Vals
+                        Src = Map.remove id st.Src
+                        Overridden = Set.add id st.Overridden })
+                st
+
+        // The option was given without a value: store its default missing value, checked like a default.
+        let applyMissing (st: State) (a: Arg) (d: string) : Result<State, ParseError> =
+            let bad =
+                splitRaw a d
+                |> List.tryPick (fun v ->
+                    match checkValue a v with
+                    | Error e -> Some(InvalidValue(argDisplayName a, v, "default missing value: " + e, usage))
+                    | Ok() -> None)
+            match bad with
+            | Some e -> Error e
+            | None -> addValue st a CommandLine d
+
         // Consume values for an option. `first` is an inline value (from `=` or short cluster).
-        let consumeValues (st: State) (a: Arg) (first: string option) (rest: string list) =
+        // `used` is the spelling on the command line (`--color` or `-c`), for the `requireEquals` tip.
+        let consumeValues (st: State) (a: Arg) (used: string) (first: string option) (rest: string list) =
             let name = argDisplayName a
             let rec more (st: State) (taken: int) (rest: string list) =
                 if taken >= a.MaxValues then
@@ -139,6 +196,8 @@ module Parser =
                     | _ ->
                         if taken < a.MinValues then
                             if taken = 0 then Error(MissingValue(name, usage)) else Error(TooFewValues(name, usage))
+                        elif taken = 0 && first.IsNone && a.DefaultMissing.IsSome then
+                            applyMissing st a a.DefaultMissing.Value |> Result.map (fun st -> st, rest)
                         else
                             Ok(st, rest)
             // mark present even if no value (optional value)
@@ -148,9 +207,16 @@ module Parser =
                 match addValue st a CommandLine v with
                 | Ok st -> more st 1 rest
                 | Error e -> Error e
-            | None ->
-                match rest with
-                | _ -> more st 0 rest
+            | None when a.RequireEquals ->
+                match a.DefaultMissing with
+                | Some d -> applyMissing st a d |> Result.map (fun st -> st, rest)
+                | None ->
+                    let v =
+                        match rest with
+                        | v :: _ when not (looksLikeFlag v) -> v
+                        | _ -> "<VALUE>"
+                    Error(RequiresEquals(used, used + "=" + v, usage))
+            | None -> more st 0 rest
 
         let helpFor long =
             DisplayHelp(Help.renderWith colours.Out path cmd globals long)
@@ -165,7 +231,7 @@ module Parser =
             if tok.StartsWith "--" then
                 let body = tok.Substring 2
                 let name = (match body.IndexOf '=' with | -1 -> body | i -> body.Substring(0, i))
-                (findLong name).IsSome
+                (findLong name).IsSome || (findNegated name).IsSome
             else
                 (findShort tok.[1]).IsSome
 
@@ -203,14 +269,25 @@ module Parser =
                     | i -> body.Substring(0, i), Some(body.Substring(i + 1))
                 match findLong name with
                 | None ->
-                    let candidates = (allArgs @ builtin) |> List.choose (fun a -> a.Long)
-                    Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), usage))
-                | Some a -> handleOption st a inline' rest (name = "help")
+                    match findNegated name with
+                    | Some a ->
+                        match inline' with
+                        | Some v -> Error(TooManyValues("--" + name, v, usage))
+                        | None -> loop (applyNegated st a) rest
+                    | None ->
+                        let negated =
+                            allArgs
+                            |> List.filter (fun a -> a.Negatable)
+                            |> List.collect (fun a -> Option.toList a.Long @ a.Aliases)
+                            |> List.map (fun l -> "no-" + l)
+                        let candidates = ((allArgs @ builtin) |> List.choose (fun a -> a.Long)) @ negated
+                        Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), usage))
+                | Some a -> handleOption st a ("--" + name) inline' rest (name = "help")
             | tok :: rest when not st.ForcePositional && looksLikeFlag tok ->
                 handleShort st (tok.Substring 1) rest
             | tok :: rest -> handlePositional st tok rest
 
-        and handleOption st (a: Arg) inline' rest isLongHelp =
+        and handleOption st (a: Arg) (used: string) inline' rest isLongHelp =
             match a.Action with
             | Help -> Error(helpFor isLongHelp)
             | Version -> Error(DisplayVersion(Help.versionText path cmd))
@@ -219,9 +296,9 @@ module Parser =
             | Count ->
                 match inline' with
                 | Some _ -> Error(TooManyValues(argDisplayName a, defaultArg inline' "", usage))
-                | None -> loop (applyFlag st a) rest
+                | None -> loop (applyFlag (applyOverrides st a) a) rest
             | _ ->
-                match consumeValues st a inline' rest with
+                match consumeValues (applyOverrides st a) a used inline' rest with
                 | Ok(st, rest) -> loop st rest
                 | Error e -> Error e
 
@@ -239,15 +316,20 @@ module Parser =
                     | Version -> Error(DisplayVersion(Help.versionText path cmd))
                     | SetTrue
                     | SetFalse
-                    | Count -> handleShort (applyFlag st a) tail rest
+                    | Count -> handleShort (applyFlag (applyOverrides st a) a) tail rest
                     | _ ->
+                        let used = "-" + string c
                         let inline' =
                             if tail = "" then None
                             elif tail.[0] = '=' then Some(tail.Substring 1)
                             else Some tail
-                        match consumeValues st a inline' rest with
-                        | Ok(st, rest) -> loop st rest
-                        | Error e -> Error e
+                        match inline' with
+                        | Some _ when a.RequireEquals && tail.[0] <> '=' ->
+                            Error(RequiresEquals(used, used + "=" + tail, usage))
+                        | _ ->
+                            match consumeValues (applyOverrides st a) a used inline' rest with
+                            | Ok(st, rest) -> loop st rest
+                            | Error e -> Error e
 
         and handlePositional st tok rest =
             match (if st.ForcePositional then None else findSub tok) with
@@ -298,14 +380,6 @@ module Parser =
                         Error(UnknownSubcommand(tok, suggest tok (cmd.Subcommands |> List.map (fun s -> s.Name)), usage))
                     else
                         Error(UnknownArgument(tok, None, usage))
-
-        let expand (st: State) (ids: string list) : string list =
-            let groups = ArgGroup.all cmd
-            ids
-            |> List.collect (fun id ->
-                match groups |> List.tryFind (fun g -> g.GroupId = id) with
-                | Some g -> g.Members
-                | None -> [ id ])
 
         let validate (st: State) : Result<State, ParseError> =
             let isPresent = present st
@@ -367,7 +441,7 @@ module Parser =
             let envErr (a: Arg) (name: string) (v: string) (reason: string) =
                 Error(InvalidValue(argDisplayName a, v, "from environment variable " + name + ": " + reason, usage))
             let applyEnv (st: State) (a: Arg) : Result<State, ParseError> =
-                if Map.containsKey a.Id st.Vals || Map.containsKey a.Id st.Src then Ok st
+                if Map.containsKey a.Id st.Vals || Map.containsKey a.Id st.Src || st.Overridden.Contains a.Id then Ok st
                 else
                     match a.Env with
                     | None -> Ok st
@@ -446,7 +520,7 @@ module Parser =
         if cmd.ArgRequiredElseHelp && argv.IsEmpty then
             Error(helpFor false)
         else
-            let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false }
+            let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty }
             match loop init argv with
             | Error e -> Error e
             | Ok st ->

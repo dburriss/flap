@@ -86,7 +86,7 @@ module Command =
         let refs =
             c.Args
             |> List.collect (fun a ->
-                (a.Requires @ a.ConflictsWith @ a.RequiredUnless)
+                (a.Requires @ a.ConflictsWith @ a.RequiredUnless @ a.OverridesWith)
                 |> List.filter (fun r -> not (known.Contains r) && not (groupIds.Contains r))
                 |> List.map (fun r -> c.Name + ": arg '" + a.Id + "' references unknown arg '" + r + "'"))
         let positional =
@@ -175,6 +175,62 @@ module Command =
                     |> List.filter (fun n -> List.contains n (flagNames g))
                     |> List.map (fun n ->
                         c.Name + ": arg '" + a.Id + "' uses '" + n + "', which is already used by global arg '" + g.Id + "'")))
+        let negatedNames (a: Arg) =
+            if a.Negatable then (Option.toList a.Long @ a.Aliases) |> List.map (fun l -> "no-" + l) else []
+        let negatable =
+            c.Args
+            |> List.filter (fun a -> a.Negatable)
+            |> List.collect (fun a ->
+                if a.Index.IsSome || a.Action <> SetTrue then
+                    [ c.Name + ": arg '" + a.Id + "' is negatable but is not a boolean flag (use Arg.flag)" ]
+                elif a.Long.IsNone then
+                    [ c.Name + ": arg '" + a.Id + "' is negatable but has no long name, so there is no --no- form" ]
+                else
+                    // `--no-x` must not already mean something else here, or in the global args it sees.
+                    (c.Args @ (inherited |> List.filter (fun g -> not (List.contains g.Id ids))))
+                    |> List.filter (fun o -> o.Id <> a.Id)
+                    |> List.collect (fun o ->
+                        negatedNames a
+                        |> List.filter (fun n -> List.contains n (Option.toList o.Long @ o.Aliases))
+                        |> List.map (fun n ->
+                            c.Name + ": arg '" + a.Id + "' is negatable, but '--" + n + "' is already used by arg '" + o.Id + "'")))
+        // An inherited negatable global takes `--no-x` in this command too, so an arg here cannot use that name.
+        let shadowsNegated =
+            inherited
+            |> List.filter (fun g -> g.Negatable && not (List.contains g.Id ids))
+            |> List.collect (fun g ->
+                c.Args
+                |> List.collect (fun a ->
+                    negatedNames g
+                    |> List.filter (fun n -> List.contains n (Option.toList a.Long @ a.Aliases))
+                    |> List.map (fun n ->
+                        c.Name + ": arg '" + a.Id + "' uses '--" + n + "', which is the negated form of global arg '" + g.Id + "'")))
+        let overrides =
+            c.Args
+            |> List.filter (fun a -> a.Index.IsSome && not a.OverridesWith.IsEmpty)
+            |> List.map (fun a -> c.Name + ": positional '" + a.Id + "' cannot use overridesWith")
+        let optionalValues =
+            c.Args
+            |> List.collect (fun a ->
+                (if a.RequireEquals && (a.Index.IsSome || not (Arg.takesValue a)) then
+                     [ c.Name + ": arg '" + a.Id + "' uses requireEquals but is not an option that takes a value" ]
+                 else
+                     [])
+                @ (match a.DefaultMissing with
+                   | None -> []
+                   | Some _ when a.Index.IsSome || not (Arg.takesValue a) ->
+                       [ c.Name + ": arg '" + a.Id + "' has a default missing value but is not an option that takes a value" ]
+                   | Some _ when a.MinValues > 0 || a.MaxValues <> 1 ->
+                       [ c.Name + ": arg '" + a.Id + "' has a default missing value, so it must take 0 or 1 values (numArgs 0 1)" ]
+                   | Some d ->
+                       (match a.Delimiter with
+                        | Some sep -> d.Split sep |> List.ofArray
+                        | None -> [ d ])
+                       |> List.choose (fun v ->
+                           match Arg.checkValue a v with
+                           | Error e ->
+                               Some(c.Name + ": default missing value '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
+                           | Ok() -> None)))
         let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
@@ -183,7 +239,7 @@ module Command =
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ badDefaults @ requiredWithDefault
-            @ shadowsBuiltins @ shadowsGlobals
+            @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (checkWith forSubs))
 

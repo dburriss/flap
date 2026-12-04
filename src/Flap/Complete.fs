@@ -32,8 +32,13 @@ module Complete =
         let inh = inherited |> List.filter (fun g -> not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
         { CtxId = ctx.CtxId + "__" + ident sub.Name; Path = ctx.Path @ [ sub.Name ]; Cmd = sub; Args = sub.Args @ inh }
 
+    /// An option that waits for its value as the next word.
     let private findOption (ctx: Ctx) (word: string) : Arg option =
         valueOptions ctx |> List.tryFind (fun a -> optNames a |> List.contains word)
+
+    /// Any value-taking option, for completing the value in `--opt=val`.
+    let private findOptionAny (ctx: Ctx) (word: string) : Arg option =
+        anyValueOptions ctx |> List.tryFind (fun a -> optNames a |> List.contains word)
 
     let private findSub (ctx: Ctx) (word: string) : Command option =
         ctx.Cmd.Subcommands |> List.tryFind (fun s -> s.Name = word || List.contains word s.CommandAliases)
@@ -104,7 +109,7 @@ module Complete =
                 // `--opt=par`: complete the value part of the option
                 let name = cur.Substring(0, cur.IndexOf '=')
                 let part = cur.Substring(cur.IndexOf '=' + 1)
-                match findOption ctx name with
+                match findOptionAny ctx name with
                 | Some a -> valuesFor a part
                 | None -> []
             elif not afterDd && startsWith "-" cur then

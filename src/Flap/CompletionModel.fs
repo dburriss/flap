@@ -30,8 +30,21 @@ module internal CompletionModel =
         ctx.Cmd.Subcommands
         |> List.collect (fun s -> (s.Name :: s.CommandAliases) |> List.map (fun n -> n, ctx.CtxId + "__" + ident s.Name))
 
+    /// The `--no-<long>` flag a negatable arg accepts, as an arg of its own (so every generator lists it).
+    let negation (a: Arg) : Arg =
+        { Arg.create ("no-" + a.Id) with
+            Long = a.Long |> Option.map (fun l -> "no-" + l)
+            Aliases = a.Aliases |> List.map (fun l -> "no-" + l)
+            HelpText = a.Long |> Option.map (fun l -> "Disable --" + l)
+            Action = SetTrue
+            MinValues = 0
+            MaxValues = 0
+            Hidden = a.Hidden }
+
     let visibleOptions (ctx: Ctx) : Arg list =
-        (Help.builtins ctx.Cmd @ ctx.Args) |> List.filter (fun a -> a.Index.IsNone && not a.Hidden)
+        (Help.builtins ctx.Cmd @ ctx.Args)
+        |> List.collect (fun a -> if a.Negatable && a.Long.IsSome then [ a; negation a ] else [ a ])
+        |> List.filter (fun a -> a.Index.IsNone && not a.Hidden)
 
     let flagsOf (ctx: Ctx) : string list =
         visibleOptions ctx
@@ -60,13 +73,17 @@ module internal CompletionModel =
         let spec = { Values = a.PossibleValues; Path = pathOf a; Dynamic = a.Completer.IsSome }
         if spec.Values.IsEmpty && spec.Path.IsNone && not spec.Dynamic then None else Some spec
 
-    /// Visible value-taking options (these consume the next word).
-    let valueOptions (ctx: Ctx) : Arg list =
+    /// Visible value-taking options.
+    let anyValueOptions (ctx: Ctx) : Arg list =
         visibleOptions ctx |> List.filter Arg.takesValue
+
+    /// Visible value-taking options that consume the next word (not those that need `--opt=value`).
+    let valueOptions (ctx: Ctx) : Arg list =
+        anyValueOptions ctx |> List.filter (fun a -> not a.RequireEquals)
 
     /// Value-taking options with something to complete, with all their spellings.
     let optionSpecs (ctx: Ctx) : (string list * ValueSpec) list =
-        valueOptions ctx |> List.choose (fun a -> specOf a |> Option.map (fun s -> optNames a, s))
+        anyValueOptions ctx |> List.choose (fun a -> specOf a |> Option.map (fun s -> optNames a, s))
 
     let unbounded = 100000
 
