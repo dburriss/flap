@@ -22,7 +22,7 @@ module internal CompletionModel =
         let inh = inherited |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let child = inh @ (cmd.Args |> List.filter (fun a -> a.Global))
         { CtxId = id; Path = path; Cmd = cmd; Args = cmd.Args @ inh }
-        :: (cmd.Subcommands |> List.collect (fun s -> contexts (id + "__" + ident s.Name) (path @ [ s.Name ]) child s))
+        :: (cmd.Subcommands |> List.collect (fun s -> contexts (id + "__" + ident s.Name) (path @ [ s.Name ]) child (Help.inheritWidth cmd s)))
 
     let all (cmd: Command) = contexts (ident cmd.Name) [ cmd.Name ] [] cmd
 

@@ -320,7 +320,7 @@ module Parser =
         and handleOption st (a: Arg) (used: string) inline' rest isLongHelp =
             match a.Action with
             | Help -> Error(helpFor isLongHelp)
-            | Version -> Error(DisplayVersion(Help.versionText path cmd))
+            | Version -> Error(DisplayVersion(Help.longVersionText path cmd))
             | SetTrue
             | SetFalse
             | Count ->

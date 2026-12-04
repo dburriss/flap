@@ -7,6 +7,8 @@ module Command =
     let create (name: string) : Command =
         { Name = name
           VersionText = None
+          LongVersion = None
+          PropagateVersion = false
           About = None
           LongAbout = None
           BeforeHelp = None
@@ -34,6 +36,16 @@ module Command =
           HelpRenderer = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
+
+    /// A longer version text for `--version`, after the command name: `--version` prints
+    /// `app 1.2.3 (build 4f2c1a, 2026-12-04)` while `-V` prints `app 1.2.3`. Without `version`, `-V` shows it too.
+    let longVersion (v: string) (c: Command) = { c with LongVersion = Some v }
+
+    /// Let subcommands answer `-V` and `--version` too, printing the version they inherit from their parent, with
+    /// the subcommand's own path (`app sub 1.2.3`). A subcommand with its own `version` keeps it. Opt-in, like
+    /// clap's `propagate_version`: `Command.check` then reports a subcommand arg that uses `-V` or `--version`,
+    /// which would hide the built-in flag.
+    let propagateVersion (c: Command) = { c with PropagateVersion = true }
     let about (a: string) (c: Command) = { c with About = Some a }
     let longAbout (a: string) (c: Command) = { c with LongAbout = Some a }
     let beforeHelp (a: string) (c: Command) = { c with BeforeHelp = Some a }
@@ -359,7 +371,7 @@ module Command =
         let shadowsBuiltins =
             let builtins =
                 (if c.HelpFlag then [ "-h", "help", "Command.disableHelpFlag"; "--help", "help", "Command.disableHelpFlag" ] else [])
-                @ (if c.VersionFlag && c.VersionText.IsSome then
+                @ (if Help.hasVersion c then
                        [ "-V", "version", "Command.disableVersionFlag"; "--version", "version", "Command.disableVersionFlag" ]
                    else
                        [])
@@ -453,7 +465,7 @@ module Command =
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
-        mine @ (c.Subcommands |> List.collect (checkWith forSubs))
+        mine @ (c.Subcommands |> List.collect (fun s -> checkWith forSubs (Help.inheritWidth c s)))
 
     /// Validate a command definition. Returns a list of problems (empty when OK).
     let check (c: Command) : string list = checkWith [] c

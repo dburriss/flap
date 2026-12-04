@@ -359,6 +359,10 @@ type HelpRenderer = HelpContext -> HelpPage -> string
 type Command =
     { Name: string
       VersionText: string option
+      /// Shown by `--version` instead of `VersionText` (`-V` keeps showing `VersionText`).
+      LongVersion: string option
+      /// Subcommands without a version of their own accept `-V` / `--version` and print this one.
+      PropagateVersion: bool
       About: string option
       LongAbout: string option
       BeforeHelp: string option

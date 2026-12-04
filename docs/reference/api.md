@@ -7,7 +7,9 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | Function | Purpose |
 |---|---|
 | `create name` | New command |
-| `version v` | Version text (enables `--version`) |
+| `version v` | Version text (enables `-V` and `--version`) |
+| `longVersion v` | The text `--version` prints after the command name; `-V` keeps the short `version`. With no `version`, both print it |
+| `propagateVersion` | Subcommands without a version of their own accept `-V` / `--version` and print `app sub <version>`. Opt-in; `check` reports subcommand args that use `-V` or `--version` then |
 | `about a` | Short description |
 | `longAbout a` | Description shown for `--help` only |
 | `example cmdline description` | Add an entry to the `Examples:` section of `--help` (not `-h`), after the options and before the after-help text. The description may be empty |

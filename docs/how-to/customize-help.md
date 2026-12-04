@@ -110,6 +110,21 @@ Command.create "myapp"
 
 To change the colours, give the root command a theme: `Command.theme Theme.winter`, or let users choose with `Command.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
 
+## Version
+
+`Command.version "1.2.3"` adds `-V` and `--version`, which print `app 1.2.3`. Two options extend it:
+
+```fsharp
+Command.create "app"
+|> Command.version "1.2.3"
+|> Command.longVersion "1.2.3 (build 4f2c1a, 2026-12-04)"   // --version; -V keeps "app 1.2.3"
+|> Command.propagateVersion                                  // subcommands answer -V too
+```
+
+- `Command.longVersion` is what `--version` prints (after the command name); `-V` prints the short one. With only a long version, both print it.
+- `Command.propagateVersion` is opt-in. Subcommands without a version of their own then accept `-V` and `--version` and print their path with the inherited version (`app remote add 1.2.3`). A subcommand's own `version` wins and is passed on to its children. `Command.disableVersionFlag` on a subcommand opts it out.
+- With propagation on, `Command.check` reports a subcommand arg that uses `-V` or `--version`, because it would hide the built-in flag. Rename the arg or call `Command.disableVersionFlag` on that subcommand.
+
 ## Wrap help to the terminal width
 
 `Command.parse` wraps help to the terminal width (at most 100 columns) when stdout is a terminal. Piped or redirected help (`myapp --help > help.txt`) is not wrapped.

@@ -44,10 +44,14 @@ module Help =
             MaxValues = 0
             HelpText = Some "Print version" }
 
+    /// Whether the command has the built-in `-V` / `--version` flag: it has a version and the flag is not disabled.
+    let hasVersion (cmd: Command) : bool =
+        cmd.VersionFlag && (cmd.VersionText.IsSome || cmd.LongVersion.IsSome)
+
     /// Built-in help/version flags for a command.
     let builtins (cmd: Command) : Arg list =
         (if cmd.HelpFlag then [ builtinHelp false ] else [])
-        @ (if cmd.VersionFlag && cmd.VersionText.IsSome then [ builtinVersion ] else [])
+        @ (if hasVersion cmd then [ builtinVersion ] else [])
 
     /// Text up to the first blank line.
     let private firstParagraph (t: string) : string =
@@ -117,10 +121,16 @@ module Help =
                 | None, false -> [ LabelPart.Text " "; LabelPart.Value v ]
             if Arg.takesValue a then names @ valueSegs else names
 
-    /// `sub` with the help width and help renderer of its parent `parent` (only the root command's settings are
-    /// used).
+    /// `sub` with the settings it takes from its parent `parent`: the help width and help renderer (only the
+    /// root command's are used) and, with `Command.propagateVersion`, the version of a subcommand that has none.
     let inheritWidth (parent: Command) (sub: Command) : Command =
-        { sub with HelpWidth = parent.HelpWidth; HelpRenderer = parent.HelpRenderer }
+        let propagate = parent.PropagateVersion && parent.VersionFlag && sub.VersionText.IsNone && sub.LongVersion.IsNone
+        { sub with
+            HelpWidth = parent.HelpWidth
+            HelpRenderer = parent.HelpRenderer
+            PropagateVersion = parent.PropagateVersion || sub.PropagateVersion
+            VersionText = if propagate then parent.VersionText else sub.VersionText
+            LongVersion = if propagate then parent.LongVersion else sub.LongVersion }
 
     /// Wrap a block of text to the command's help width; unchanged when there is none.
     let private wrapBlock (cmd: Command) (text: string) : string list =
@@ -490,5 +500,15 @@ module Help =
     let render (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
         renderWith false path cmd globals long
 
+    /// What `-V` prints: the path and the version (the long version when that is all there is).
     let versionText (path: string) (cmd: Command) : string =
-        path + " " + defaultArg cmd.VersionText "" + "\n"
+        path + " " + (match cmd.VersionText, cmd.LongVersion with
+                      | Some v, _ -> v
+                      | None, Some l -> l
+                      | None, None -> "") + "\n"
+
+    /// What `--version` prints: the path and the long version, or the version when there is no long one.
+    let longVersionText (path: string) (cmd: Command) : string =
+        match cmd.LongVersion with
+        | Some l -> path + " " + l + "\n"
+        | None -> versionText path cmd
