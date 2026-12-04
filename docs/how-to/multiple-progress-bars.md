@@ -47,6 +47,21 @@ Every call takes the group's lock, so any thread or task may call `incBy`, `setP
 
 Nothing is redrawn and there are no escape codes: `message...` is printed when a task is added, `done: message` or `failed: message` when it finishes, and `println` writes a plain line. Position updates print nothing.
 
+## Wrap a sequence
+
+`Driver.track` adds progress to any sequence, tqdm style. The items pass through unchanged.
+
+```fsharp
+for file in files |> Driver.track (Terminal.stderr ()) "copy" do
+    copy file
+// copy [██████░░░░░░░░░░░░] 3/5 eta 0:04
+```
+
+- A list, array, set or any `ICollection` / `IReadOnlyCollection` has a known length, so it gets a bar with ETA. Anything else (`Seq.map`, a lazy `seq { }`) shows a spinner with a running count and rate: `⠋ reading 42 (7.3/s)`. `Driver.trackN term message len source` gives such a sequence a length.
+- The position counts the items handed out so far, so the last item shows `5/5` while it is processed.
+- When the sequence ends the line becomes `✔ copy`. If the consumer stops early or throws it becomes `✘ copy (stopped at 2/5)`.
+- Nothing is drawn until you start enumerating, and the group is created and disposed with the enumeration. To share a group with other bars (and `println` through it) use `Driver.trackIn group message source`.
+
 ## Test it
 
 `Driver.groupWith clock ticker guard minIntervalMs term` takes the clock (milliseconds), the ticker that advances spinners and the guard that restores the cursor, so a test needs no timer and no sleeping. See `tests/Flap.Console.Tests/MultiTests.fs`.

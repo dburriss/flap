@@ -461,4 +461,67 @@ module Driver =
 
     /// Draw the final state, leave the block on screen and restore the cursor. Safe to call twice.
     let dispose (g: Group) : unit = g.Close()
+
+    // ---- wrapping a sequence ----
+
+    let private lengthOf (source: seq<'a>) : int64 option =
+        match box source with
+        | :? System.Collections.Generic.ICollection<'a> as c -> Some(int64 c.Count)
+        | :? System.Collections.Generic.IReadOnlyCollection<'a> as c -> Some(int64 c.Count)
+        | _ -> None
+
+    // The shared core. `acquire` runs when enumeration starts and says whether we own (and so dispose) the group.
+    let private trackCore
+        (acquire: unit -> Group * bool)
+        (message: string)
+        (len: int64 option)
+        (source: seq<'a>)
+        : seq<'a> =
+        seq {
+            let g, own = acquire ()
+            let h = addTask g (Line.defaultTrack len) message len
+            let n = ref 0L
+            let completed = ref false
+
+            try
+                for x in source do
+                    n.Value <- n.Value + 1L
+                    incBy h 1L
+                    yield x
+
+                completed.Value <- true
+            finally
+                if completed.Value then
+                    finish h message
+                else
+                    let total =
+                        match len with
+                        | Some l -> "/" + string l
+                        | None -> ""
+
+                    failTask h (message + " (stopped at " + string n.Value + total + ")")
+
+                if own then dispose g
+        }
+
+    /// Add a progress display to a sequence, tqdm style: `items |> Driver.trackIn group "copy"`. Items pass
+    /// through unchanged. The length is taken from the sequence when it has one (arrays, lists, sets, any
+    /// `ICollection` or `IReadOnlyCollection`) and the task is a bar with ETA; otherwise it is a spinner with a
+    /// running count and rate. The position counts the items handed out so far. The task ends as `✔ message`
+    /// when the sequence is exhausted, or as `✘ message (stopped at n/len)` when the consumer stops early or throws.
+    let trackIn (g: Group) (message: string) (source: seq<'a>) : seq<'a> =
+        trackCore (fun () -> g, false) message (lengthOf source) source
+
+    /// Like `trackIn`, with the length given for a sequence that does not know its own.
+    let trackInN (g: Group) (message: string) (len: int64) (source: seq<'a>) : seq<'a> =
+        trackCore (fun () -> g, false) message (Some len) source
+
+    /// Like `trackIn`, on a group of its own that lives while the sequence is enumerated (it is created when
+    /// enumeration starts and disposed when it ends). `files |> Driver.track (Terminal.stderr ()) "copy"`.
+    let track (term: Terminal) (message: string) (source: seq<'a>) : seq<'a> =
+        trackCore (fun () -> group term, true) message (lengthOf source) source
+
+    /// Like `track`, with the length given for a sequence that does not know its own.
+    let trackN (term: Terminal) (message: string) (len: int64) (source: seq<'a>) : seq<'a> =
+        trackCore (fun () -> group term, true) message (Some len) source
 #endif

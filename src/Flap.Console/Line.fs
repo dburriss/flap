@@ -400,3 +400,15 @@ module Line =
         match ofTemplate template with
         | Ok c -> c
         | Error e -> invalidArg "template" (describe e)
+
+    /// The line `Driver.track` draws for a known length: `copy [█████░░░░░] 3/5 eta 0:04`.
+    let tracked: LineColumn list = template "{msg} {bar} {pos}/{len} eta {eta}"
+
+    /// The line `Driver.track` draws for an unknown length: `⠋ reading 42 (7.3/s)`.
+    let counter: LineColumn list = template "{spinner} {msg} {pos} ({rate})"
+
+    /// `tracked` when the length is known, otherwise `counter`.
+    let defaultTrack (len: int64 option) : LineColumn list =
+        match len with
+        | Some _ -> tracked
+        | None -> counter

@@ -22,7 +22,7 @@ let private fake (isTty: bool) =
 
     term, log, (fun () -> String.concat "" log)
 
-type private Rig(isTty: bool) =
+type private Rig(isTty: bool, minMs: int) =
     let term, log, out = fake isTty
     let now = ref 0L
     let ticker = ManualTicker()
@@ -33,7 +33,9 @@ type private Rig(isTty: bool) =
             guards.Add restore
             { new IDisposable with member _.Dispose() = () }
 
-    member val Group = Driver.groupWith (fun () -> now.Value) ticker.Ticker guard 50 term
+    new(isTty: bool) = Rig(isTty, 50)
+
+    member val Group = Driver.groupWith (fun () -> now.Value) ticker.Ticker guard minMs term
     member _.Out = out ()
     member _.Log = log
     member _.Ticker = ticker
@@ -295,3 +297,83 @@ let ``several threads can update one group`` () =
     ignore other
     Assert.EndsWith("8000/8000\n⠋ log\n" + show, r.Out)
     Assert.Equal(32, r.Out.Split("tick").Length - 1)
+
+// ---- track ----
+
+[<Fact>]
+let ``track passes items through and counts them`` () =
+    let r = Rig(true, 0)
+    let seen = [| 10; 20; 30 |] |> Driver.trackIn r.Group "copy" |> List.ofSeq
+    Assert.Equal<int list>([ 10; 20; 30 ], seen)
+    Assert.Contains("3/3 eta", r.Out)
+    Assert.EndsWith("✔ copy\n", r.Out)
+
+[<Fact>]
+let ``track takes the length from a list or array`` () =
+    let r = Rig(true, 0)
+    [ 1; 2 ] |> Driver.trackIn r.Group "a" |> Seq.length |> ignore
+    Assert.Contains("2/2", r.Out)
+    r.Clear()
+    Set.ofList [ 1; 2; 3 ] |> Driver.trackIn r.Group "b" |> Seq.length |> ignore
+    Assert.Contains("3/3", r.Out)
+
+[<Fact>]
+let ``nothing is drawn until the sequence is enumerated`` () =
+    let r = Rig(true, 0)
+    r.Clear()
+    let s = [| 1; 2 |] |> Driver.trackIn r.Group "lazy"
+    Assert.Equal("", r.Out)
+    Seq.length s |> ignore
+    Assert.NotEmpty r.Out
+
+[<Fact>]
+let ``an unknown length is a spinner with a count`` () =
+    let r = Rig(true, 0)
+    let src = seq { for i in 1..3 -> i }
+    let seen = src |> Driver.trackIn r.Group "reading" |> List.ofSeq
+    Assert.Equal<int list>([ 1; 2; 3 ], seen)
+    Assert.Contains("⠋ reading 0 (-/s)", r.Out)
+    Assert.EndsWith("✔ reading\n", r.Out)
+
+[<Fact>]
+let ``trackInN gives a length to an unknown sequence`` () =
+    let r = Rig(true, 0)
+    seq { for i in 1..2 -> i } |> Driver.trackInN r.Group "n" 4L |> Seq.length |> ignore
+    Assert.Contains("2/4", r.Out)
+
+[<Fact>]
+let ``stopping early marks the task as stopped`` () =
+    let r = Rig(true, 0)
+    [| 1; 2; 3; 4; 5 |] |> Driver.trackIn r.Group "copy" |> Seq.take 2 |> List.ofSeq |> ignore
+    Assert.EndsWith("✘ copy (stopped at 2/5)\n", r.Out)
+
+[<Fact>]
+let ``a throwing consumer marks the task as stopped`` () =
+    let r = Rig(true, 0)
+
+    Assert.Throws<InvalidOperationException>(fun () ->
+        for x in [| 1; 2; 3 |] |> Driver.trackIn r.Group "copy" do
+            if x = 2 then raise (InvalidOperationException "x"))
+    |> ignore
+
+    Assert.EndsWith("✘ copy (stopped at 2/3)\n", r.Out)
+
+[<Fact>]
+let ``a source that throws marks the task as stopped and rethrows`` () =
+    let r = Rig(true, 0)
+    let src = seq { yield 1; failwith "bad" }
+    Assert.Throws<Exception>(fun () -> src |> Driver.trackIn r.Group "read" |> Seq.length |> ignore) |> ignore
+    Assert.EndsWith("✘ read (stopped at 1)\n", r.Out)
+
+[<Fact>]
+let ``track with its own group works end to end`` () =
+    let term, _, out = fake false
+    let seen = [| 1; 2 |] |> Driver.track term "copy" |> List.ofSeq
+    Assert.Equal<int list>([ 1; 2 ], seen)
+    Assert.Equal("copy...\ndone: copy\n", out ()) // off a terminal: static lines only
+
+[<Fact>]
+let ``off a terminal track prints static lines`` () =
+    let r = Rig false
+    [| 1; 2 |] |> Driver.trackIn r.Group "copy" |> Seq.length |> ignore
+    Assert.Equal("copy...\ndone: copy\n", r.Out)

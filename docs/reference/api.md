@@ -318,6 +318,7 @@ See [Progress bars](../how-to/progress-bars.md#show-position-eta-rate-and-bytes)
 | `Line.render level columns view width` | `string` | At most `width` columns |
 | `Line.ofTemplate t` / `Line.template t` | `Result<LineColumn list, TemplateError>` / `LineColumn list` | `template` throws `ArgumentException` |
 | `Line.classic` / `Line.spinner` / `Line.defaultFor len` | `LineColumn list` | `classic` is `Progress.render`'s output |
+| `Line.tracked` / `Line.counter` | `LineColumn list` | What `Driver.track` draws for a known and an unknown length |
 | `Line.describe e` | `string` | |
 
 ### `Spinner`
@@ -371,3 +372,5 @@ See [Several progress bars](../how-to/multiple-progress-bars.md). Safe from seve
 | `Driver.println g text` | `unit` | A line above the block, in one write |
 | `Driver.suspend g work` | `'a` | Block cleared and cursor shown while `work` runs |
 | `Driver.dispose g` | `unit` | Final state, cursor restored. Safe to call twice |
+| `Driver.track term message source` / `trackN term message len source` | `seq<'a>` | Wraps a sequence on a group of its own: a bar with ETA when the length is known, a spinner with a count otherwise. Items unchanged |
+| `Driver.trackIn g message source` / `trackInN g message len source` | `seq<'a>` | Same, as a task of an existing group |
