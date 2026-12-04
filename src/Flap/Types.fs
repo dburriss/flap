@@ -170,6 +170,13 @@ module Colours =
     /// No colour on either stream.
     let none : Colours = { Out = false; Err = false }
 
+/// The result of a successful parse.
+type Matches =
+    { CommandName: string
+      Values: Map<string, string list>
+      Sources: Map<string, ValueSource>
+      Sub: (string * Matches) option }
+
 /// A command (or subcommand) definition.
 type Command =
     { Name: string
@@ -180,6 +187,8 @@ type Command =
       AfterHelp: string option
       /// Example command lines with a description, listed under `Examples:` in `--help`.
       Examples: (string * string) list
+      /// Checks across several arguments, run after a successful parse (see `Command.validate`).
+      Validators: (Matches -> Result<unit, string>) list
       Author: string option
       Args: Arg list
       Subcommands: Command list
@@ -219,6 +228,8 @@ type ParseError =
     | GroupConflict of group: string * usage: string
     | GroupRequired of group: string * usage: string
     | DefinitionError of string
+    /// An error raised by the app (`Command.error`) or by a `Command.validate` validator.
+    | Custom of message: string * tip: string option * usage: string
 
 module ParseError =
     /// The message to show the user, optionally coloured (`error:` and `tip:` prefixes).
@@ -262,6 +273,18 @@ module ParseError =
         | MissingSubcommand u -> err + " a subcommand is required but one was not provided\n\n" + u
         | GroupConflict(g, u) -> err + " the arguments in group '" + g + "' cannot be used together\n\n" + u
         | GroupRequired(g, u) -> err + " one of the arguments in group '" + g + "' is required\n\n" + u
+        | Custom(m, t, u) ->
+            err + " " + m
+            + (match t with
+               | Some t -> "\n\n  " + tip + " " + t
+               | None -> "")
+            + "\n\n" + u
+
+    /// Add a `tip:` line to an app-raised error (`Custom`). Other errors are returned unchanged.
+    let withTip (tip: string) (e: ParseError) : ParseError =
+        match e with
+        | Custom(m, _, u) -> Custom(m, Some tip, u)
+        | other -> other
 
     /// The message to show the user (help/version text, or an `error:` message), uncoloured.
     let render (e: ParseError) : string = renderWith false e

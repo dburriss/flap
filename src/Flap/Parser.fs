@@ -549,3 +549,29 @@ module Parser =
                           Values = st.Vals
                           Sources = st.Src
                           Sub = st.Sub }
+
+    /// Run the validators of `cmd` and of the subcommands that matched, outermost first. The first failure
+    /// is a `Custom` error carrying the usage of the command that owns the validator.
+    let rec runValidators (colours: Colours) (path: string) (cmd: Command) (globals: Arg list) (m: Matches) : Result<unit, ParseError> =
+        let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
+        let own =
+            if cmd.Validators.IsEmpty then
+                None
+            else
+                let usage = Help.usageWithGlobals colours.Err path cmd inherited
+                cmd.Validators
+                |> List.tryPick (fun v ->
+                    match v m with
+                    | Error msg -> Some(Custom(msg, None, usage))
+                    | Ok() -> None)
+        match own with
+        | Some e -> Error e
+        | None ->
+            match m.Sub with
+            | Some(name, sm) ->
+                match cmd.Subcommands |> List.tryFind (fun s -> s.Name = name) with
+                | Some sub ->
+                    let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
+                    runValidators colours (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals sm
+                | None -> Ok()
+            | None -> Ok()

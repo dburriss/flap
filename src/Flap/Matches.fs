@@ -37,13 +37,6 @@ module Value =
         | Some(_, v) -> Ok v
         | None -> Error("expected one of: " + (cases |> List.map fst |> String.concat ", "))
 
-/// The result of a successful parse.
-type Matches =
-    { CommandName: string
-      Values: Map<string, string list>
-      Sources: Map<string, ValueSource>
-      Sub: (string * Matches) option }
-
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Matches =
 

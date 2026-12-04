@@ -26,6 +26,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
 | `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
+| `validate f` | Add a `Matches -> Result<unit, string>` check across arguments. Runs after a successful parse, outermost command first; a failure is a `Custom` error. See [Custom validation and errors](../how-to/custom-validation-and-errors.md) |
+| `error cmd msg` / `errorAt path root msg` | Build a `Custom` parse error for the app: `error:`, the message and the usage of `cmd` (or of the subcommand at `path`) |
 | `check cmd` | List definition errors (`string list`): duplicate ids, shorts, longs, positional indexes or subcommand names/aliases; unknown `requires`/`conflictsWith`/`requiredUnless` refs; non-contiguous positionals, a misplaced `trailingVarArg` or a positional after an unbounded one; args with no short, long or index; invalid defaults or `required` with a default; args hiding the built-in `-h`/`--help`/`-V`/`--version`; subcommand args reusing an inherited global's flag. Every parse runs it and fails with `DefinitionError` |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |
 
@@ -156,6 +158,7 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | `RequiresEquals` | An option with `requireEquals` was given a separate value; carries the `--opt=value` tip |
 | `ArgumentConflict`, `MissingRequiredBy` | `conflictsWith` / `requires` violations |
 | `GroupConflict`, `GroupRequired` | Group violations |
+| `Custom(message, tip, usage)` | An error raised by the app (`Command.error`) or a `Command.validate` validator. `ParseError.withTip` sets the tip |
 | `DefinitionError` | The command definition is invalid |
 
 `ParseError.render e` gives the user-facing message. `ParseError.exitCode e` gives `0` for help/version and `2` otherwise.

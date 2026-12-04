@@ -19,6 +19,7 @@
     <Compile Include="OverrideTests.fs" />
     <Compile Include="HelpTests.fs" />
     <Compile Include="PossibleValueTests.fs" />
+    <Compile Include="ValidationTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

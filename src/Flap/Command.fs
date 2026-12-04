@@ -12,6 +12,7 @@ module Command =
           BeforeHelp = None
           AfterHelp = None
           Examples = []
+          Validators = []
           Author = None
           Args = []
           Subcommands = []
@@ -37,6 +38,11 @@ module Command =
     /// the after-help text: `example "app build --release" "Build for release"`. The description may be empty.
     let example (commandLine: string) (description: string) (c: Command) =
         { c with Examples = c.Examples @ [ commandLine, description ] }
+    /// Add a check across several arguments. It runs after the whole command line has parsed without a
+    /// built-in error, on the `Matches` of this command (including `Sub`), outermost command first; the first
+    /// `Error` becomes a `Custom` parse error (exit code 2) with this command's usage. Can be repeated.
+    /// Use `Matches.tryGet` for typed access: `Matches.get` throws when the arg is absent.
+    let validate (f: Matches -> Result<unit, string>) (c: Command) = { c with Validators = c.Validators @ [ f ] }
     let author (a: string) (c: Command) = { c with Author = Some a }
     let arg (a: Arg) (c: Command) = { c with Args = c.Args @ [ a ] }
     let args (xs: Arg list) (c: Command) = { c with Args = c.Args @ xs }
@@ -72,6 +78,27 @@ module Command =
     /// Declare a group. Members are arg ids.
     let group (id: string) (members: string list) (required: bool) (multiple: bool) (c: Command) =
         { c with Groups = c.Groups @ [ { GroupId = id; Members = members; GroupRequired = required; Multiple = multiple } ] }
+
+    /// An error raised by the app in the parser's style: `error: <msg>`, then the usage line of `cmd` (as a
+    /// root command). The usage is coloured only with `ColourChoice.Always`. Add a tip with `ParseError.withTip`;
+    /// `ParseError.exitCode` is 2.
+    let error (cmd: Command) (msg: string) : ParseError =
+        Custom(msg, None, Help.usageWith (cmd.Colour = ColourChoice.Always) cmd.Name cmd)
+
+    /// Like `error`, for a subcommand: `path` is the subcommand names from `root` (`["remote"; "add"]`). The usage
+    /// shows the full path and the inherited global args. An unknown name is a `DefinitionError`.
+    let errorAt (path: string list) (root: Command) (msg: string) : ParseError =
+        let colour = root.Colour = ColourChoice.Always
+        let rec go (p: string) (cmd: Command) (globals: Arg list) (names: string list) =
+            let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
+            match names with
+            | [] -> Custom(msg, None, Help.usageWithGlobals colour p cmd inherited)
+            | n :: rest ->
+                match cmd.Subcommands |> List.tryFind (fun s -> s.Name = n || List.contains n s.CommandAliases) with
+                | Some sub ->
+                    go (p + " " + sub.Name) (Help.inheritWidth cmd sub) (inherited @ (cmd.Args |> List.filter (fun a -> a.Global))) rest
+                | None -> DefinitionError("no subcommand '" + n + "' under '" + p + "'")
+        go root.Name root [] path
 
     let private dups (xs: 'a list) =
         xs |> List.countBy id |> List.filter (fun (_, n) -> n > 1) |> List.map fst
@@ -296,7 +323,10 @@ module Command =
         (cmd: Command)
         : Result<Matches, ParseError> =
         match check cmd with
-        | [] -> Parser.parseCommand (coloursFor env outTty errTty cmd) env cmd.Name cmd [] argv
+        | [] ->
+            let colours = coloursFor env outTty errTty cmd
+            Parser.parseCommand colours env cmd.Name cmd [] argv
+            |> Result.bind (fun m -> Parser.runValidators colours cmd.Name cmd [] m |> Result.map (fun () -> m))
         | errs -> Error(DefinitionError(String.concat "; " errs))
 
     /// Parse without side effects. `env` resolves environment variables for `Arg.env`. Output is
