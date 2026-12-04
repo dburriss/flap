@@ -97,7 +97,7 @@ The heading applies in the parent's help only, so nested subcommands group their
 
 ## Colour
 
-Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `TERM=dumb` and piped output turn it off, so redirected output stays clean.
+Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb` and piped output turn it off, so redirected output stays clean; `FORCE_COLOR` and `CLICOLOR_FORCE` turn it on even when piped (`NO_COLOR` wins).
 
 Override the choice with `Command.colour` (only the root command's setting is used):
 

@@ -275,12 +275,12 @@ module Command =
         | [] -> c
         | errs -> failwith (String.concat "; " errs)
 
-    // `Always`/`Never` are fixed; `Auto` uses the pure capability rule (TTY, NO_COLOR, TERM).
+    // `Always`/`Never` are fixed; `Auto` uses the pure capability rule (TTY, NO_COLOR, FORCE_COLOR, CLICOLOR, CLICOLOR_FORCE, TERM).
     let private resolveColour (env: string -> string option) (isTty: bool) (choice: ColourChoice) : bool =
         match choice with
         | ColourChoice.Always -> true
         | ColourChoice.Never -> false
-        | ColourChoice.Auto -> Flap.Console.Capability.supportsColour isTty (env "NO_COLOR") (env "TERM")
+        | ColourChoice.Auto -> Flap.Console.Capability.colourLevel env isTty <> Flap.Console.NoColour
 
     let private coloursFor (env: string -> string option) (outTty: bool) (errTty: bool) (cmd: Command) : Colours =
         { Out = resolveColour env outTty cmd.Colour

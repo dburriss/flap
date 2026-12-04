@@ -110,6 +110,22 @@ let ``colour resolution`` (choice: string, outTty: bool, noColor: string, term: 
     let t = helpWith outTty env (app |> Command.colour choice) [ "--help" ]
     Assert.Equal(expected, t.Contains esc)
 
+[<Theory>]
+// outTty, env var, value, coloured?
+[<InlineData(false, "FORCE_COLOR", "1", true)>]
+[<InlineData(false, "CLICOLOR_FORCE", "1", true)>]
+[<InlineData(true, "FORCE_COLOR", "0", false)>]
+[<InlineData(true, "CLICOLOR", "0", false)>]
+[<InlineData(false, "CLICOLOR", "1", false)>]
+let ``auto colour honours FORCE_COLOR and CLICOLOR`` (outTty: bool, name: string, value: string, expected: bool) =
+    let t = helpWith outTty (envOf [ name, value ]) app [ "--help" ]
+    Assert.Equal(expected, t.Contains esc)
+
+[<Fact>]
+let ``NO_COLOR beats FORCE_COLOR for auto colour`` () =
+    let t = helpWith true (envOf [ "NO_COLOR", "1"; "FORCE_COLOR", "1" ]) app [ "--help" ]
+    assertNotContains(esc, t)
+
 // --- errors ------------------------------------------------------------------------------------
 
 [<Fact>]
