@@ -7,13 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- More text attributes: `Style.dim`, `italic`, `inverse`, `strikethrough`, `hidden`, `blink` and `overline`, and `Paint.dim`, `italic`, `inverse` and `strikethrough`.
+
 ### Fixed
 
+- Nested styles no longer lose the outer style: in `Paint.red ("a" + Paint.bold "b" + "c")` the `c` is red again. `Style.render` re-emits its opening codes after each reset inside the text (except one at the very end). Output for text without nested styles is unchanged.
 - `Width.display`, `truncate` and `pad` now count common emoji such as ✅ ⭐ ❌ ⚡ ⌚ and the 🟢 🥳 🪐 blocks as two columns, matching terminals, so table columns containing them stay aligned.
 - A spinner no longer leaves the terminal cursor hidden when the process is interrupted (Ctrl+C) or exits before the spinner is stopped. `Driver.startWith` now restores the cursor on `Console.CancelKeyPress` and `AppDomain.ProcessExit`; the interrupt is not cancelled.
 
 ### Changed
 
+- **Breaking for code that builds a `Style` record literal:** `Style` has new `Dim`, `Italic`, `Inverse`, `Strikethrough`, `Hidden`, `Blink` and `Overline` fields. Styles built from `Style.empty` are unaffected, and existing output is byte-for-byte unchanged.
 - **Breaking for code that builds a `Column` record literal:** `Column` has a new `Overflow` field. Tables built with `Table.column` and the `Table.*` builders are unaffected and render byte-for-byte as before.
 - Spinners and progress bars now default to stderr: the docs and samples pass `Terminal.stderr ()`, so piping stdout (`tool | jq`) no longer captures spinner or progress lines, and they still animate on the terminal. `Terminal.system ()` still writes to stdout and is meant for data such as tables; pass it to `Driver` to keep the old behaviour.
 - `Driver.progress` on a terminal now redraws at most every 50 ms and skips a redraw that would write the same line, so reporting from a tight loop no longer floods the terminal. The first and final (1.0) updates are always drawn.

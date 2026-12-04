@@ -180,19 +180,19 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 `Color`: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, their `Bright*` variants, and `Rgb of byte * byte * byte`.
 
-`Style` is a record `{ Fg: Color option; Bg: Color option; Bold: bool; Underline: bool }`.
+`Style` is a record `{ Fg; Bg; Bold; Underline; Dim; Italic; Inverse; Strikethrough; Hidden; Blink; Overline }` (colours are `Color option`, the rest `bool`). Build it from `Style.empty`.
 
 | Function | Returns | Notes |
 |---|---|---|
 | `Style.empty` | `Style` | Changes nothing |
 | `Style.fg c` / `Style.bg c` | `Style -> Style` | Foreground / background colour |
-| `Style.bold` / `Style.underline` | `Style -> Style` | |
-| `Style.render style text` | `string` | Always emits ANSI codes and ends with a reset (`ESC[0m`). An empty style or empty text is returned unchanged |
+| `Style.bold` / `underline` / `dim` / `italic` / `inverse` / `strikethrough` / `hidden` / `blink` / `overline` | `Style -> Style` | Text attributes. `hidden`, `blink` and `overline` are not supported by every terminal |
+| `Style.render style text` | `string` | Always emits ANSI codes and ends with a reset (`ESC[0m`). Resets already inside `text` (nested styles) are followed by the opening codes again, so the outer style continues. An empty style or empty text is returned unchanged |
 | `Style.renderIf enabled style text` | `string` | Plain `text` when `enabled` is false |
 
 ### `Paint`
 
-`string -> string` shortcuts that always emit ANSI codes: `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `bold`, `underline`.
+`string -> string` shortcuts that always emit ANSI codes: `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `bold`, `underline`, `dim`, `italic`, `inverse`, `strikethrough`.
 
 ### `Capability` and `Terminal`
 

@@ -15,3 +15,7 @@ module Paint =
     let white text = paint White text
     let bold text = Style.render (Style.bold Style.empty) text
     let underline text = Style.render (Style.underline Style.empty) text
+    let dim text = Style.render (Style.dim Style.empty) text
+    let italic text = Style.render (Style.italic Style.empty) text
+    let inverse text = Style.render (Style.inverse Style.empty) text
+    let strikethrough text = Style.render (Style.strikethrough Style.empty) text
