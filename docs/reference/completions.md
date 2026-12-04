@@ -12,12 +12,16 @@ Completions.generate : Shell -> Command -> string
 |---|---|
 | Subcommands (and aliases) | `Command.subcommand`, `Command.alias` |
 | Options and flags (`-s`, `--long`, aliases) | `Arg` definitions, plus inherited global args |
-| Option values | `Arg.possibleValues` after `--opt <TAB>` and `--opt=<TAB>` |
-| Positional values | `Arg.possibleValues` at the positional's slot |
+| Option values | `Arg.possibleValues` / `Arg.possibleValue` after `--opt <TAB>` and `--opt=<TAB>` |
+| Positional values | The same, at the positional's slot |
 | Paths | `Arg.valueHint` |
 | Runtime values | `Arg.completer`, `Arg.completerValues` |
 
-Hidden arguments and hidden subcommands are omitted. Values are scoped to the subcommand (and inherited global args) they belong to.
+Hidden arguments and hidden subcommands are omitted.
+
+### Possible value descriptions
+
+A `PossibleValue.help` is shown next to the value where the shell supports it: Zsh (`value -- description` through `compadd -d`), Fish (`value<TAB>description`), PowerShell (the completion's tooltip) and Nushell (`{ value, description }` records). Bash has no descriptions. Hidden values and aliases are never offered, and the descriptions are collapsed to one line. A command with no descriptions generates the same script as before. With `Arg.ignoreCase`, runtime completion matches the typed prefix in any case; the static scripts leave prefix matching to the shell. Values are scoped to the subcommand (and inherited global args) they belong to.
 
 ## `Arg.valueHint`
 
@@ -58,7 +62,7 @@ All of these are pure. `Complete.candidates` takes the words after the program n
 
 ### What the completer receives
 
-The completer gets the partial word for the value being completed (for `--opt=par`, just `par`). Its result is returned as is, not filtered. Static `Arg.possibleValues` are filtered by prefix. If an arg has both, the completer is used.
+The completer gets the partial word for the value being completed (for `--opt=par`, just `par`). Its result is returned as is, not filtered. Static possible values (visible ones, with their descriptions) are filtered by prefix. If an arg has both, the completer is used.
 
 ### Protocol
 

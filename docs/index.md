@@ -9,6 +9,7 @@ The docs are split by what you are trying to do.
 | Structure a larger application (domain + CLI) | [Structure an application](how-to/structure-an-application.md) |
 | Ship shell completions | [Shell completions](how-to/shell-completions.md) |
 | Offer values that are only known at runtime | [Dynamic completions](how-to/dynamic-completions.md) |
+| Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Colour console output | [Colour output](how-to/colour-output.md) |
 | Print a table | [Tables](how-to/tables.md) |

@@ -35,9 +35,29 @@ module Completions =
         | Some l -> "(( " + var + " >= " + string s.First + " && " + var + " <= " + string l + " ))"
         | None -> "(( " + var + " >= " + string s.First + " ))"
 
-    let private shSpec (s: ValueSpec) =
+    /// A candidate's description as one line, or None when it has none.
+    let private descOf (c: Candidate) : string option =
+        match c.Help with
+        | Some h when oneLine h <> "" -> Some(oneLine h)
+        | _ -> None
+
+    /// Whether any value in the tree has a description: only then do the scripts carry description code, so
+    /// a command without descriptions generates the same script as before.
+    let private anyDescribed (cmd: Command) =
+        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> described (specOf a |> Option.map (fun s -> s.Values) |> Option.defaultValue [])))
+
+    /// `zsh` also sets `vdesc`, the display strings (`value -- description`) for `compadd -d`.
+    let private shSpec (zsh: bool) (s: ValueSpec) =
         if s.Dynamic then "dyn=1" else
-        (if s.Values.IsEmpty then [] else [ "vals=(" + (s.Values |> List.map sq |> String.concat " ") + ")" ])
+        (if s.Values.IsEmpty then [] else [ "vals=(" + (s.Values |> List.map (fun c -> sq c.Value) |> String.concat " ") + ")" ])
+        @ (if zsh && described s.Values then
+               [ "vdesc=("
+                 + (s.Values
+                    |> List.map (fun c -> sq (c.Value + (descOf c |> Option.map (fun d -> " -- " + d) |> Option.defaultValue "")))
+                    |> String.concat " ")
+                 + ")" ]
+           else
+               [])
         @ (match s.Path with
            | Some p -> [ "hint=" + string p ]
            | None -> [])
@@ -51,7 +71,7 @@ module Completions =
         names |> List.map (fun n -> sq (id + "," + n)) |> String.concat "|"
 
     /// The word-walking loop and value/positional dispatch shared by bash and zsh.
-    let private shBody (indent: string) (ctxs: Ctx list) (loopHead: string) : string list =
+    let private shBody (zsh: bool) (indent: string) (ctxs: Ctx list) (loopHead: string) : string list =
         let i = indent
         let transitions =
             ctxs
@@ -66,13 +86,13 @@ module Completions =
         let values =
             ctxs
             |> List.collect (fun c ->
-                optionSpecs c |> List.map (fun (ns, s) -> i + "        " + casePat c.CtxId ns + ") " + shSpec s + " ;;"))
+                optionSpecs c |> List.map (fun (ns, s) -> i + "        " + casePat c.CtxId ns + ") " + shSpec zsh s + " ;;"))
         let positional (c: Ctx) =
             match slots c with
             | [] -> []
             | ss ->
                 [ i + "            if [[ \"$cur\" != -* ]]; then" ]
-                @ (ss |> List.map (fun s -> i + "                if " + posCond "pos" s + "; then " + shSpec s.Spec + "; fi"))
+                @ (ss |> List.map (fun s -> i + "                if " + posCond "pos" s + "; then " + shSpec zsh s.Spec + "; fi"))
                 @ [ i + "            fi" ]
         let cases =
             ctxs
@@ -106,7 +126,7 @@ module Completions =
                "    local cur=\"${COMP_WORDS[COMP_CWORD]}\" cmd=" + sq (ident cmd.Name) + " w i pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
                "    local -a opts=() subs=() vals=()"
                "    COMPREPLY=()" ]
-             @ shBody "" (all cmd) "    for ((i=1; i<COMP_CWORD; i++)); do\n        w=\"${COMP_WORDS[i]}\""
+             @ shBody false "" (all cmd) "    for ((i=1; i<COMP_CWORD; i++)); do\n        w=\"${COMP_WORDS[i]}\""
              @ [ "    # `--opt=` is split into `--opt` `=` by COMP_WORDBREAKS"
                  "    if (( skip )) && [[ \"$cur\" == \"=\" ]]; then cur=\"\"; fi" ]
              @ (if hasDynamic cmd then
@@ -149,15 +169,15 @@ module Completions =
             ([ "#compdef " + cmd.Name
                f + "() {"
                "    local cur=\"${words[CURRENT]}\" cmd=" + sq (ident cmd.Name) + " w pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
-               "    local -a opts subs vals" ]
-             @ shBody "" (all cmd) "    for w in \"${(@)words[2,CURRENT-1]}\"; do"
+               "    local -a opts subs vals" + (if anyDescribed cmd then " vdesc" else "") ]
+             @ shBody true "" (all cmd) "    for w in \"${(@)words[2,CURRENT-1]}\"; do"
              @ [ "    if (( ! skip )) && [[ \"$cur\" == --*=* ]]; then"
-                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); hint=\"\"; dyn=0"
+                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed cmd then "vdesc=(); " else "") + "hint=\"\"; dyn=0"
                  "        compset -P '*='"
                  "        case \"$cmd,$lastopt\" in" ]
              @ (all cmd
                 |> List.collect (fun c ->
-                    optionSpecs c |> List.map (fun (ns, s) -> "            " + casePat c.CtxId ns + ") " + shSpec s + " ;;")))
+                    optionSpecs c |> List.map (fun (ns, s) -> "            " + casePat c.CtxId ns + ") " + shSpec true s + " ;;")))
              @ [ "        esac"
                  "    fi" ]
              @ (if hasDynamic cmd then
@@ -177,7 +197,10 @@ module Completions =
                 else
                     [])
              @ [ "    if (( skip || ${#vals} )) || [[ -n \"$hint\" ]]; then"
-                 "        (( ${#vals} )) && compadd -- \"${vals[@]}\""
+                 (if anyDescribed cmd then
+                      "        if (( ${#vdesc} )); then compadd -d vdesc -- \"${vals[@]}\"; elif (( ${#vals} )); then compadd -- \"${vals[@]}\"; fi"
+                  else
+                      "        (( ${#vals} )) && compadd -- \"${vals[@]}\"")
                  "        (( skip || ! ${#subs} )) || compadd -- \"${subs[@]}\""
                  "        case \"$hint\" in"
                  "            f) _files ;;"
@@ -199,8 +222,17 @@ module Completions =
         let fn = "__" + ident cmd.Name + "_flap_ctx"
         let complete = "complete -c " + cmd.Name
         let cond (args: string) = " -n " + fsq (fn + " " + args)
-        let valuesArg (vs: string list) =
-            " -a " + fsq ("(printf \"%s\\n\" " + (vs |> List.map fdq |> String.concat " ") + ")")
+        let valuesArg (vs: Candidate list) =
+            if described vs then
+                // `value<TAB>description` lines: fish shows the description next to the value
+                " -a "
+                + fsq (
+                    "(printf \"%s\\t%s\\n\" "
+                    + (vs |> List.map (fun c -> fdq c.Value + " " + fdq (defaultArg (descOf c) "")) |> String.concat " ")
+                    + ")"
+                )
+            else
+                " -a " + fsq ("(printf \"%s\\n\" " + (vs |> List.map (fun c -> fdq c.Value) |> String.concat " ") + ")")
         let dirs = " -a " + fsq "(__fish_complete_directories (commandline -ct))"
         let dynFn = "__" + ident cmd.Name + "_flap_dyn"
         let dynArg = " -a " + fsq ("(" + dynFn + ")")
@@ -306,7 +338,11 @@ module Completions =
         let psArr (xs: string list) = "@(" + (xs |> List.map psq |> String.concat ", ") + ")"
         let psSpec (s: ValueSpec) =
             if s.Dynamic then "$dyn = $true" else
-            (if s.Values.IsEmpty then [] else [ "$vals = " + psArr s.Values ])
+            (if s.Values.IsEmpty then [] else [ "$vals = " + psArr (s.Values |> List.map (fun c -> c.Value)) ])
+            @ (if described s.Values then
+                   [ "$vdesc = " + psArr (s.Values |> List.map (fun c -> defaultArg (descOf c) "")) ]
+               else
+                   [])
             @ (match s.Path with
                | Some p -> [ "$hint = " + psq (string p) ]
                | None -> [])
@@ -377,7 +413,7 @@ module Completions =
                  "        $i = $cur.IndexOf('=')"
                  "        $lastopt = $cur.Substring(0, $i); $prefix = $cur.Substring(0, $i + 1); $cur = $cur.Substring($i + 1); $skip = $true"
                  "    }"
-                 "    $vals = @(); $hint = ''; $opts = @(); $subs = @(); $dyn = $false"
+                 "    $vals = @(); " + (if anyDescribed cmd then "$vdesc = @(); " else "") + "$hint = ''; $opts = @(); $subs = @(); $dyn = $false"
                  "    if ($skip) {"
                  "        switch -casesensitive (\"$cmd,$lastopt\") {" ]
              @ values
@@ -409,9 +445,16 @@ module Completions =
                     [])
              @ [
                  "    if ($skip -or $vals.Count -gt 0 -or $hint) {"
-                 "        foreach ($v in $vals) {"
-                 "            if ($v.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $v), $v, 'ParameterValue', $v) }"
-                 "        }"
+                 yield! (if anyDescribed cmd then
+                             [ "        for ($i = 0; $i -lt $vals.Count; $i++) {"
+                               "            $v = $vals[$i]"
+                               "            $d = if ($i -lt $vdesc.Count -and $vdesc[$i]) { $vdesc[$i] } else { $v }"
+                               "            if ($v.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $v), $v, 'ParameterValue', $d) }"
+                               "        }" ]
+                         else
+                             [ "        foreach ($v in $vals) {"
+                               "            if ($v.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $v), $v, 'ParameterValue', $v) }"
+                               "        }" ])
                  "        if (-not $skip) {"
                  "            foreach ($s in $subs) {"
                  "                if ($s.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($s, $s, 'ParameterValue', $s) }"
@@ -448,7 +491,7 @@ module Completions =
         let ctxs = all cmd
         let completerName (c: Ctx) (a: Arg) = "nu-complete " + String.concat " " c.Path + " " + a.Id
         let typeOf (c: Ctx) (a: Arg) =
-            if a.Completer.IsSome || not a.PossibleValues.IsEmpty then "string@" + nq (completerName c a)
+            if a.Completer.IsSome || not (Arg.visibleValues a).IsEmpty then "string@" + nq (completerName c a)
             else
                 match pathOf a with
                 | Some 'd' -> "directory"
@@ -482,7 +525,7 @@ module Completions =
         let defs (c: Ctx) =
             visibleOptions c
             @ (c.Args |> List.filter (fun a -> a.Index.IsSome && not (Arg.hiddenEverywhere a)))
-            |> List.filter (fun a -> (a.Completer.IsSome || not a.PossibleValues.IsEmpty) && (a.Index.IsSome || Arg.takesValue a))
+            |> List.filter (fun a -> (a.Completer.IsSome || not (Arg.visibleValues a).IsEmpty) && (a.Index.IsSome || Arg.takesValue a))
             |> List.map (fun a ->
                 if a.Completer.IsSome then
                     // runtime completer: nushell passes the command line so far; ask the program
@@ -492,7 +535,13 @@ module Completions =
                     + "    } | from tsv --noheaders --no-infer | rename value description\n"
                     + "}"
                 else
-                    "def " + nq (completerName c a) + " [] { [ " + (a.PossibleValues |> List.map nq |> String.concat " ") + " ] }")
+                    let vs = Arg.visibleValues a |> List.map (fun pv -> { Value = pv.Name; Help = pv.Help })
+                    let item (v: Candidate) =
+                        match descOf v with
+                        | Some d -> "{ value: " + nq v.Value + ", description: " + nq d + " }"
+                        | None when described vs -> "{ value: " + nq v.Value + " }"
+                        | None -> nq v.Value
+                    "def " + nq (completerName c a) + " [] { [ " + (vs |> List.map item |> String.concat " ") + " ] }")
         let namePaths (c: Ctx) : string list =
             // Walk the tree following c.Path (canonical names) and fan out over aliases at each level below the root.
             let rec go (cur: Command) (names: string list) : string list list =

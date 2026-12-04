@@ -149,6 +149,10 @@ Usage: myapp --name <NAME> [OPTIONS] <INPUT>
 
 The usage line in errors such as `MissingRequired` is the same line.
 
+## Describe the possible values
+
+Give a possible value a description and `--help` lists the values one per line (`-h` stays compact). See [Possible values](possible-values.md).
+
 ## Hide things
 
 `Arg.hidden` and `Command.hidden` omit an argument or subcommand from help (and from completions).

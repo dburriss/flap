@@ -21,6 +21,10 @@ module Arg =
           MaxValues = 1
           Delimiter = None
           PossibleValues = []
+          IgnoreCase = false
+          HidePossibleValues = false
+          HideDefaultValue = false
+          HideEnv = false
           ValueParser = None
           Validator = None
           Hidden = false
@@ -78,7 +82,29 @@ module Arg =
     /// `global` is reserved in F#; propagates the arg to all subcommands.
     let global' (a: Arg) = { a with Global = true }
     let delimiter (c: char) (a: Arg) = { a with Delimiter = Some c }
-    let possibleValues (vs: string list) (a: Arg) = { a with PossibleValues = vs }
+    /// Restrict the arg to these values. Shortcut for `possibleValuesWith` with a plain `PossibleValue.create`
+    /// for each name. Replaces any possible values set before.
+    let possibleValues (vs: string list) (a: Arg) =
+        { a with PossibleValues = vs |> List.map PossibleValue.create }
+
+    /// Add one possible value, which can have a description, aliases or be hidden (see `PossibleValue`).
+    let possibleValue (pv: PossibleValue) (a: Arg) = { a with PossibleValues = a.PossibleValues @ [ pv ] }
+
+    /// Restrict the arg to these values. Replaces any possible values set before.
+    let possibleValuesWith (pvs: PossibleValue list) (a: Arg) = { a with PossibleValues = pvs }
+
+    /// Match possible values (names and aliases) regardless of case. The value stored in `Matches` is
+    /// still the name as declared, whatever the user typed.
+    let ignoreCase (a: Arg) = { a with IgnoreCase = true }
+
+    /// Leave `[possible values: ..]` out of help (and the `Possible values:` list of `--help`).
+    let hidePossibleValues (a: Arg) = { a with HidePossibleValues = true }
+
+    /// Leave `[default: ..]` out of help.
+    let hideDefaultValue (a: Arg) = { a with HideDefaultValue = true }
+
+    /// Leave `[env: ..]` out of help.
+    let hideEnv (a: Arg) = { a with HideEnv = true }
     let validate (f: string -> Result<unit, string>) (a: Arg) = { a with Validator = Some f }
 
     /// Check each value with a typed parser (e.g. `Value.int`) during parsing. A value that does not
@@ -91,19 +117,57 @@ module Arg =
     /// `Command.argKey` and `Matches.get`. Put it last in the pipeline.
     let typed (p: string -> Result<'T, string>) (a: Arg) : ArgKey<'T> = { Arg = parser p a; Parse = p }
 
-    /// Check one value against the arg's possible values, then its parser, then its validator.
-    let checkValue (a: Arg) (v: string) : Result<unit, string> =
-        if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
-            Error("expected one of: " + String.concat ", " a.PossibleValues)
-        else
+    let private same (ignoreCase: bool) (a: string) (b: string) =
+        System.String.Equals(
+            a,
+            b,
+            if ignoreCase then System.StringComparison.OrdinalIgnoreCase else System.StringComparison.Ordinal
+        )
+
+    /// The possible value that `v` names or is an alias of (case-insensitive with `ignoreCase`).
+    let internal tryFindValue (a: Arg) (v: string) : PossibleValue option =
+        a.PossibleValues
+        |> List.tryFind (fun pv -> same a.IgnoreCase pv.Name v || pv.Aliases |> List.exists (same a.IgnoreCase v))
+
+    /// The possible values not hidden from help, completions and suggestions.
+    let internal visibleValues (a: Arg) : PossibleValue list =
+        a.PossibleValues |> List.filter (fun pv -> not pv.Hidden)
+
+    /// Whether `name` starts with `prefix`, honouring `ignoreCase`.
+    let internal startsWithValue (a: Arg) (prefix: string) (name: string) : bool =
+        name.StartsWith(
+            prefix,
+            if a.IgnoreCase then System.StringComparison.OrdinalIgnoreCase else System.StringComparison.Ordinal
+        )
+
+    /// Check one value against the arg's possible values, then its parser, then its validator, and return
+    /// the value to store: the canonical name when it matched a possible value or alias, else `v`. The
+    /// parser and validator see the canonical value.
+    let resolveValue (a: Arg) (v: string) : Result<string, string> =
+        let canonical =
+            if a.PossibleValues.IsEmpty then
+                Ok v
+            else
+                match tryFindValue a v with
+                | Some pv -> Ok pv.Name
+                | None ->
+                    match visibleValues a with
+                    | [] -> Error "not an accepted value"
+                    | vs -> Error("expected one of: " + (vs |> List.map (fun pv -> pv.Name) |> String.concat ", "))
+        canonical
+        |> Result.bind (fun c ->
             let parsed =
                 match a.ValueParser with
-                | Some p -> p v
+                | Some p -> p c
                 | None -> Ok()
             match parsed, a.Validator with
             | Error e, _ -> Error e
-            | Ok(), Some f -> f v
+            | Ok(), Some f -> f c
             | Ok(), None -> Ok()
+            |> Result.map (fun () -> c))
+
+    /// Check one value against the arg's possible values, then its parser, then its validator.
+    let checkValue (a: Arg) (v: string) : Result<unit, string> = resolveValue a v |> Result.map ignore
 
     /// Complete this argument's value at runtime. The function receives the partial word being
     /// completed and returns candidates. The generated shell script calls back into the program for it.

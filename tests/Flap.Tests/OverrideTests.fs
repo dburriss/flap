@@ -277,7 +277,7 @@ let ``defaultMissingValue: a following flag is not taken, short form works`` () 
 let ``defaultMissingValue: without requireEquals the next word is the value`` () =
     let cmd = withArgs [ colourOpt; file ]
     match parse [ "--color"; "notes.txt" ] cmd with
-    | Error(InvalidValue("--color", "notes.txt", _, _)) -> ()
+    | Error(InvalidValue("--color", "notes.txt", _, _, _)) -> ()
     | _ -> failwith "the greedy next word should be checked as the value"
 
 [<Fact>]
@@ -294,7 +294,7 @@ let ``defaultMissingValue: the missing value is checked like a default`` () =
     // the parser path (not via check) also rejects it
     let r = Parser.parseCommand Colours.none (fun _ -> None) "app" (withArgs [ bad ]) [] [ "--color" ]
     match r with
-    | Error(InvalidValue(_, "sometimes", reason, _)) -> Assert.Contains("default missing value", reason)
+    | Error(InvalidValue(_, "sometimes", reason, _, _)) -> Assert.Contains("default missing value", reason)
     | _ -> failwith "expected InvalidValue"
     // a parser and a validator are applied too
     let typed = Arg.create "n" |> Arg.long "n" |> Arg.parser Value.int |> Arg.defaultMissingValue "x"

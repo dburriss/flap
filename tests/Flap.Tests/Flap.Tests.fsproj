@@ -18,6 +18,7 @@
     <Compile Include="ColourTests.fs" />
     <Compile Include="OverrideTests.fs" />
     <Compile Include="HelpTests.fs" />
+    <Compile Include="PossibleValueTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -32,7 +32,7 @@ With that definition:
 | `convert --out <TAB>` | directories |
 | `convert <TAB>` | files (the `input` positional) |
 
-- **Fixed choices:** `Arg.possibleValues` completes after `--format <TAB>`, `--format=<TAB>` and at a positional's slot.
+- **Fixed choices:** `Arg.possibleValues` completes after `--format <TAB>`, `--format=<TAB>` and at a positional's slot. With [`PossibleValue.help`](possible-values.md), shells that show descriptions (Zsh, Fish, PowerShell, Nushell) show them next to each value.
 - **Paths:** `Arg.valueHint` takes `FilePath`, `DirPath` or `AnyPath`.
 - **Values computed at runtime:** see [Offer values that are only known at runtime](dynamic-completions.md).
 

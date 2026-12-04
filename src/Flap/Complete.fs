@@ -44,11 +44,15 @@ module Complete =
         ctx.Cmd.Subcommands |> List.tryFind (fun s -> s.Name = word || List.contains word s.CommandAliases)
 
     /// Candidates for the value of `a`: the runtime completer if set (it receives the partial
-    /// word and decides what to return), otherwise the static `PossibleValues` filtered by prefix.
+    /// word and decides what to return), otherwise the visible `PossibleValues` (with their descriptions) filtered by prefix.
+    /// Aliases are not offered, hidden values neither.
     let private valuesFor (a: Arg) (cur: string) : Candidate list =
         match a.Completer with
         | Some f -> f cur
-        | None -> a.PossibleValues |> List.filter (startsWith cur) |> List.map plain
+        | None ->
+            Arg.visibleValues a
+            |> List.filter (fun pv -> Arg.startsWithValue a cur pv.Name)
+            |> List.map (fun pv -> { Value = pv.Name; Help = pv.Help })
 
     /// The positional argument covering 0-based value slot `pos`, if any.
     let private positionalAt (ctx: Ctx) (pos: int) : Arg option =

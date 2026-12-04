@@ -42,6 +42,20 @@ module Parser =
         |> List.tryHead
         |> Option.map fst
 
+    /// A similar value to suggest for `v`, which is not a possible value of `a`: the closest visible name or
+    /// alias (hidden values are never suggested). None when the arg has no possible values or `v` is one.
+    let private suggestValue (a: Arg) (v: string) : string option =
+        if a.PossibleValues.IsEmpty || (Arg.tryFindValue a v).IsSome then
+            None
+        else
+            let spellings = Arg.visibleValues a |> List.collect (fun pv -> pv.Name :: pv.Aliases)
+            if a.IgnoreCase then
+                let lower (x: string) = x.ToLowerInvariant()
+                suggest (lower v) (spellings |> List.map lower)
+                |> Option.bind (fun m -> spellings |> List.tryFind (fun x -> lower x = m))
+            else
+                suggest v spellings
+
     let private argDisplayName (a: Arg) = Help.argDisplay a
 
     let private isNegativeNumber (s: string) =
@@ -112,10 +126,10 @@ module Parser =
                 match pieces with
                 | [] -> Ok st
                 | v :: rest ->
-                    let bad reason = Error(InvalidValue(argDisplayName a, v, reason, usage))
-                    match checkValue a v with
+                    let bad reason = Error(InvalidValue(argDisplayName a, v, reason, suggestValue a v, usage))
+                    match Arg.resolveValue a v with
                     | Error e -> bad e
-                    | Ok() ->
+                    | Ok v ->
                         let existing = Map.tryFind a.Id st.Vals |> Option.defaultValue []
                         let isNew = Map.tryFind a.Id st.Src <> Some src
                         let updated =
@@ -174,7 +188,7 @@ module Parser =
                 splitRaw a d
                 |> List.tryPick (fun v ->
                     match checkValue a v with
-                    | Error e -> Some(InvalidValue(argDisplayName a, v, "default missing value: " + e, usage))
+                    | Error e -> Some(InvalidValue(argDisplayName a, v, "default missing value: " + e, suggestValue a v, usage))
                     | Ok() -> None)
             match bad with
             | Some e -> Error e
@@ -439,7 +453,7 @@ module Parser =
         let finalize (st: State) : Result<State, ParseError> =
             // environment fallbacks, then defaults. Invalid env values are errors.
             let envErr (a: Arg) (name: string) (v: string) (reason: string) =
-                Error(InvalidValue(argDisplayName a, v, "from environment variable " + name + ": " + reason, usage))
+                Error(InvalidValue(argDisplayName a, v, "from environment variable " + name + ": " + reason, None, usage))
             let applyEnv (st: State) (a: Arg) : Result<State, ParseError> =
                 if Map.containsKey a.Id st.Vals || Map.containsKey a.Id st.Src || st.Overridden.Contains a.Id then Ok st
                 else
@@ -477,8 +491,8 @@ module Parser =
                             | _ ->
                                 match addValue st a EnvVar v with
                                 | Ok s -> Ok s
-                                | Error(InvalidValue(n, bv, reason, u)) ->
-                                    Error(InvalidValue(n, bv, "from environment variable " + name + ": " + reason, u))
+                                | Error(InvalidValue(n, bv, reason, sug, u)) ->
+                                    Error(InvalidValue(n, bv, "from environment variable " + name + ": " + reason, sug, u))
                                 | Error e -> Error e
                         | _ -> Ok st
             let withEnv =
@@ -497,14 +511,17 @@ module Parser =
                         splitRaw a d
                         |> List.tryPick (fun v ->
                             match checkValue a v with
-                            | Error e -> Some(InvalidValue(argDisplayName a, v, "default value: " + e, usage))
+                            | Error e -> Some(InvalidValue(argDisplayName a, v, "default value: " + e, suggestValue a v, usage))
                             | Ok() -> None)
                     match bad with
                     | Some e -> Error e
                     | None ->
+                        // stored as the canonical names, like values from the command line
+                        let canonical =
+                            splitRaw a d |> List.map (fun v -> Arg.resolveValue a v |> Result.defaultValue v)
                         Ok
                             { st with
-                                Vals = Map.add a.Id (splitRaw a d) st.Vals
+                                Vals = Map.add a.Id canonical st.Vals
                                 Src = Map.add a.Id DefaultValue st.Src }
                 | _ -> Ok st
             withEnv

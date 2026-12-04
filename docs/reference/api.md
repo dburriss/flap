@@ -59,7 +59,10 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `defaultValue v` | Value when absent |
 | `env name` | Read from environment variable when absent |
 | `delimiter c` | Split a value on `c` |
-| `possibleValues vs` | Restrict (and complete) to these values |
+| `possibleValues vs` | Restrict (and complete) to these names; each becomes a `PossibleValue.create` |
+| `possibleValue pv` / `possibleValuesWith pvs` | Add one `PossibleValue` / replace the list with these. See [`PossibleValue`](#possiblevalue) |
+| `ignoreCase` | Possible values (names and aliases) match in any case; the declared name is stored |
+| `hidePossibleValues` / `hideDefaultValue` / `hideEnv` | Leave `[possible values: ..]` (and the `--help` list) / `[default: ..]` / `[env: ..]` out of help |
 | `typed p` | Finish the arg as a typed handle `ArgKey<'T>` (sets `parser p`); put it last. See [Typed handles](#typed-handles) |
 | `parser p` | Check each value with a typed parser `string -> Result<'T, string>` (e.g. `Value.int`) during parsing; a value that does not convert is an `InvalidValue` error (exit code 2). Runs before `validate` |
 | `validate f` | Custom `string -> Result<unit, string>` |
@@ -74,6 +77,19 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `requireEquals` | Option takes its value only as `--opt=v` / `-o=v` |
 | `allowHyphenValues` | Value may start with `-` |
 | `trailingVarArg` | Last positional takes everything after its first value verbatim |
+
+### `PossibleValue`
+
+A value an option or positional accepts. Not generic: turning the string into a typed value stays the parser's job (`Value.oneOf`, `Arg.parser`, `Arg.typed`). The type is opaque (build it with `create`), so it can grow without breaking callers. Read it with `.Name`, `.Aliases`, `.Help` and `.Hidden`. See [Possible values](../how-to/possible-values.md).
+
+| Function | Purpose |
+|---|---|
+| `PossibleValue.create name` | A value with this canonical name (what is stored and shown) |
+| `help h` | Description for `--help` and for shells that show completion descriptions |
+| `alias a` / `aliases xs` | Other accepted spellings. Can be repeated; not shown in help or completions |
+| `hidden` | Accepted, but left out of help, errors, completions and suggestions |
+
+`Arg.resolveValue arg v` is like `Arg.checkValue`, and returns the value to store (the declared name when `v` was an alias or another case).
 
 ### Argument kinds
 
@@ -136,7 +152,7 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | `DisplayHelp` / `DisplayVersion` | Help or version requested (exit code 0) |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion |
-| `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values |
+| `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values. `InvalidValue(arg, value, reason, suggestion, usage)` has an optional did-you-mean for a value outside the possible values |
 | `RequiresEquals` | An option with `requireEquals` was given a separate value; carries the `--opt=value` tip |
 | `ArgumentConflict`, `MissingRequiredBy` | `conflictsWith` / `requires` violations |
 | `GroupConflict`, `GroupRequired` | Group violations |

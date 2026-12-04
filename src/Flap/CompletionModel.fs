@@ -5,9 +5,10 @@ namespace Flap
 module internal CompletionModel =
 
 
-    /// What to complete for a value: fixed values and/or a path kind ('f' = any path/file, 'd' = directory).
+    /// What to complete for a value: fixed values (visible ones, with their descriptions) and/or a path kind
+    /// ('f' = any path/file, 'd' = directory).
     /// `Dynamic` means the arg has a runtime completer: the generated script calls back into the program.
-    type ValueSpec = { Values: string list; Path: char option; Dynamic: bool }
+    type ValueSpec = { Values: Candidate list; Path: char option; Dynamic: bool }
 
     /// A positional completion slot: 0-based first/last value slot (None = unbounded).
     type Slot = { First: int; Last: int option; Spec: ValueSpec }
@@ -70,8 +71,12 @@ module internal CompletionModel =
         | None -> None
 
     let specOf (a: Arg) : ValueSpec option =
-        let spec = { Values = a.PossibleValues; Path = pathOf a; Dynamic = a.Completer.IsSome }
+        let values = Arg.visibleValues a |> List.map (fun pv -> { Value = pv.Name; Help = pv.Help })
+        let spec = { Values = values; Path = pathOf a; Dynamic = a.Completer.IsSome }
         if spec.Values.IsEmpty && spec.Path.IsNone && not spec.Dynamic then None else Some spec
+
+    /// Whether any of the values has a description (shells that show descriptions then get them).
+    let described (vs: Candidate list) : bool = vs |> List.exists (fun c -> c.Help.IsSome)
 
     /// Visible value-taking options.
     let anyValueOptions (ctx: Ctx) : Arg list =

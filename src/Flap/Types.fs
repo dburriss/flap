@@ -44,6 +44,44 @@ type Candidate =
       /// Optional description shown next to the candidate by shells that support it.
       Help: string option }
 
+/// One value an option or positional accepts, with an optional description, aliases and a hidden flag.
+/// Build it with `PossibleValue.create` and the setters, then add it with `Arg.possibleValue`. It is not
+/// generic: turning the string into a typed value stays the parser's job (`Value.oneOf`, `Arg.typed`).
+type PossibleValue =
+    internal
+        { PvName: string
+          PvAliases: string list
+          PvHelp: string option
+          PvHidden: bool }
+
+    /// The canonical value: what is stored in `Matches`, shown in help and offered by completions.
+    member pv.Name = pv.PvName
+    /// Other spellings accepted when parsing (not shown in help or completions).
+    member pv.Aliases = pv.PvAliases
+    /// The description shown by `--help` and by shells that show completion descriptions.
+    member pv.Help = pv.PvHelp
+    /// Accepted when parsing, but left out of help, error lists, completions and suggestions.
+    member pv.Hidden = pv.PvHidden
+
+/// Builder functions for `PossibleValue`, designed for piping.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module PossibleValue =
+    /// A value with the given canonical name.
+    let create (name: string) : PossibleValue =
+        { PvName = name; PvAliases = []; PvHelp = None; PvHidden = false }
+
+    /// Describe the value (shown by `--help` and in shell completions).
+    let help (h: string) (pv: PossibleValue) = { pv with PvHelp = Some h }
+
+    /// Also accept `a` for this value. Can be repeated. The canonical name is what gets stored.
+    let alias (a: string) (pv: PossibleValue) = { pv with PvAliases = pv.PvAliases @ [ a ] }
+
+    /// Also accept each of `xs` for this value.
+    let aliases (xs: string list) (pv: PossibleValue) = { pv with PvAliases = pv.PvAliases @ xs }
+
+    /// Accept the value, but leave it out of help, the "expected one of" list, completions and suggestions.
+    let hidden (pv: PossibleValue) = { pv with PvHidden = true }
+
 /// A command line argument definition (flag, option or positional).
 type Arg =
     { Id: string
@@ -62,7 +100,15 @@ type Arg =
       MinValues: int
       MaxValues: int
       Delimiter: char option
-      PossibleValues: string list
+      PossibleValues: PossibleValue list
+      /// Possible values (names and aliases) match regardless of case; the canonical name is stored.
+      IgnoreCase: bool
+      /// Leave `[possible values: ..]` (and the `--help` list) out of help.
+      HidePossibleValues: bool
+      /// Leave `[default: ..]` out of help.
+      HideDefaultValue: bool
+      /// Leave `[env: ..]` out of help.
+      HideEnv: bool
       /// Checks that a value converts to the arg's type (set by `Arg.parser` / `Arg.typed`).
       ValueParser: (string -> Result<unit, string>) option
       Validator: (string -> Result<unit, string>) option
@@ -163,7 +209,7 @@ type ParseError =
     | UnknownArgument of arg: string * suggestion: string option * usage: string
     | UnknownSubcommand of name: string * suggestion: string option * usage: string
     | MissingValue of arg: string * usage: string
-    | InvalidValue of arg: string * value: string * reason: string * usage: string
+    | InvalidValue of arg: string * value: string * reason: string * suggestion: string option * usage: string
     | TooManyValues of arg: string * value: string * usage: string
     | TooFewValues of arg: string * usage: string
     | RequiresEquals of arg: string * suggestion: string * usage: string
@@ -201,7 +247,12 @@ module ParseError =
                | None -> "")
             + "\n\n" + u
         | MissingValue(a, u) -> err + " a value is required for '" + a + "' but none was supplied\n\n" + u
-        | InvalidValue(a, v, r, u) -> err + " invalid value '" + v + "' for '" + a + "': " + r + "\n\n" + u
+        | InvalidValue(a, v, r, s, u) ->
+            err + " invalid value '" + v + "' for '" + a + "': " + r
+            + (match s with
+               | Some s -> "\n\n  " + tip + " a similar value exists: '" + s + "'"
+               | None -> "")
+            + "\n\n" + u
         | TooManyValues(a, v, u) -> err + " unexpected value '" + v + "' for '" + a + "' found; no more were expected\n\n" + u
         | TooFewValues(a, u) -> err + " more values required for '" + a + "'\n\n" + u
         | RequiresEquals(a, s, u) ->

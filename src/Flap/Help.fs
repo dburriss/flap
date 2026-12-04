@@ -238,34 +238,62 @@ module Help =
     let private joinBlank (blocks: string list list) : string list =
         if blocks.IsEmpty then [] else blocks |> List.reduce (fun a b -> a @ [ "" ] @ b)
 
-    let private extras (a: Arg) : string list =
+    /// Whether `--help` lists the possible values one per line, because at least one has a description.
+    let private hasValueHelp (a: Arg) : bool =
+        not a.HidePossibleValues && Arg.visibleValues a |> List.exists (fun pv -> pv.Help.IsSome)
+
+    /// The `[default: ..]`-style notes. With `--help` (`long`), possible values that have descriptions are
+    /// not noted here: they get a `Possible values:` list of their own (see `valueList`).
+    let private extras (long: bool) (a: Arg) : string list =
         (match a.Default with
-         | Some d when Arg.takesValue a -> [ "[default: " + d + "]" ]
+         | Some d when Arg.takesValue a && not a.HideDefaultValue -> [ "[default: " + d + "]" ]
          | _ -> [])
         @ (match a.DefaultMissing with
            | Some d when Arg.takesValue a -> [ "[default missing: " + d + "]" ]
            | _ -> [])
         @ (match a.Env with
-           | Some e -> [ "[env: " + e + "]" ]
-           | None -> [])
-        @ (if a.PossibleValues.IsEmpty then [] else [ "[possible values: " + String.concat ", " a.PossibleValues + "]" ])
+           | Some e when not a.HideEnv -> [ "[env: " + e + "]" ]
+           | _ -> [])
+        @ (match Arg.visibleValues a with
+           | [] -> []
+           | _ when a.HidePossibleValues || (long && hasValueHelp a) -> []
+           | vs -> [ "[possible values: " + (vs |> List.map (fun pv -> pv.Name) |> String.concat ", ") + "]" ])
+
+    /// The `Possible values:` list of the long layout: a `- name: description` line per visible value, wrapped
+    /// with the description hanging under the name. Empty unless a value has a description.
+    let private valueList (width: int option) (a: Arg) : string list =
+        if not (hasValueHelp a) then
+            []
+        else
+            let flat (h: string) = h.Replace("\r", "").Replace("\n", " ").Trim()
+            let entry (pv: PossibleValue) =
+                let text =
+                    match pv.Help with
+                    | Some h when flat h <> "" -> pv.Name + ": " + flat h
+                    | _ -> pv.Name
+                match width with
+                | Some w -> Width.wrapIndented (nextLineIndent + "- ") (nextLineIndent + "  ") w text
+                | None -> [ nextLineIndent + "- " + text ]
+            (nextLineIndent + "Possible values:") :: (Arg.visibleValues a |> List.collect entry)
 
     let private annotate (long: bool) (a: Arg) : string =
         let h = defaultArg (if long then longText a else shortText a) ""
-        String.concat " " (List.filter (fun s -> s <> "") (h :: extras a))
+        String.concat " " (List.filter (fun s -> s <> "") (h :: extras long a))
 
     /// The long layout: each entry is the label, then its paragraphs on the lines below, indented, with a blank
-    /// line between entries. The `[default: ..]`-style notes are a paragraph of their own.
-    let private longTable (width: int option) (rows: (string * string list) list) : string list =
-        let body (paras: string list) =
+    /// line between entries. The `[default: ..]`-style notes are a paragraph of their own, and the possible
+    /// values with descriptions are a final block of already formatted lines.
+    let private longTable (width: int option) (rows: (string * string list * string list) list) : string list =
+        let body (paras: string list) (values: string list) =
             paras
             |> List.map (fun p ->
                 match width with
                 | Some w -> Width.wrapIndented nextLineIndent nextLineIndent w p
                 | None -> p.Split('\n') |> List.ofArray |> List.map (fun l -> (nextLineIndent + l).TrimEnd()))
-            |> joinBlank
+            |> fun blocks -> joinBlank (if values.IsEmpty then blocks else blocks @ [ values ])
         rows
-        |> List.map (fun (styled, paras) -> ("  " + styled) :: (if paras.IsEmpty then [] else body paras))
+        |> List.map (fun (styled, paras, values) ->
+            ("  " + styled) :: (if paras.IsEmpty && values.IsEmpty then [] else body paras values))
         |> joinBlank
 
     /// Full help text for a command, coloured when `colour` is true. `globals` are inherited global args.
@@ -283,7 +311,9 @@ module Help =
         let subs = visibleSubs |> List.filter (fun s -> s.CommandHelpHeading.IsNone)
         let subHeadings = visibleSubs |> List.choose (fun s -> s.CommandHelpHeading) |> List.distinct
         // With `--help`, an arg with long help switches the arg sections to the long layout.
-        let longLayout = long && (positionals @ allOptions) |> List.exists (fun a -> a.LongHelp.IsSome)
+        // A possible value with a description does too, as it is listed one per line.
+        let longLayout =
+            long && (positionals @ allOptions) |> List.exists (fun a -> a.LongHelp.IsSome || hasValueHelp a)
         let argRow (a: Arg) =
             let segs = argSegs a
             plainOf segs, styledOf colour segs, annotate long a
@@ -291,9 +321,9 @@ module Help =
             if longLayout then
                 xs
                 |> List.map (fun a ->
-                    let notes = extras a
+                    let notes = extras long a
                     let paras = paragraphs (defaultArg (longText a) "") @ (if notes.IsEmpty then [] else [ String.concat " " notes ])
-                    styledOf colour (argSegs a), paras)
+                    styledOf colour (argSegs a), paras, valueList cmd.HelpWidth a)
                 |> longTable cmd.HelpWidth
             else
                 table cmd.HelpWidth (xs |> List.map argRow)

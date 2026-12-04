@@ -74,7 +74,7 @@ let ``missing required`` () =
 [<Fact>]
 let ``invalid possible value`` () =
     match err [ "--mode"; "medium"; "f" ] with
-    | InvalidValue("--mode", "medium", _, _) -> ()
+    | InvalidValue("--mode", "medium", _, _, _) -> ()
     | e -> failwith (ParseError.render e)
 
 [<Fact>]
@@ -302,7 +302,7 @@ let private envOf (k: string) (v: string) = fun n -> if n = k then Some v else N
 
 let private envReason (r: Result<Matches, ParseError>) =
     match r with
-    | Error(InvalidValue(_, _, reason, _)) -> Some reason
+    | Error(InvalidValue(_, _, reason, _, _)) -> Some reason
     | _ -> None
 
 [<Fact>]
@@ -791,7 +791,7 @@ let ``Command.check allows a subcommand to redefine a global by id`` () =
 let ``the parser rejects an invalid default and says it is the default`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
     match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [] with
-    | Error(InvalidValue(_, "yaml", reason, _)) -> Assert.StartsWith("default value:", reason)
+    | Error(InvalidValue(_, "yaml", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 
 [<Fact>]
@@ -879,7 +879,7 @@ let private portCmd (a: Arg -> Arg) =
 [<Fact>]
 let ``Arg.parser turns an unparseable value into InvalidValue with exit code 2`` () =
     match Command.tryParse [ "--port"; "abc" ] (portCmd (Arg.parser Value.int)) with
-    | Error(InvalidValue(_, "abc", "not a valid integer", _) as e) -> Assert.Equal(2, ParseError.exitCode e)
+    | Error(InvalidValue(_, "abc", "not a valid integer", _, _) as e) -> Assert.Equal(2, ParseError.exitCode e)
     | _ -> failwith "expected InvalidValue"
 
 [<Fact>]
@@ -900,14 +900,14 @@ let ``Arg.parser checks defaults at parse time and in Command.check`` () =
     let c = portCmd (Arg.parser Value.int >> Arg.defaultValue "abc")
     Assert.Contains("not a valid integer", String.concat ";" (Command.check c))
     match Parser.parseCommand { Out = false; Err = false } (fun _ -> None) "c" c [] [] with
-    | Error(InvalidValue(_, "abc", reason, _)) -> Assert.StartsWith("default value:", reason)
+    | Error(InvalidValue(_, "abc", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 
 [<Fact>]
 let ``Arg.parser checks each delimited piece`` () =
     let c = portCmd (Arg.parser Value.int >> Arg.delimiter ',')
     match Command.tryParse [ "--port"; "1,x,3" ] c with
-    | Error(InvalidValue(_, "x", _, _)) -> ()
+    | Error(InvalidValue(_, "x", _, _, _)) -> ()
     | _ -> failwith "expected InvalidValue for 'x'"
 
 [<Fact>]
@@ -915,10 +915,10 @@ let ``Arg.parser runs before Arg.validate and both apply`` () =
     let positive v = if v = "0" then Error "must be positive" else Ok()
     let c = portCmd (Arg.parser Value.int >> Arg.validate positive)
     match Command.tryParse [ "--port"; "abc" ] c with
-    | Error(InvalidValue(_, _, "not a valid integer", _)) -> ()
+    | Error(InvalidValue(_, _, "not a valid integer", _, _)) -> ()
     | _ -> failwith "expected the parser error"
     match Command.tryParse [ "--port"; "0" ] c with
-    | Error(InvalidValue(_, _, "must be positive", _)) -> ()
+    | Error(InvalidValue(_, _, "must be positive", _, _)) -> ()
     | _ -> failwith "expected the validator error"
 
 // --- typed handles (Arg.typed / Matches.get) ---
@@ -964,7 +964,7 @@ let ``Matches.getAll reads every appended value`` () =
 [<Fact>]
 let ``a typed key rejects a bad value at parse time`` () =
     match Command.tryParse [ "--level"; "trace" ] typedApp with
-    | Error(InvalidValue(_, "trace", _, _)) -> ()
+    | Error(InvalidValue(_, "trace", _, _, _)) -> ()
     | _ -> failwith "expected InvalidValue"
 
 [<Fact>]

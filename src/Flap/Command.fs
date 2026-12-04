@@ -129,15 +129,28 @@ module Command =
                         | None -> [ d ]
                     pieces
                     |> List.choose (fun v ->
-                        if not a.PossibleValues.IsEmpty && not (List.contains v a.PossibleValues) then
+                        if not a.PossibleValues.IsEmpty && (Arg.tryFindValue a v).IsNone then
                             Some(
                                 c.Name + ": default '" + v + "' for arg '" + a.Id + "' is not one of: "
-                                + String.concat ", " a.PossibleValues
+                                + (Arg.visibleValues a |> List.map (fun pv -> pv.Name) |> String.concat ", ")
                             )
                         else
                             match Arg.checkValue a v with
                             | Error e -> Some(c.Name + ": default '" + v + "' for arg '" + a.Id + "' is invalid: " + e)
                             | Ok() -> None))
+        // A spelling (name or alias, ignoring case with `ignoreCase`) may only belong to one possible value.
+        let duplicateValues =
+            c.Args
+            |> List.collect (fun a ->
+                let key (x: string) = if a.IgnoreCase then x.ToLowerInvariant() else x
+                a.PossibleValues
+                |> List.collect (fun pv -> pv.Name :: pv.Aliases)
+                |> List.groupBy key
+                |> List.filter (fun (_, xs) -> xs.Length > 1)
+                |> List.map (fun (_, xs) ->
+                    c.Name + ": arg '" + a.Id + "' lists the possible value '" + xs.Head + "' more than once"
+                    + (if a.IgnoreCase then " (ignoring case)" else "")
+                    + " (as a name or an alias)"))
         // A default is applied before required args are checked, so `required` would never fire.
         let requiredWithDefault =
             c.Args
@@ -248,7 +261,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ badDefaults @ requiredWithDefault
+            @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ requiredWithDefault
             @ shadowsBuiltins @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (checkWith forSubs))
