@@ -29,6 +29,7 @@
     <Compile Include="ExclusiveTests.fs" />
     <Compile Include="DocsFixture.fs" />
     <Compile Include="ManTests.fs" />
+    <Compile Include="MarkdownTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

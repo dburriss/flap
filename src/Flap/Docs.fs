@@ -313,3 +313,242 @@ module Docs =
         |> List.concat
         |> String.concat "\n"
         |> fun s -> s + "\n"
+
+    // ------------------------------------------------------------ Markdown
+
+    module private Md =
+        /// The first character of a line that would start a block (`#`, `-`, `+`, `1.`).
+        let private blockStart (l: string) =
+            l.Length > 0
+            && (l.[0] = '#' || l.[0] = '-' || l.[0] = '+'
+                || (Char.IsDigit l.[0] && (let t = l.TrimStart([| '0'; '1'; '2'; '3'; '4'; '5'; '6'; '7'; '8'; '9' |]) in t.StartsWith(".", StringComparison.Ordinal) || t.StartsWith(")", StringComparison.Ordinal))))
+
+        /// Prose: Markdown punctuation is backslash-escaped, and a line that would start a heading or list is guarded.
+        let text (s: string) : string =
+            let sb = StringBuilder()
+            for c in s.Replace("\r\n", "\n") do
+                match c with
+                | '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '|' -> sb.Append('\\').Append(c) |> ignore
+                | _ -> sb.Append c |> ignore
+            sb.ToString().Split('\n')
+            |> Array.map (fun l -> if blockStart l then "\\" + l else l)
+            |> String.concat "\n"
+
+        /// The longest run of `c` in `s`.
+        let private longestRun (c: char) (s: string) : int =
+            let mutable best = 0
+            let mutable cur = 0
+            for x in s do
+                if x = c then
+                    cur <- cur + 1
+                    best <- max best cur
+                else
+                    cur <- 0
+            best
+
+        /// An inline code span, with a fence longer than any backtick run inside it.
+        let code (s: string) : string =
+            let s = s.Replace("\r", "").Replace("\n", " ")
+            let fence = String.replicate (longestRun '`' s + 1) "`"
+            let pad = if s = "" || s.StartsWith("`", StringComparison.Ordinal) || s.EndsWith("`", StringComparison.Ordinal) then " " else ""
+            fence + pad + s + pad + fence
+
+        /// A fenced code block that cannot be closed by its own content.
+        let fenced (lines: string list) : string list =
+            let fence = String.replicate (max 3 (longestRun '`' (String.concat "\n" lines) + 1)) "`"
+            [ fence ] @ lines @ [ fence ]
+
+        /// A code span for a table cell: `|` is escaped (prose already is, see `text`).
+        let cellCode (s: string) : string = (code s).Replace("|", "\\|")
+
+        /// A table cell: no newlines.
+        let cell (s: string) : string = s.Replace("\r", "").Replace("\n", " ")
+
+        /// The anchor GitHub gives a heading: lower case, spaces to hyphens, other punctuation dropped.
+        let slug (s: string) : string =
+            s.ToLowerInvariant()
+            |> Seq.choose (fun c ->
+                if Char.IsLetterOrDigit c || c = '-' || c = '_' then Some(string c)
+                elif c = ' ' then Some "-"
+                else None)
+            |> String.concat ""
+
+        let label (a: DocArg) : string =
+            a.Label |> List.map (fun s -> match s with Help.Lit t | Help.Name t | Help.Ph t -> t) |> String.concat ""
+
+        let note (n: Note) : string =
+            match n with
+            | NRequired -> "*Required.*"
+            | NHidden -> "*Hidden.*"
+            | NDefault d -> "Default: " + code d + "."
+            | NDefaultMissing d -> "Default when no value is given: " + code d + "."
+            | NEnv e -> "Env: " + code e + "."
+            | NValues vs -> "Possible values: " + (vs |> List.map code |> String.concat ", ") + "."
+
+        let indent (lines: string list) = lines |> List.map (fun l -> if l = "" then l else "  " + l)
+
+        /// A list item: label, an em dash and the description; further paragraphs are indented under it, the
+        /// notes end the last one, and described possible values are a nested list.
+        let bullet (a: DocArg) : string list =
+            let paras = a.Paragraphs |> List.map text
+            let notes = a.Notes |> List.map note |> String.concat " "
+            let paras =
+                match notes, List.rev paras with
+                | "", _ -> paras
+                | n, [] -> [ n ]
+                | n, last :: before ->
+                    // The notes are sentences: end the text before them with a full stop.
+                    let stop = if ".!?:".IndexOf(last.[last.Length - 1]) >= 0 then "" else "."
+                    List.rev ((last + stop + " " + n) :: before)
+            let values =
+                a.Values
+                |> List.map (fun v ->
+                    let extra =
+                        (if v.Aliases.IsEmpty then "" else " (aliases: " + (v.Aliases |> List.map code |> String.concat ", ") + ")")
+                        + (if v.Hidden then " *(hidden)*" else "")
+                    "  - " + code v.Name + (match v.Help with Some h -> ": " + text (h.Replace("\n", " ")) | None -> "") + extra)
+            let body =
+                match paras with
+                | [] -> [ "- " + code (label a) ]
+                | first :: rest ->
+                    let fl = first.Split('\n') |> List.ofArray
+                    ("- " + code (label a) + " — " + List.head fl)
+                    :: indent (List.tail fl)
+                    @ (rest |> List.collect (fun p -> "" :: indent (p.Split('\n') |> List.ofArray)))
+            body @ (if values.IsEmpty then [] else (if paras.Length > 1 then [ "" ] else []) @ values)
+
+        /// A `**Title:**` list of args, with help headings as lists of their own.
+        let argList (title: string) (xs: DocArg list) : string list =
+            if xs.IsEmpty then
+                []
+            else
+                let plain = xs |> List.filter (fun a -> a.Arg.HelpHeading.IsNone)
+                let headings = xs |> List.choose (fun a -> a.Arg.HelpHeading) |> List.distinct
+                [ [ "**" + title + ":**"; "" ]
+                  plain |> List.collect bullet
+                  (if plain.IsEmpty then [] else [ "" ])
+                  headings
+                  |> List.collect (fun h ->
+                      [ "**" + text h + ":**"; "" ]
+                      @ (xs |> List.filter (fun a -> a.Arg.HelpHeading = Some h) |> List.collect bullet)
+                      @ [ "" ]) ]
+                |> List.concat
+
+        let table (rows: (string * string) list) : string list =
+            [ "| Command | Description |"; "| --- | --- |" ]
+            @ (rows |> List.map (fun (a, b) -> "| " + cell a + " | " + cell b + " |"))
+
+        /// A paragraph per blank-line-separated block, each followed by a blank line.
+        let paragraphs (ps: string list) : string list = ps |> List.collect (fun p -> [ text p; "" ])
+
+        let examples (ex: (string * string) list) : string list =
+            if ex.IsEmpty then
+                []
+            else
+                [ "**Examples:**"; "" ]
+                @ fenced (ex |> List.collect (fun (line, d) -> (if d = "" then [] else [ "# " + d.Replace("\n", " ") ]) @ [ line ]))
+                @ [ "" ]
+
+    /// The body of one command's section: description, usage, aliases, subcommands, args, examples. `link`
+    /// gives the target of a link to another command.
+    let private mdBody (link: DocNode -> string) (n: DocNode) : string list =
+        let subRows =
+            n.Subs
+            |> List.map (fun s ->
+                let aliases =
+                    if s.Cmd.CommandAliases.IsEmpty then ""
+                    else " (alias " + (s.Cmd.CommandAliases |> List.map Md.cellCode |> String.concat ", ") + ")"
+                "[" + Md.cellCode s.Cmd.Name + "](" + link s + ")" + aliases,
+                Md.text (defaultArg s.Cmd.About "") + (if s.Cmd.HiddenCommand then " *(hidden)*" else ""))
+        [ (if n.Cmd.HiddenCommand then [ "*Hidden command.*"; "" ] else [])
+          (match n.Cmd.About with
+           | Some a -> [ Md.text a; "" ]
+           | None -> [])
+          Md.paragraphs (n.Description |> List.filter (fun d -> Some d <> n.Cmd.About))
+          [ "**Usage:** " + Md.code n.Usage; "" ]
+          (if n.Cmd.CommandAliases.IsEmpty then []
+           else [ "**Aliases:** " + (n.Cmd.CommandAliases |> List.map Md.code |> String.concat ", "); "" ])
+          (if subRows.IsEmpty then [] else [ "**Subcommands:**"; "" ] @ Md.table subRows @ [ "" ])
+          Md.argList "Arguments" n.Positionals
+          Md.argList "Options" n.Options
+          Md.argList "Inherited options" n.Inherited
+          Md.examples n.Cmd.Examples ]
+        |> List.concat
+
+    let private trimEnd (lines: string list) : string =
+        (String.concat "\n" lines).TrimEnd('\n') + "\n"
+
+    /// Markdown reference docs for the whole tree in one document: a title, the version, a table of every
+    /// command linking to its section (`## app remote add`, anchor `#app-remote-add`), then a section per
+    /// command with its usage, aliases, subcommands, arguments, options (a list: possible values and notes
+    /// do not fit a table), inherited options and examples. Renders on GitHub.
+    let markdown (o: MarkdownOptions) (cmd: Command) : string =
+        let root = DocModel.build o.IncludeHidden cmd
+        let all = flatten root
+        let anchor (n: DocNode) = "#" + Md.slug (String.concat " " n.Path)
+        let title = defaultArg o.Title (cmd.Name + " reference")
+        let index =
+            if all.Length < 2 then
+                []
+            else
+                [ "## Commands"; "" ]
+                @ Md.table (all |> List.map (fun n -> "[" + Md.cellCode (String.concat " " n.Path) + "](" + anchor n + ")", Md.text (defaultArg n.Cmd.About "")))
+                @ [ "" ]
+        [ [ "# " + Md.text title; "" ]
+          (match cmd.About with
+           | Some a -> [ Md.text a; "" ]
+           | None -> [])
+          (match cmd.VersionText with
+           | Some v -> [ "**Version:** " + Md.code v; "" ]
+           | None -> [])
+          index
+          all
+          |> List.collect (fun n ->
+              [ "## " + Md.text (String.concat " " n.Path); "" ]
+              @ mdBody anchor n) ]
+        |> List.concat
+        |> trimEnd
+
+    /// One Markdown file per command, as `(file name, content)`: `app.md`, `app-remote.md`. Each file links to
+    /// its parent and to its subcommands' files, so the set works as a folder of docs (`docs/cli/`).
+    let markdownFiles (o: MarkdownOptions) (cmd: Command) : (string * string) list =
+        let root = DocModel.build o.IncludeHidden cmd
+        let file (n: DocNode) = stem n + ".md"
+        let rec go (parent: DocNode option) (n: DocNode) : (string * string) list =
+            let content =
+                [ [ "# " + Md.text (String.concat " " n.Path); "" ]
+                  (match parent with
+                   | Some p -> [ "Parent: [" + Md.code (String.concat " " p.Path) + "](" + file p + ")"; "" ]
+                   | None -> [])
+                  (match parent, n.Cmd.VersionText with
+                   | None, Some v -> [ "**Version:** " + Md.code v; "" ]
+                   | _ -> [])
+                  mdBody file n ]
+                |> List.concat
+                |> trimEnd
+            (file n, content) :: (n.Subs |> List.collect (go (Some n)))
+        go None root
+
+    /// Replace the text between two marker lines, to keep a README section up to date:
+    /// `replaceBetween "<!-- docs:start -->" "<!-- docs:end -->" (Docs.markdown ...) readme`. The markers are
+    /// kept; what was between them is replaced by `replacement` on lines of its own. `Error` when a marker is
+    /// missing, the end comes before the start, or the start marker occurs more than once. Running it again
+    /// with the same replacement changes nothing.
+    let replaceBetween (startMarker: string) (endMarker: string) (replacement: string) (text: string) : Result<string, string> =
+        let ord = StringComparison.Ordinal
+        if startMarker = "" || endMarker = "" then
+            Error "the markers must not be empty"
+        else
+            let s = text.IndexOf(startMarker, ord)
+            if s < 0 then
+                Error("start marker not found: " + startMarker)
+            else
+                let after = s + startMarker.Length
+                if text.IndexOf(startMarker, after, ord) >= 0 then
+                    Error("start marker found more than once: " + startMarker)
+                else
+                    let e = text.IndexOf(endMarker, after, ord)
+                    if e < 0 then
+                        Error("end marker not found after the start marker: " + endMarker)
+                    else
+                        Ok(text.Substring(0, after) + "\n" + replacement.Trim('\n') + "\n" + text.Substring e)

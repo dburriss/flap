@@ -42,6 +42,10 @@ let generateDocs (dir: string) (cmd: Command) =
     let date = System.DateTime.UtcNow.ToString "yyyy-MM-dd"
     for name, page in Docs.manPages (ManOptions.create date) cmd do
         write name page
+    // One Markdown reference, and the same as a file per command (for a docs folder).
+    write "sample.md" (Docs.markdown MarkdownOptions.create cmd)
+    for name, doc in Docs.markdownFiles MarkdownOptions.create cmd do
+        write ("md-" + name) doc
 
 let times = Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.typed Value.int
 
@@ -55,8 +59,8 @@ let main argv =
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         |> Command.argKey times
-        // `sample --generate-docs docs/` writes the man pages (hidden: it is for the maintainer, not the user)
-        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages to DIR")
+        // `sample --generate-docs docs/` writes the man pages and Markdown docs (hidden: it is for the maintainer, not the user)
+        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages and Markdown docs to DIR")
         // only .json and .yaml files (and directories) are completed
         |> Command.arg (Arg.create "config" |> Arg.long "config" |> Arg.valueHint (FileWithExt [ "json"; "yaml" ]) |> Arg.help "Config file")
         // directives: keep this order instead of sorting; complete `key=` without a trailing space

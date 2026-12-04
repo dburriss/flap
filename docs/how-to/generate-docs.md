@@ -35,6 +35,39 @@ File.WriteAllText("man/greet.1", Docs.man o greet)
 
 Check a page with `mandoc -T lint greet.1` and read it with `man ./greet.1`. To install, copy the files to `<prefix>/share/man/man1/`.
 
-A complete example is in `samples/Flap.Sample`: `sample --generate-docs docs/` writes its own man pages.
+A complete example is in `samples/Flap.Sample`: `sample --generate-docs docs/` writes its own man pages and Markdown docs.
+
+## Markdown reference docs
+
+```fsharp
+let md = MarkdownOptions.create
+
+// one document: a title, an index of every command with anchors, then a section per command
+File.WriteAllText("docs/cli.md", Docs.markdown md greet)
+
+// or one file per command, linked to each other: ("greet.md", ...), ("greet-send.md", ...)
+for name, doc in Docs.markdownFiles md greet do
+    File.WriteAllText(Path.Combine("docs/cli", name), doc)
+```
+
+Each command has its usage line, aliases, a table of subcommands, and lists of arguments, options and inherited (global) options, then examples. Options are a list rather than a table because possible values, defaults and notes don't fit a table cell. The output uses plain CommonMark plus tables, so it renders on GitHub. Headings are `## greet send`, so the anchor is `#greet-send`; the top heading is `<name> reference` so it never takes the root command's anchor. Prose and code are escaped for Markdown (`|`, `*`, `_`, `<`, backticks, and lines that look like headings or lists).
+
+### Keep a README section up to date
+
+Put two marker comments in the README and let `Docs.replaceBetween` refresh what is between them:
+
+```markdown
+<!-- cli-docs:start -->
+<!-- cli-docs:end -->
+```
+
+```fsharp
+let readme = File.ReadAllText "README.md"
+match Docs.replaceBetween "<!-- cli-docs:start -->" "<!-- cli-docs:end -->" (Docs.markdown md greet) readme with
+| Ok updated -> File.WriteAllText("README.md", updated)
+| Error msg -> failwith msg      // a marker is missing or duplicated
+```
+
+The markers stay, running it twice changes nothing, and a missing, misordered or duplicated marker is an `Error` instead of a damaged README. Run it in CI and fail when `git diff` is not empty to keep the docs in step with the code.
 
 See the [documentation generation reference](../reference/docs.md) for every function and option.
