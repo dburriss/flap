@@ -986,3 +986,72 @@ let ``a delimited default is split like a command-line value`` () =
         Assert.Equal<int list>([ 1; 2 ], Matches.getAll nums m)
         Assert.Equal<string list>([ "1"; "2" ], Matches.getMany "n" m)
     | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
+
+// --- help wrapped to a width (Command.helpWidth) ---
+
+let private longText =
+    "Deploys the current build to the chosen environment, waiting for health checks to pass before it reports success."
+
+let private wrapApp (width: int) =
+    Command.create "app"
+    |> Command.about longText
+    |> Command.helpWidth width
+    |> Command.arg (Arg.create "env" |> Arg.short 'e' |> Arg.long "env" |> Arg.help longText)
+    |> Command.arg (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text"; "table"; "yaml" ] |> Arg.help "Output format")
+    |> Command.subcommand (Command.create "deploy" |> Command.about longText |> Command.arg (Arg.create "target" |> Arg.long "target" |> Arg.help longText))
+
+let private linesOf (t: string) = t.TrimEnd('\n').Split('\n') |> List.ofArray
+
+[<Fact>]
+let ``help is not wrapped without a width`` () =
+    let t = helpText [ "--help" ] (Command.create "app" |> Command.about longText)
+    Assert.Contains(longText, t)
+
+[<Fact>]
+let ``help wraps every line to the width`` () =
+    let t = helpText [ "--help" ] (wrapApp 50)
+    Assert.All(linesOf t, fun l -> Assert.True(Flap.Console.Width.display l <= 50, "too wide: '" + l + "'"))
+    Assert.DoesNotContain(longText, t)
+
+[<Fact>]
+let ``wrapped descriptions hang under their column`` () =
+    let lines = linesOf (helpText [ "--help" ] (wrapApp 60))
+    let first = lines |> List.findIndex (fun l -> l.StartsWith "  -e, --env <ENV>")
+    let col = lines.[first].IndexOf "Deploys"
+    Assert.True(col > 0)
+    // the continuation line is indented to the same column
+    Assert.Equal(String.replicate col " ", lines.[first + 1].Substring(0, col))
+    Assert.NotEqual(' ', lines.[first + 1].[col])
+
+[<Fact>]
+let ``descriptions move below the label when the column would be too narrow`` () =
+    let lines = linesOf (helpText [ "--help" ] (wrapApp 30))
+    let i = lines |> List.findIndex (fun l -> l.TrimEnd() = "  -e, --env <ENV>")
+    Assert.StartsWith("          Deploys", lines.[i + 1])
+    Assert.All(lines, fun l -> Assert.True(Flap.Console.Width.display l <= 30, "too wide: '" + l + "'"))
+
+[<Fact>]
+let ``the usage line wraps with continuation aligned after Usage`` () =
+    let c =
+        Command.create "a-rather-long-program-name"
+        |> Command.helpWidth 40
+        |> Command.arg (Arg.create "source" |> Arg.positional 1 |> Arg.required)
+        |> Command.arg (Arg.create "destination" |> Arg.positional 2 |> Arg.required)
+    let lines = linesOf (Help.usage "a-rather-long-program-name" c)
+    Assert.True(lines.Length > 1)
+    Assert.StartsWith("Usage: ", lines.Head)
+    Assert.All(lines.Tail, fun l -> Assert.StartsWith("       ", l))
+
+[<Fact>]
+let ``subcommands use the root's help width`` () =
+    for argv in [ [ "deploy"; "--help" ]; [ "help"; "deploy" ] ] do
+        let t = helpText argv (wrapApp 50)
+        Assert.Contains("--target", t)
+        Assert.All(linesOf t, fun l -> Assert.True(Flap.Console.Width.display l <= 50, "too wide: '" + l + "'"))
+
+[<Fact>]
+let ``coloured help wraps on visible width`` () =
+    let c = wrapApp 50 |> Command.colour ColourChoice.Always
+    let t = helpText [ "--help" ] c
+    Assert.Contains("\u001b[", t)
+    Assert.All(linesOf t, fun l -> Assert.True(Flap.Console.Width.display l <= 50, "too wide: '" + Flap.Console.Width.stripAnsi l + "'"))

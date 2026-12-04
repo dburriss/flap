@@ -252,7 +252,7 @@ module Parser =
         and handlePositional st tok rest =
             match (if st.ForcePositional then None else findSub tok) with
             | Some sub ->
-                match parseCommand colours env (path + " " + sub.Name) sub childGlobals rest with
+                match parseCommand colours env (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
@@ -267,7 +267,7 @@ module Parser =
                             let forSub =
                                 (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
                                 @ (c.Args |> List.filter (fun a -> a.Global))
-                            descend sub (p + " " + sub.Name) forSub more
+                            descend (Help.inheritWidth c sub) (p + " " + sub.Name) forSub more
                         | None ->
                             Error(
                                 UnknownSubcommand(

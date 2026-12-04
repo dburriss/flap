@@ -24,7 +24,8 @@ module Command =
           VersionFlag = true
           HiddenCommand = false
           CommandHelpHeading = None
-          Colour = ColourChoice.Auto }
+          Colour = ColourChoice.Auto
+          HelpWidth = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
     let about (a: string) (c: Command) = { c with About = Some a }
@@ -53,6 +54,11 @@ module Command =
     /// Choose when help and error output is coloured (default `ColourChoice.Auto`). Only the root command's
     /// setting is used. `Always` wins over `NO_COLOR`.
     let colour (choice: ColourChoice) (c: Command) = { c with Colour = choice }
+
+    /// Wrap help text to `width` columns. Only the root command's setting is used. Without it, `parse`
+    /// wraps to the terminal width (at most 100) when stdout is a terminal, and the other parse functions
+    /// do not wrap.
+    let helpWidth (width: int) (c: Command) = { c with HelpWidth = Some width }
 
     /// List this command under a custom heading in its parent's help instead of `Commands:`.
     /// Affects help output only; parsing and shell completion are unchanged.
@@ -270,8 +276,14 @@ module Command =
             match System.Environment.GetEnvironmentVariable name with
             | null -> None
             | v -> Some v
+        let outTty = Flap.Console.Terminal.isOutputTty ()
+        // Help goes to stdout: wrap it to the terminal, capped so lines stay readable on wide screens.
+        let cmd =
+            match cmd.HelpWidth with
+            | None when outTty -> { cmd with HelpWidth = Some(min 100 ((Flap.Console.Terminal.system ()).Width())) }
+            | _ -> cmd
         parseWithTty
-            (Flap.Console.Terminal.isOutputTty ())
+            outTty
             (Flap.Console.Terminal.isErrorTty ())
             env
             (fun s -> System.Console.Out.Write s)

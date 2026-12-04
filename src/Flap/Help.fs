@@ -85,7 +85,17 @@ module Help =
                 | None, None -> [ Name a.Id ]
             if Arg.takesValue a then names @ [ Lit " "; Ph("<" + valueNameOf a + ">") ] else names
 
-    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true.
+    /// `sub` with the help width of its parent `parent` (only the root command's setting is used).
+    let inheritWidth (parent: Command) (sub: Command) : Command = { sub with HelpWidth = parent.HelpWidth }
+
+    /// Wrap a block of text to the command's help width; unchanged when there is none.
+    let private wrapBlock (cmd: Command) (text: string) : string list =
+        match cmd.HelpWidth with
+        | Some w -> Width.wrap w text
+        | None -> [ text ]
+
+    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true. Wrapped to the command's
+    /// help width with continuation lines aligned after `Usage: `.
     let usageWith (colour: bool) (path: string) (cmd: Command) : string =
         let hasOpts = (builtins cmd @ cmd.Args) |> List.exists (fun a -> a.Index.IsNone && not a.Hidden)
         let positionals =
@@ -102,19 +112,39 @@ module Help =
         let parts =
             [ nameStyle colour path ]
             @ ((if hasOpts then [ "[OPTIONS]" ] else []) @ positionals @ sub |> List.map (placeholder colour))
-        heading colour "Usage:" + " " + String.concat " " parts
+        let line = heading colour "Usage:" + " " + String.concat " " parts
+        match cmd.HelpWidth with
+        | Some w -> Width.wrapIndented "" (String.replicate 7 " ") w line |> String.concat "\n"
+        | None -> line
 
     /// `Usage: app [OPTIONS] <ARG> [COMMAND]`
     let usage (path: string) (cmd: Command) : string = usageWith false path cmd
 
+    /// The narrowest description column worth wrapping into; below it descriptions go on the next line.
+    let private minHelpColumn = 20
+    /// The indent of a description placed on the line below its label.
+    let private nextLineIndent = String.replicate 10 " "
+
     /// Rows are (plain label, styled label, help). Columns are aligned on the plain label so
-    /// escape codes never affect the padding.
-    let private table (rows: (string * string * string) list) : string list =
-        let w = if rows.IsEmpty then 0 else rows |> List.map (fun (l, _, _) -> l.Length) |> List.max
-        rows
-        |> List.map (fun (l, styled, h) ->
-            if h = "" then "  " + styled
-            else "  " + styled + String.replicate (w - l.Length) " " + "  " + h)
+    /// escape codes never affect the padding. With a width, descriptions wrap under their column, or move
+    /// below the label when the column would be too narrow.
+    let private table (width: int option) (rows: (string * string * string) list) : string list =
+        let w = if rows.IsEmpty then 0 else rows |> List.map (fun (l, _, _) -> Width.display l) |> List.max
+        let label (l: string) (styled: string) = "  " + styled + String.replicate (w - Width.display l) " " + "  "
+        match width with
+        | None ->
+            rows
+            |> List.map (fun (l, styled, h) -> if h = "" then "  " + styled else label l styled + h)
+        | Some total when total - (w + 4) >= minHelpColumn ->
+            let hang = String.replicate (w + 4) " "
+            rows
+            |> List.collect (fun (l, styled, h) ->
+                if h = "" then [ "  " + styled ] else Width.wrapIndented (label l styled) hang total h)
+        | Some total ->
+            rows
+            |> List.collect (fun (_, styled, h) ->
+                ("  " + styled)
+                :: (if h = "" then [] else Width.wrapIndented nextLineIndent nextLineIndent total h))
 
     let private annotate (a: Arg) : string =
         let h = defaultArg a.HelpText ""
@@ -149,13 +179,15 @@ module Help =
             let names = s.Name :: s.CommandAliases
             String.concat ", " names, String.concat ", " (names |> List.map (nameStyle colour)), defaultArg s.About ""
         let h (text: string) = heading colour text
+        let table = table cmd.HelpWidth
+        let block (text: string) = wrapBlock cmd text @ [ "" ]
         let about = if long then (match cmd.LongAbout with Some _ as l -> l | None -> cmd.About) else cmd.About
         let sections =
             [ (match cmd.BeforeHelp with
-               | Some b -> [ b; "" ]
+               | Some b -> block b
                | None -> [])
               (match about with
-               | Some a -> [ a; "" ]
+               | Some a -> block a
                | None -> [])
               [ usageWith colour path cmd; "" ]
               (if visibleSubs.IsEmpty then []
@@ -179,7 +211,7 @@ module Help =
                    let xs = allOptions |> List.filter (fun a -> a.HelpHeading = Some name)
                    h (name + ":") :: table (xs |> List.map argRow) @ [ "" ]))
               (match cmd.AfterHelp with
-               | Some a -> [ a; "" ]
+               | Some a -> block a
                | None -> []) ]
         (sections |> List.concat |> String.concat "\n").TrimEnd() + "\n"
 

@@ -23,6 +23,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `disableHelpFlag` / `disableVersionFlag` | Remove the built-in flags |
 | `hidden` | Hide from help and completions |
 | `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
+| `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `check cmd` | List definition errors (`string list`): duplicate ids, shorts, longs, positional indexes or subcommand names/aliases; unknown `requires`/`conflictsWith`/`requiredUnless` refs; non-contiguous positionals, a misplaced `trailingVarArg` or a positional after an unbounded one; args with no short, long or index; invalid defaults or `required` with a default; args hiding the built-in `-h`/`--help`/`-V`/`--version`; subcommand args reusing an inherited global's flag. Every parse runs it and fails with `DefinitionError` |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |

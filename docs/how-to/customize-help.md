@@ -54,6 +54,30 @@ Command.create "myapp"
 
 `Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` and `Command.parseWith` have no TTY information, so `Auto` is plain there; pass it yourself with `Command.tryParseWithTty` / `Command.parseWithTty`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
 
+## Wrap help to the terminal width
+
+`Command.parse` wraps help to the terminal width (at most 100 columns) when stdout is a terminal. Piped or redirected help (`myapp --help > help.txt`) is not wrapped.
+
+- The about text and the before/after help are wrapped as paragraphs; `\n` in your text still starts a new line.
+- Option and command descriptions wrap under their own column:
+
+  ```text
+  Options:
+    -e, --env <ENV>  Deploys the current build to the chosen
+                     environment, waiting for health checks to
+                     pass before it reports success.
+  ```
+
+- When that column would be narrower than 20 columns, each description moves to the line below its name, indented by 10.
+- A long `Usage:` line continues on the next line, aligned after `Usage: `.
+
+Set a fixed width with `Command.helpWidth` (only the root command's setting is used). It also applies to `Command.tryParse*` and `Command.parseWith`, which do not detect the terminal and otherwise do not wrap. That's useful for snapshot tests or generated docs:
+
+```fsharp
+Command.create "myapp"
+|> Command.helpWidth 80
+```
+
 ## Hide things
 
 `Arg.hidden` and `Command.hidden` omit an argument or subcommand from help (and from completions).

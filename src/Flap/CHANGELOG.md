@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Arg.parser`: check each value with a typed parser (e.g. `Value.int`) while parsing. A value that does not convert (from the command line, an environment variable or a default) is an `InvalidValue` usage error with exit code 2, instead of an error only when the value is read. It runs before `Arg.validate`, and `Command.check` reports a default it rejects.
 - `Arg.checkValue`: checks one value against an arg's possible values, parser and validator.
+- Help wrapped to the terminal width. `Command.parse` wraps help to the terminal (at most 100 columns) when stdout is a terminal; `Command.helpWidth n` sets a fixed width for every parse function (only the root command's setting is used). About and before/after text wrap as paragraphs, option and command descriptions wrap under their column (or below the name when the column would be under 20 columns), and a long usage line continues aligned after `Usage: `. Without a width, output is unchanged.
 - Typed argument handles: `Arg.typed` returns an `ArgKey<'T>`, added with `Command.argKey` and read with `Matches.get`, `Matches.tryGet` and `Matches.getAll` as `'T` values, without string ids.
 
 ### Changed

@@ -133,7 +133,10 @@ type Command =
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
       CommandHelpHeading: string option
       /// When help and errors are coloured (read from the root command only).
-      Colour: ColourChoice }
+      Colour: ColourChoice
+      /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless
+      /// `Command.parse` detects a terminal).
+      HelpWidth: int option }
 
 /// Why parsing did not produce matches.
 type ParseError =
