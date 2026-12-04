@@ -78,6 +78,23 @@ Command.create "myapp"
 |> Command.helpWidth 80
 ```
 
+## The usage line
+
+The `Usage:` line spells out the required options and keeps `[OPTIONS]` for the rest:
+
+```text
+Usage: myapp --name <NAME> [OPTIONS] <INPUT>
+```
+
+- A required option shows its long name (or short name when it has no long one) and its value placeholder: `--name <NAME>`, `--name=<NAME>` with `Arg.requireEquals`, `--name <NAME>...` when repeatable. A required flag is just `--force`.
+- A required group whose members are all options shows as alternatives, `<--json|--yaml>` (followed by `...` when the group allows several). A group with positional members is not spelled out.
+- An option that is `Arg.requiredUnless` another is not always required, so it stays under `[OPTIONS]`.
+- `[OPTIONS]` is left out when no optional option is left to list (for example when the built-in help flag is disabled).
+- A required **global** option is listed in the usage of every subcommand, because the subcommand needs it too.
+- A required option that is `Arg.hidden` is still listed, so the usage and the "missing required" error agree.
+
+The usage line in errors such as `MissingRequired` is the same line.
+
 ## Hide things
 
 `Arg.hidden` and `Command.hidden` omit an argument or subcommand from help (and from completions).

@@ -147,7 +147,8 @@ Help text is built as a string by the parser, so colour is decided when it is re
 
 | Function | Notes |
 |---|---|
-| `usage path cmd` / `usageWith colour path cmd` | The `Usage: ...` line, plain or coloured |
+| `usage path cmd` / `usageWith colour path cmd` | The `Usage: ...` line, plain or coloured. Required options are spelled out: `app --name <NAME> [OPTIONS] <INPUT>` |
+| `usageWithGlobals colour path cmd globals` | Same, including the required global args the command inherits |
 | `render path cmd globals long` / `renderWith colour path cmd globals long` | Full help text, plain or coloured |
 
 `Command.tryParse*`/`parse*` use these for you; call them directly only to render help yourself.

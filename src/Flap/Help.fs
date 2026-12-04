@@ -104,10 +104,50 @@ module Help =
         | Some w -> Width.wrap w text
         | None -> [ text ]
 
-    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true. Wrapped to the command's
-    /// help width with continuation lines aligned after `Usage: `.
-    let usageWith (colour: bool) (path: string) (cmd: Command) : string =
-        let hasOpts = (builtins cmd @ cmd.Args) |> List.exists (fun a -> a.Index.IsNone && not a.Hidden)
+    /// How a required option is written in the usage line: `--name <NAME>`, `-n <NAME>` (no long name),
+    /// `--name=<NAME>` (requireEquals), `--name <NAME>...` (repeatable).
+    let private usageOption (a: Arg) : string =
+        let name =
+            match a.Long, a.Short with
+            | Some l, _ -> "--" + l
+            | None, Some s -> "-" + string s
+            | None, None -> a.Id
+        if not (Arg.takesValue a) then
+            name
+        else
+            let v = "<" + valueNameOf a + ">"
+            match a.DefaultMissing, a.RequireEquals with
+            | Some _, true -> name + "[=" + v + "]"
+            | Some _, false -> name + " [" + v + "]"
+            | None, eq ->
+                name + (if eq then "=" else " ") + v + (if a.Action = Append || a.MaxValues > 1 then "..." else "")
+
+    /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true. Required options
+    /// (and required groups of options, as `<--a|--b>`) are listed by name, including the required global args
+    /// in `globals` (the ones the command inherits); `[OPTIONS]` stands for the rest and is left out when there
+    /// are none. Wrapped to the command's help width with continuation lines aligned after `Usage: `.
+    let usageWithGlobals (colour: bool) (path: string) (cmd: Command) (globals: Arg list) : string =
+        let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
+        let args = cmd.Args @ inherited
+        // An arg that is required unless another is given is not always required, so it is not spelled out.
+        let required = args |> List.filter (fun a -> a.Index.IsNone && a.Required && a.RequiredUnless.IsEmpty)
+        let requiredIds = required |> List.map (fun a -> a.Id)
+        // A required group is spelled out when all its members are options and none is required by itself.
+        let groups =
+            ArgGroup.all cmd
+            |> List.filter (fun g -> g.GroupRequired)
+            |> List.choose (fun g ->
+                let members = g.Members |> List.choose (fun id -> cmd.Args |> List.tryFind (fun a -> a.Id = id))
+                if members.IsEmpty
+                   || members.Length <> g.Members.Length
+                   || members |> List.exists (fun a -> a.Index.IsSome || List.contains a.Id requiredIds) then
+                    None
+                else
+                    Some(g, members))
+        let listed = requiredIds @ (groups |> List.collect (fun (_, ms) -> ms |> List.map (fun a -> a.Id)))
+        let hasOpts =
+            (builtins cmd @ args)
+            |> List.exists (fun a -> a.Index.IsNone && not a.Hidden && not (List.contains a.Id listed))
         let positionals =
             cmd.Args
             |> List.filter (fun a -> a.Index.IsSome)
@@ -119,13 +159,23 @@ module Help =
             if cmd.Subcommands.IsEmpty then []
             elif cmd.SubcommandRequired then [ "<COMMAND>" ]
             else [ "[COMMAND]" ]
+        let groupParts =
+            groups
+            |> List.map (fun (g, ms) ->
+                "<" + (ms |> List.map usageOption |> String.concat "|") + ">" + (if g.Multiple then "..." else ""))
         let parts =
             [ nameStyle colour path ]
-            @ ((if hasOpts then [ "[OPTIONS]" ] else []) @ positionals @ sub |> List.map (placeholder colour))
+            @ ((List.map usageOption required @ groupParts
+                @ (if hasOpts then [ "[OPTIONS]" ] else [])
+                @ positionals @ sub)
+               |> List.map (placeholder colour))
         let line = heading colour "Usage:" + " " + String.concat " " parts
         match cmd.HelpWidth with
         | Some w -> Width.wrapIndented "" (String.replicate 7 " ") w line |> String.concat "\n"
         | None -> line
+
+    /// `Usage: app [OPTIONS] <ARG> [COMMAND]`, coloured when `colour` is true. See `usageWithGlobals`.
+    let usageWith (colour: bool) (path: string) (cmd: Command) : string = usageWithGlobals colour path cmd []
 
     /// `Usage: app [OPTIONS] <ARG> [COMMAND]`
     let usage (path: string) (cmd: Command) : string = usageWith false path cmd
@@ -202,7 +252,7 @@ module Help =
               (match about with
                | Some a -> block a
                | None -> [])
-              [ usageWith colour path cmd; "" ]
+              [ usageWithGlobals colour path cmd globals; "" ]
               (if visibleSubs.IsEmpty then []
                else
                    h "Commands:"

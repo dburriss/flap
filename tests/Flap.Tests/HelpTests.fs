@@ -1,0 +1,113 @@
+module Flap.Tests.HelpTests
+
+open Xunit
+open Flap
+
+let private helpOf argv cmd =
+    match Command.tryParse argv cmd with
+    | Error(DisplayHelp t) -> t
+    | _ -> failwith "expected help"
+
+let private usageLine (t: string) =
+    t.Split('\n') |> Array.find (fun l -> l.StartsWith "Usage:")
+
+let private errorOf argv cmd =
+    match Command.tryParse argv cmd with
+    | Error e -> ParseError.render e
+    | Ok _ -> failwith "expected an error"
+
+// --- H2: required options in the usage line ---
+
+let private name' = Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.required |> Arg.help "Who"
+let private input = Arg.create "input" |> Arg.positional 1 |> Arg.required
+let private verbose = Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag
+
+let private req = Command.create "app" |> Command.arg name' |> Command.arg verbose |> Command.arg input
+
+[<Fact>]
+let ``usage lists required options before OPTIONS`` () =
+    Assert.Equal("Usage: app --name <NAME> [OPTIONS] <INPUT>", usageLine (helpOf [ "-h" ] req))
+    Assert.Equal("Usage: app --name <NAME> [OPTIONS] <INPUT>", usageLine (helpOf [ "--help" ] req))
+
+[<Fact>]
+let ``usage forms of required options`` () =
+    let shortOnly = Arg.create "n" |> Arg.short 'n' |> Arg.required |> Arg.valueName "N"
+    let eq = Arg.create "eq" |> Arg.long "eq" |> Arg.required |> Arg.requireEquals
+    let many = Arg.create "many" |> Arg.long "many" |> Arg.required |> Arg.append
+    let flag = Arg.create "force" |> Arg.long "force" |> Arg.flag |> Arg.required
+    let c = Command.create "app" |> Command.args [ shortOnly; eq; many; flag ]
+    Assert.Equal("Usage: app -n <N> --eq=<EQ> --many <MANY>... --force [OPTIONS]", usageLine (helpOf [ "-h" ] c))
+
+[<Fact>]
+let ``usage drops OPTIONS when nothing optional is left`` () =
+    // no built-in help flag and no other optional option
+    let c = Command.create "app" |> Command.disableHelpFlag |> Command.arg name' |> Command.arg (Arg.create "x" |> Arg.positional 1)
+    match Command.tryParse [ "--bogus" ] c with
+    | Error(UnknownArgument(_, _, u)) -> Assert.Equal("Usage: app --name <NAME> [<X>]", u)
+    | _ -> failwith "expected UnknownArgument"
+
+[<Fact>]
+let ``hidden optional options do not keep OPTIONS but the help flag does`` () =
+    let c = Command.create "app" |> Command.arg name' |> Command.arg (verbose |> Arg.hidden)
+    Assert.Equal("Usage: app --name <NAME> [OPTIONS]", usageLine (helpOf [ "-h" ] c))
+    let noHelp = c |> Command.disableHelpFlag
+    match Command.tryParse [ "--bogus" ] noHelp with
+    | Error(UnknownArgument(_, _, u)) -> Assert.Equal("Usage: app --name <NAME>", u)
+    | _ -> failwith "expected UnknownArgument"
+
+[<Fact>]
+let ``required unless is not spelled out`` () =
+    let other = Arg.create "other" |> Arg.long "other"
+    let a = Arg.create "cfg" |> Arg.long "cfg" |> Arg.required |> Arg.requiredUnless "other"
+    let c = Command.create "app" |> Command.args [ a; other ]
+    Assert.Equal("Usage: app [OPTIONS]", usageLine (helpOf [ "-h" ] c))
+
+[<Fact>]
+let ``required group of options is shown as alternatives`` () =
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "a" |> Arg.long "a" |> Arg.flag)
+        |> Command.arg (Arg.create "b" |> Arg.long "b" |> Arg.valueName "B")
+        |> Command.group "mode" [ "a"; "b" ] true false
+    Assert.Equal("Usage: app <--a|--b <B>> [OPTIONS]", usageLine (helpOf [ "-h" ] c))
+    let multi = { c with Groups = [ { c.Groups.Head with Multiple = true } ] }
+    Assert.Equal("Usage: app <--a|--b <B>>... [OPTIONS]", usageLine (helpOf [ "-h" ] multi))
+
+[<Fact>]
+let ``optional group and group with positional members are not spelled out`` () =
+    let a = Arg.create "a" |> Arg.long "a" |> Arg.flag
+    let p = Arg.create "p" |> Arg.positional 1
+    let optional = Command.create "app" |> Command.arg a |> Command.group "g" [ "a" ] false false
+    Assert.Equal("Usage: app [OPTIONS]", usageLine (helpOf [ "-h" ] optional))
+    let mixed = Command.create "app" |> Command.args [ a; p ] |> Command.group "g" [ "a"; "p" ] true false
+    Assert.Equal("Usage: app [OPTIONS] [<P>]", usageLine (helpOf [ "-h" ] mixed))
+
+[<Fact>]
+let ``MissingRequired error shows the required options in its usage`` () =
+    let t = errorOf [] (Command.create "app" |> Command.arg name' |> Command.arg input)
+    Assert.Contains("Usage: app --name <NAME> [OPTIONS] <INPUT>", t)
+    Assert.Contains("--name", t)
+
+let private withGlobal =
+    Command.create "app"
+    |> Command.arg (Arg.create "token" |> Arg.long "token" |> Arg.required |> Arg.global')
+    |> Command.subcommand (
+        Command.create "remote"
+        |> Command.subcommand (Command.create "add" |> Command.arg (Arg.create "url" |> Arg.positional 1 |> Arg.required))
+    )
+
+[<Fact>]
+let ``required global options appear in the usage of every subcommand`` () =
+    Assert.Equal("Usage: app --token <TOKEN> [OPTIONS] [COMMAND]", usageLine (helpOf [ "-h" ] withGlobal))
+    Assert.Equal("Usage: app remote --token <TOKEN> [OPTIONS] [COMMAND]", usageLine (helpOf [ "remote"; "--token"; "t"; "-h" ] withGlobal))
+    Assert.Equal("Usage: app remote add --token <TOKEN> [OPTIONS] <URL>", usageLine (helpOf [ "remote"; "add"; "--token"; "t"; "--help" ] withGlobal))
+    Assert.Equal("Usage: app remote add --token <TOKEN> [OPTIONS] <URL>", usageLine (helpOf [ "help"; "remote"; "add" ] withGlobal))
+    Assert.Contains("Usage: app remote add --token <TOKEN> [OPTIONS] <URL>", errorOf [ "remote"; "add"; "--token"; "t" ] withGlobal)
+
+[<Fact>]
+let ``usage with required options wraps to the width and colours`` () =
+    let t = helpOf [ "-h" ] (req |> Command.helpWidth 30)
+    Assert.All(t.Split('\n'), fun l -> Assert.True(Flap.Console.Width.display l <= 30, l))
+    let col = helpOf [ "-h" ] (req |> Command.colour ColourChoice.Always)
+    Assert.Contains("\u001b[", col)
+    Assert.Equal("Usage: app --name <NAME> [OPTIONS] <INPUT>", usageLine (Flap.Console.Width.stripAnsi col))

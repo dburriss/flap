@@ -61,7 +61,7 @@ module Parser =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let allArgs = cmd.Args @ inherited
         let builtin = Help.builtins cmd
-        let usage = Help.usageWith colours.Err path cmd
+        let usage = Help.usageWithGlobals colours.Err path cmd inherited
         let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
         let positionals =
             allArgs |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
@@ -355,7 +355,7 @@ module Parser =
                                 UnknownSubcommand(
                                     name,
                                     suggest name (c.Subcommands |> List.map (fun s -> s.Name)),
-                                    Help.usageWith colours.Err p c
+                                    Help.usageWithGlobals colours.Err p c gl
                                 )
                             )
                 match rest with
