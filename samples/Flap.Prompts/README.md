@@ -10,6 +10,7 @@ echo | dotnet run --project samples/Flap.Prompts             # no terminal: defa
 dotnet run --project samples/Flap.Prompts -- --no-input      # never ask: fail where a value is missing
 CI=true dotnet run --project samples/Flap.Prompts            # CI: defaults; the token, which has none, fails
 PROMPTS_TOKEN=abcdef dotnet run --project samples/Flap.Prompts   # the token from the environment
+dotnet run --project samples/Flap.Prompts -- --notes         # also opens $VISUAL / $EDITOR for release notes
 dotnet publish samples/Flap.Prompts -c Release -r osx-arm64   # Native AOT
 ```
 

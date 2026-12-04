@@ -28,6 +28,7 @@
     <Compile Include="PromptTests.fs" />
     <Compile Include="SelectPromptTests.fs" />
     <Compile Include="PasswordPromptTests.fs" />
+    <Compile Include="EditorPromptTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

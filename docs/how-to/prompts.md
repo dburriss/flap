@@ -146,6 +146,21 @@ Ask.password env (Ask.Password.config "Token" |> Ask.Password.withConfirm)
 Ask.ifMissing (Matches.tryString "token" m) (fun () -> Ask.password env (Ask.Password.config "Token"))
 ```
 
+## Write several lines in an editor (.NET)
+
+```fsharp
+Ask.editor env (Ask.Editor.config "Release notes" |> Ask.Editor.withExtension ".md")
+// Result<string, PromptError>
+```
+
+```
+? Release notes (press Enter to open the editor) ›     →   ✔ Release notes › edited in your editor
+```
+
+Press Enter and it opens `$VISUAL`, then `$EDITOR` (`notepad` on Windows, `vi` elsewhere; a command with arguments such as `code -w` works) on a temp file. Save and quit and you get the text, without the single trailing newline editors add. `Ask.Editor.withInitial` pre-fills the file and `withExtension` sets its extension so the editor picks a syntax. The temp file is always deleted.
+
+An editor needs a terminal: with none (or in CI) it fails with `PromptError.NotInteractive` and never starts, whatever the policy. If the editor cannot start or exits non-zero you get `PromptError.EditorFailed` with the reason. Escape before opening it cancels. For tests, `Ask.Editor.askWith launcher command env cfg` takes the function that runs the editor.
+
 ## Cancelling
 
 Ctrl+C and Escape return `Error PromptError.Cancelled` and leave `✘ Name · cancelled` on the screen. Nothing throws, so you decide the exit code (130 is the convention for Ctrl+C). If the input ends (EOF) you get `Error PromptError.EndOfInput`.
@@ -198,7 +213,7 @@ Ask.text env (Ask.Text.config "Name")   // Ok "Devon"
 
 ## Fable
 
-The state machines, renderers and `Ask.run` compile under Fable. `Ask.system ()` and `TerminalInput.system ()` read the real console and are .NET only; on another platform build a `TerminalInput` from your own key source.
+The state machines, renderers and `Ask.run` compile under Fable. `Ask.system ()`, `TerminalInput.system ()` and `Ask.editor` read the real console or start a process and are .NET only; on another platform build a `TerminalInput` from your own key source.
 
 ## Related
 

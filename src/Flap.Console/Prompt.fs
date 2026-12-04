@@ -10,6 +10,8 @@ type PromptError =
     /// There was no terminal to ask on and no usable default (or the policy is `Fail`). The text says which
     /// prompt and why, ready to show.
     | NotInteractive of string
+    /// The editor could not be started or exited with an error (`Ask.editor`). The text says why.
+    | EditorFailed of string
 
 /// What a prompt does when it cannot ask: stdin or the output is not a terminal, or the `CI` environment
 /// variable is set.
@@ -735,6 +737,7 @@ module Ask =
         | PromptError.Cancelled -> "cancelled"
         | PromptError.EndOfInput -> "no more input"
         | PromptError.NotInteractive message -> message
+        | PromptError.EditorFailed message -> message
 
     let private hideCursor = "\u001b[?25l"
     let private showCursor = "\u001b[?25h"
@@ -865,6 +868,153 @@ module Ask =
         | None -> ask ()
 
 #if !FABLE_COMPILER
+    /// Multi-line input in the user's editor: `Ask.editor`. .NET only.
+    module Editor =
+
+        /// What to ask and what to start the editor with.
+        type Config =
+            {
+                /// The question, shown as `? Notes (press Enter to open the editor)`.
+                Message: string
+                /// The text the file starts with.
+                Initial: string
+                /// The temp file's extension, with the dot (`.md`), so the editor picks the right syntax.
+                Extension: string
+            }
+
+        /// Ask for multi-line text; an empty file to start with, `.txt`.
+        let config (message: string) : Config =
+            { Message = message
+              Initial = ""
+              Extension = ".txt" }
+
+        /// Start the file with this text.
+        let withInitial (text: string) (cfg: Config) : Config = { cfg with Initial = text }
+
+        /// Name the temp file with this extension (including the dot).
+        let withExtension (extension: string) (cfg: Config) : Config = { cfg with Extension = extension }
+
+        /// The editor command: `VISUAL`, then `EDITOR`, then `notepad` on Windows and `vi` elsewhere. Pure.
+        let command (lookup: string -> string option) (isWindows: bool) : string =
+            let set name =
+                match lookup name with
+                | Some v when v.Trim() <> "" -> Some v
+                | _ -> None
+
+            match set "VISUAL" with
+            | Some v -> v
+            | None ->
+                match set "EDITOR" with
+                | Some v -> v
+                | None -> if isWindows then "notepad" else "vi"
+
+        /// Split a command into the program and its arguments on spaces; double quotes group words
+        /// (`"C:\\Program Files\\x.exe" -w`). Pure.
+        let split (command: string) : string list =
+            let finish (cur: System.Text.StringBuilder) (acc: string list) =
+                if cur.Length > 0 then
+                    let word = cur.ToString()
+                    cur.Clear() |> ignore
+                    word :: acc
+                else
+                    acc
+
+            let cur = System.Text.StringBuilder()
+            let mutable quoted = false
+            let mutable acc = []
+
+            for c in command do
+                if c = '"' then quoted <- not quoted
+                elif c = ' ' && not quoted then acc <- finish cur acc
+                else cur.Append c |> ignore
+
+            List.rev (finish cur acc)
+
+        /// Starts a program with arguments, waits for it and returns its exit code. Injected so tests never
+        /// start an editor.
+        type Launcher = string -> string list -> int
+
+        /// The real launcher: `Process.Start`, inheriting the terminal, waiting for exit.
+        let systemLauncher: Launcher =
+            fun program args ->
+                let info = System.Diagnostics.ProcessStartInfo program
+
+                for a in args do
+                    info.ArgumentList.Add a
+
+                info.UseShellExecute <- false
+                use p = System.Diagnostics.Process.Start info
+                p.WaitForExit()
+                p.ExitCode
+
+        let private trimNewline (text: string) : string =
+            if text.EndsWith "\r\n" then text.Substring(0, text.Length - 2)
+            elif text.EndsWith "\n" then text.Substring(0, text.Length - 1)
+            else text
+
+        /// Write `initial` to a temp file, run `command` on it and read the file back (without the single
+        /// trailing newline editors add). The file is always deleted.
+        let edit (launch: Launcher) (command: string) (cfg: Config) : Result<string, PromptError> =
+            match split command with
+            | [] -> Error(PromptError.EditorFailed "no editor is configured (set VISUAL or EDITOR)")
+            | program :: args ->
+                let path =
+                    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "flap-" + System.Guid.NewGuid().ToString("N") + cfg.Extension)
+
+                try
+                    try
+                        System.IO.File.WriteAllText(path, cfg.Initial)
+
+                        match launch program (args @ [ path ]) with
+                        | 0 -> Ok(trimNewline (System.IO.File.ReadAllText path))
+                        | code -> Error(PromptError.EditorFailed($"{program} exited with code {code}"))
+                    with ex ->
+                        Error(PromptError.EditorFailed($"could not run {program}: {ex.Message}"))
+                finally
+                    try
+                        System.IO.File.Delete path
+                    with _ ->
+                        ()
+
+        let private gate (cfg: Config) : PromptMachine<unit, unit> =
+            { Title = cfg.Message
+              Init = ()
+              Update =
+                (fun key () ->
+                    match key with
+                    | Key.Enter -> PromptStep.Done()
+                    | Key.Ctrl 'c'
+                    | Key.Escape -> PromptStep.Abort
+                    | _ -> PromptStep.Continue())
+              View = (fun level width () -> [ inputLine level width cfg.Message "(press Enter to open the editor)" "" ])
+              Answer = (fun () -> "edited in your editor")
+              Fallback = (fun () -> Error "an editor needs a terminal")
+              HideCursor = false
+              Reset = id }
+
+        /// Wait for Enter, then open the editor through `launch` using `command`. An editor needs a
+        /// terminal: without one (or in CI) this fails with `PromptError.NotInteractive` and never starts it.
+        let askWith (launch: Launcher) (command: string) (e: PromptEnv) (cfg: Config) : Result<string, PromptError> =
+            match run e (gate cfg) with
+            | Error err -> Error err
+            | Ok() when e.Input.IsInputTty && e.Output.IsTty && not e.IsCi -> edit launch command cfg
+            | Ok() -> Error(PromptError.NotInteractive(cfg.Message + ": not interactive and an editor needs a terminal"))
+
+    let private lookupEnv (name: string) : string option =
+        match System.Environment.GetEnvironmentVariable name with
+        | null -> None
+        | v -> Some v
+
+    /// Ask for multi-line text in `$VISUAL` / `$EDITOR` (`notepad` on Windows, `vi` otherwise): press Enter,
+    /// edit the file, save and quit. Returns the text without the trailing newline the editor adds. Cancel
+    /// with Escape before opening it. .NET only.
+    let editor (e: PromptEnv) (cfg: Editor.Config) : Result<string, PromptError> =
+        Editor.askWith
+            Editor.systemLauncher
+            (Editor.command lookupEnv (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform System.Runtime.InteropServices.OSPlatform.Windows))
+            e
+            cfg
+
     /// The real thing: prompts on stderr (so stdout stays pipeable), keys from stdin, and
     /// `NonInteractive.UseDefault`. `CI` in the environment counts as not interactive. .NET only.
     let system () : PromptEnv =

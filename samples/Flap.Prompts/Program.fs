@@ -18,6 +18,7 @@ let command =
     |> Command.arg (Arg.create "region" |> Arg.long "region" |> Arg.possibleValues regions |> Arg.help "Region (asked when missing)")
     |> Command.arg (Arg.create "feature" |> Arg.long "feature" |> Arg.append |> Arg.possibleValues features |> Arg.help "Feature to enable, repeatable (asked when none is given)")
     |> Command.arg (Arg.create "token" |> Arg.long "token" |> Arg.env "PROMPTS_TOKEN" |> Arg.help "Access token (asked, twice and hidden, when missing; never read from a default)")
+    |> Command.arg (Arg.create "notes" |> Arg.long "notes" |> Arg.flag |> Arg.help "Write release notes in $VISUAL / $EDITOR")
     |> Command.arg (Arg.create "yes" |> Arg.short 'y' |> Arg.long "yes" |> Arg.flag |> Arg.help "Do not ask for confirmation")
     |> Command.arg (Arg.create "no-input" |> Arg.long "no-input" |> Arg.flag |> Arg.help "Never ask: use defaults, fail where there is none")
 
@@ -69,6 +70,12 @@ let main argv =
         1
     | Ok(p, true) ->
         let features = if p.Features.IsEmpty then "no features" else String.concat "," p.Features
+        // multi-line input in the user's editor; needs a terminal, so it fails cleanly in a script
+        if Matches.flag "notes" m then
+            match Ask.editor (Ask.system ()) (Ask.Editor.config "Release notes" |> Ask.Editor.withExtension ".md") with
+            | Ok notes -> System.Console.WriteLine $"notes: {notes.Length} characters"
+            | Error e -> System.Console.Error.WriteLine("notes: " + Ask.describe e)
+
         System.Console.WriteLine $"serving {p.Name} on port {p.Port} in {p.Region} with {features} (token of {p.Token.Length} characters)"
         0
     | Error PromptError.Cancelled -> 130
