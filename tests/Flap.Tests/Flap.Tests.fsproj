@@ -15,6 +15,7 @@
     <Compile Include="ParserTests.fs" />
     <Compile Include="CompletionTests.fs" />
     <Compile Include="CompleteTests.fs" />
+    <Compile Include="CompletionCommandTests.fs" />
     <Compile Include="ColourTests.fs" />
     <Compile Include="OverrideTests.fs" />
     <Compile Include="HelpTests.fs" />

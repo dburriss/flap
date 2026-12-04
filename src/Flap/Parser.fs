@@ -413,7 +413,13 @@ module Parser =
         let validate (st: State) : Result<State, ParseError> =
             let isPresent = present st
             // a subcommand was given and this command opted out of requiring its own args then
-            let negated = cmd.SubcommandNegatesRequired && st.Sub.IsSome
+            // (the built-in completion subcommand always does, so `tool completion bash` works with required root args)
+            let negated =
+                st.Sub.IsSome
+                && (cmd.SubcommandNegatesRequired
+                    || (match cmd.Completion, st.Sub with
+                        | Some o, Some(n, _) -> n = o.Name
+                        | _ -> false))
             let nameOf id =
                 match allArgs |> List.tryFind (fun a -> a.Id = id) with
                 | Some a -> argDisplayName a

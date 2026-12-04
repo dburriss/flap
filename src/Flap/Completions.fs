@@ -581,3 +581,69 @@ module Completions =
         | Fish -> fish cmd
         | PowerShell -> powershell cmd
         | Nushell -> nushell cmd
+
+    /// The name a shell goes by on the command line (`bash`, `zsh`, `fish`, `powershell`, `nushell`).
+    let shellName (shell: Shell) : string =
+        match shell with
+        | Bash -> "bash"
+        | Zsh -> "zsh"
+        | Fish -> "fish"
+        | PowerShell -> "powershell"
+        | Nushell -> "nushell"
+
+    /// One line about each shell, shown as the description of the shell value in help and completions.
+    let shellDescription (shell: Shell) : string =
+        match shell with
+        | Bash -> "Bash 4.1 or newer"
+        | Zsh -> "Zsh"
+        | Fish -> "Fish"
+        | PowerShell -> "PowerShell 5.1 or newer, and pwsh"
+        | Nushell -> "Nushell"
+
+    /// How to set the completion script up for `shell`: where to put it or what to add to the shell's
+    /// startup file. `sub` is how the script is printed, e.g. `completion` for `tool completion bash`.
+    /// Pure text; the `completion` subcommand prints it for `--instructions`.
+    let installWith (sub: string) (shell: Shell) (cmd: Command) : string =
+        let n = cmd.Name
+        let run = n + " " + sub + " " + shellName shell
+        let id = ident n
+        match shell with
+        | Bash ->
+            String.concat "\n"
+                [ "# Bash: add this line to ~/.bashrc to load the completions in every session"
+                  "eval \"$(" + run + ")\""
+                  ""
+                  "# or install the script once (needs the bash-completion package)"
+                  "mkdir -p ~/.local/share/bash-completion/completions"
+                  run + " > ~/.local/share/bash-completion/completions/" + n ]
+        | Zsh ->
+            String.concat "\n"
+                [ "# Zsh: add this line to ~/.zshrc, after compinit, to load the completions in every session"
+                  "source <(" + run + ")"
+                  ""
+                  "# or install the script into a directory on your $fpath (and run compinit)"
+                  "mkdir -p ~/.zfunc"
+                  run + " > ~/.zfunc/_" + id
+                  "# then add to ~/.zshrc before compinit:  fpath=(~/.zfunc $fpath)" ]
+        | Fish ->
+            String.concat "\n"
+                [ "# Fish: install the script once"
+                  "mkdir -p ~/.config/fish/completions"
+                  run + " > ~/.config/fish/completions/" + n + ".fish"
+                  ""
+                  "# or add this line to ~/.config/fish/config.fish"
+                  run + " | source" ]
+        | PowerShell ->
+            String.concat "\n"
+                [ "# PowerShell: add this line to your profile (open it with: notepad $PROFILE)"
+                  run + " | Out-String | Invoke-Expression" ]
+        | Nushell ->
+            String.concat "\n"
+                [ "# Nushell: save the script, then load it from your config (open it with: config nu)"
+                  "mkdir ($nu.default-config-dir | path join completions)"
+                  run + " | save -f ($nu.default-config-dir | path join completions " + n + ".nu)"
+                  "# add to config.nu:"
+                  "source ($nu.default-config-dir | path join completions " + n + ".nu)" ]
+
+    /// `installWith "completion"`.
+    let install (shell: Shell) (cmd: Command) : string = installWith "completion" shell cmd

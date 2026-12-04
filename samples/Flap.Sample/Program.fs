@@ -45,6 +45,8 @@ let main argv =
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         |> Command.argKey times
+        // `sample completion <shell>` prints a completion script; `--instructions` says how to install it
+        |> Command.withCompletionCommand
 
     let m = cmd |> Command.parse (List.ofArray argv)
     let name = Matches.getString "name" m

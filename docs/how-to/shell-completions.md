@@ -36,51 +36,66 @@ With that definition:
 - **Paths:** `Arg.valueHint` takes `FilePath`, `DirPath` or `AnyPath`.
 - **Values computed at runtime:** see [Offer values that are only known at runtime](dynamic-completions.md).
 
-## Part 2: print the script
+## Part 2: add the `completion` subcommand
 
-Generate the script with `Completions.generate` and print it, for example from a `completions` subcommand. The `shell` argument here chooses which shell to generate for; it has nothing to do with the values in part 1.
+One line adds a `completion <shell>` subcommand that prints the script for the chosen shell, using the command's name:
 
 ```fsharp
-let shells =
-    [ "bash", Bash; "zsh", Zsh; "fish", Fish; "powershell", PowerShell; "nushell", Nushell ]
-
 let cmd =
     Command.create "convert"
     // ... the arguments from part 1 ...
-    |> Command.subcommandNegatesRequired
-    |> Command.subcommand (
-        Command.create "completions"
-        |> Command.arg (
-            Arg.create "shell" |> Arg.positional 1 |> Arg.required
-            |> Arg.possibleValues (List.map fst shells))) // completes the shell names
+    |> Command.withCompletionCommand
 ```
 
-`Command.subcommandNegatesRequired` lets `convert completions bash` run even though `convert` itself requires an `input`. Without it, Flap reports the missing `<INPUT>` first.
+```text
+$ convert completion zsh            # the script
+$ convert completion zsh --instructions   # how to install it
+$ convert completion --help         # the shells, and setup text for each
+```
+
+- The shell names are possible values with descriptions, so `convert completion <TAB>` completes them.
+- `convert completion bash` works even when `convert` itself has required args: Flap treats this subcommand like `subcommandNegatesRequired`, but only for it.
+- It works with `subcommandRequired`, `argRequiredElseHelp` and `allowExternalSubcommands` (a known subcommand wins over the external fallback).
+- Rename it, hide it or limit the shells with `Command.withCompletionCommandWith`:
 
 ```fsharp
-match Matches.trySubcommand "completions" m with
-| Some sm ->
-    match Matches.getWith (Value.oneOf shells) "shell" sm with
-    | Ok shell -> printfn "%s" (Completions.generate shell cmd)
-    | Error e -> eprintfn "%s" e
-| None -> ()
+|> Command.withCompletionCommandWith (
+    CompletionOptions.named "completions"
+    >> CompletionOptions.hidden
+    >> CompletionOptions.shells [ Bash; Zsh; Fish ])
 ```
+
+A hidden subcommand still works; it is just left out of help and completions.
+
+`Command.parse` prints the text and exits with code 0, like `--help`. `Command.tryParse` stays pure and returns `Error(DisplayCompletion text)`; print it yourself:
+
+```fsharp
+match Command.tryParse argv cmd with
+| Error(DisplayCompletion text) -> printf "%s" text
+| _ -> ()
+```
+
+### Write the subcommand yourself
+
+To control the subcommand completely, skip `withCompletionCommand` and call `Completions.generate shell cmd` (and `Completions.install shell cmd` for the setup text) from your own subcommand.
 
 ## Part 3: load the script in the shell
 
-Run the matching line in your shell, and add it to your shell's startup file to keep it.
+`convert completion <shell> --instructions` prints the same thing. Run the matching line in your shell, and add it to your shell's startup file to keep it.
 
-| Shell | Command |
-|---|---|
-| Bash | `eval "$(convert completions bash)"` |
-| Zsh | `source <(convert completions zsh)` (after `compinit`) |
-| Fish | `convert completions fish \| source` |
-| PowerShell | `convert completions powershell \| Out-String \| Invoke-Expression` |
-| Nushell | `convert completions nushell \| save -f convert-completions.nu`, then `source convert-completions.nu` |
+| Shell | Command | Startup file |
+|---|---|---|
+| Bash | `eval "$(convert completion bash)"` | `~/.bashrc` |
+| Zsh | `source <(convert completion zsh)` (after `compinit`) | `~/.zshrc` |
+| Fish | `convert completion fish \| source` | `~/.config/fish/config.fish` |
+| PowerShell | `convert completion powershell \| Out-String \| Invoke-Expression` | `$PROFILE` |
+| Nushell | `convert completion nushell \| save -f ($nu.default-config-dir \| path join completions convert.nu)`, then `source ($nu.default-config-dir \| path join completions convert.nu)` | `config.nu` |
+
+You can also install the script as a file once instead of generating it at every start: Bash `~/.local/share/bash-completion/completions/convert`, Zsh `_convert` in a directory on `$fpath`, Fish `~/.config/fish/completions/convert.fish`.
 
 In Bash, use `eval` rather than `source <(...)`: the system Bash 3.2 on macOS does not load the script with `source <(...)`.
 
-Nushell's `source` needs a file that exists before the script runs, which is why it takes two steps.
+Nushell's `source` needs a file that exists before the script runs, which is why it takes two steps. `use` does not work when the module would have the same name as the command.
 
 ## Test a generated script
 

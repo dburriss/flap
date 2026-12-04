@@ -18,6 +18,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `alias a` | Alternate command name |
 | `group id members required multiple` | Define an argument group |
 | `subcommandRequired` | Error when no subcommand given |
+| `withCompletionCommand` | Add a `completion <shell>` subcommand that prints the completion script (`--instructions` prints how to install it). See [Completions reference](completions.md) |
+| `withCompletionCommandWith f` | Like `withCompletionCommand`, with `CompletionOptions.named`, `hidden`, `shells` and `about` |
 | `subcommandNegatesRequired` | When a subcommand is given, don't enforce this command's required args or required groups |
 | `argRequiredElseHelp` | Show help when no args given |
 | `allowExternalSubcommands` | Collect unknown subcommands (see `Matches.externalArgs`) |
@@ -157,6 +159,7 @@ and `Value.oneOf [ "a", A; "b", B ]` for mapping strings to cases. Each is `stri
 | Case | Meaning |
 |---|---|
 | `DisplayHelp` / `DisplayVersion` | Help or version requested (exit code 0) |
+| `DisplayCompletion` | The text of a completion script or its install instructions, from the built-in `completion` subcommand (exit code 0) |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion |
 | `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values. `InvalidValue(arg, value, reason, suggestion, usage)` has an optional did-you-mean for a value outside the possible values |

@@ -10,6 +10,27 @@ type Shell =
     | PowerShell
     | Nushell
 
+/// How the built-in completion subcommand looks (`Command.withCompletionCommand`).
+type CompletionOptions =
+    { /// The subcommand's name (default `completion`).
+      Name: string
+      /// Leave the subcommand out of help and completions (it still works).
+      Hidden: bool
+      /// The shells it accepts, in the order shown.
+      Shells: Shell list
+      /// Replaces the default description.
+      About: string option }
+
+module CompletionOptions =
+    /// Name the subcommand (default `completion`).
+    let named (name: string) (o: CompletionOptions) = { o with Name = name }
+    /// Leave the subcommand out of help and completions; it still works.
+    let hidden (o: CompletionOptions) = { o with Hidden = true }
+    /// The shells it accepts, in the order shown.
+    let shells (shells: Shell list) (o: CompletionOptions) = { o with Shells = shells }
+    /// Replace the default description.
+    let about (text: string) (o: CompletionOptions) = { o with About = Some text }
+
 /// What an argument does when it is seen on the command line.
 type ArgAction =
     | Set
@@ -215,6 +236,8 @@ type Command =
       HelpFlag: bool
       VersionFlag: bool
       HiddenCommand: bool
+      /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
+      Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
       CommandHelpHeading: string option
       /// When help and errors are coloured (read from the root command only).
@@ -227,6 +250,9 @@ type Command =
 type ParseError =
     | DisplayHelp of text: string
     | DisplayVersion of text: string
+    /// The text of a completion script or its install instructions (the built-in `completion` subcommand).
+    /// Like help and version: print it to stdout, exit code 0.
+    | DisplayCompletion of text: string
     | MissingRequired of args: string list * usage: string
     | UnknownArgument of arg: string * suggestion: string option * usage: string
     | UnknownSubcommand of name: string * suggestion: string option * usage: string
@@ -257,6 +283,7 @@ module ParseError =
         match e with
         | DisplayHelp t -> t
         | DisplayVersion t -> t
+        | DisplayCompletion t -> t
         | DefinitionError m -> err + " invalid command definition: " + m
         | MissingRequired(args, u) ->
             err + " the following required arguments were not provided:\n"
@@ -313,7 +340,8 @@ module ParseError =
     let exitCode (e: ParseError) : int =
         match e with
         | DisplayHelp _
-        | DisplayVersion _ -> 0
+        | DisplayVersion _
+        | DisplayCompletion _ -> 0
         | _ -> 2
 
 module ArgGroup =

@@ -25,6 +25,7 @@ module Command =
           HelpFlag = true
           VersionFlag = true
           HiddenCommand = false
+          Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
           HelpWidth = None }
@@ -61,6 +62,53 @@ module Command =
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
     let hidden (c: Command) = { c with HiddenCommand = true }
+
+    /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
+    /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values
+    /// with descriptions; the script uses the command's name. The text comes back from `tryParse` as
+    /// `Error(DisplayCompletion text)` (exit code 0) and `parse` prints it, like help and version. Call it
+    /// after the command's name is set. A second call replaces the first.
+    let withCompletionCommandWith (f: CompletionOptions -> CompletionOptions) (c: Command) : Command =
+        let defaults =
+            { Name = "completion"
+              Hidden = false
+              Shells = [ Bash; Zsh; Fish; PowerShell; Nushell ]
+              About = None }
+        let o = f defaults
+        let shellArg =
+            Arg.create "shell"
+            |> Arg.positional 1
+            |> Arg.required
+            |> Arg.valueName "SHELL"
+            |> Arg.help "The shell to generate the script for"
+            |> Arg.possibleValuesWith (
+                o.Shells
+                |> List.map (fun s -> PossibleValue.create (Completions.shellName s) |> PossibleValue.help (Completions.shellDescription s))
+            )
+        let instructions =
+            Arg.create "instructions"
+            |> Arg.long "instructions"
+            |> Arg.flag
+            |> Arg.help "Print how to install the script instead of the script"
+        let installing =
+            "Installing:\n"
+            + (o.Shells
+               |> List.map (fun s ->
+                   let text = Completions.installWith o.Name s c
+                   "  " + Completions.shellName s + ":\n" + (text.Split '\n' |> Array.map (fun l -> if l = "" then l else "    " + l) |> String.concat "\n"))
+               |> String.concat "\n\n")
+        let sub =
+            { create o.Name with
+                About = Some(o.About |> Option.defaultValue "Generate the autocompletion script for the specified shell")
+                AfterHelp = Some installing
+                HiddenCommand = o.Hidden }
+            |> arg shellArg
+            |> arg instructions
+        let others = c.Subcommands |> List.filter (fun s -> match c.Completion with Some old -> s.Name <> old.Name | None -> true)
+        { c with Completion = Some o; Subcommands = others @ [ sub ] }
+
+    /// `withCompletionCommandWith` with the defaults: named `completion`, visible, all shells.
+    let withCompletionCommand (c: Command) : Command = withCompletionCommandWith id c
 
     /// Choose when help and error output is coloured (default `ColourChoice.Auto`). Only the root command's
     /// setting is used. `Always` wins over `NO_COLOR`.
@@ -386,6 +434,17 @@ module Command =
         | [] -> c
         | errs -> failwith (String.concat "; " errs)
 
+    // The text the built-in `completion` subcommand prints, when the parse matched it.
+    let private completionText (cmd: Command) (m: Matches) : string option =
+        match cmd.Completion, m.Sub with
+        | Some o, Some(name, sm) when name = o.Name ->
+            let shell = Matches.tryString "shell" sm |> Option.bind Complete.tryParseShell
+            shell
+            |> Option.map (fun sh ->
+                let text = if Matches.flag "instructions" sm then Completions.installWith o.Name sh cmd else Completions.generate sh cmd
+                if text.EndsWith "\n" then text else text + "\n")
+        | _ -> None
+
     // `Always`/`Never` are fixed; `Auto` uses the pure capability rule (TTY, NO_COLOR, FORCE_COLOR, CLICOLOR, CLICOLOR_FORCE, TERM).
     let private resolveColour (env: string -> string option) (isTty: bool) (choice: ColourChoice) : bool =
         match choice with
@@ -411,6 +470,10 @@ module Command =
             let colours = coloursFor env outTty errTty cmd
             Parser.parseCommand colours env cmd.Name cmd [] argv
             |> Result.bind (fun m -> Parser.runValidators colours cmd.Name cmd [] m |> Result.map (fun () -> m))
+            |> Result.bind (fun m ->
+                match completionText cmd m with
+                | Some text -> Error(DisplayCompletion text)
+                | None -> Ok m)
         | errs -> Error(DefinitionError(String.concat "; " errs))
 
     /// Parse without side effects. `env` resolves environment variables for `Arg.env`. Output is

@@ -6,6 +6,39 @@ Completions.generate : Shell -> Command -> string
 
 `Shell` is one of `Bash`, `Zsh`, `Fish`, `PowerShell`, `Nushell`. The function is pure and returns the script text.
 
+## The `completion` subcommand
+
+```fsharp
+Command.withCompletionCommand     : Command -> Command
+Command.withCompletionCommandWith : (CompletionOptions -> CompletionOptions) -> Command -> Command
+
+CompletionOptions.named  : string -> CompletionOptions -> CompletionOptions   // default "completion"
+CompletionOptions.hidden : CompletionOptions -> CompletionOptions
+CompletionOptions.shells : Shell list -> CompletionOptions -> CompletionOptions
+CompletionOptions.about  : string -> CompletionOptions -> CompletionOptions
+
+Completions.install     : Shell -> Command -> string            // setup text, for `tool completion`
+Completions.installWith : string -> Shell -> Command -> string  // with another subcommand name
+Completions.shellName   : Shell -> string
+```
+
+`tool completion <shell>` prints `Completions.generate shell tool`; `tool completion <shell> --instructions` prints `Completions.install`. The result of `Command.tryParse` is `Error(DisplayCompletion text)` (exit code 0); `Command.parse` prints it. The subcommand has a required positional `shell` whose possible values (with descriptions) are the shell names, a `--instructions` flag, and an `Installing:` section in its help.
+
+- The subcommand skips its parent's required args, as `subcommandNegatesRequired` does, but only for itself.
+- `Command.check` reports a name clash with a subcommand of your own.
+- A hidden subcommand works but is left out of help and of the candidates in generated scripts.
+- Adding it changes the generated scripts of that app: they now list `completion` and its shell values. Apps that do not call it are unaffected.
+
+### Install instructions
+
+| Shell | Load in every session | Or install a file |
+|---|---|---|
+| Bash | `eval "$(tool completion bash)"` in `~/.bashrc` | `~/.local/share/bash-completion/completions/tool` |
+| Zsh | `source <(tool completion zsh)` in `~/.zshrc`, after `compinit` | `_tool` in a directory on `$fpath` |
+| Fish | `tool completion fish \| source` in `config.fish` | `~/.config/fish/completions/tool.fish` |
+| PowerShell | `tool completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE` | |
+| Nushell | save to `$nu.default-config-dir/completions/tool.nu`, then `source` it in `config.nu` | |
+
 ## What is completed
 
 | Item | Source |
