@@ -85,6 +85,8 @@ let ``malformed YAML names the file and a position`` () =
     let e = err (ConfigFiles.parseYaml "bad.yaml" "a: 1\n  b: 2\n")
     Assert.Equal("bad.yaml", e.Origin)
     Assert.True(e.Line.IsSome)
+    Assert.DoesNotContain("\n", e.Message)
+    Assert.DoesNotContain(" at line ", e.Message)
     Assert.Contains("bad.yaml", ConfigError.render e)
     let e2 = err (ConfigFiles.parseYaml "bad.yaml" "a: [1, 2\n")
     Assert.Equal("bad.yaml", e2.Origin)

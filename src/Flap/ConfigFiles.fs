@@ -55,6 +55,12 @@ module ConfigFiles =
         | JsonValue.Array items -> items |> Array.mapi (fun i x -> ofJson numbers (path @ [ string i ]) x) |> List.ofArray |> NList
         | JsonValue.Record props -> props |> Array.map (fun (k, x) -> k, ofJson numbers (path @ [ k ]) x) |> List.ofArray |> NMap
 
+    // The text of a timestamp when the document's own text is not at hand. Built from the parts: formatting a
+    // `DateTimeOffset` is not available under Fable.
+    let private timestampText (t: System.DateTimeOffset) : string =
+        let two (n: int) = (if n < 10 then "0" else "") + string n
+        string t.Year + "-" + two t.Month + "-" + two t.Day + "T" + two t.Hour + ":" + two t.Minute + ":" + two t.Second
+
     // A YAML key is any scalar; config keys are text.
     let private yamlKey (k: YamlValue) : string =
         match k with
@@ -76,7 +82,7 @@ module ConfigFiles =
         | YamlValue.Number n -> NScalar(lookup numbers path (string n))
         | YamlValue.Float f -> NScalar(lookup numbers path (string f))
         | YamlValue.String s -> NScalar s
-        | YamlValue.Timestamp t -> NScalar(lookup times path (string t))
+        | YamlValue.Timestamp t -> NScalar(lookup times path (timestampText t))
         | YamlValue.Sequence items -> items |> Array.mapi (fun i x -> ofYaml numbers times (path @ [ string i ]) x) |> List.ofArray |> NList
         | YamlValue.Mapping props -> props |> Array.map (fun (k, x) -> let k = yamlKey k in k, ofYaml numbers times (path @ [ k ]) x) |> List.ofArray |> NMap
 
@@ -122,11 +128,16 @@ module ConfigFiles =
             let parsed = YamlValue.ParseWithMetadata text
             flatten origin (ofYaml parsed.NumberText parsed.TimestampText [] parsed.Root)
         with
-        | :? YamlParseException as e -> Error { Origin = origin; Message = e.Message; Line = Some e.Line; Column = Some e.Column }
+        | :? YamlParseException as e ->
+            // The message ends with " at line L, column C" and a snippet; the position is kept in its own fields.
+            let first = (match e.Message.IndexOf '\n' with | -1 -> e.Message | i -> e.Message.Substring(0, i))
+            let suffix = " at line " + string e.Line + ", column " + string e.Column
+            let message = if first.EndsWith suffix then first.Substring(0, first.Length - suffix.Length) else first
+            Error { Origin = origin; Message = message; Line = Some e.Line; Column = Some e.Column }
         | e -> Error { Origin = origin; Message = e.Message; Line = None; Column = None }
 
     let private extension (path: string) : string =
-        let name = path.Substring(path.LastIndexOfAny [| '/'; '\\' |] + 1)
+        let name = path.Substring((max (path.LastIndexOf '/') (path.LastIndexOf '\\')) + 1)
         match name.LastIndexOf '.' with
         | -1 -> ""
         | i -> name.Substring(i).ToLowerInvariant()
