@@ -161,3 +161,32 @@ Command.create "wrap"
 - Give the command a positional that takes several values (`Arg.numArgs 1 n`, or a fixed first positional followed by `Arg.numArgs 0 n`); a word with no slot left is an error as usual.
 - Completions stop offering flags after the first positional.
 - `Command.check` rejects it on a command with no positionals, no subcommands and no external subcommands.
+
+## Response files
+
+`Command.responseFiles "@"` lets a long command line live in a file (javac, MSBuild, System.CommandLine). Off by default.
+
+```fsharp
+Command.create "app"
+|> Command.arg (Arg.create "n" |> Arg.long "n")
+|> Command.responseFiles "@"            // or Command.responseFilesWithDepth "@" 3
+```
+
+| Input | Result |
+|---|---|
+| `app @args.txt` (file: `--n` / `5`) | `--n 5` |
+| `app @@x` | the literal word `@x` |
+| `app @` | the literal word `@` |
+| `app -- @args.txt` | `@args.txt` stays literal: nothing after `--` is expanded |
+| `app @missing.txt` | `error: response file 'missing.txt': cannot be read` (exit 2) |
+| `a.txt` contains `@a.txt` | `error: response file 'a.txt': includes itself` |
+| nesting deeper than the limit (default 8) | `error: response file 'c': is nested more than 2 deep` |
+
+- A file holds one argument per line. Empty lines are skipped and `\r` is dropped; there is no quoting, comment syntax or trimming, so a line is exactly one argument (`--n=5` is fine, `--n 5` on one line is a single word).
+- Files can name files. A path is read as written (relative to the working directory, not to the including file). A file that names itself, directly or through others, is an error; the depth limit catches the rest.
+- A `--` inside a file ends expansion for everything after it, in that file and after it on the command line.
+- Expansion happens before parsing, so the words of a file can be options, values, subcommand names or globals. `stopAtFirstPositional` applies to the expanded words.
+- The core is pure. `Command.tryParse*` leave `@file` literal; to use the setting there, call `Command.expandResponseFiles read argv cmd` with a `string -> string option` reader (`None` = cannot be read) and parse the result. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) read the real files. `Command.parseWithResponseFiles` and `runWithResponseFiles` take your own reader, for tests and Fable.
+- A completion request (`<NAME>_COMPLETE`) is never expanded: the words being completed are not files.
+- The setting is read from the root command. `Command.check` rejects an empty prefix, one starting with `-` or containing whitespace, and a depth below 1.
+- New `ParseError.ResponseFileError(path, reason, usage)`.

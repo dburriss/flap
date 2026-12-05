@@ -468,6 +468,13 @@ type HandlerError =
       Code: int }
 
 /// A command (or subcommand) definition.
+/// How `@file` response files are read (`Command.responseFiles`).
+type ResponseFileOptions =
+    { /// The word prefix that names a file, such as `@`. `@@x` is the literal `@x`.
+      Prefix: string
+      /// How many response files may be nested (a file that names a file). Default 8.
+      MaxDepth: int }
+
 type Command =
     { Name: string
       VersionText: string option
@@ -519,6 +526,8 @@ type Command =
       /// Options are read only before the first positional; everything after it is a positional value
       /// (`Command.stopAtFirstPositional`). This command only.
       StopAtFirstPositional: bool
+      /// `@file` response files (`Command.responseFiles`; root command only). `None` = off.
+      ResponseFiles: ResponseFileOptions option
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
@@ -628,6 +637,9 @@ type ParseError =
     /// An abbreviated subcommand (`Command.inferSubcommands`) that matches more than one: `candidates` are their
     /// names.
     | AmbiguousSubcommand of name: string * candidates: string list * usage: string
+    /// A response file (`Command.responseFiles`) that could not be used: `path` is as written after the prefix,
+    /// `reason` says why (cannot be read, includes itself, nested too deeply).
+    | ResponseFileError of path: string * reason: string * usage: string
     | UnknownSubcommand of name: string * suggestion: string option * usage: string
     | MissingValue of arg: string * usage: string
     | InvalidValue of arg: string * value: string * reason: string * suggestion: string option * usage: string
@@ -683,6 +695,7 @@ module ParseError =
         | AmbiguousSubcommand(a, cs, u) ->
             err + " the subcommand '" + a + "' is ambiguous; it could be "
             + (cs |> List.map (fun c -> "'" + c + "'") |> String.concat ", ") + "\n\n" + u
+        | ResponseFileError(p, r, u) -> err + " response file '" + p + "': " + r + "\n\n" + u
         | AmbiguousArgument(a, cs, u) ->
             err + " the argument '" + a + "' is ambiguous; it could be "
             + (cs |> List.map (fun c -> "'" + c + "'") |> String.concat ", ") + "\n\n" + u

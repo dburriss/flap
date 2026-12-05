@@ -41,6 +41,7 @@ module Command =
           InferLongArgs = false
           InferSubcommands = false
           StopAtFirstPositional = false
+          ResponseFiles = None
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -256,6 +257,22 @@ module Command =
     /// subcommand, which uses its own setting. Not inherited, off by default; `Command.check` rejects it on a
     /// command with no positionals and no subcommands.
     let stopAtFirstPositional (c: Command) = { c with StopAtFirstPositional = true }
+
+    /// Read `@file` words as response files (javac, MSBuild, System.CommandLine): a word that starts with `prefix`
+    /// (usually `"@"`) is replaced by the lines of that file, one argument per line (empty lines are skipped; no
+    /// quoting). Files may name files, up to 8 deep (`responseFilesWithDepth`); a file that includes itself, is
+    /// nested too deeply or cannot be read is a `ResponseFileError`. `@@x` is the literal word `@x`, a lone `@` is a
+    /// word, and nothing after a `--` is expanded (in a file, a `--` also ends expansion for the rest of the
+    /// line). Expansion happens before parsing, so the words of a file may be any option or value. Off by default;
+    /// read from the root command. The parse stays pure: `Command.tryParse*` do not read files (call
+    /// `Command.expandResponseFiles` with your reader), while `Command.parse`, `run` and `parseWithConfigFiles`
+    /// read the real files. `Command.check` rejects an empty prefix or one that starts with `-`.
+    let responseFiles (prefix: string) (c: Command) =
+        { c with ResponseFiles = Some { Prefix = prefix; MaxDepth = 8 } }
+
+    /// `responseFiles` with another nesting limit (1 = files may not name files).
+    let responseFilesWithDepth (prefix: string) (maxDepth: int) (c: Command) =
+        { c with ResponseFiles = Some { Prefix = prefix; MaxDepth = maxDepth } }
 
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values
@@ -675,6 +692,12 @@ module Command =
                 [ c.Name + ": stopAtFirstPositional has no positional to stop at; add a positional that takes several values" ]
             else
                 []
+        let responseFileErrors =
+            match c.ResponseFiles with
+            | Some o when o.Prefix = "" || o.Prefix.StartsWith "-" || o.Prefix |> Seq.exists System.Char.IsWhiteSpace ->
+                [ c.Name + ": the response file prefix '" + o.Prefix + "' must be non-empty, not start with '-' and have no whitespace" ]
+            | Some o when o.MaxDepth < 1 -> [ c.Name + ": the response file depth must be at least 1" ]
+            | _ -> []
         let inferExternal =
             if c.InferSubcommands && c.AllowExternalSubcommands then
                 [ c.Name + ": inferSubcommands cannot be combined with allowExternalSubcommands, since an external name would be read as a prefix of a subcommand" ]
@@ -725,7 +748,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ stopWithoutPositional @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
+            @ stopWithoutPositional @ responseFileErrors @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
@@ -891,6 +914,46 @@ module Command =
     /// `tryParseAllWith`, ignoring environment variables.
     let tryParseAll (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
         tryParseAllWith (fun _ -> None) argv cmd
+
+    /// Expand the `@file` words of `argv` (see `Command.responseFiles`), reading each file with `read` (`None`: it
+    /// cannot be read). Pure: the file system is only touched by the `read` you pass. A command without
+    /// `responseFiles` gets `argv` back unchanged. The first problem is a `ResponseFileError`.
+    let expandResponseFiles (read: string -> string option) (argv: string list) (cmd: Command) : Result<string list, ParseError> =
+        match cmd.ResponseFiles with
+        | None -> Ok argv
+        | Some o ->
+            let usage () = Help.usageThemed Flap.Console.Theme.plain cmd.Name cmd
+            let fail path reason = Error(ResponseFileError(path, reason, usage ()))
+            let lines (text: string) =
+                text.Split('\n') |> Array.map (fun l -> l.TrimEnd '\r') |> Array.filter (fun l -> l <> "") |> List.ofArray
+            // Returns the expanded words and whether a `--` was seen (it ends expansion for everything after it).
+            let rec go (stack: string list) (afterDd: bool) (words: string list) : Result<string list * bool, ParseError> =
+                match words with
+                | [] -> Ok([], afterDd)
+                | w :: rest ->
+                    if afterDd then
+                        go stack true rest |> Result.map (fun (r, d) -> w :: r, d)
+                    elif w = "--" then
+                        go stack true rest |> Result.map (fun (r, d) -> w :: r, d)
+                    elif w.StartsWith(o.Prefix + o.Prefix) then
+                        go stack false rest |> Result.map (fun (r, d) -> w.Substring o.Prefix.Length :: r, d)
+                    elif w.StartsWith o.Prefix && w.Length > o.Prefix.Length then
+                        let path = w.Substring o.Prefix.Length
+                        if List.contains path stack then
+                            fail path "includes itself"
+                        elif stack.Length >= o.MaxDepth then
+                            fail path ("is nested more than " + string o.MaxDepth + " deep")
+                        else
+                            match read path with
+                            | None -> fail path "cannot be read"
+                            | Some text ->
+                                match go (path :: stack) false (lines text) with
+                                | Error e -> Error e
+                                | Ok(inner, innerDd) ->
+                                    go stack innerDd rest |> Result.map (fun (r, d) -> inner @ r, d)
+                    else
+                        go stack false rest |> Result.map (fun (r, d) -> w :: r, d)
+            go [] false argv |> Result.map fst
 
     /// Best-effort parse that keeps what it could read. Returns the `Matches` built from every word that parsed,
     /// plus the errors `tryParseAll` would report (in the order found; none: a normal success, and the matches
@@ -1284,7 +1347,54 @@ module Command =
                 (execTask io theme ctx (taskPipeline io theme h wraps)).GetAwaiter().GetResult()
 #endif
 
+    // The words to parse: `@file` words expanded with `read` (see `responseFiles`), unless a completion request is
+    // being answered (its words are not files). `Error text` is the rendered message to print.
+    let private expandEdge (read: string -> string option) (env: string -> string option) (argv: string list) (cmd: Command) : Result<string list, string> =
+        if cmd.ResponseFiles.IsNone || (Complete.respond env argv cmd).IsSome then
+            Ok argv
+        else
+            match expandResponseFiles read argv cmd with
+            | Ok a -> Ok a
+            | Error e ->
+                let text = ParseError.renderThemed (coloursFor env false false cmd).ErrTheme e
+                Error(if text.EndsWith "\n" then text else text + "\n")
+
+    /// `parseWithTty` that first expands `@file` words (see `Command.responseFiles`) with `read`. A file problem is
+    /// printed to `err` and exits with 2, like any parse error. `Command.parse` is this with the real files.
+    let parseWithResponseFiles
+        (read: string -> string option)
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (out: string -> unit)
+        (err: string -> unit)
+        (exit: int -> Matches)
+        (argv: string list)
+        (cmd: Command)
+        : Matches =
+        match expandEdge read env argv cmd with
+        | Ok a -> parseWithTty outTty errTty env out err exit a cmd
+        | Error text ->
+            err text
+            exit 2
+
+    /// `runWith` that first expands `@file` words with `read` (see `parseWithResponseFiles`); returns 2 for a
+    /// file problem. `Command.run` is this with the real files.
+    let runWithResponseFiles (read: string -> string option) (io: RunIo) (argv: string list) (cmd: Command) : int =
+        match expandEdge read io.Env argv cmd with
+        | Ok a -> runWith io a cmd
+        | Error text ->
+            io.Err text
+            2
+
 #if !FABLE_COMPILER
+    // The real files for response files: `None` when a file is missing or cannot be read.
+    let private readFile (path: string) : string option =
+        try
+            if System.IO.File.Exists path then Some(System.IO.File.ReadAllText path) else None
+        with _ ->
+            None
+
     // The process's environment and terminals; help is wrapped to the terminal when stdout is one.
     let private edge (cmd: Command) =
         let env (name: string) : string option =
@@ -1321,6 +1431,11 @@ module Command =
     /// help and version still work. `Command.configUnknownKeys Warn` prints unknown keys to stderr. .NET only.
     let parseWithConfigFiles (search: ConfigSearch) (argv: string list) (cmd: Command) : Matches =
         let env, outTty, errTty, cmd = edge cmd
+        match expandEdge readFile env argv cmd with
+        | Error text ->
+            System.Console.Error.Write text
+            exit 2
+        | Ok argv ->
         parseWithConfigLoaderTty
             outTty
             errTty
@@ -1346,7 +1461,8 @@ module Command =
             match cmd.HelpWidth with
             | None when outTty -> { cmd with HelpWidth = Some(min 100 ((Flap.Console.Terminal.system ()).Width())) }
             | _ -> cmd
-        parseWithTty
+        parseWithResponseFiles
+            readFile
             outTty
             (Flap.Console.Terminal.isErrorTty ())
             env
@@ -1361,13 +1477,17 @@ module Command =
     /// Not available under Fable; use `runWith` there.
     let run (argv: string list) (cmd: Command) : int =
         let env, outTty, errTty, cmd = edge cmd
-        runWith (processIo env outTty errTty) argv cmd
+        runWithResponseFiles readFile (processIo env outTty errTty) argv cmd
 
     /// Like `run`, returning a `Task` (see `runTaskWith`): Ctrl+C cancels the handler's token once, and exits with
     /// code 130 the second time. .NET only.
     let runTask (argv: string list) (cmd: Command) : Task<int> =
         let env, outTty, errTty, cmd = edge cmd
-        runTaskWith (processIo env outTty errTty) argv cmd
+        match expandEdge readFile env argv cmd with
+        | Ok argv -> runTaskWith (processIo env outTty errTty) argv cmd
+        | Error text ->
+            System.Console.Error.Write text
+            Task.FromResult 2
 
     /// Like `runTask`, as an `Async`.
     let runAsync (argv: string list) (cmd: Command) : Async<int> =
