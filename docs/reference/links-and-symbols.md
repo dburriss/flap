@@ -28,7 +28,7 @@ links off: see docs (https://flap.dev/docs) for details
 | 6 | `VTE_VERSION` is 5001 or more (GNOME Terminal and others; 5000 had a bug) | on |
 | 7 | anything else | off |
 
-A multiplexer sits between your program and the terminal and may drop an OSC 8 sequence, and it leaves `TERM_PROGRAM` of the outer terminal in place, so without rule 3 a program in Zellij inside Ghostty would write links that Zellij discards: no link and no URL. With rule 3 it writes `text (url)`. If your multiplexer does pass hyperlinks through (tmux 3.4 or newer configured for it, a Zellij version that supports them), set `FORCE_HYPERLINK=1`.
+A multiplexer sits between your program and the terminal and may drop an OSC 8 sequence, and it leaves `TERM_PROGRAM` of the outer terminal in place, so without rule 3 a program in Zellij inside Ghostty would write links that Zellij discards: no link and no URL. With rule 3 it writes `text (url)`. Checked: in Zellij 0.45.1 inside Ghostty, a plain `printf '\e]8;;https://example.com\e\\click me\e]8;;\e\\\n'` shows no link, and `FORCE_HYPERLINK=1` does not help there, so use the fallback. If your multiplexer does pass hyperlinks through (tmux 3.4 or newer configured for it), set `FORCE_HYPERLINK=1`, and test it with that `printf` line first.
 
 Because rule 2 uses the colour level, `NO_COLOR` turns links off too (it gives `NoColour`), and so does a pipe. `FORCE_HYPERLINK=1` is the way to keep links in a pipe, for example into `less -R`.
 
