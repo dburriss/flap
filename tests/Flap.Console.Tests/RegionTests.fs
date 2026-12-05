@@ -1,0 +1,244 @@
+module Flap.Console.Tests.RegionTests
+
+open Xunit
+open Flap.Console
+
+let private red = Paint.red
+let private split (s: string) = s.Split('\n') |> List.ofArray
+let private plain (s: string) = Width.stripAnsi s
+
+let private fits (w: int) (s: string) =
+    for l in split s do
+        Assert.True(Width.display l <= w, sprintf "line '%s' is wider than %d" l w)
+
+let private text (s: string) = fun (_: int) -> s
+let private fill (c: string) = fun (w: int) -> String.replicate w c
+let private widths (r: Region) (w: int) = Region.measure r w None |> List.map (fun (_, w, _) -> w)
+
+[<Fact>]
+let ``fixed and fill share a row`` () =
+    let r = Region.row 1 [ Region.leaf "side" (RegionSize.Fixed 20) (fill "s"); Region.leaf "main" RegionSize.Fill (fill "m") ]
+    Assert.Equal<int list>([ 20; 59 ], widths r 80)
+    Assert.Equal(String.replicate 20 "s" + " " + String.replicate 59 "m", Region.render r 80)
+
+[<Fact>]
+let ``ratios share what is left`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let r = Region.row 2 [ leaf "a" (RegionSize.Ratio 1); leaf "b" (RegionSize.Ratio 3); leaf "c" (RegionSize.Fixed 10) ]
+    // 60 - 2*2 gaps - 10 fixed = 46 shared 1:3 = 11.5 + 34.5
+    Assert.Equal<int list>([ 12; 34; 10 ], widths r 60)
+    Assert.Equal<int list>([ 8; 24; 10 ], widths r 46)
+
+[<Fact>]
+let ``fill is ratio 1`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let a = Region.row 0 [ leaf "a" RegionSize.Fill; leaf "b" (RegionSize.Ratio 2) ]
+    let b = Region.row 0 [ leaf "a" (RegionSize.Ratio 1); leaf "b" (RegionSize.Ratio 2) ]
+    Assert.Equal<int list>(widths b 100, widths a 100)
+    Assert.Equal<int list>([ 33; 67 ], widths a 100)
+
+[<Fact>]
+let ``ratios that do not divide evenly never lose or add a column`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    for total in 0 .. 120 do
+        for gap in [ 0; 1; 3 ] do
+            let rs = [ leaf "a" (RegionSize.Ratio 1); leaf "b" (RegionSize.Ratio 1); leaf "c" (RegionSize.Ratio 1); leaf "d" (RegionSize.Ratio 5) ]
+            let ws = widths (Region.row gap rs) total
+            if not ws.IsEmpty then
+                Assert.Equal(total, List.sum ws + gap * (ws.Length - 1))
+            // equal weights: the shares differ by at most one and the extra columns go to the earliest
+            let three = widths (Region.row 0 [ leaf "a" RegionSize.Fill; leaf "b" RegionSize.Fill; leaf "c" RegionSize.Fill ]) total
+            if total > 0 then Assert.Equal(total, List.sum three)
+            Assert.Equal<int list>(List.sortDescending three, three)
+            if three.Length = 3 then Assert.True(List.max three - List.min three <= 1)
+
+[<Fact>]
+let ``ten columns in three equal parts`` () =
+    let leaf n = Region.leaf n RegionSize.Fill (fill "x")
+    Assert.Equal<int list>([ 4; 3; 3 ], widths (Region.row 0 [ leaf "a"; leaf "b"; leaf "c" ]) 10)
+    Assert.Equal<int list>([ 3; 3; 3 ], widths (Region.row 0 [ leaf "a"; leaf "b"; leaf "c" ]) 9)
+
+[<Fact>]
+let ``fixed regions larger than the width are cut to it`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let r = Region.row 1 [ leaf "a" (RegionSize.Fixed 30); leaf "b" (RegionSize.Fixed 30); leaf "c" RegionSize.Fill ]
+    Assert.Equal<int list>([ 30; 9 ], widths r 40)
+    fits 40 (Region.render r 40)
+    Assert.Equal<int list>([ 10 ], widths (Region.row 0 [ leaf "a" (RegionSize.Fixed 30) ]) 10)
+
+[<Fact>]
+let ``no room gives no regions`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let r = Region.row 5 [ leaf "a" RegionSize.Fill; leaf "b" RegionSize.Fill ]
+    Assert.Equal<int list>([], widths r 4)
+    Assert.Equal("", Region.render r 4)
+    Assert.Equal("", Region.render r 0)
+    Assert.Equal("", Region.render r -3)
+    Assert.Equal("", Region.render (Region.row 1 []) 20)
+    Assert.Equal("", Region.render (Region.column 1 []) 20)
+    // a zero ratio or zero fixed gets nothing
+    // a region of nothing costs no gap
+    Assert.Equal<int list>([ 10 ], widths (Region.row 1 [ leaf "a" (RegionSize.Ratio 0); leaf "b" RegionSize.Fill ]) 10)
+    Assert.Equal<int list>([ 10 ], widths (Region.row 1 [ leaf "a" (RegionSize.Fixed 0); leaf "b" RegionSize.Fill ]) 10)
+
+[<Fact>]
+let ``only fixed regions leave the rest empty`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let r = Region.row 1 [ leaf "a" (RegionSize.Fixed 3); leaf "b" (RegionSize.Fixed 4) ]
+    Assert.Equal("xxx xxxx", Region.render r 40)
+
+[<Fact>]
+let ``a header, sidebar, main and footer`` () =
+    let header w = Panel.create "Flap dashboard" |> Panel.expand |> Panel.border Border.rounded |> fun p -> Panel.render p w
+    let box title body w = Panel.create body |> Panel.title title |> Panel.expand |> fun p -> Panel.render p w
+    let r =
+        Region.column 0 [
+            Region.leaf "header" (RegionSize.Fixed 3) header
+            Region.row 1 [
+                Region.leaf "side" (RegionSize.Fixed 14) (box "Menu" "Overview\nBuilds\nTests")
+                Region.leaf "main" RegionSize.Fill (box "Main" "Build 42 passed\n3 warnings\nDeployed to staging") ]
+            Region.leaf "footer" (RegionSize.Fixed 1) (text "v1.4.0  ·  last run 12:04") ]
+    let expected =
+        [ "╭──────────────────────────────────────────╮"
+          "│ Flap dashboard                           │"
+          "╰──────────────────────────────────────────╯"
+          "┌─ Menu ─────┐ ┌─ Main ────────────────────┐"
+          "│ Overview   │ │ Build 42 passed           │"
+          "│ Builds     │ │ 3 warnings                │"
+          "│ Tests      │ │ Deployed to staging       │"
+          "└────────────┘ └───────────────────────────┘"
+          "v1.4.0  ·  last run 12:04" ]
+        |> String.concat "\n"
+    Assert.Equal(expected, Region.render r 44)
+    Assert.Equal<(string * int * int option) list>(
+        [ "header", 44, Some 3; "side", 14, None; "main", 29, None; "footer", 44, Some 1 ],
+        Region.measure r 44 None)
+
+[<Fact>]
+let ``a height is shared by the regions that are not fixed`` () =
+    let l n s = Region.leaf n s (fun w -> String.replicate w "x")
+    let r = Region.column 0 [ l "top" (RegionSize.Fixed 2); l "mid" (RegionSize.Ratio 1); l "low" (RegionSize.Ratio 2); l "end" (RegionSize.Fixed 1) ]
+    // 10 - 3 fixed = 7 shared 1:2 = 2.33 and 4.67
+    Assert.Equal<(string * int * int option) list>(
+        [ "top", 5, Some 2; "mid", 5, Some 2; "low", 5, Some 5; "end", 5, Some 1 ],
+        Region.measure r 5 (Some 10))
+    let drawn = Region.renderIn r 5 10 |> split
+    Assert.Equal(10, drawn.Length)
+    // every region fills its lines, a taller block is cut, a shorter one padded with empty lines
+    let cut = Region.renderIn (Region.column 0 [ Region.leaf "a" RegionSize.Fill (text "1\n2\n3\n4"); Region.leaf "b" RegionSize.Fill (text "z") ]) 5 4 |> split
+    Assert.Equal<string list>([ "1"; "2"; "z"; "" ], cut)
+
+[<Fact>]
+let ``heights add up whatever the height`` () =
+    let l n s = Region.leaf n s (text "x")
+    for h in 0 .. 60 do
+        let r = Region.column 1 [ l "a" RegionSize.Fill; l "b" (RegionSize.Ratio 2); l "c" (RegionSize.Ratio 3) ]
+        let hs = Region.measure r 5 (Some h) |> List.map (fun (_, _, h) -> h.Value)
+        if not hs.IsEmpty then Assert.Equal(h, List.sum hs + (hs.Length - 1))
+
+[<Fact>]
+let ``regions nest in regions`` () =
+    let l n s = Region.leaf n s (fill "x")
+    let r =
+        Region.row 1 [
+            l "left" (RegionSize.Fixed 10)
+            Region.column 1 [ l "top" RegionSize.Fill; Region.row 0 [ l "a" RegionSize.Fill; l "b" RegionSize.Fill ] |> Region.sized (RegionSize.Fixed 2) ]
+            |> Region.sized (RegionSize.Ratio 2)
+            l "right" (RegionSize.Ratio 1) ]
+    // 40 - 2 gaps - 10 = 28 shared 2:1 = 18.67 + 9.33 -> 19 and 9 (the larger remainder gets the column)
+    // the column's 9 lines: top and the 2-line row share 9 - 1 gap - 2 = 6
+    Assert.Equal<(string * int * int option) list>(
+        [ "left", 10, Some 9; "top", 19, Some 6; "a", 10, Some 2; "b", 9, Some 2; "right", 9, Some 9 ],
+        Region.measure r 40 (Some 9))
+    fits 40 (Region.renderIn r 40 9)
+    Assert.Equal(9, (Region.renderIn r 40 9 |> split).Length)
+
+[<Fact>]
+let ``nested to any depth`` () =
+    let l n s = Region.leaf n s (fill "x")
+    let rec deep n =
+        if n = 0 then l "core" RegionSize.Fill
+        else Region.row 1 [ l (sprintf "l%d" n) (RegionSize.Fixed 3); Region.column 0 [ deep (n - 1) ] ]
+    let r = deep 12
+    let ws = widths r 200
+    Assert.Equal(13, ws.Length)
+    // each level takes 3 columns and a gap; the core gets the rest
+    Assert.Equal(200, List.sum ws + 12)
+    Assert.Equal(200 - 12 * 4, List.last ws)
+    fits 200 (Region.render r 200)
+    // too narrow for every level: the levels that do not fit are left out
+    fits 30 (Region.render r 30)
+
+[<Fact>]
+let ``a renderer wider than its region is wrapped`` () =
+    let r = Region.row 1 [ Region.leaf "a" (RegionSize.Fixed 10) (text "this text is far too wide for it"); Region.leaf "b" RegionSize.Fill (text "ok") ]
+    let out = Region.render r 30
+    fits 30 out
+    Assert.Equal("this text  ok\nis far too\nwide for\nit", out)
+
+[<Fact>]
+let ``renderers get the width of their region`` () =
+    let mutable seen = []
+    let spy name = Region.leaf name RegionSize.Fill (fun w -> seen <- (name, w) :: seen; "x")
+    Region.render (Region.row 2 [ spy "a"; spy "b"; spy "c" ]) 20 |> ignore
+    Assert.Equal<(string * int) list>([ "c", 5; "b", 5; "a", 6 ], seen)
+
+[<Fact>]
+let ``a panel, a tree and a table drawn for their regions`` () =
+    let t = Table.empty |> Table.column "Name" |> Table.column "Qty" |> Table.row [ "alpha"; "3" ] |> Table.row [ "beta"; "12" ]
+    let tree = Tree.node "Flap" [ Tree.node "Console" [ Tree.leaf "Width" ]; Tree.leaf "Json" ]
+    let r =
+        Region.row 2 [
+            Region.leaf "tree" (RegionSize.Ratio 1) (fun w -> Panel.contentWith (fun i -> Tree.render tree i) |> Panel.title "Tree" |> Panel.expand |> fun p -> Panel.render p w)
+            Region.leaf "table" (RegionSize.Ratio 1) (fun w -> Panel.contentWith (fun i -> Table.render t i) |> Panel.title "Stock" |> Panel.expand |> Panel.border Border.rounded |> fun p -> Panel.render p w) ]
+    let out = Region.render r 50
+    fits 50 out
+    Assert.Contains("├── Console", out)
+    Assert.Contains("│ alpha", out)
+    Assert.Contains("╭─ Stock", out)
+    // the same layout narrower still fits
+    for w in 12 .. 49 do fits w (Region.render r w)
+
+[<Fact>]
+let ``wide characters and emoji stay aligned`` () =
+    let r = Region.row 1 [ Region.leaf "a" (RegionSize.Fixed 6) (text "日本語\n🙂🙂"); Region.leaf "b" RegionSize.Fill (text "x\ny") ]
+    Assert.Equal("日本語 x\n🙂🙂   y", Region.render r 20)
+
+[<Fact>]
+let ``styled content keeps its colour and the layout`` () =
+    let r = Region.row 1 [ Region.leaf "a" (RegionSize.Fixed 5) (text (red "ab\ncd")); Region.leaf "b" RegionSize.Fill (text (red "xyz")) ]
+    let out = Region.render r 20
+    Assert.Contains("\u001b[", out)
+    Assert.Equal("ab    xyz\ncd", plain out)
+
+[<Fact>]
+let ``colour on and off give the same layout`` () =
+    let panel level w =
+        Panel.create "body\nlines" |> Panel.title "T" |> Panel.expand |> fun p -> Panel.renderThemed Theme.winter level p w
+    let build level =
+        Region.column 0 [ Region.leaf "h" (RegionSize.Fixed 4) (panel level); Region.row 1 [ Region.leaf "a" (RegionSize.Fixed 10) (panel level); Region.leaf "b" RegionSize.Fill (panel level) ] ]
+        |> fun r -> Region.render r 40
+    let off = build NoColour
+    Assert.DoesNotContain("\u001b[", off)
+    for level in [ Colour16; Colour256; TrueColour ] do
+        let on = build level
+        Assert.Contains("\u001b[", on)
+        Assert.Equal(off, plain on)
+
+[<Fact>]
+let ``ASCII panels in regions are ASCII`` () =
+    let p w = Panel.create "hi" |> Panel.ascii |> Panel.expand |> fun p -> Panel.render p w
+    let out = Region.render (Region.row 1 [ Region.leaf "a" RegionSize.Fill p; Region.leaf "b" RegionSize.Fill p ]) 21
+    Assert.True(out |> Seq.forall (fun c -> int c < 128))
+    fits 21 out
+
+[<Fact>]
+let ``a region of nothing`` () =
+    let r = Region.row 1 [ Region.leaf "a" (RegionSize.Fixed 3) (text ""); Region.leaf "b" RegionSize.Fill (text "") ]
+    Assert.Equal("", Region.render r 20)
+    Assert.Equal(3, (Region.renderIn (Region.column 0 [ Region.leaf "a" RegionSize.Fill (text "") ]) 5 3 |> split).Length)
+
+[<Fact>]
+let ``no trailing spaces`` () =
+    let r = Region.row 2 [ Region.leaf "a" (RegionSize.Fixed 8) (text "ab\ncd"); Region.leaf "b" RegionSize.Fill (text "x") ]
+    Assert.True(Region.render r 30 |> split |> List.forall (fun l -> l = l.TrimEnd(' ')))

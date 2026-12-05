@@ -1,0 +1,191 @@
+namespace Flap.Console
+
+/// How much of a row's width (or a column's height) a region takes. Used qualified: `RegionSize.Fixed 20`.
+[<RequireQualifiedAccess>]
+type RegionSize =
+    /// Exactly this many columns (or lines), or what is left of the space when there is less.
+    | Fixed of int
+    /// A share of what is left after the fixed regions and the gaps, in proportion to the weight.
+    | Ratio of int
+    /// A share of what is left, the same as `Ratio 1`.
+    | Fill
+
+/// A tree of named regions. Build with `Region.leaf`, `Region.row` and `Region.column`, draw with
+/// `Region.render`.
+type Region =
+    /// A named region drawn by a function of the width it gets.
+    | RegionLeaf of name: string * size: RegionSize * draw: (int -> string)
+    /// Regions side by side, sharing the width.
+    | RegionRow of gap: int * size: RegionSize * children: Region list
+    /// Regions one above the other, sharing the height when there is one.
+    | RegionColumn of gap: int * size: RegionSize * children: Region list
+
+/// Splits a width (and optionally a height) into named regions, side by side or stacked, nested to any depth,
+/// and draws each with a function of the width it gets, so panels, trees and tables are drawn to fit. Pure.
+///
+///     Region.column 0 [
+///         Region.leaf "header" (RegionSize.Fixed 3) header
+///         Region.row 1 [ Region.leaf "side" (RegionSize.Fixed 20) side; Region.leaf "main" RegionSize.Fill main ]
+///         Region.leaf "footer" (RegionSize.Fixed 1) footer ]
+///     |> fun r -> Region.render r 80
+module Region =
+
+    /// A region named `name`, of `size`, drawn by `draw` for the width it gets. A block wider than that
+    /// is wrapped, so a region never overflows.
+    let leaf (name: string) (size: RegionSize) (draw: int -> string) : Region = RegionLeaf(name, size, draw)
+
+    /// Regions side by side with `gap` spaces between them. A row is itself a region that shares its
+    /// parent's space as `Fill` (see `sized`).
+    let row (gap: int) (children: Region list) : Region = RegionRow(max 0 gap, RegionSize.Fill, children)
+
+    /// Regions stacked with `gap` empty lines between them.
+    let column (gap: int) (children: Region list) : Region = RegionColumn(max 0 gap, RegionSize.Fill, children)
+
+    /// The size of a region within its parent.
+    let sized (size: RegionSize) (region: Region) : Region =
+        match region with
+        | RegionLeaf(n, _, d) -> RegionLeaf(n, size, d)
+        | RegionRow(g, _, cs) -> RegionRow(g, size, cs)
+        | RegionColumn(g, _, cs) -> RegionColumn(g, size, cs)
+
+    let private sizeOf (region: Region) : RegionSize =
+        match region with
+        | RegionLeaf(_, s, _)
+        | RegionRow(_, s, _)
+        | RegionColumn(_, s, _) -> s
+
+    /// Share `total` over regions of `sizes` with `gap` between them. Fixed regions come first, in order, and
+    /// never take more than is left; what remains after the gaps is shared by weight with the largest
+    /// remainder method (ties to the earliest region), so the shares add up to exactly the space available
+    /// whenever any region can grow. Without room for the gaps every region gets nothing. (Drawing takes
+    /// regions with no room out and shares again; see `shares`.)
+    let internal allocate (total: int) (gap: int) (sizes: RegionSize list) : int list =
+        match sizes with
+        | [] -> []
+        | _ ->
+            let avail = max 0 (total - max 0 gap * (sizes.Length - 1))
+
+            let fixedShares, left =
+                sizes
+                |> List.mapFold
+                    (fun left size ->
+                        match size with
+                        | RegionSize.Fixed k ->
+                            let w = min (max 0 k) left
+                            Some w, left - w
+                        | _ -> None, left)
+                    avail
+
+            let weight size =
+                match size with
+                | RegionSize.Ratio w -> max 0 w
+                | RegionSize.Fill -> 1
+                | RegionSize.Fixed _ -> 0
+
+            let weights = sizes |> List.map weight
+            let sum = List.sum weights
+
+            if sum = 0 then
+                fixedShares |> List.map (Option.defaultValue 0)
+            else
+                let floors = weights |> List.map (fun w -> left * w / sum)
+                let rems = weights |> List.map (fun w -> left * w % sum)
+                let extra = left - List.sum floors
+
+                // The regions with the largest remainders get the leftover columns, earliest first on a tie.
+                let winners =
+                    rems
+                    |> List.mapi (fun i r -> i, r)
+                    |> List.sortBy (fun (i, r) -> -r, i)
+                    |> List.truncate extra
+                    |> List.map fst
+                    |> Set.ofList
+
+                List.mapi2
+                    (fun i fixedShare floor ->
+                        match fixedShare with
+                        | Some w -> w
+                        | None -> floor + (if winners.Contains i then 1 else 0))
+                    fixedShares
+                    floors
+
+    // The shares for `sizes`, `0` for a region that gets no room. Regions with no room are taken out and the
+    // space shared again, so a left-out region never costs a gap and the rest add up to the whole space.
+    let private shares (total: int) (gap: int) (sizes: RegionSize list) : int list =
+        let rec go (items: (int * RegionSize) list) : (int * int) list =
+            let given = allocate total gap (List.map snd items)
+            let kept = List.zip items given |> List.filter (fun (_, w) -> w > 0)
+
+            if kept.Length = items.Length then kept |> List.map (fun ((i, _), w) -> i, w)
+            else go (kept |> List.map fst)
+
+        let kept = go (sizes |> List.mapi (fun i s -> i, s)) |> Map.ofList
+        sizes |> List.mapi (fun i _ -> Map.tryFind i kept |> Option.defaultValue 0)
+
+    // The children of a row that get room, with their widths.
+    let private rowSlots (width: int) (gap: int) (children: Region list) : (Region * int) list =
+        List.zip children (shares width gap (children |> List.map sizeOf))
+        |> List.filter (fun (_, w) -> w > 0)
+
+    // The children of a column with their heights: shared out when the column has a height, otherwise only
+    // fixed regions have one.
+    let private columnSlots (height: int option) (gap: int) (children: Region list) : (Region * int option) list =
+        match height with
+        | Some h ->
+            List.zip children (shares h gap (children |> List.map sizeOf))
+            |> List.filter (fun (_, x) -> x > 0)
+            |> List.map (fun (c, x) -> c, Some x)
+        | None ->
+            children
+            |> List.choose (fun c ->
+                match sizeOf c with
+                | RegionSize.Fixed k -> if k > 0 then Some(c, Some k) else None
+                | _ -> Some(c, None))
+
+    // A block of exactly `h` lines: shorter ones get empty lines, longer ones are cut.
+    let private heightOf (h: int) (block: string) : string =
+        let ls = Block.lines block
+        let n = List.length ls
+
+        if h <= 0 then ""
+        elif n >= h then ls |> List.truncate h |> Block.unlines
+        else ls @ List.replicate (h - n) "" |> Block.unlines
+
+    let rec private draw (region: Region) (width: int) (height: int option) : string =
+        if width <= 0 then
+            ""
+        else
+            match region with
+            | RegionLeaf(_, _, f) ->
+                let block = Block.fit true width (f width)
+                match height with
+                | Some h -> heightOf h block
+                | None -> block
+            | RegionRow(gap, _, children) ->
+                rowSlots width gap children
+                |> List.map (fun (c, w) -> draw c w height |> Block.padTo Left w)
+                |> Block.joinH Top gap
+            | RegionColumn(gap, _, children) ->
+                columnSlots height gap children
+                |> List.map (fun (c, h) -> draw c width h)
+                |> Block.joinV Left gap
+
+    /// Draw the regions in `width` columns. A column's fixed regions have exactly their height; the others
+    /// take the height their content needs. A region with no room is left out.
+    let render (region: Region) (width: int) : string = draw region width None
+
+    /// Draw the regions in `width` columns and exactly `height` lines. Fixed regions are served first and the
+    /// others share the rest of the height; content that is taller than its region is cut.
+    let renderIn (region: Region) (width: int) (height: int) : string =
+        draw region width (Some(max 0 height))
+
+    /// The named regions with the width and (when known) height they get, in drawing order. Useful to check
+    /// a layout without drawing it.
+    let measure (region: Region) (width: int) (height: int option) : (string * int * int option) list =
+        let rec go (r: Region) (w: int) (h: int option) =
+            match r with
+            | RegionLeaf(n, _, _) -> [ n, w, h ]
+            | RegionRow(gap, _, cs) -> rowSlots w gap cs |> List.collect (fun (c, cw) -> go c cw h)
+            | RegionColumn(gap, _, cs) -> columnSlots h gap cs |> List.collect (fun (c, ch) -> go c w ch)
+
+        if width <= 0 then [] else go region width height
