@@ -8,6 +8,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);NU1903</NoWarn>
+    <!-- Output.toYaml uses Flexi.Yaml, whose YamlValue has a [<StructuredFormatDisplay>] (reflection-based
+         FSharp.Core formatting) that the AOT analyser reports as IL2104/IL3053. It only runs if you call
+         ToString() on a YamlValue, which Output never does. Apps that use Output.render for JSON and YAML
+         need the same line; apps that do not call Output are unaffected. -->
+    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

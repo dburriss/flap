@@ -12,21 +12,47 @@ let themeFromArgs (argv: string list) : Theme option =
         | [] -> None
     go argv
 
+/// The demo table. Each status has a display string (coloured) and a raw value (plain), so `--output json`
+/// gets `"done"` and not an escape sequence; the elapsed time is a number for JSON and CSV, `1.5s` on screen.
+let demoTable (theme: Theme) (level: ColourLevel) : Flap.Console.Table =
+    let status = Cell.text "done" |> Cell.withDisplay (Theme.paint level theme ThemeElement.Success "done")
+    let elapsed (ms: int64) = Cell.int ms |> Cell.withDisplay (string (float ms / 1000.0) + "s")
+
+    Flap.Console.Table.empty
+    |> Flap.Console.Table.column "Feature"
+    |> Flap.Console.Table.column "Status"
+    |> Flap.Console.Table.column "Elapsed"
+    |> Flap.Console.Table.key 2 "elapsed_ms"
+    |> Flap.Console.Table.alignAs 2 Right
+    |> Flap.Console.Table.rowOf [ Cell.text "Tables"; status; elapsed 1500L ]
+    |> Flap.Console.Table.rowOf [ Cell.text "Progress bars"; status; elapsed 250L ]
+    |> Flap.Console.Table.rowOf [ Cell.text "Spinners"; status; elapsed 40L ]
+
 /// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
-let demo (theme: Theme) =
+/// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
+/// CSV, TSV or a Markdown table. Only the terminal table is coloured.
+let demo (theme: Theme) (format: OutputFormat) =
     let term = Terminal.system () |> Terminal.withTheme theme
+    let table = demoTable theme term.ColourLevel
 
-    let done' = Theme.paint term.ColourLevel theme ThemeElement.Success "done"
+    match format with
+    | OutputFormat.Table ->
+        let pretty =
+            table
+            |> Flap.Console.Table.border Border.rounded
+            |> Flap.Console.Table.title "Flap.Console"
+            |> Flap.Console.Table.caption "three features"
+            |> Flap.Console.Table.footer [ "Total"; ""; "1.79s" ]
+            |> Flap.Console.Table.alignAs 1 Centre
 
-    let table =
-        Flap.Console.Table.empty
-        |> Flap.Console.Table.column "Feature"
-        |> Flap.Console.Table.column "Status"
-        |> Flap.Console.Table.row [ "Tables"; done' ]
-        |> Flap.Console.Table.row [ "Progress bars"; done' ]
-        |> Flap.Console.Table.row [ "Spinners"; done' ]
+        // The theme styles the header and borders; the footer is bold and the elapsed column is dim.
+        let style =
+            TableStyle.themed
+            |> TableStyle.footer (TableLook.Fixed(Style.empty |> Style.bold))
+            |> TableStyle.column 2 (TableLook.Themed ThemeElement.Muted)
 
-    term.Write(Flap.Console.Table.renderThemed theme term.ColourLevel table (term.Width()) + "\n")
+        term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
+    | other -> term.Write(Output.render other (term.Width()) table + "\n")
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
     let status = Flap.Console.Terminal.stderr () |> Terminal.withTheme theme
@@ -60,6 +86,9 @@ let generateDocs (dir: string) (cmd: Command) =
     for name, doc in Docs.markdownFiles MarkdownOptions.create cmd do
         write ("md-" + name) doc
 
+// `--output table|json|yaml|csv|tsv|markdown`: the same rows in the format a script or a person wants.
+let output = Arg.create "output" |> Arg.short 'o' |> Arg.long "output" |> Arg.possibleValues Output.names |> Arg.defaultValue "table" |> Arg.help "Format of the --demo table" |> Arg.typedWith Output.parser
+
 let times = Arg.create "times" |> Arg.short 't' |> Arg.long "times" |> Arg.defaultValue "1" |> Arg.typed Value.int
 
 // The value parsers: a duration (`5s`, `1h30m`), a byte size (`10MB`, `1.5GiB`), a port in a range, and a file or `-` for stdin.
@@ -80,6 +109,7 @@ let main argv =
         |> Command.argKey maxSize
         |> Command.argKey port
         |> Command.argKey input
+        |> Command.argKey output
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
         |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
@@ -121,7 +151,7 @@ let main argv =
         generateDocs (Matches.getString "docs" m) cmd
         0
     elif Matches.flag "demo" m then
-        demo theme
+        demo theme (Matches.get output m)
         0
     else
     // The parser only says `-` or a path; reading stdin happens here, at the edge.

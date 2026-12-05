@@ -55,6 +55,11 @@ Fish completions no longer leak the continuation lines of multi-line help text a
     <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Structured output (Output.toJson, Output.toYaml): both are dependency-free, AOT and Fable compatible. -->
+    <PackageReference Include="Flexi.Json" Version="0.2.1" />
+    <PackageReference Include="Flexi.Yaml" Version="0.2.1" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="Types.fs" />
     <Compile Include="Arg.fs" />
     <Compile Include="Value.fs" />
@@ -66,6 +71,7 @@ Fish completions no longer leak the continuation lines of multi-line help text a
     <Compile Include="Completions.fs" />
     <Compile Include="DocModel.fs" />
     <Compile Include="Docs.fs" />
+    <Compile Include="Output.fs" />
     <Compile Include="Command.fs" />
   </ItemGroup>
 </Project>
