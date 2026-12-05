@@ -46,3 +46,37 @@ show "ipv4" (Value.ipv4 "192.168.0.1" |> Result.map Value.formatIpv4)
 show "ipv4 bad" (Value.ipv4 "127.1" |> Result.map Value.formatIpv4)
 show "uri" (Value.uri "https://example.com/a")
 show "uri" (Value.uri "/not/a/uri")
+
+// Config values: the loaders take text (reading files is up to you), the parser takes the merged `Config`.
+// Command line > env > config > default, and `Matches.valueSource` says where a value came from.
+let configCmd =
+    Command.create "config-sample"
+    |> Command.envPrefix "CFG"
+    |> Command.arg (Arg.create "port" |> Arg.long "port" |> Arg.defaultValue "80" |> Arg.parser (Value.int |> Value.range 1 65535))
+    |> Command.arg (Arg.create "tag" |> Arg.long "tag" |> Arg.action Append)
+    |> Command.arg (Arg.create "debug" |> Arg.long "debug" |> Arg.flag)
+
+let layers =
+    [ ConfigFiles.parseYaml "app.yaml" "port: 8080\ntag: [a, b]\ndebug: true\n"
+      ConfigFiles.parseJson "local.json" """{ "port": 9090 }""" ]
+    |> List.choose (function Ok c -> Some c | Error e -> (System.Console.WriteLine(ConfigError.render e); None))
+let config = Config.layer layers
+let cfgEnv (name: string) : string option = if name = "CFG_DEBUG" then Some "false" else None
+for argv in [ []; [ "--port"; "1" ] ] do
+    match Command.tryParseWithConfig cfgEnv config argv configCmd with
+    | Ok m ->
+        let src =
+            match Matches.valueSource "port" m with
+            | Some(Config origin) -> "config " + origin
+            | Some CommandLine -> "command line"
+            | Some EnvVar -> "env"
+            | Some DefaultValue -> "default"
+            | None -> "-"
+        System.Console.WriteLine("config port=" + Matches.getString "port" m + " (" + src + ") tags=" + String.concat "," (Matches.getMany "tag" m) + " debug=" + string (Matches.flag "debug" m))
+    | Error e -> System.Console.WriteLine(ParseError.render e)
+match ConfigFiles.parseYaml "bad.yaml" "a: 1\n  b: 2\n" with
+| Error e -> System.Console.WriteLine(ConfigError.render e)
+| Ok _ -> ()
+match Command.tryParseWithConfig cfgEnv (Config.ofList "c.yaml" [ "port", [ "abc" ] ]) [] configCmd with
+| Error e -> System.Console.WriteLine((ParseError.render e).Split('\n').[0])
+| Ok _ -> ()

@@ -236,6 +236,11 @@ let main argv =
         Command.create "sample"
         |> Command.version "0.1.0"
         |> Command.about "Flap sample (Native AOT)"
+        // SAMPLE_PORT for --port and so on; settings also come from a config file (`sample.yaml` in the current
+        // directory, ~/.config/sample/config.yaml, or `--config FILE`): command line > env > config > default
+        |> Command.envPrefix "SAMPLE"
+        |> Command.configUnknownKeys UnknownConfigKeys.Warn
+        |> Command.showConfigKeys
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.help "Who to greet" |> Arg.defaultValue "world")
         |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
         |> Command.argKey timeout
@@ -243,14 +248,15 @@ let main argv =
         |> Command.argKey port
         |> Command.argKey input
         |> Command.argKey output
-        |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.help "Show the Flap.Console table, progress bar and spinner")
+        |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Show the Flap.Console table, progress bar and spinner")
+        |> Command.arg (Arg.create "sources" |> Arg.long "show-sources" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Print where --name, --port and --timeout came from")
         // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
-        |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
+        |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.noConfig |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
         |> Command.argKey times
         // `sample --generate-docs docs/` writes the man pages, Markdown docs and JSON spec (hidden: it is for the maintainer, not the user)
-        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.help "Write the man pages, Markdown docs and JSON spec to DIR")
-        // only .json and .yaml files (and directories) are completed
-        |> Command.arg (Arg.create "config" |> Arg.long "config" |> Arg.valueHint (FileWithExt [ "json"; "yaml" ]) |> Arg.help "Config file")
+        |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.noEnv |> Arg.noConfig |> Arg.help "Write the man pages, Markdown docs and JSON spec to DIR")
+        // `--config FILE` (or SAMPLE_CONFIG): only .json, .yaml and .yml files (and directories) are completed
+        |> Command.arg Arg.configFile
         // directives: keep this order instead of sorting; complete `key=` without a trailing space
         |> Command.arg (Arg.create "level" |> Arg.long "level" |> Arg.possibleValues [ "trace"; "debug"; "info" ] |> Arg.keepOrder |> Arg.help "Log level")
         |> Command.arg (Arg.create "set" |> Arg.long "set" |> Arg.completerValues (fun _ -> [ "name="; "mode=" ]) |> Arg.noSpace |> Arg.noFileFallback |> Arg.help "key=value")
@@ -278,8 +284,20 @@ let main argv =
         |> Option.orElse (Option.ofObj (System.Environment.GetEnvironmentVariable "SAMPLE_THEME") |> Option.bind Theme.tryFind)
         |> Option.defaultValue Theme.defaultTheme
 
-    let m = cmd |> Command.parse (List.ofArray argv)
+    // The layers: /etc/sample, ~/.config/sample, then `.sample.yaml` in the current directory; `--config FILE` is read last.
+    let search = ConfigSearch.defaultFor "sample" |> ConfigSearch.layer [ "sample.yaml"; "sample.json" ]
+    let m = cmd |> Command.parseWithConfigFiles search (List.ofArray argv)
     let name = Matches.getString "name" m
+    let sourceText (id: string) =
+        match Matches.valueSource id m with
+        | Some CommandLine -> "command line"
+        | Some EnvVar -> "environment"
+        | Some(Config origin) -> "config " + origin
+        | Some DefaultValue -> "default"
+        | None -> "not set"
+    if Matches.flag "sources" m then
+        for id in [ "name"; "port"; "timeout"; "times" ] do
+            System.Console.WriteLine(id + " = " + (Matches.tryString id m |> Option.defaultValue "-") + "  (" + sourceText id + ")")
     if Matches.tryString "docs" m |> Option.isSome then
         generateDocs (Matches.getString "docs" m) cmd
         0

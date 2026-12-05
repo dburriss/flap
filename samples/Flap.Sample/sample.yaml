@@ -1,0 +1,7 @@
+# Settings for `sample`. Read from the current directory; `--config FILE` or SAMPLE_CONFIG picks another file.
+# Command line > environment (SAMPLE_PORT, ...) > this file > defaults.
+name: Devon
+loud: true
+port: 9000
+timeout: 5s
+times: 2
