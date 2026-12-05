@@ -27,6 +27,7 @@
     <Compile Include="PanelTests.fs" />
     <Compile Include="TreeTests.fs" />
     <Compile Include="DividerTests.fs" />
+    <Compile Include="BulletsTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
