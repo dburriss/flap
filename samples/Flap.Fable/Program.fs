@@ -80,3 +80,68 @@ match ConfigFiles.parseYaml "bad.yaml" "a: 1\n  b: 2\n" with
 match Command.tryParseWithConfig cfgEnv (Config.ofList "c.yaml" [ "port", [ "abc" ] ]) [] configCmd with
 | Error e -> System.Console.WriteLine((ParseError.render e).Split('\n').[0])
 | Ok _ -> ()
+
+// Handlers and dispatch. `Command.run` and the Ctrl+C wiring are .NET only, but `runWith` (sync handlers) and
+// `runTaskWith` / `runAsyncWith` (Task and Async handlers) run under Fable. The `RunIo` is yours: here it writes
+// to the console and has a Ctrl+C source that nobody presses; on Node you would subscribe to SIGINT.
+let io: RunIo =
+    { Env = env
+      // Fable has no `Console.Write` or `Console.Error`: one line per call, stderr marked.
+      Out = fun s -> System.Console.WriteLine(s.TrimEnd '\n')
+      Err = fun s -> System.Console.WriteLine("[stderr] " + s.TrimEnd '\n')
+      OutTty = false
+      ErrTty = false
+      OnInterrupt = fun _ -> ignore
+      Exit = ignore }
+
+let handlerApp =
+    Command.create "handler-sample"
+    |> Command.arg (Arg.create "who" |> Arg.long "who" |> Arg.deprecatedAlias "name" "renamed to --who" |> Arg.defaultValue "world")
+    |> Command.before (fun ctx ->
+        ctx.Out "before\n"
+        Ok())
+    |> Command.subcommand (
+        Command.create "hello"
+        |> Command.handler (fun ctx ->
+            ctx.Out("hello " + Context.getString "who" ctx + "\n")
+            0)
+    )
+    |> Command.subcommand (
+        Command.create "later"
+        |> Command.handlerAsync (fun ctx ->
+            async {
+                do! Async.Sleep 1
+                ctx.Out("later, cancelled=" + string ctx.Cancel.IsCancellationRequested + "\n")
+                return 3
+            })
+    )
+    |> Command.subcommand (
+        Command.create "task"
+        |> Command.handlerTask (fun ctx ->
+            task {
+                ctx.Out "from a task\n"
+                return 4
+            })
+    )
+    |> Command.defaultSubcommand "hello"
+
+System.Console.WriteLine("run hello -> " + string (Command.runWith io [ "--name"; "fable" ] handlerApp))
+
+// Task and Async handlers are awaited, not blocked on (JavaScript cannot block).
+let showCode (label: string) (run: Async<int>) =
+    async {
+        let! code = run
+        System.Console.WriteLine(label + " -> " + string code)
+    }
+    |> Async.StartImmediate
+
+showCode "run later" (Command.runAsyncWith io [ "later" ] handlerApp)
+showCode "run task" (Command.runAsyncWith io [ "task" ] handlerApp)
+
+// Cancellation: this source "presses Ctrl+C" as soon as the handler is wired, so the token is already cancelled.
+// On Node you would pass `OnInterrupt = fun f -> process.on("SIGINT", f); ...`.
+let interruptedIo = { io with OnInterrupt = fun f -> (f (); ignore) }
+showCode "run later, interrupted" (Command.runAsyncWith interruptedIo [ "later" ] handlerApp)
+
+// A Task handler under the blocking `runWith` is a definition error under Fable (nothing can block).
+System.Console.WriteLine("blocking task -> " + string (Command.runWith io [ "task" ] handlerApp))

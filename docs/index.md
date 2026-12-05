@@ -42,3 +42,4 @@ The docs are split by what you are trying to do.
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
 | Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |
+| Understand how git-style plugins (`app-<name>` on PATH) would work | [Plugins](explanation/plugins.md) |

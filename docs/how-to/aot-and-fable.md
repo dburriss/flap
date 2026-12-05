@@ -55,3 +55,11 @@ If you want callbacks for output and exit instead of a `Result`, use `Command.pa
 ### Colour under Fable
 
 Help and error colour is plain by default under Fable because there is no TTY information. Pass it yourself with `Command.tryParseWithTty outTty errTty env argv cmd` (or `parseWithTty`), or force it with `Command.colour ColourChoice.Always`. If your `env` function reads `process.env` on Node, remember that an unset variable is `undefined`, not `null`: map it to `None` explicitly, or `NO_COLOR` will look set.
+
+### Handlers under Native AOT and Fable
+
+The handler layer ([Handlers and dispatch](handlers-and-dispatch.md)) uses no reflection and is checked in both: `samples/Flap.Handlers` is published as Native AOT (sync, async and failing handlers, a deprecation warning and Ctrl+C cancellation run in the published binary), and `samples/Flap.Fable` runs its handlers under Node.
+
+- **AOT**: nothing to configure. `Command.run`, `runTask` and `runAsync` work as on the runtime.
+- **Fable**: `Command.run`, `runTask` and `runAsync` read the process (environment, console, Ctrl+C) and are .NET only. Use `Command.runWith` for sync handlers and `Command.runTaskWith` / `runAsyncWith` for `Task` and `Async` handlers, with a `RunIo` you build. `Task`, `Async`, `CancellationTokenSource` and `Context.Cancel` work (a `Task` is a promise). `runWith` cannot wait for a `Task` handler, because JavaScript cannot block: it reports a definition error, so await `runTaskWith` or `runAsyncWith` instead. A sync `middleware` around a `Task` or `Async` handler is an error under Fable for the same reason (`before`, `after`, `middlewareTask` and `middlewareAsync` are fine). Pass your own `RunIo.OnInterrupt`, for example one that subscribes to `process.on("SIGINT", ...)` on Node.
+- Console output goes through `ctx.Out` and `ctx.Err`, which you set in the `RunIo`: Fable has no `Console.Write` or `Console.Error`.
