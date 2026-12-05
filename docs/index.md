@@ -34,6 +34,8 @@ The docs are split by what you are trying to do.
 | Draw big banner text from a FIGlet font, in the theme's font and colours | [Draw a banner](how-to/banners.md), [FIGlet reference](reference/figlet.md) |
 | Show a month, a quarter or a year as a calendar, with today and deadlines marked | [Show a calendar](how-to/calendar.md), [Calendar reference](reference/calendar.md) |
 | Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
+| Understand how display width is measured (emoji, combining marks, CJK) and where terminals disagree | [How display width is measured](explanation/how-width-is-measured.md) |
+| Turn console output into HTML, or record what a terminal is given | [Export output to HTML](how-to/export-output-to-html.md), [Terminal, size and recording reference](reference/terminal-and-recording.md) |
 | Show a progress bar | [Progress bars](how-to/progress-bars.md) |
 | Show a spinner while work runs | [Spinners](how-to/spinners.md) |
 | Show several progress bars at once, and log above them | [Several progress bars](how-to/multiple-progress-bars.md) |
@@ -43,6 +45,6 @@ The docs are split by what you are trying to do.
 | Read options from a config file (JSON or YAML), with `MYAPP_PORT`-style env vars for every option | [Read settings from a config file](how-to/config-file.md), [Config reference](reference/config.md) |
 | Build the config layers with Foncig instead | [Use Foncig for the config layers](how-to/foncig.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Links and symbols reference](reference/links-and-symbols.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Links and symbols reference](reference/links-and-symbols.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Terminal, size and recording reference](reference/terminal-and-recording.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |
 | Understand how git-style plugins (`app-<name>` on PATH) would work | [Plugins](explanation/plugins.md) |

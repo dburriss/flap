@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flap.Console demo</title>
+<style>
+body{margin:0;background:#1a1b26}
+pre.flap-ansi{margin:0}
+</style>
+</head>
+<body>
+<pre class="flap-ansi" style="background:#1a1b26;color:#c0caf5;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1em;overflow:auto;line-height:1.35">            Flap.Console
+<span style="color:#8f9bc7">╭───────────────┬────────┬─────────╮</span>
+<span style="color:#8f9bc7">│</span> <span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Feature</span>       <span style="color:#8f9bc7">│</span> <span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Status</span> <span style="color:#8f9bc7">│</span> <span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Elapsed</span> <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">├───────────────┼────────┼─────────┤</span>
+<span style="color:#8f9bc7">│</span> Tables        <span style="color:#8f9bc7">│</span>  <span style="color:#9ece6a">done</span>  <span style="color:#8f9bc7">│</span>    <span style="color:#8f9bc7">1.5s</span> <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> Progress bars <span style="color:#8f9bc7">│</span>  <span style="color:#9ece6a">done</span>  <span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">0.25s</span> <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> Spinners      <span style="color:#8f9bc7">│</span>  <span style="color:#9ece6a">done</span>  <span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">0.04s</span> <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">├───────────────┼────────┼─────────┤</span>
+<span style="color:#8f9bc7">│</span> <span style="font-weight:bold">Total</span>         <span style="color:#8f9bc7">│</span>        <span style="color:#8f9bc7">│</span>   <span style="font-weight:bold">1.79s</span> <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">╰───────────────┴────────┴─────────╯</span>
+           three features
+
+<span style="font-weight:bold">Links and symbols</span>
+<span style="color:#9ece6a">✔</span> built  <span style="color:#f7768e">✘</span> failed  <span style="color:#e0af68">⚠</span> slow  <span style="color:#2ac3de">ℹ</span> note  → next
+Docs: <a href="https://github.com/dburriss/flap"><span style="text-decoration:underline;color:#2ac3de">github.com/dburriss/flap</span></a> and <a href="https://www.nuget.org/packages/Flap"><span style="text-decoration:underline;color:#2ac3de">https://www.nuget.org/packages/Flap</span></a>
+Symbols: success ✔  failure ✘  warning ⚠  info ℹ  tip 💡  bullet •  arrow →  ellipsis …  pointer ❯  prompt ›  mask •  checked ◉  unchecked ◯
+
+<span style="color:#8f9bc7">─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Layout</span><span style="color:#8f9bc7"> ───────────────────────────────────────────────────────────────────────</span>
+
+<span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Dependencies</span><span style="color:#8f9bc7"> ─────────╮</span>  <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Steps</span><span style="color:#8f9bc7"> ───╮</span>
+<span style="color:#8f9bc7">│</span> <span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Flap 0.0.2</span>             <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> restore <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">├──</span> Flap.Console 0.0.2 <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> build   <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">├──</span> Width          <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> test    <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">├──</span> Table          <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> publish <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">└──</span> Panel          <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">╰───────────╯</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">├──</span> Flexi.Json 0.2.1   <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">└──</span> Flexi.Yaml 0.2.1   <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">╰─────────── 4 packages ─╯</span>
+
+<span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Flap.Console</span><span style="color:#8f9bc7"> ───────────────────────────────────────────────────────────────╮</span>
+<span style="color:#8f9bc7">│</span> Dashboard                                                                    <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">╰──────────────────────────────────────────────────────────────────────────────╯</span>
+<span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Menu</span><span style="color:#8f9bc7"> ─────────╮</span> <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">api</span><span style="color:#8f9bc7"> ────────╮</span> <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">web</span><span style="color:#8f9bc7"> ────────╮</span> <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">db</span><span style="color:#8f9bc7"> ─────────╮</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> Overview     <span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span> 12 req/s     <span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span> 40 req/s     <span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span> 3 conns      <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> Builds       <span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">╰──────────────╯</span> <span style="color:#8f9bc7">╰──────────────╯</span> <span style="color:#8f9bc7">╰──────────────╯</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">•</span> Tests        <span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">cache</span><span style="color:#8f9bc7"> ──────╮</span> <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">queue</span><span style="color:#8f9bc7"> ──────╮</span>
+<span style="color:#8f9bc7">╰────────────────╯</span> <span style="color:#8f9bc7">│</span> 98% hit      <span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">│</span> 4 pending    <span style="color:#8f9bc7">│</span>
+                   <span style="color:#8f9bc7">╰──────────────╯</span> <span style="color:#8f9bc7">╰──────────────╯</span>
+regions: header, menu, main, footer
+
+<span style="font-weight:bold;color:#c0caf5">+-+-+-+-+</span>
+<span style="font-weight:bold;color:#c0caf5">|F|l|a|p|</span>
+<span style="font-weight:bold;color:#c0caf5">+-+-+-+-+</span>
+
+<span style="color:#8f9bc7">─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Charts</span><span style="color:#8f9bc7"> ───────────────────────────────────────────────────────────────────────</span>
+
+<span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Build durations</span><span style="color:#8f9bc7"> ───────────────────╮</span>  <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Package sizes</span><span style="color:#8f9bc7"> ─────────────────────╮</span>
+<span style="color:#8f9bc7">│</span> Restore <span style="color:#7dcfff">███</span>                    <span style="color:#8f9bc7">1.2s</span> <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">████████████████</span><span style="color:#9ece6a">▓▓▓▓▓▓▓▓▓▓▓</span><span style="color:#e0af68">▒▒▒▒</span><span style="color:#f7768e">░░░</span><span style="color:#2ac3de">▚</span> <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> Build   <span style="color:#7dcfff">█████████████████████</span>  <span style="color:#8f9bc7">8.4s</span> <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#7dcfff">██</span> Flap          <span style="color:#8f9bc7">412 KiB</span>  <span style="color:#8f9bc7">48%</span>       <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> Test    <span style="color:#7dcfff">████████████▊</span>          <span style="color:#8f9bc7">5.1s</span> <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#9ece6a">▓▓</span> Flap.Console  <span style="color:#8f9bc7">268 KiB</span>  <span style="color:#8f9bc7">31%</span>       <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> Pack    <span style="color:#7dcfff">▉</span>                     <span style="color:#8f9bc7">0.35s</span> <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#e0af68">▒▒</span> Flexi.Json     <span style="color:#8f9bc7">96 KiB</span>  <span style="color:#8f9bc7">11%</span>       <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> Publish <span style="color:#7dcfff">███████▌</span>                 <span style="color:#8f9bc7">3s</span> <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span> <span style="color:#f7768e">░░</span> Flexi.Yaml     <span style="color:#8f9bc7">71 KiB</span>   <span style="color:#8f9bc7">8%</span>       <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">╰─────────────────────────────────────╯</span>  <span style="color:#8f9bc7">│</span> <span style="color:#2ac3de">▚▚</span> Other          <span style="color:#8f9bc7">12 KiB</span>   <span style="color:#8f9bc7">2%</span>       <span style="color:#8f9bc7">│</span>
+                                         <span style="color:#8f9bc7">╰─────────────────────────────────────╯</span>
+
+<span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Table as JSON</span><span style="color:#8f9bc7"> ──────────────────────────────────╮</span>  <span style="color:#8f9bc7">╭─ </span><span style="font-weight:bold;text-decoration:underline;color:#c0caf5">Calendar</span><span style="color:#8f9bc7"> ─────────────╮</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">[</span>                                                <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>     <span style="font-weight:bold;color:#c0caf5">December 2026</span>      <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">{</span>                                              <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">Mo</span> <span style="color:#8f9bc7">Tu</span> <span style="color:#8f9bc7">We</span> <span style="color:#8f9bc7">Th</span> <span style="color:#8f9bc7">Fr</span> <span style="color:#8f9bc7">Sa</span> <span style="color:#8f9bc7">Su</span>  <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;Feature&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#9ece6a">&quot;Tables&quot;</span><span style="color:#8f9bc7">,</span>                         <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>      1  2  3  4<span style="color:#7dcfff">(</span> <span style="color:#7dcfff">5)</span> <span style="color:#bb9af7">6</span>  <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;Status&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#9ece6a">&quot;done&quot;</span><span style="color:#8f9bc7">,</span>                            <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>   7  8  9 10 11 <span style="color:#bb9af7">12</span> <span style="color:#bb9af7">13</span>  <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;elapsed_ms&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#e0af68">1500</span>                           <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>  14<span style="color:#e0af68">[15]</span>16 17 18 <span style="color:#bb9af7">19</span> <span style="color:#bb9af7">20</span>  <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">},</span>                                             <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>  21 22 23 24 25 <span style="color:#bb9af7">26</span> <span style="color:#bb9af7">27</span>  <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">{</span>                                              <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">│</span>  28 29 30 31           <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;Feature&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#9ece6a">&quot;Progress bars&quot;</span><span style="color:#8f9bc7">,</span>                  <span style="color:#8f9bc7">│</span>  <span style="color:#8f9bc7">╰────────────────────────╯</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;Status&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#9ece6a">&quot;done&quot;</span><span style="color:#8f9bc7">,</span>                            <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;elapsed_ms&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#e0af68">250</span>                            <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">},</span>                                             <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">{</span>                                              <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;Feature&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#9ece6a">&quot;Spinners&quot;</span><span style="color:#8f9bc7">,</span>                       <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;Status&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#9ece6a">&quot;done&quot;</span><span style="color:#8f9bc7">,</span>                            <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>     <span style="color:#2ac3de">&quot;elapsed_ms&quot;</span><span style="color:#8f9bc7">:</span> <span style="color:#e0af68">40</span>                             <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span>   <span style="color:#8f9bc7">}</span>                                              <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">│</span> <span style="color:#8f9bc7">]</span>                                                <span style="color:#8f9bc7">│</span>
+<span style="color:#8f9bc7">╰──────────────────────────────────────────────────╯</span>
+</pre>
+</body>
+</html>

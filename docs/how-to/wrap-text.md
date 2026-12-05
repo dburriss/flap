@@ -15,7 +15,7 @@ Width.wrap (term.Width ()) "A long description that should not run past the edge
 
 - Lines break at spaces. Spaces at a break are dropped; spaces inside a line are kept.
 - `\n` (or `\r\n`) starts a new paragraph, and an empty line stays empty. A paragraph's leading spaces are kept, so indented lists keep their shape on the first line.
-- A word longer than the line (a URL, a path) is broken by columns. Wide characters such as `日` or emoji are never split.
+- A word longer than the line (a URL, a path) is broken by columns, between grapheme clusters: wide characters such as `日`, emoji sequences such as `👩‍💻`, flags and a letter with its combining marks are never split. See [How display width is measured](../explanation/how-width-is-measured.md).
 - Tabs become four spaces.
 
 ## Indent, or hang the indent

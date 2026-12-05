@@ -56,7 +56,11 @@ When output is not a terminal (piped, redirected, or `TERM=dumb`) nothing is ani
 `Driver.startWith`, `runWith` and `runTaskWith` take a `Driver.Ticker` (a function that schedules a repeating callback). Pass your own to drive frames by hand with no timers, and a fake `Terminal` record to capture output:
 
 ```fsharp
-let term = { Write = log.Add; Width = (fun () -> 40); IsTty = true; SupportsColour = false; ColourLevel = NoColour }
+let term =
+    { (Terminal.stderr ()) with Write = log.Add; IsTty = true; SupportsColour = false; ColourLevel = NoColour }
+    |> Terminal.withSize 40 24
+
+// or record what it writes: Recording.capture term, then Recording.plain recorder
 ```
 
 ## From a use case

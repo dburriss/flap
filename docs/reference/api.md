@@ -358,6 +358,9 @@ Types: `MarkupSpan = { Text: string; Style: Style; Icon: Symbol option }`, `Mark
 | `Terminal.link term url text` / `Terminal.printLink term url text` | `string` / `unit` | A hyperlink in the theme's `Link` style, or `text (url)`. See [Links and symbols](links-and-symbols.md) |
 | `Terminal.withLinks links term` / `Terminal.withGlyphs glyphs term` | `Terminal` | Force hyperlinks on or off, or the glyph set |
 | `Terminal.symbol term symbol` | `string` | A `Symbol` in the terminal's glyphs and theme |
+| `Terminal.size term` / `Terminal.withSize w h term` / `Terminal.resizable w h term` / `Terminal.noResize` / `Terminal.watchResize handler` | | `Terminal` has `Height` and `OnResize` next to `Width`. See [Terminal, size and recording](terminal-and-recording.md) |
+| `Recording.capture term` / `Recording.tee term` and `Recording.plain` / `html` / `htmlPage` | `Recorder` / `string` | Record what is written to a terminal and export it. See [Terminal, size and recording](terminal-and-recording.md) |
+| `Ansi.toHtml options text` / `Ansi.toHtmlPage options text` / `Ansi.toPlain text` | `string` | ANSI text to an HTML snippet, a standalone page or plain text. Pure. See [Export output to HTML](../how-to/export-output-to-html.md) |
 | `Capability.supportsLinks env isTty level` / `Capability.glyphSet env isWindows` | `bool` / `GlyphSet` | Pure detection; the rules are in [Links and symbols](links-and-symbols.md) |
 | `Terminal.colourLevel ()` | `ColourLevel` | .NET only. `Capability.colourLevel` for stdout |
 | `Color.downgrade level c` | `Color option` | Pure. The colour a terminal at `level` can show; `None` at `NoColour` |
@@ -461,7 +464,11 @@ ANSI-aware display widths. Escape sequences and combining marks count as 0 colum
 
 | Function | Returns | Notes |
 |---|---|---|
-| `Width.display s` | `int` | Columns the text occupies |
+| `Width.display s` | `int` | Columns the text occupies, measured by grapheme cluster (ZWJ emoji, flags, VS15/VS16, skin tones and combining marks included). See [How display width is measured](../explanation/how-width-is-measured.md) |
+| `Width.graphemes s` | `string list` | The grapheme clusters of the text; escape sequences come back whole |
+| `Width.displayAmbiguous wide s` / `Width.ambiguousWide` | `int` / `bool` | Measure with East Asian Ambiguous characters one or two columns wide; the setting (also `FLAP_AMBIGUOUS_WIDE=1`) for `display` |
+| `Width.takeColumns n s` / `Width.takeEndColumns n s` | `string` | The start / end of the text that fits in `n` columns, cut between clusters |
+| `Width.dropLastGrapheme s` | `string` | The text without its last cluster (what Backspace deletes) |
 | `Width.stripAnsi s` | `string` | Removes escape sequences |
 | `Width.truncate max s` | `string` | At most `max` columns, ending in `…` if cut; keeps escapes and trailing resets |
 | `Width.pad align width s` | `string` | Pads to `width` with spaces. `Align` is `Left`, `Right` or `Centre` |
