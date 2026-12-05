@@ -30,7 +30,7 @@ let demoTable (theme: Theme) (level: ColourLevel) : Flap.Console.Table =
 
 /// Layout pieces composed: a tree inside a titled panel next to a list in another, under a divider. Each piece is
 /// drawn for the width it has; the theme styles borders, titles and marks.
-let layoutDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
+let layoutDemo (theme: Theme) (level: ColourLevel) (glyphs: GlyphSet) (width: int) : string =
     let deps =
         Tree.node "Flap 0.0.2"
             [ Tree.node "Flap.Console 0.0.2" [ Tree.leaf "Width"; Tree.leaf "Table"; Tree.leaf "Panel" ]
@@ -43,21 +43,23 @@ let layoutDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
     let left = total - right - 2
 
     let tree =
-        Panel.contentWith (fun w -> Tree.renderThemed theme level TreeOptions.defaults [ deps ] w)
+        Panel.contentWith (fun w -> Tree.renderThemed theme level (TreeOptions.defaults |> TreeOptions.forGlyphs glyphs) [ deps ] w)
         |> Panel.title "Dependencies"
         |> Panel.subtitle "4 packages"
         |> Panel.subtitleAlign Right
         |> Panel.border Border.rounded
         |> Panel.padding 0 1
+        |> Panel.forGlyphs glyphs
 
     let list =
-        Panel.contentWith (fun w -> Bullets.renderThemed theme level BulletOptions.defaults steps w)
+        Panel.contentWith (fun w -> Bullets.renderThemed theme level (BulletOptions.defaults |> BulletOptions.forGlyphs glyphs) steps w)
         |> Panel.title "Steps"
         |> Panel.border Border.rounded
         |> Panel.padding 0 1
+        |> Panel.forGlyphs glyphs
 
     Block.joinV Left 1
-        [ Divider.renderThemed theme level (Divider.titled "Layout") total
+        [ Divider.renderThemed theme level (Divider.titled "Layout" |> Divider.forGlyphs glyphs) total
           Block.joinH Top 2
               [ Panel.renderThemed theme level tree left
                 Panel.renderThemed theme level list right ] ]
@@ -65,7 +67,7 @@ let layoutDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
 /// A dashboard laid out with regions: a header, a sidebar of fixed width, a main area that takes the rest and a
 /// footer. The main area is a grid of status panels, as many columns as fit. Each region is drawn for the width
 /// it gets.
-let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
+let dashboardDemo (theme: Theme) (level: ColourLevel) (glyphs: GlyphSet) (width: int) : string =
     let total = max 50 (min 80 width)
 
     let panel (title: string) (body: string) (w: int) =
@@ -73,6 +75,7 @@ let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
         |> Panel.title title
         |> Panel.border Border.rounded
         |> Panel.expand
+        |> Panel.forGlyphs glyphs
         |> fun p -> Panel.renderThemed theme level p w
 
     let services =
@@ -83,33 +86,36 @@ let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
         Block.grid GridOptions.defaults cells w
 
     let menu (w: int) =
-        Panel.contentWith (fun i -> Bullets.renderThemed theme level BulletOptions.defaults (Bullets.ofStrings [ "Overview"; "Builds"; "Tests" ]) i)
+        Panel.contentWith (fun i -> Bullets.renderThemed theme level (BulletOptions.defaults |> BulletOptions.forGlyphs glyphs) (Bullets.ofStrings [ "Overview"; "Builds"; "Tests" ]) i)
         |> Panel.title "Menu"
         |> Panel.border Border.rounded
         |> Panel.padding 0 1
         |> Panel.expand
+        |> Panel.forGlyphs glyphs
         |> fun p -> Panel.renderThemed theme level p w
 
     Region.column 0
         [ Region.leaf "header" (RegionSize.Fixed 3) (panel "Flap.Console" "Dashboard")
           Region.row 1 [ Region.leaf "menu" (RegionSize.Fixed 18) menu; Region.leaf "main" RegionSize.Fill main ]
-          Region.leaf "footer" (RegionSize.Fixed 1) (fun w -> Width.truncate w "regions: header, menu, main, footer") ]
+          Region.leaf "footer" (RegionSize.Fixed 1) (fun w -> Width.truncateWith (Symbols.glyph glyphs Symbol.Ellipsis) w "regions: header, menu, main, footer") ]
     |> fun r -> Region.render r total
 
 /// Charts: the app name as a FIGlet banner, build durations as a bar chart and package sizes as a breakdown side by side in panels, and the demo
 /// table's JSON output highlighted next to a calendar of the month of `today`, with a deadline marked. Each is drawn
 /// for the width it has; at `NoColour` (a pipe) the colour is simply absent. The library never reads the clock, so
 /// `today` is passed in from the edge of the program.
-let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (today: CalendarDate) (table: Flap.Console.Table) : string =
+let chartsDemo (theme: Theme) (level: ColourLevel) (glyphs: GlyphSet) (width: int) (today: CalendarDate) (table: Flap.Console.Table) : string =
     let total = max 50 (min 80 width)
 
     let durations =
         BarChart.create [ "Restore", 1.2; "Build", 8.4; "Test", 5.1; "Pack", 0.35; "Publish", 3.0 ]
         |> BarChart.format (fun v -> string v + "s")
+        |> fun c -> if glyphs = GlyphSet.Ascii then BarChart.ascii c else c
 
     let sizes =
         Breakdown.create [ "Flap", 412.0; "Flap.Console", 268.0; "Flexi.Json", 96.0; "Flexi.Yaml", 71.0; "Other", 12.0 ]
         |> Breakdown.format (fun v -> string v + " KiB")
+        |> fun b -> if glyphs = GlyphSet.Ascii then Breakdown.ascii b else b
 
     let boxed (title: string) (draw: int -> string) (w: int) =
         Panel.contentWith draw
@@ -117,6 +123,7 @@ let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (today: Calendar
         |> Panel.border Border.rounded
         |> Panel.padding 0 1
         |> Panel.width w
+        |> Panel.forGlyphs glyphs
         |> fun p -> Panel.renderThemed theme level p w
 
     let left = (total - 2) / 2
@@ -128,7 +135,7 @@ let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (today: Calendar
     // The app name as a banner, in the theme's own font and colours; plain text on a pipe.
     Block.joinV Left 1
         [ Figlet.renderThemedIn theme level total "Flap"
-          Divider.renderThemed theme level (Divider.titled "Charts") total
+          Divider.renderThemed theme level (Divider.titled "Charts" |> Divider.forGlyphs glyphs) total
           Block.joinH Top 2
               [ boxed "Build durations" (fun w -> BarChart.renderThemed theme level durations w) left
                 boxed "Package sizes" (fun w -> Breakdown.renderThemed theme level sizes w) right ]
@@ -138,6 +145,7 @@ let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (today: Calendar
               Calendar.month today.DayYear today.DayMonth
               |> Calendar.today today
               |> Calendar.markDates (Option.toList deadline)
+              |> fun c -> if glyphs = GlyphSet.Ascii then Calendar.ascii c else c
 
            let drawJson w = JsonHighlight.renderWrapped JsonStyle.themed theme level w json
            let drawCalendar w = Calendar.renderThemed theme level calendar w
@@ -205,13 +213,13 @@ let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links:
 
         term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
         term.Write("\n" + linksAndSymbols term + "\n")
-        term.Write("\n" + layoutDemo theme term.ColourLevel (term.Width()) + "\n")
-        term.Write("\n" + dashboardDemo theme term.ColourLevel (term.Width()) + "\n")
-        term.Write("\n" + chartsDemo theme term.ColourLevel (term.Width()) today table + "\n")
+        term.Write("\n" + layoutDemo theme term.ColourLevel term.Glyphs (term.Width()) + "\n")
+        term.Write("\n" + dashboardDemo theme term.ColourLevel term.Glyphs (term.Width()) + "\n")
+        term.Write("\n" + chartsDemo theme term.ColourLevel term.Glyphs (term.Width()) today table + "\n")
     | OutputFormat.Json ->
         // Highlighted on a terminal; on a pipe the level is NoColour and the text is exactly the JSON.
         term.Write(JsonHighlight.renderThemed theme term.ColourLevel (Output.render OutputFormat.Json (term.Width()) table) + "\n")
-    | other -> term.Write(Output.render other (term.Width()) table + "\n")
+    | other -> term.Write(Output.renderFor term.Glyphs other (term.Width()) table + "\n")
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
     let status =
