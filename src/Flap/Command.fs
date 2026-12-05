@@ -1,5 +1,9 @@
 namespace Flap
 
+open System
+open System.Threading
+open System.Threading.Tasks
+
 /// Builder functions for `Command`, designed for piping.
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Command =
@@ -83,6 +87,37 @@ module Command =
     /// exits with `e.Code` (1 unless set with `HandlerError.withCode`). No usage is shown: it is not a usage error.
     let handlerResult (f: Context -> Result<int, HandlerError>) (c: Command) : Command =
         { c with Handler = Some(SyncHandler f) }
+
+    /// Like `handlerResult`, but it returns a `Task`. `ctx.Cancel` is cancelled by the first Ctrl+C under
+    /// `Command.runTask`, `runAsync` or `run`; pass it on to whatever you await. If the task ends with
+    /// `OperationCanceledException` the exit code is 130. Under Fable `Task` is a JavaScript promise.
+    let handlerTaskResult (f: Context -> Task<Result<int, HandlerError>>) (c: Command) : Command =
+        { c with Handler = Some(TaskHandler f) }
+
+    /// A handler returning `Task<int>`; see `handlerTaskResult`.
+    let handlerTask (f: Context -> Task<int>) (c: Command) : Command =
+        handlerTaskResult
+            (fun ctx ->
+                task {
+                    let! code = f ctx
+                    return Ok code
+                })
+            c
+
+    /// A handler returning `Async<int>`, started with `ctx.Cancel` as its cancellation token, so the first
+    /// Ctrl+C cancels it. See `handlerTaskResult`.
+    let handlerAsyncResult (f: Context -> Async<Result<int, HandlerError>>) (c: Command) : Command =
+        handlerTaskResult (fun ctx -> Async.StartAsTask(f ctx, cancellationToken = ctx.Cancel)) c
+
+    /// A handler returning `Async<int>`; see `handlerAsyncResult`.
+    let handlerAsync (f: Context -> Async<int>) (c: Command) : Command =
+        handlerAsyncResult
+            (fun ctx ->
+                async {
+                    let! code = f ctx
+                    return Ok code
+                })
+            c
 
     let subcommandRequired (c: Command) = { c with SubcommandRequired = true }
 
@@ -835,6 +870,7 @@ module Command =
               Path = path
               Command = cmd
               External = ext
+              Cancel = CancellationToken.None
               Out = ignore
               Err = ignore }
         { Context = ctx; Handler = cmd.Handler }
@@ -860,13 +896,9 @@ module Command =
         let tip = Flap.Console.Style.render theme.Tip "tip:"
         err + " " + e.Message + (match e.Tip with Some t -> "\n\n  " + tip + " " + t | None -> "") + "\n"
 
-    /// Parse and run the handler of the deepest matched command, with its I/O in `io`; returns the exit code.
-    /// - help, version, completion and parse errors are printed as `Command.parse` does (code 0 or 2);
-    /// - a command with subcommands but no handler prints its help to stdout (code 0);
-    /// - a command with neither is an error (code 2), as is an external subcommand nobody handles;
-    /// - a handler's `Error` prints `error:` to stderr and returns its code; an exception prints `error:` and returns 1.
-    /// Never exits the process; `Command.run` is this with the process's I/O.
-    let runWith (io: RunIo) (argv: string list) (cmd: Command) : int =
+    // Parse and pick the handler. `Error code`: help, version, a parse error or a completion request was printed
+    // and the run is over.
+    let private prepare (io: RunIo) (argv: string list) (cmd: Command) : Result<Context * Handler option * Flap.Console.Theme, int> =
         let failed: int option ref = ref None
         let m =
             parseConfigured
@@ -883,37 +915,114 @@ module Command =
                 argv
                 cmd
         match failed.Value with
-        | Some code -> code
+        | Some code -> Error code
         | None ->
             let inv = resolve cmd m
             let ctx = { inv.Context with Out = io.Out; Err = io.Err }
-            let theme = (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme
-            let fail (message: string) =
-                io.Err(ParseError.renderThemed theme (DefinitionError message) + "\n")
-                ParseError.exitCode (DefinitionError message)
-            match inv.Handler with
+            Ok(ctx, inv.Handler, (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme)
+
+    let private definitionError (io: RunIo) (theme: Flap.Console.Theme) (message: string) : int =
+        io.Err(ParseError.renderThemed theme (DefinitionError message) + "\n")
+        ParseError.exitCode (DefinitionError message)
+
+    // The commands without a handler: a group shows its help, anything else is a definition error.
+    let private noHandler (io: RunIo) (theme: Flap.Console.Theme) (cmd: Command) (ctx: Context) : int =
+        let name = String.concat " " (cmd.Name :: ctx.Path)
+        match ctx.External with
+        | Some(ext, _) -> definitionError io theme ("no handler for external subcommand '" + ext + "' of '" + name + "'")
+        | None when ctx.Command.Subcommands.IsEmpty -> definitionError io theme ("no handler for '" + name + "'")
+        | None ->
+            // A group without a handler of its own shows its help, like `app group --help`.
+            match tryParseWithTty io.OutTty io.ErrTty io.Env (ctx.Path @ [ "--help" ]) cmd with
+            | Error(DisplayHelp text) ->
+                io.Out(if text.EndsWith "\n" then text else text + "\n")
+                0
+            | _ -> definitionError io theme ("no handler for '" + name + "'")
+
+    let private finish (io: RunIo) (theme: Flap.Console.Theme) (r: Result<int, HandlerError>) : int =
+        match r with
+        | Ok code -> code
+        | Error e ->
+            io.Err(handlerErrorText theme e)
+            e.Code
+
+    let private fromException (io: RunIo) (theme: Flap.Console.Theme) (ex: exn) : int =
+        io.Err(handlerErrorText theme (HandlerError.fail ex.Message))
+        1
+
+    // The conventional exit code of a process that ended on SIGINT.
+    [<Literal>]
+    let private InterruptedCode = 130
+
+    // Run a task handler. Ctrl+C: the first press cancels `ctx.Cancel`, the second leaves at once (code 130). A
+    // task that ends cancelled is code 130 and prints nothing. The source is not disposed: it has no timer or wait
+    // handle, so there is nothing to release (and it keeps this Fable-compatible).
+    let private execTask (io: RunIo) (theme: Flap.Console.Theme) (ctx: Context) (h: Context -> Task<Result<int, HandlerError>>) : Task<int> =
+        task {
+            let cts = new CancellationTokenSource()
+            let presses = ref 0
+            let unsubscribe =
+                io.OnInterrupt(fun () ->
+                    presses.Value <- presses.Value + 1
+                    if presses.Value = 1 then cts.Cancel() else io.Exit InterruptedCode)
+            try
+                try
+                    let! r = h { ctx with Cancel = cts.Token }
+                    return finish io theme r
+                with
+                | :? OperationCanceledException -> return InterruptedCode
+                | ex -> return fromException io theme ex
+            finally
+                unsubscribe ()
+        }
+
+    /// Like `runWith`, returning a `Task` so a `Task` or `Async` handler is awaited instead of blocked on. While
+    /// such a handler runs, `io.OnInterrupt` is subscribed: the first Ctrl+C cancels `Context.Cancel`, the second
+    /// calls `io.Exit 130`; a handler that ends with `OperationCanceledException` gives exit code 130.
+    let runTaskWith (io: RunIo) (argv: string list) (cmd: Command) : Task<int> =
+        match prepare io argv cmd with
+        | Error code -> Task.FromResult code
+        | Ok(ctx, handler, theme) ->
+            match handler with
+            | Some(TaskHandler h) -> execTask io theme ctx h
+            | Some(SyncHandler h) ->
+                Task.FromResult(
+                    try
+                        finish io theme (h ctx)
+                    with ex ->
+                        fromException io theme ex
+                )
+            | None -> Task.FromResult(noHandler io theme cmd ctx)
+
+    /// `runTaskWith` as an `Async`.
+    let runAsyncWith (io: RunIo) (argv: string list) (cmd: Command) : Async<int> =
+        async { return! runTaskWith io argv cmd |> Async.AwaitTask }
+
+    /// Parse and run the handler of the deepest matched command, with its I/O in `io`; returns the exit code.
+    /// - help, version, completion and parse errors are printed as `Command.parse` does (code 0 or 2);
+    /// - a command with subcommands but no handler prints its help to stdout (code 0);
+    /// - a command with neither is an error (code 2), as is an external subcommand nobody handles;
+    /// - a handler's `Error` prints `error:` to stderr and returns its code; an exception prints `error:` and returns 1;
+    /// - a `Task` or `Async` handler is waited for on .NET (Ctrl+C cancels it, see `runTaskWith`); under Fable that
+    ///   is a definition error, use `runTaskWith` or `runAsyncWith`.
+    /// Never exits the process; `Command.run` is this with the process's I/O.
+    let runWith (io: RunIo) (argv: string list) (cmd: Command) : int =
+        match prepare io argv cmd with
+        | Error code -> code
+        | Ok(ctx, handler, theme) ->
+            match handler with
             | Some(SyncHandler h) ->
                 try
-                    match h ctx with
-                    | Ok code -> code
-                    | Error e ->
-                        io.Err(handlerErrorText theme e)
-                        e.Code
+                    finish io theme (h ctx)
                 with ex ->
-                    io.Err(handlerErrorText theme (HandlerError.fail ex.Message))
-                    1
-            | None ->
-                let name = String.concat " " (cmd.Name :: ctx.Path)
-                match ctx.External with
-                | Some(ext, _) -> fail ("no handler for external subcommand '" + ext + "' of '" + name + "'")
-                | None when ctx.Command.Subcommands.IsEmpty -> fail ("no handler for '" + name + "'")
-                | None ->
-                    // A group without a handler of its own shows its help, like `app group --help`.
-                    match tryParseWithTty io.OutTty io.ErrTty io.Env (ctx.Path @ [ "--help" ]) cmd with
-                    | Error(DisplayHelp text) ->
-                        io.Out(if text.EndsWith "\n" then text else text + "\n")
-                        0
-                    | _ -> fail ("no handler for '" + name + "'")
+                    fromException io theme ex
+            | Some(TaskHandler h) ->
+#if FABLE_COMPILER
+                definitionError io theme ("'" + String.concat " " (cmd.Name :: ctx.Path) + "' has a Task or Async handler: use Command.runTaskWith or runAsyncWith")
+#else
+                (execTask io theme ctx h).GetAwaiter().GetResult()
+#endif
+            | None -> noHandler io theme cmd ctx
 
 #if !FABLE_COMPILER
     // The process's environment and terminals; help is wrapped to the terminal when stdout is one.
@@ -928,6 +1037,22 @@ module Command =
             | None when outTty -> { cmd with HelpWidth = Some(min 100 ((Flap.Console.Terminal.system ()).Width())) }
             | _ -> cmd
         env, outTty, Flap.Console.Terminal.isErrorTty (), cmd
+
+    // The process's I/O for `run`: Ctrl+C is `Console.CancelKeyPress` (cancelled, so the process is not killed).
+    let private processIo (env: string -> string option) (outTty: bool) (errTty: bool) : RunIo =
+        { Env = env
+          Out = fun s -> System.Console.Out.Write s
+          Err = fun s -> System.Console.Error.Write s
+          OutTty = outTty
+          ErrTty = errTty
+          OnInterrupt =
+            fun f ->
+                let h = ConsoleCancelEventHandler(fun _ e ->
+                    e.Cancel <- true
+                    f ())
+                System.Console.CancelKeyPress.AddHandler h
+                fun () -> System.Console.CancelKeyPress.RemoveHandler h
+          Exit = fun code -> exit code }
 
     /// Parse real process arguments with config files: reads the layers of `search` (a missing file is skipped),
     /// then the file named by the explicit arg (`--config FILE`, see `Arg.configFile`; it must exist), merges
@@ -976,12 +1101,15 @@ module Command =
     /// Not available under Fable; use `runWith` there.
     let run (argv: string list) (cmd: Command) : int =
         let env, outTty, errTty, cmd = edge cmd
-        runWith
-            { Env = env
-              Out = fun s -> System.Console.Out.Write s
-              Err = fun s -> System.Console.Error.Write s
-              OutTty = outTty
-              ErrTty = errTty }
-            argv
-            cmd
+        runWith (processIo env outTty errTty) argv cmd
+
+    /// Like `run`, returning a `Task` (see `runTaskWith`): Ctrl+C cancels the handler's token once, and exits with
+    /// code 130 the second time. .NET only.
+    let runTask (argv: string list) (cmd: Command) : Task<int> =
+        let env, outTty, errTty, cmd = edge cmd
+        runTaskWith (processIo env outTty errTty) argv cmd
+
+    /// Like `runTask`, as an `Async`.
+    let runAsync (argv: string list) (cmd: Command) : Async<int> =
+        async { return! runTask argv cmd |> Async.AwaitTask }
 #endif

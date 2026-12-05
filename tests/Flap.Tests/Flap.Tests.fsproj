@@ -33,6 +33,7 @@
     <Compile Include="ConditionalTests.fs" />
     <Compile Include="ExclusiveTests.fs" />
     <Compile Include="HandlerTests.fs" />
+    <Compile Include="AsyncHandlerTests.fs" />
     <Compile Include="DocsFixture.fs" />
     <Compile Include="ManTests.fs" />
     <Compile Include="MarkdownTests.fs" />

@@ -1,5 +1,7 @@
 namespace Flap
 
+open System.Threading
+open System.Threading.Tasks
 open Flap.Console
 
 /// A shell that completion scripts can be generated for.
@@ -490,13 +492,18 @@ and Context =
       Command: Command
       /// For a command with `allowExternalSubcommands`: the name and tokens of the external subcommand.
       External: (string * string list) option
+      /// Cancelled by the first Ctrl+C while a `Task` or `Async` handler runs (`Command.runTask`, `runAsync`);
+      /// never cancelled for a handler that returns an exit code directly.
+      Cancel: CancellationToken
       /// Write to stdout (no newline is added).
       Out: string -> unit
       /// Write to stderr (no newline is added).
       Err: string -> unit }
 
-/// A handler. It can fail with a `HandlerError`.
-and Handler = SyncHandler of (Context -> Result<int, HandlerError>)
+/// A handler: returns an exit code, or a `Task` of one. Either can fail with a `HandlerError`.
+and Handler =
+    | SyncHandler of (Context -> Result<int, HandlerError>)
+    | TaskHandler of (Context -> Task<Result<int, HandlerError>>)
 
 /// The handler `Command.tryRun` picked for a command line, not yet run: what a test can look at without any I/O.
 /// `Context.Out` and `Context.Err` do nothing until `Command.runWith` fills them in.
@@ -514,7 +521,12 @@ type RunIo =
       /// Write to stderr (no newline is added).
       Err: string -> unit
       OutTty: bool
-      ErrTty: bool }
+      ErrTty: bool
+      /// Subscribe to Ctrl+C (SIGINT): `OnInterrupt f` calls `f` for each press and returns the function that
+      /// unsubscribes. Used only while a `Task` or `Async` handler runs. Tests call `f` themselves.
+      OnInterrupt: (unit -> unit) -> (unit -> unit)
+      /// Leave the process at once with this code; used for the second Ctrl+C.
+      Exit: int -> unit }
 
 /// Why parsing did not produce matches.
 type ParseError =

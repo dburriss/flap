@@ -67,11 +67,14 @@ See [Handlers and dispatch](../how-to/handlers-and-dispatch.md).
 |---|---|---|
 | `handler f cmd` | `Command` | `f: Context -> int`, the exit code |
 | `handlerResult f cmd` | `Command` | `f: Context -> Result<int, HandlerError>`; `Error` prints `error:` / `tip:` to stderr and exits with the error's code |
+| `handlerTask` / `handlerTaskResult` / `handlerAsync` / `handlerAsyncResult` | `Command` | A `Task` or `Async` handler; `ctx.Cancel` is cancelled by the first Ctrl+C, a cancelled handler exits 130 |
 | `tryRun argv cmd` / `tryRunWithTty outTty errTty env argv cmd` | `Result<Invocation, ParseError>` | Pure: parse and pick the handler of the deepest matched command, without running it |
 | `runWith io argv cmd` | `int` | Parse and run with a `RunIo` (env, stdout, stderr, tty flags); returns the exit code, never exits. Fable-safe |
-| `run argv cmd` | `int` | `runWith` on the process's I/O; returns the exit code for `main`. .NET only |
+| `runTaskWith io argv cmd` / `runAsyncWith io argv cmd` | `Task<int>` / `Async<int>` | Awaits `Task` and `Async` handlers; subscribes to `io.OnInterrupt` while they run (first press cancels `ctx.Cancel`, second calls `io.Exit 130`). Fable-safe |
+| `run argv cmd` | `int` | `runWith` on the process's I/O; returns the exit code for `main`; waits for a `Task` handler. .NET only |
+| `runTask argv cmd` / `runAsync argv cmd` | `Task<int>` / `Async<int>` | `runTaskWith` on the process's I/O (Ctrl+C is `Console.CancelKeyPress`). .NET only |
 
-`Context` has `Leaf`, `Chain`, `Path`, `Command`, `External`, `Out`, `Err`. The `Context` module reads values from the leaf outwards: `get`, `tryGet`, `getAll` (typed keys), `tryString`, `getString`, `getMany`, `flag`, `count`, `contains`. `HandlerError.fail`, `withTip` and `withCode` build errors.
+`Context` has `Leaf`, `Chain`, `Path`, `Command`, `External`, `Cancel`, `Out`, `Err`; `RunIo` has `Env`, `Out`, `Err`, `OutTty`, `ErrTty`, `OnInterrupt`, `Exit`. The `Context` module reads values from the leaf outwards: `get`, `tryGet`, `getAll` (typed keys), `tryString`, `getString`, `getMany`, `flag`, `count`, `contains`. `HandlerError.fail`, `withTip` and `withCode` build errors.
 
 `ParseError.render e` gives plain text; `ParseError.renderWith true e` colours the `error:` and `tip:` prefixes.
 

@@ -12,7 +12,9 @@ let runIo (env: (string * string) list) (argv: string list) (cmd: Command) =
           Out = fun s -> out.Append s |> ignore
           Err = fun s -> err.Append s |> ignore
           OutTty = false
-          ErrTty = false }
+          ErrTty = false
+          OnInterrupt = fun _ -> ignore
+          Exit = ignore }
     let code = Command.runWith io argv cmd
     code, out.ToString(), err.ToString()
 

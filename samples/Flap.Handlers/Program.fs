@@ -1,0 +1,49 @@
+/// Handlers on top of parsing: sync and async handlers, errors with exit codes, Ctrl+C cancellation.
+/// Try it:
+///   handlers hello --name Ada
+///   handlers wait --seconds 30        (press Ctrl+C once: it stops with code 130)
+///   handlers fail                     (error: ..., exit code 74)
+module Handlers.Program
+
+open Flap
+
+let hello =
+    let name = Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.defaultValue "world" |> Arg.typed Value.string
+    Command.create "hello"
+    |> Command.about "Say hello"
+    |> Command.argKey name
+    |> Command.handler (fun ctx ->
+        ctx.Out("hello, " + Context.get name ctx + "\n")
+        0)
+
+let wait =
+    let seconds = Arg.create "seconds" |> Arg.long "seconds" |> Arg.defaultValue "5" |> Arg.typed Value.int
+    Command.create "wait"
+    |> Command.about "Wait, and stop cleanly on Ctrl+C"
+    |> Command.argKey seconds
+    |> Command.handlerAsync (fun ctx ->
+        async {
+            ctx.Out "waiting (Ctrl+C to stop)\n"
+            // Async.Sleep honours the token the handler was started with.
+            do! Async.Sleep(Context.get seconds ctx * 1000)
+            ctx.Out "done\n"
+            return 0
+        })
+
+let fail =
+    Command.create "fail"
+    |> Command.about "Fail with an error and an exit code"
+    |> Command.handlerResult (fun _ ->
+        Error(HandlerError.fail "the disk is full" |> HandlerError.withTip "free some space" |> HandlerError.withCode 74))
+
+let root =
+    Command.create "handlers"
+    |> Command.version "0.1.0"
+    |> Command.about "Handlers, async and Ctrl+C"
+    |> Command.subcommandRequired
+    |> Command.subcommand hello
+    |> Command.subcommand wait
+    |> Command.subcommand fail
+
+[<EntryPoint>]
+let main argv = Command.run (List.ofArray argv) root
