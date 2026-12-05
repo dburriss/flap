@@ -134,6 +134,8 @@ module Terminal =
     // The writer is looked up on every write, so `Console.SetOut`/`SetError` still take effect.
     let private make (writer: unit -> System.IO.TextWriter) (tty: bool) : Terminal =
         let level = Capability.colourLevel env tty
+        // for a terminal set up for East Asian text (see `Width.ambiguousWide`)
+        if env "FLAP_AMBIGUOUS_WIDE" = Some "1" then Width.ambiguousWide <- true
 
         { Write =
             fun s ->

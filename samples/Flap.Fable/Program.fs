@@ -163,3 +163,33 @@ System.Console.WriteLine("links " + string links + " glyphs " + string glyphs)
 System.Console.WriteLine(Flap.Console.Markup.renderWith markupOptions "[icon=success] [link=https://github.com/dburriss/flap]flap[/] [icon=arrow] done")
 System.Console.WriteLine(Flap.Console.Markup.renderWith (Flap.Console.MarkupOptions.create Flap.Console.NoColour) "[icon=failure] [link=https://github.com/dburriss/flap]flap[/]")
 System.Console.WriteLine(string (Flap.Console.Width.display (Flap.Console.Markup.renderWith markupOptions "[link=https://example.com]docs[/]")))
+
+// Display width is hand-written (grapheme clusters, generated Unicode 17 tables), so .NET and JS agree.
+let widthCases : (string * string) list =
+    [ "ascii", "hello world"
+      "cjk", "日本語"
+      "emoji", "🙂"
+      "zwj woman technologist", "👩‍💻"
+      "zwj family", "👨‍👩‍👧‍👦"
+      "flag nl", "🇳🇱"
+      "two flags", "🇳🇱🇩🇪"
+      "skin tone", "👍🏽"
+      "text smiley", "☺"
+      "vs16 smiley", "☺️"
+      "vs15 smiley", "☺︎"
+      "combining acute", "é"
+      "keycap", "1️⃣"
+      "hangul jamo", "한"
+      "devanagari conjunct", "क्ष"
+      "zero width", "a​b⁠c"
+      "controls", "a\tb\u0007c"
+      "ansi", "\u001b[31mred\u001b[0m"
+      "osc8", "\u001b]8;;https://x.io\u001b\\日本\u001b]8;;\u001b\\"
+      "ambiguous", "°±─" ]
+
+for (name, text) in widthCases do
+    let n = Flap.Console.Width.display text
+    let cut = Flap.Console.Width.truncate 3 text
+    let wrapped = Flap.Console.Width.wrap 3 text |> List.length
+    let clusters = Flap.Console.Width.graphemes text |> List.length
+    System.Console.WriteLine("width " + name + " " + string n + " cut=" + string (Flap.Console.Width.display cut) + " wrap=" + string wrapped + " clusters=" + string clusters)
