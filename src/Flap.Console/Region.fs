@@ -54,6 +54,34 @@ module Region =
         | RegionRow(_, s, _)
         | RegionColumn(_, s, _) -> s
 
+    /// Share `total` over `weights` in proportion: each gets the floor of its exact share and the columns left
+    /// over go to the largest remainders, earliest first on a tie, so the shares add up to exactly `total`
+    /// whenever any weight is positive (and are all 0 otherwise). Negative weights count as 0. Shared by
+    /// `Region` and the charts.
+    let internal largestRemainder (total: int) (weights: int64 list) : int list =
+        let weights = weights |> List.map (fun w -> max 0L w)
+        let sum = List.sum weights
+        let total = max 0 total
+
+        if sum = 0L then
+            weights |> List.map (fun _ -> 0)
+        else
+            let t = int64 total
+            let floors = weights |> List.map (fun w -> int (t * w / sum))
+            let rems = weights |> List.map (fun w -> t * w % sum)
+            let extra = total - List.sum floors
+
+            // The shares with the largest remainders get the leftover columns, earliest first on a tie.
+            let winners =
+                rems
+                |> List.mapi (fun i r -> i, r)
+                |> List.sortBy (fun (i, r) -> -r, i)
+                |> List.truncate extra
+                |> List.map fst
+                |> Set.ofList
+
+            List.mapi (fun i floor -> floor + (if winners.Contains i then 1 else 0)) floors
+
     /// Share `total` over regions of `sizes` with `gap` between them. Fixed regions come first, in order, and
     /// never take more than is left; what remains after the gaps is shared by weight with the largest
     /// remainder method (ties to the earliest region), so the shares add up to exactly the space available
@@ -88,26 +116,15 @@ module Region =
             if sum = 0 then
                 fixedShares |> List.map (Option.defaultValue 0)
             else
-                let floors = weights |> List.map (fun w -> left * w / sum)
-                let rems = weights |> List.map (fun w -> left * w % sum)
-                let extra = left - List.sum floors
+                let shares = largestRemainder left (weights |> List.map int64)
 
-                // The regions with the largest remainders get the leftover columns, earliest first on a tie.
-                let winners =
-                    rems
-                    |> List.mapi (fun i r -> i, r)
-                    |> List.sortBy (fun (i, r) -> -r, i)
-                    |> List.truncate extra
-                    |> List.map fst
-                    |> Set.ofList
-
-                List.mapi2
-                    (fun i fixedShare floor ->
+                List.map2
+                    (fun fixedShare share ->
                         match fixedShare with
                         | Some w -> w
-                        | None -> floor + (if winners.Contains i then 1 else 0))
+                        | None -> share)
                     fixedShares
-                    floors
+                    shares
 
     // The shares for `sizes`, `0` for a region that gets no room. Regions with no room are taken out and the
     // space shared again, so a left-out region never costs a gap and the rest add up to the whole space.
