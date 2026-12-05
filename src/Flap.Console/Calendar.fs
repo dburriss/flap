@@ -499,7 +499,7 @@ module Calendar =
             ""
         else
             let months = renderMonths (yearOf template year) width
-            Block.joinV Centre 1 [ string (max 1 (min 9999 year)); months ]
+            Width.pad Centre (Block.width months) (string (max 1 (min 9999 year))) + "\n\n" + months
 
     /// `renderYearOf (Calendar.month 1 1)`: a year with the default options.
     let renderYear (year: int) (width: int) : string = renderYearOf (month 1 1) year width
@@ -526,7 +526,7 @@ module Calendar =
         else
             let months = renderMonthsStyled style theme level (yearOf template year) width
             let label = underlineless theme level style.CalendarTitleLook (string (max 1 (min 9999 year)))
-            Block.joinV Centre 1 [ label; months ]
+            Width.pad Centre (Block.width months) label + "\n\n" + months
 
     /// `renderYearOfStyled CalendarStyle.themed`.
     let renderYearOfThemed (theme: Theme) (level: ColourLevel) (template: Calendar) (year: int) (width: int) : string =

@@ -149,3 +149,12 @@ let ``months and years with no room give nothing`` () =
     Assert.Equal("", Calendar.renderMonths [ Calendar.month 2026 1 ] 0)
     Assert.Equal("", Calendar.renderYear 2026 0)
     Assert.Equal("", Calendar.renderYear 2026 -1)
+
+[<Fact>]
+let ``the lines of a year are not re-centred: a short last week stays in its own column`` () =
+    let y = Calendar.renderYear 2026 86
+    Assert.Contains("\n26 27 28 29 30 31     23 24 25 26 27 28", y)
+    let styled = Calendar.renderYearThemed Theme.winter NoColour 2026 86
+    Assert.Equal(y, styled)
+    // the heading is centred over the months
+    Assert.Equal(("2026".PadLeft((Block.width y + 4) / 2)).TrimEnd(), (lines y).[0].TrimEnd())
