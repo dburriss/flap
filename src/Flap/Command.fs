@@ -36,6 +36,7 @@ module Command =
           HelpWidth = None
           Theme = Flap.Console.Theme.defaultTheme
           ThemeEnv = None
+          ConfigUnknown = UnknownConfigKeys.Ignore
           HelpRenderer = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
@@ -160,6 +161,11 @@ module Command =
     /// `MYAPP_THEME=winter` (see `Theme.names`; case-insensitive). A name that is not a theme is ignored. The
     /// variable wins over `theme`. Only the root command's setting is used.
     let themeFromEnv (name: string) (c: Command) = { c with ThemeEnv = Some name }
+
+    /// What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (the default), `Warn` (the parse
+    /// works; `parseWithConfig` and `parseWithConfigFiles` print a warning per key) or `Reject`
+    /// (`tryParseWithConfig` fails and names the key and its origin). Only the root command's setting is used.
+    let configUnknownKeys (mode: UnknownConfigKeys) (c: Command) = { c with ConfigUnknown = mode }
 
     /// Wrap help text to `width` columns. Only the root command's setting is used. Without it, `parse`
     /// wraps to the terminal width (at most 100) when stdout is a terminal, and the other parse functions
@@ -497,6 +503,18 @@ module Command =
                 [ c.Name + ": args " + (xs |> List.map (fun a -> "'" + a.Id + "'") |> String.concat ", ")
                   + " can all read standard input ('-'), but it can only be read once" ]
             | _ -> []
+        // Two args of one command read from the same config key; or a key that is empty.
+        let configKeys =
+            let keyed = c.Args |> List.choose (fun a -> Config.candidateKeys [] false a |> List.tryHead |> Option.map (fun k -> a, k))
+            (keyed
+             |> List.map snd
+             |> dups
+             |> List.map (fun k ->
+                 let owners = keyed |> List.filter (fun (_, x) -> x = k) |> List.map (fun (a, _) -> "'" + a.Id + "'")
+                 c.Name + ": args " + String.concat ", " owners + " read the same config key '" + k + "'"))
+            @ (c.Args
+               |> List.filter (fun a -> match a.ConfigKey with Some k -> (Config.normalize k) = "" | None -> false)
+               |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has an empty config key"))
         let mine =
             (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
             @ (dups shorts |> List.map (fun d -> c.Name + ": duplicate short '-" + string d + "'"))
@@ -505,7 +523,7 @@ module Command =
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
             @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
-            @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp
+            @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
         mine @ (c.Subcommands |> List.collect (fun s -> checkWith forSubs (Help.inheritWidth c s)))
 
@@ -558,6 +576,40 @@ module Command =
           OutTheme = Flap.Console.Theme.downgrade out theme
           ErrTheme = Flap.Console.Theme.downgrade err theme }
 
+    // The shared parse: definition check, parser with config, validators, built-in completion command, and
+    // (in `Reject` mode) unknown config keys.
+    let private tryParseCore
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (config: Config)
+        (argv: string list)
+        (cmd: Command)
+        : Result<Matches, ParseError> =
+        match check cmd with
+        | [] ->
+            let colours = coloursFor env outTty errTty cmd
+            let parsed =
+                Parser.parseCommandWithConfig colours env config cmd.Name cmd [] argv
+                |> Result.bind (fun m -> Parser.runValidators colours cmd.Name cmd [] m |> Result.map (fun () -> m))
+                |> Result.bind (fun m ->
+                    match completionText cmd m with
+                    | Some text -> Error(DisplayCompletion text)
+                    | None -> Ok m)
+            // A typo in a config file is reported before other errors, but never hides help or version.
+            match parsed with
+            | Error(DisplayHelp _ | DisplayVersion _ | DisplayCompletion _) -> parsed
+            | _ when cmd.ConfigUnknown = UnknownConfigKeys.Reject ->
+                match Config.unknownKeys cmd config with
+                | [] -> parsed
+                | (key, origin) :: _ ->
+                    let known = Config.knownKeys cmd |> Set.toList
+                    let tip =
+                        Parser.suggest key known |> Option.map (fun s -> "a similar key exists: '" + s + "'")
+                    Error(Custom("unknown key '" + key + "' in config " + origin, tip, Help.usageThemed colours.ErrTheme cmd.Name cmd))
+            | _ -> parsed
+        | errs -> Error(DefinitionError(String.concat "; " errs))
+
     /// Parse without side effects. `outTty`/`errTty` say whether stdout/stderr are terminals, which
     /// `ColourChoice.Auto` uses to decide whether the help/error text in the result is coloured.
     let tryParseWithTty
@@ -567,16 +619,31 @@ module Command =
         (argv: string list)
         (cmd: Command)
         : Result<Matches, ParseError> =
-        match check cmd with
-        | [] ->
-            let colours = coloursFor env outTty errTty cmd
-            Parser.parseCommand colours env cmd.Name cmd [] argv
-            |> Result.bind (fun m -> Parser.runValidators colours cmd.Name cmd [] m |> Result.map (fun () -> m))
-            |> Result.bind (fun m ->
-                match completionText cmd m with
-                | Some text -> Error(DisplayCompletion text)
-                | None -> Ok m)
-        | errs -> Error(DefinitionError(String.concat "; " errs))
+        tryParseCore outTty errTty env Config.empty argv cmd
+
+    /// Like `tryParseWithTty`, with config values layered under the command line and the environment and over
+    /// the defaults: command line > env > config > default. `Matches.valueSource` says `Config origin` for a value
+    /// that came from `config`.
+    let tryParseWithConfigTty
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (config: Config)
+        (argv: string list)
+        (cmd: Command)
+        : Result<Matches, ParseError> =
+        tryParseCore outTty errTty env config argv cmd
+
+    /// Parse without side effects, with config values layered under the command line and the environment
+    /// (see `tryParseWithConfigTty`). `Config` is plain data: build it with `Config.ofList`, or load files with
+    /// `ConfigFiles`. With `Command.configUnknownKeys Reject`, a key that matches no arg is an error.
+    let tryParseWithConfig
+        (env: string -> string option)
+        (config: Config)
+        (argv: string list)
+        (cmd: Command)
+        : Result<Matches, ParseError> =
+        tryParseCore false false env config argv cmd
 
     /// Parse without side effects. `env` resolves environment variables for `Arg.env`. Output is
     /// coloured only for `ColourChoice.Always` (no TTY information is available here).
@@ -587,12 +654,13 @@ module Command =
     let tryParse (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
         tryParseWith (fun _ -> None) argv cmd
 
-    /// Parse and handle help/version/errors through callbacks (testable edge). `outTty`/`errTty` say whether
-    /// stdout/stderr are terminals, for `ColourChoice.Auto`.
-    let parseWithTty
+    /// Parse and handle help/version/errors through callbacks (testable edge), with config values (see
+    /// `tryParseWithConfigTty`). In `UnknownConfigKeys.Warn` mode a warning for each unknown key goes to `err`.
+    let parseWithConfigTty
         (outTty: bool)
         (errTty: bool)
         (env: string -> string option)
+        (config: Config)
         (out: string -> unit)
         (err: string -> unit)
         (exit: int -> Matches)
@@ -606,13 +674,43 @@ module Command =
             out text
             exit 0
         | None ->
-        match tryParseWithTty outTty errTty env argv cmd with
-        | Ok m -> m
+        match tryParseWithConfigTty outTty errTty env config argv cmd with
+        | Ok m ->
+            if cmd.ConfigUnknown = UnknownConfigKeys.Warn then
+                Config.unknownKeys cmd config
+                |> List.iter (fun (key, origin) -> err ("warning: unknown key '" + key + "' in config " + origin + "\n"))
+            m
         | Error e ->
             let rendered = ParseError.renderThemed (coloursFor env outTty errTty cmd).ErrTheme e
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then out text else err text
             exit (ParseError.exitCode e)
+
+    /// Parse and handle help/version/errors through callbacks (testable edge). `outTty`/`errTty` say whether
+    /// stdout/stderr are terminals, for `ColourChoice.Auto`.
+    let parseWithTty
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (out: string -> unit)
+        (err: string -> unit)
+        (exit: int -> Matches)
+        (argv: string list)
+        (cmd: Command)
+        : Matches =
+        parseWithConfigTty outTty errTty env Config.empty out err exit argv cmd
+
+    /// Like `parseWithTty` with config values and no TTY information: coloured only for `ColourChoice.Always`.
+    let parseWithConfig
+        (env: string -> string option)
+        (config: Config)
+        (out: string -> unit)
+        (err: string -> unit)
+        (exit: int -> Matches)
+        (argv: string list)
+        (cmd: Command)
+        : Matches =
+        parseWithConfigTty false false env config out err exit argv cmd
 
     /// Parse and handle help/version/errors through callbacks (testable edge). No TTY information is
     /// available, so output is coloured only for `ColourChoice.Always`; use `parseWithTty` for `Auto`.

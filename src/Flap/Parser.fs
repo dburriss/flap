@@ -66,6 +66,8 @@ module Parser =
     let rec parseCommandMode
         (colours: Colours)
         (env: string -> string option)
+        (config: Config)
+        (section: string list)
         (path: string)
         (cmd: Command)
         (globals: Arg list)
@@ -367,7 +369,7 @@ module Parser =
         and handlePositional st tok rest =
             match (if st.ForcePositional then None else findSub tok) with
             | Some sub ->
-                match parseCommandMode colours env (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient rest with
+                match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
@@ -600,6 +602,84 @@ module Parser =
                         | Error e -> Error e
                         | Ok st -> applyEnv st a)
                     (Ok st)
+            // Config values come under the environment and over the defaults. Like env values they are checked
+            // by the arg's parser, possible values and validator, and an error names the origin and the key.
+            let applyConfig (st: State) (a: Arg) : Result<State, ParseError> =
+                if config.Entries.IsEmpty
+                   || Map.containsKey a.Id st.Vals
+                   || Map.containsKey a.Id st.Src
+                   || st.Overridden.Contains a.Id then
+                    Ok st
+                else
+                    let isInherited = inherited |> List.exists (fun g -> g.Id = a.Id)
+                    let found =
+                        Config.candidateKeys section isInherited a
+                        |> List.tryPick (fun k -> Config.tryFind k config |> Option.map (fun e -> k, e))
+                    match found with
+                    | None -> Ok st
+                    | Some(key, entry) ->
+                        let src = Config entry.Origin
+                        let where' = "from config " + entry.Origin + " (key '" + key + "')"
+                        let fail (v: string) (reason: string) =
+                            Error(InvalidValue(argDisplayName a, v, where' + ": " + reason, None, usage))
+                        let set (x: string) =
+                            Ok
+                                { st with
+                                    Vals = Map.add a.Id [ x ] st.Vals
+                                    Src = Map.add a.Id src st.Src }
+                        let joined = String.concat ", " entry.Values
+                        match a.Action, entry.Values with
+                        | _, [] -> Ok st
+                        | (SetTrue | SetFalse | Count), (_ :: _ :: _) -> fail joined "expected a single value, found a list"
+                        | SetTrue, [ v ] ->
+                            match Value.bool v with
+                            | Ok true -> set "true"
+                            | Ok false -> set "false"
+                            | Error _ -> fail v "expected true or false"
+                        | SetFalse, [ v ] ->
+                            match Value.bool v with
+                            | Ok true -> set "false"
+                            | Ok false -> Ok st
+                            | Error _ -> fail v "expected true or false"
+                        | Count, [ v ] ->
+                            match System.Int32.TryParse v with
+                            | true, _ -> set v
+                            | _ -> fail v "expected a number"
+                        | _, values ->
+                            let isList = a.Action = Append || a.MaxValues > 1
+                            if not isList && values.Length > 1 then
+                                fail joined "expected a single value, found a list"
+                            else
+                                let resolved =
+                                    values
+                                    |> List.collect (splitRaw a)
+                                    |> List.fold
+                                        (fun acc v ->
+                                            match acc with
+                                            | Error e -> Error e
+                                            | Ok xs ->
+                                                match Arg.resolveValue a v with
+                                                | Ok r -> Ok(xs @ [ r ])
+                                                | Error reason ->
+                                                    Error(
+                                                        InvalidValue(argDisplayName a, v, where' + ": " + reason, suggestValue a v, usage)
+                                                    ))
+                                        (Ok [])
+                                resolved
+                                |> Result.map (fun xs ->
+                                    { st with
+                                        Vals = Map.add a.Id xs st.Vals
+                                        Src = Map.add a.Id src st.Src })
+            let withConfig =
+                withEnv
+                |> Result.bind (fun st ->
+                    allArgs
+                    |> List.fold
+                        (fun acc a ->
+                            match acc with
+                            | Error e -> Error e
+                            | Ok st -> applyConfig st a)
+                        (Ok st))
             // Defaults go through the same possible-values and validator checks as command-line values.
             let applyDefault (st: State) (a: Arg) : Result<State, ParseError> =
                 // the first matching `defaultValueIf` rule wins over `defaultValue`
@@ -632,7 +712,7 @@ module Parser =
                                 Vals = Map.add a.Id canonical st.Vals
                                 Src = Map.add a.Id DefaultValue st.Src }
                 | _ -> Ok st
-            withEnv
+            withConfig
             |> Result.bind (fun st ->
                 allArgs
                 |> List.fold
@@ -667,12 +747,25 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env path cmd globals false argv
+        parseCommandMode colours env Config.empty [] path cmd globals false argv
+
+    /// Like `parseCommand`, with config values layered under the environment (`config`) and `section` the
+    /// subcommand names `cmd` sits under (`[]` for the root).
+    let parseCommandWithConfig
+        (colours: Colours)
+        (env: string -> string option)
+        (config: Config)
+        (path: string)
+        (cmd: Command)
+        (globals: Arg list)
+        (argv: string list)
+        : Result<Matches, ParseError> =
+        parseCommandMode colours env config [] path cmd globals false argv
 
     /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
     /// required args, relationships and validators are not checked. Env values and defaults are applied.
     let parseLenient (env: string -> string option) (cmd: Command) (argv: string list) : Matches =
-        match parseCommandMode Colours.none env cmd.Name cmd [] true argv with
+        match parseCommandMode Colours.none env Config.empty [] cmd.Name cmd [] true argv with
         | Ok m -> m
         | Error _ -> Matches.empty cmd.Name
 

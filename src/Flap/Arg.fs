@@ -16,6 +16,8 @@ module Arg =
           Required = false
           Default = None
           Env = None
+          ConfigKey = None
+          NoConfig = false
           Index = None
           MinValues = 1
           MaxValues = 1
@@ -91,6 +93,14 @@ module Arg =
     /// Whether the arg has a `defaultValue` or `defaultWith` (without calling it).
     let hasDefault (a: Arg) : bool = a.Default.IsSome || a.DefaultFactory.IsSome
     let env (name: string) (a: Arg) = { a with Env = Some name }
+
+    /// The key the arg is read from in config, relative to its command's section (`"server.port"` for
+    /// `myapp serve` is `serve.server.port`). Without it the key is the long name, or the id. Positionals
+    /// are only read from config when they have one. Keys ignore case and treat `_` and `-` alike.
+    let configKey (key: string) (a: Arg) = { a with ConfigKey = Some key }
+
+    /// Never read this arg from config (for `--config` itself, or args that must be typed each time).
+    let noConfig (a: Arg) = { a with NoConfig = true }
     let helpHeading (h: string) (a: Arg) = { a with HelpHeading = Some h }
 
     /// Where the arg is listed in help among the args under its heading: lower numbers first, negative ones

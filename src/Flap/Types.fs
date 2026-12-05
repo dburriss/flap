@@ -42,11 +42,23 @@ type ArgAction =
     | Help
     | Version
 
-/// Where a value came from.
+/// Where a value came from. Precedence, highest first: `CommandLine`, `EnvVar`, `Config`, `DefaultValue`.
 type ValueSource =
     | DefaultValue
+    /// A config source (`Config`): the origin it was loaded from, such as a file path.
+    | Config of origin: string
     | EnvVar
     | CommandLine
+
+/// What to do with config keys that match no arg (`Command.configUnknownKeys`).
+[<RequireQualifiedAccess>]
+type UnknownConfigKeys =
+    /// Skip them (the default).
+    | Ignore
+    /// Parsing succeeds; `Command.parseWithConfig` and `parseWithConfigFiles` print a warning for each.
+    | Warn
+    /// `Command.tryParseWithConfig` fails with an error naming the key and where it came from.
+    | Reject
 
 /// What kind of value an argument takes, used by shell completions.
 type ValueHint =
@@ -161,6 +173,10 @@ type Arg =
       /// `Default` is `None`; `Command.check` rejects an arg that has both.
       DefaultFactory: (unit -> string) option
       Env: string option
+      /// The config key, relative to the command's section (`Arg.configKey`). `None` = the long name, or the id.
+      ConfigKey: string option
+      /// The arg is never read from config (`Arg.noConfig`).
+      NoConfig: bool
       Index: int option
       MinValues: int
       MaxValues: int
@@ -428,6 +444,8 @@ type Command =
       CommandHelpHeading: string option
       /// When help and errors are coloured (read from the root command only).
       Colour: ColourChoice
+      /// What to do with config keys that match no arg (read from the root command only).
+      ConfigUnknown: UnknownConfigKeys
       /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless
       /// `Command.parse` detects a terminal).
       HelpWidth: int option

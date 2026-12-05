@@ -41,6 +41,7 @@
     <Compile Include="FileCheckTests.fs" />
     <Compile Include="DefaultTests.fs" />
     <Compile Include="OutputTests.fs" />
+    <Compile Include="ConfigTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
