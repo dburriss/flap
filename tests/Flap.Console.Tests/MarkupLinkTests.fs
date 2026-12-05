@@ -357,7 +357,7 @@ let ``an icon is drawn in the glyph set`` () =
     let uni = opts NoColour false |> MarkupOptions.withGlyphs GlyphSet.Unicode
     let asc = opts NoColour false |> MarkupOptions.withGlyphs GlyphSet.Ascii
     Assert.Equal("✔ done", Markup.renderWith uni "[icon=success] done")
-    Assert.Equal("√ done", Markup.renderWith asc "[icon=success] done")
+    Assert.Equal("OK done", Markup.renderWith asc "[icon=success] done")
     Assert.Equal("a -> b", Markup.renderWith asc "a [icon=arrow] b")
     Assert.Equal("a → b", Markup.renderWith uni "a [icon=arrow] b")
 
@@ -414,14 +414,14 @@ let ``Terminal markup writes links and icons for the terminal`` () =
 [<Fact>]
 let ``Terminal markup falls back on a terminal without links or Unicode`` () =
     let t, _ = termWith false GlyphSet.Ascii NoColour
-    Assert.Equal("√ docs (" + url + ")", Terminal.markup t "[icon=success] [link=https://flap.dev/docs]docs[/]")
+    Assert.Equal("OK docs (" + url + ")", Terminal.markup t "[icon=success] [link=https://flap.dev/docs]docs[/]")
 
 [<Fact>]
 let ``Terminal printMarkup and printlnMarkup use the terminal's links, glyphs and theme`` () =
     let t, sb = termWith true GlyphSet.Ascii Colour16
     Terminal.printMarkup t "[icon=failure] "
     Terminal.printlnMarkup t "[link=https://x/y]x[/]"
-    Assert.Equal("\u001b[31m×\u001b[0m " + openL "https://x/y" + "\u001b[4;36mx\u001b[0m" + closeL + "\n", sb.ToString())
+    Assert.Equal("\u001b[31mx\u001b[0m " + openL "https://x/y" + "\u001b[4;36mx\u001b[0m" + closeL + "\n", sb.ToString())
 
 [<Fact>]
 let ``Terminal markup of text without links or icons is unchanged`` () =

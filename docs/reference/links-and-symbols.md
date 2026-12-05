@@ -70,13 +70,13 @@ In markup, an unsafe URL in a tag is `MarkupError.BadLink` from `Markup.tryParse
 
 ## Symbols
 
-`Symbols.glyph glyphs symbol` gives the Unicode or the ASCII form. The ASCII forms of `Success`, `Failure` and `Warning` (`√`, `×`, `‼`) are the ones log-symbols uses; they exist in the old Windows code pages, but not in every non-UTF-8 charset (see [Detection](#detection-1)).
+`Symbols.glyph glyphs symbol` gives the Unicode or the ASCII form. The ASCII forms use only the characters 32 to 126, so they come out right in any charset, whatever the locale or console code page (see [Detection](#detection-1)).
 
 | `Symbol` | Unicode | ASCII | Theme element | Drawn by |
 |---|---|---|---|---|
-| `Success` | `✔` | `√` | `Success` | driver, `Multi`, prompts |
-| `Failure` | `✘` | `×` | `Failure` | driver, `Multi`, prompts |
-| `Warning` | `⚠` | `‼` | `Warning` | `[icon=warning]`, `Symbols.paint` |
+| `Success` | `✔` | `OK` | `Success` | driver, `Multi`, prompts |
+| `Failure` | `✘` | `x` | `Failure` | driver, `Multi`, prompts |
+| `Warning` | `⚠` | `!` | `Warning` | `[icon=warning]`, `Symbols.paint` |
 | `Info` | `ℹ` | `i` | `Info` | `[icon=info]`, `Symbols.paint` |
 | `Tip` | `💡` | `*` | `Tip` | `[icon=tip]`, `Symbols.paint` |
 | `Bullet` | `•` | `*` | `Muted` | `Symbols.paint` (`Bullets` has its own markers) |
@@ -88,7 +88,7 @@ In markup, an unsafe URL in a tag is `MarkupError.BadLink` from `Markup.tryParse
 | `Checked` | `◉` | `(x)` | none | multi-select prompts |
 | `Unchecked` | `◯` | `( )` | none | multi-select prompts |
 
-`✔` and `✘` are what the driver and prompts drew before symbols existed, so Unicode output is unchanged. The ASCII `Arrow`, `Ellipsis` and checkboxes are two or three columns wide; every other symbol is one column in both sets.
+`✔` and `✘` are what the driver and prompts drew before symbols existed, so Unicode output is unchanged. The ASCII `Success`, `Arrow`, `Ellipsis` and checkboxes are two or three columns wide; every other symbol is one column in both sets.
 
 `Symbols.emoji` gives `✅ ❌ ⚠️ ℹ️ 💡` for the symbols that have one, and `emojiOr glyphs symbol` uses it for Unicode and the ASCII form otherwise. Emoji are wider than the text forms, and some terminals draw `⚠️` and `ℹ️` two columns wide although `Width` counts one, so use them in running text, not aligned columns.
 
@@ -114,10 +114,10 @@ A container with `LANG=C` still shows its symbols, which is what most CI logs an
 | Part | With `GlyphSet.Ascii` |
 |---|---|
 | `Driver` spinners | `Spinner.line` replaces a spinner with non-ASCII frames; a spinner of your own with ASCII frames is kept |
-| `Driver` and `Multi` outcomes | `√ message` and `× message` |
+| `Driver` and `Multi` outcomes | `OK message` and `x message` |
 | `Driver` progress bars and `Driver.group` bars | `Progress.ascii` (`[####----]`) replaces other glyphs |
 | Shortened messages and labels | end in `...` |
-| Prompts | `> ` after the question, `>` for the selected row, `(x)` and `( )`, `*` for a password |
+| Prompts | `> ` after the question, `>` for the selected row, `(x)` and `( )`, `*` for a password, `x Name - cancelled` |
 | `Table`, `Panel`, `Tree`, `Bullets`, `Divider` | use `forGlyphs term.Glyphs` (below) |
 | `[icon=name]` in markup | the ASCII form |
 

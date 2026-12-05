@@ -15,9 +15,9 @@ let private unicode = GlyphSet.Unicode
 // ---- the symbol table -------------------------------------------------------------------------------
 
 [<Theory>]
-[<InlineData("Success", "✔", "√")>]
-[<InlineData("Failure", "✘", "×")>]
-[<InlineData("Warning", "⚠", "‼")>]
+[<InlineData("Success", "✔", "OK")>]
+[<InlineData("Failure", "✘", "x")>]
+[<InlineData("Warning", "⚠", "!")>]
 [<InlineData("Info", "ℹ", "i")>]
 [<InlineData("Tip", "💡", "*")>]
 [<InlineData("Bullet", "•", "*")>]
@@ -45,27 +45,24 @@ let ``the Unicode symbols that were hard-coded are unchanged`` () =
     Assert.Equal("❯", Symbols.glyph unicode Symbol.Pointer)
 
 [<Fact>]
-let ``the status, bullet, pointer, prompt and mask symbols are one column in both sets`` () =
-    for s in [ Symbol.Success; Symbol.Failure; Symbol.Info; Symbol.Bullet; Symbol.Pointer; Symbol.Prompt; Symbol.Mask ] do
+let ``the failure, warning, info, bullet, pointer, prompt and mask symbols are one column in both sets`` () =
+    for s in [ Symbol.Failure; Symbol.Warning; Symbol.Info; Symbol.Bullet; Symbol.Pointer; Symbol.Prompt; Symbol.Mask ] do
         Assert.Equal(1, Width.display (Symbols.glyph unicode s))
         Assert.Equal(1, Width.display (Symbols.glyph ascii s))
 
 [<Fact>]
-let ``the ASCII forms of ellipsis, arrow and checkboxes are 3, 2 and 3 columns`` () =
+let ``the ASCII forms of success, ellipsis, arrow and checkboxes are 2, 3, 2 and 3 columns`` () =
+    Assert.Equal(2, Width.display (Symbols.glyph ascii Symbol.Success))
     Assert.Equal(3, Width.display (Symbols.glyph ascii Symbol.Ellipsis))
     Assert.Equal(2, Width.display (Symbols.glyph ascii Symbol.Arrow))
     Assert.Equal(3, Width.display (Symbols.glyph ascii Symbol.Checked))
     Assert.Equal(3, Width.display (Symbols.glyph ascii Symbol.Unchecked))
 
 [<Fact>]
-let ``every ASCII form is printable ASCII, except the three status look-alikes`` () =
-    let notAscii = [ Symbol.Success; Symbol.Failure; Symbol.Warning ]
-
+let ``every ASCII form is printable 7-bit ASCII`` () =
     for s in Symbols.all do
         let g = Symbols.glyph ascii s
-
-        if not (List.contains s notAscii) then
-            Assert.True(g |> Seq.forall (fun c -> int c >= 32 && int c < 127), Symbols.name s)
+        Assert.True(g |> Seq.forall (fun c -> int c >= 32 && int c < 127), Symbols.name s)
 
 [<Fact>]
 let ``names round trip and are matched ignoring case`` () =
@@ -88,7 +85,7 @@ let ``emoji exist for the status symbols and the tip only`` () =
 [<Fact>]
 let ``emojiOr uses the emoji in Unicode and the ASCII form otherwise`` () =
     Assert.Equal("✅", Symbols.emojiOr unicode Symbol.Success)
-    Assert.Equal("√", Symbols.emojiOr ascii Symbol.Success)
+    Assert.Equal("OK", Symbols.emojiOr ascii Symbol.Success)
     Assert.Equal("•", Symbols.emojiOr unicode Symbol.Bullet)
     Assert.Equal("*", Symbols.emojiOr ascii Symbol.Bullet)
 
@@ -106,7 +103,7 @@ let ``the status symbols use the theme element of the same name`` () =
 [<Fact>]
 let ``paint styles a symbol with its theme role`` () =
     Assert.Equal("\u001b[32m✔\u001b[0m", Symbols.paint Colour16 Theme.defaultTheme unicode Symbol.Success)
-    Assert.Equal("\u001b[31m×\u001b[0m", Symbols.paint Colour16 Theme.defaultTheme ascii Symbol.Failure)
+    Assert.Equal("\u001b[31mx\u001b[0m", Symbols.paint Colour16 Theme.defaultTheme ascii Symbol.Failure)
     Assert.Equal("\u001b[33m⚠\u001b[0m", Symbols.paint Colour16 Theme.defaultTheme unicode Symbol.Warning)
     Assert.Equal("\u001b[36mi\u001b[0m", Symbols.paint Colour16 Theme.defaultTheme ascii Symbol.Info)
 
@@ -193,13 +190,13 @@ let private termOf (g: GlyphSet) (level: ColourLevel) (tty: bool) =
 [<Fact>]
 let ``Terminal symbol draws in the terminal's glyphs and theme`` () =
     let t, _ = termOf ascii Colour16 true
-    Assert.Equal("\u001b[32m√\u001b[0m", Terminal.symbol t Symbol.Success)
+    Assert.Equal("\u001b[32mOK\u001b[0m", Terminal.symbol t Symbol.Success)
     Assert.Equal("\u001b[32m✔\u001b[0m", Terminal.symbol (Terminal.withGlyphs unicode t) Symbol.Success)
 
 [<Fact>]
 let ``Terminal withGlyphs overrides detection both ways`` () =
     let t, _ = termOf unicode NoColour true
-    Assert.Equal("√", Terminal.symbol (Terminal.withGlyphs ascii t) Symbol.Success)
+    Assert.Equal("OK", Terminal.symbol (Terminal.withGlyphs ascii t) Symbol.Success)
     Assert.Equal("✔", Terminal.symbol (Terminal.withGlyphs unicode (Terminal.withGlyphs ascii t)) Symbol.Success)
 
 // ---- Width.truncateWith -----------------------------------------------------------------------------
@@ -299,10 +296,10 @@ let ``Line forGlyphs reaches into styled, fixed and unit columns`` () =
 [<Fact>]
 let ``Multi finished lines use the glyphs and never exceed the width`` () =
     Assert.Equal("✔ built", Multi.finishedLineFor unicode Theme.defaultTheme NoColour true "built" 40)
-    Assert.Equal("√ built", Multi.finishedLineFor ascii Theme.defaultTheme NoColour true "built" 40)
-    Assert.Equal("× broke", Multi.finishedLineFor ascii Theme.defaultTheme NoColour false "broke" 40)
+    Assert.Equal("OK built", Multi.finishedLineFor ascii Theme.defaultTheme NoColour true "built" 40)
+    Assert.Equal("x broke", Multi.finishedLineFor ascii Theme.defaultTheme NoColour false "broke" 40)
     let cut = Multi.finishedLineFor ascii Theme.defaultTheme NoColour true "a message that is long" 12
-    Assert.Equal("√ a messa...", cut)
+    Assert.Equal("OK a mess...", cut)
     Assert.Equal(12, Width.display cut)
 
 [<Fact>]
@@ -329,7 +326,7 @@ let ``the driver finishes a spinner with the ASCII symbols`` () =
     let term, out = termOf ascii NoColour true
     let h = Driver.startWith (Manual().Ticker) term Spinner.dots "Working"
     Driver.succeed h "Built"
-    Assert.Contains(clear + "√ Built\n", out ())
+    Assert.Contains(clear + "OK Built\n", out ())
     Assert.False((out ()).Contains "✔")
 
 [<Fact>]
@@ -337,7 +334,7 @@ let ``the driver reports a failure with the ASCII cross`` () =
     let term, out = termOf ascii NoColour true
     let h = Driver.startWith (Manual().Ticker) term Spinner.dots "Working"
     Driver.fail h "Broke"
-    Assert.Contains(clear + "× Broke\n", out ())
+    Assert.Contains(clear + "x Broke\n", out ())
 
 [<Fact>]
 let ``the driver draws ASCII spinner frames on an ASCII terminal`` () =
@@ -391,7 +388,7 @@ let ``a text prompt on an ASCII terminal uses > and the tick as a root sign`` ()
     let env, out = promptEnv ascii (typed "Devon" @ [ Key.Enter ])
     Assert.Equal(Ok "Devon", Ask.text env (Ask.Text.config "Name"))
     Assert.Contains("? Name > Devon", out ())
-    Assert.EndsWith(collapse + "√ Name > Devon\n", out ())
+    Assert.EndsWith(collapse + "OK Name > Devon\n", out ())
     Assert.False((out ()).Contains "›")
 
 [<Fact>]
@@ -404,7 +401,7 @@ let ``a text prompt on a Unicode terminal is unchanged`` () =
 let ``a cancelled prompt on an ASCII terminal shows the ASCII cross`` () =
     let env, out = promptEnv ascii [ Key.Escape ]
     Assert.True((Ask.text env (Ask.Text.config "Name")).IsError)
-    Assert.Contains("× Name · cancelled", out ())
+    Assert.Contains("x Name - cancelled", out ())
 
 [<Fact>]
 let ``a select prompt on an ASCII terminal points with >`` () =
@@ -528,3 +525,62 @@ let ``Table forGlyphs also covers wrapped columns`` () =
 
     let asc = Table.render (Table.forGlyphs ascii t) 14
     Assert.True(asc |> Seq.forall (fun c -> c = '\n' || (int c >= 32 && int c < 127)))
+
+// ---- strict 7-bit -----------------------------------------------------------------------------------
+
+let private isSevenBit (s: string) = s |> Seq.forall (fun c -> int c < 128)
+
+[<Fact>]
+let ``everything a driver spinner writes on an ASCII terminal is 7-bit`` () =
+    let term, out = termOf ascii Colour16 true
+    let m = Manual()
+    let h = Driver.startWith m.Ticker term Spinner.moon "Working on something quite long indeed, long enough to be cut off"
+    m.Callback()
+    Driver.succeed h "Built"
+    let h2 = Driver.startWith (Manual().Ticker) term Spinner.dots "Again"
+    Driver.fail h2 "Broke"
+    Assert.True(isSevenBit (out ()), out ())
+
+[<Fact>]
+let ``everything the prompts write on an ASCII terminal is 7-bit`` () =
+    let run (keys: Key list) (f: PromptEnv -> unit) =
+        let env, out = promptEnv ascii keys
+        f env
+        Assert.True(isSevenBit (out ()), out ())
+
+    run (typed "Devon" @ [ Key.Enter ]) (fun e -> Ask.text e (Ask.Text.config "Name") |> ignore)
+    run [ Key.Escape ] (fun e -> Ask.text e (Ask.Text.config "Name") |> ignore)
+    run [ Key.Down; Key.Enter ] (fun e -> Ask.select e (Ask.Select.config "Region" id [ "eu"; "us" ]) |> ignore)
+    run [ Key.Character ' '; Key.Enter ] (fun e -> Ask.multiSelect e (Ask.MultiSelect.config "F" id [ "a"; "b" ]) |> ignore)
+    run (typed "abc" @ [ Key.Enter ]) (fun e -> Ask.password e (Ask.Password.config "Token") |> ignore)
+    run [ Key.Enter ] (fun e -> Ask.confirm e (Ask.Confirm.config "Sure" true) |> ignore)
+
+[<Fact>]
+let ``a cancelled prompt on a Unicode terminal keeps its middle dot`` () =
+    let env, out = promptEnv unicode [ Key.Escape ]
+    Ask.text env (Ask.Text.config "Name") |> ignore
+    Assert.Contains("✘ Name · cancelled", out ())
+
+[<Fact>]
+let ``group lines, progress lines and finished lines are 7-bit with ASCII glyphs`` () =
+    let v = { Message = "a long task name that will need to be cut"; Pos = 5L; Len = Some 10L; Unit = Items; ElapsedMs = 1000L; Finished = false; Tick = 3 }
+
+    for cols in [ Line.classic; Line.spinner; Line.tracked; Line.counter ] do
+        Assert.True(isSevenBit (Line.renderFor ascii NoColour cols v 24))
+
+    let tasks =
+        [ { Columns = Line.spinner; View = v; Outcome = None }
+          { Columns = Line.classic; View = v; Outcome = Some(true, "finished with a long message") } ]
+
+    for l in Multi.renderFor ascii Theme.defaultTheme NoColour tasks 20 do
+        Assert.True(isSevenBit l, l)
+        Assert.True(Width.display l <= 20)
+
+[<Fact>]
+let ``a table, panel, tree, list and divider are 7-bit with ASCII glyphs`` () =
+    let t = Table.empty |> Table.column "Name" |> Table.row [ "a long cell that is cut off" ]
+    Assert.True(isSevenBit (Table.render (Table.forGlyphs ascii t) 14))
+    Assert.True(isSevenBit (Panel.render (Panel.create "x" |> Panel.title "T" |> Panel.forGlyphs ascii) 20))
+    Assert.True(isSevenBit (Tree.renderWith (TreeOptions.defaults |> TreeOptions.marks true |> TreeOptions.forGlyphs ascii) (Tree.node "r" [ Tree.leaf "a" ]) 20))
+    Assert.True(isSevenBit (Bullets.renderWith (BulletOptions.defaults |> BulletOptions.forGlyphs ascii) [ Bullets.item "a" [ Bullets.leaf "b" ] ] 20))
+    Assert.True(isSevenBit (Divider.render (Divider.titled "T" |> Divider.forGlyphs ascii) 20))

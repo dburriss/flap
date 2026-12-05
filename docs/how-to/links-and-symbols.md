@@ -66,8 +66,8 @@ Markup.wrapWith (Terminal.markupOptions term) 40 "[link=https://flap.dev/docs]re
 `Terminal.symbol` draws a symbol in the terminal's glyphs and theme:
 
 ```fsharp
-Terminal.symbol term Symbol.Success   // ✔ in the theme's success colour, √ on a terminal without Unicode
-Terminal.symbol term Symbol.Warning   // ⚠ or ‼
+Terminal.symbol term Symbol.Success   // ✔ in the theme's success colour, OK on a terminal without Unicode
+Terminal.symbol term Symbol.Warning   // ⚠ or !
 ```
 
 or in markup, where `[icon=name]` takes any `Symbol` name:
@@ -106,6 +106,6 @@ let term = if Matches.flag "ascii" m then term |> Terminal.withGlyphs GlyphSet.A
 
 ## Know the limits
 
-- The ASCII forms `√`, `×` and `‼` come from log-symbols and exist in the old Windows code pages, but not in every non-UTF-8 charset: in `en_US.ISO-8859-1` a program may write `?` for `√` and `‼`. If that matters to you, map them yourself with `Symbols.glyph` and your own table.
+- Everything Flap draws in ASCII mode is 7-bit, so it is right in any charset; in return the forms are plainer than log-symbols' (`OK`, `x`, `!` where it has `√`, `×`, `‼`). Map them yourself with `Symbols.glyph` and your own table if you want others.
 - Progress-line templates and table cells you write by hand are not changed: only glyphs Flap draws are.
 - The detection treats Terminal.app as a terminal without hyperlinks, so it shows the fallback.

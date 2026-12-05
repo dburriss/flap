@@ -390,7 +390,7 @@ Hyperlinks (OSC 8) and symbols with an ASCII fallback. The detection rules, the 
 |---|---|---|
 | `Style.link url style` | `Style` | Text with this style is a link; an unsafe URL gives no link. `Style.renderFor level links style text` writes it |
 | `Link.create url text`, `Link.render enabled link`, `Link.tryUrl url` | `Link`, `string`, `string option` | Checked URL and text, OSC 8 or `text (url)` |
-| `Symbols.glyph glyphs symbol` | `string` | `✔ ✘ ⚠ ℹ 💡 • → … ❯ › ◉ ◯` or `√ × ‼ i * * -> ... > > (x) ( )` |
+| `Symbols.glyph glyphs symbol` | `string` | `✔ ✘ ⚠ ℹ 💡 • → … ❯ › ◉ ◯` or `OK x ! i * * -> ... > > (x) ( )` |
 | `Symbols.paint level theme glyphs symbol` | `string` | The glyph in its theme element's style |
 | `Width.truncateWith ellipsis width text` | `string` | `truncate` with another ellipsis |
 | `Spinner.forGlyphs`, `Progress.styleFor`, `Line.forGlyphs`, `Multi.renderFor` | | ASCII spinners, bars and group lines for `GlyphSet.Ascii` |

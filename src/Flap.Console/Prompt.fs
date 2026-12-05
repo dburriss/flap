@@ -161,9 +161,11 @@ module Ask =
         let room = width - 1 - Width.display (sym look Symbol.Success + " " + title + " " + sym look Symbol.Prompt + " ")
         tick look + " " + title + " " + arrow look + " " + accent look (Width.truncateWith (sym look Symbol.Ellipsis) (max 1 room) answer)
 
-    /// The line left behind when a prompt is cancelled: `✘ Name · cancelled`.
+    /// The line left behind when a prompt is cancelled: `✘ Name · cancelled` (`x Name - cancelled` with ASCII glyphs).
     let private cancelledLine (look: Look) (title: string) : string =
-        cross look + " " + title + " " + dim look "· cancelled"
+        // `·` is not ASCII, so the ASCII glyph set uses a dash
+        let dot = if look.Glyphs = GlyphSet.Ascii then "-" else "·"
+        cross look + " " + title + " " + dim look (dot + " cancelled")
 
     // ---- text --------------------------------------------------------------------------------------------
 

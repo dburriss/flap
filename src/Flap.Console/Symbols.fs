@@ -3,11 +3,11 @@ namespace Flap.Console
 /// The small set of symbols Flap.Console draws, each with a Unicode and an ASCII form (see `Symbols.glyph`).
 [<RequireQualifiedAccess>]
 type Symbol =
-    /// Something worked: `✔` or `√`.
+    /// Something worked: `✔` or `OK`.
     | Success
-    /// Something failed: `✘` or `×`.
+    /// Something failed: `✘` or `x`.
     | Failure
-    /// Be careful: `⚠` or `‼`.
+    /// Be careful: `⚠` or `!`.
     | Warning
     /// Neutral information: `ℹ` or `i`.
     | Info
@@ -54,15 +54,15 @@ module Symbols =
           Symbol.Checked
           Symbol.Unchecked ]
 
-    /// The symbol in a glyph set. The ASCII forms use only characters 32 to 126.
+    /// The symbol in a glyph set. The ASCII forms use only characters 32 to 126, so they survive any charset.
     let glyph (glyphs: GlyphSet) (symbol: Symbol) : string =
         match glyphs, symbol with
         | GlyphSet.Unicode, Symbol.Success -> "✔"
-        | GlyphSet.Ascii, Symbol.Success -> "√"
+        | GlyphSet.Ascii, Symbol.Success -> "OK"
         | GlyphSet.Unicode, Symbol.Failure -> "✘"
-        | GlyphSet.Ascii, Symbol.Failure -> "×"
+        | GlyphSet.Ascii, Symbol.Failure -> "x"
         | GlyphSet.Unicode, Symbol.Warning -> "⚠"
-        | GlyphSet.Ascii, Symbol.Warning -> "‼"
+        | GlyphSet.Ascii, Symbol.Warning -> "!"
         | GlyphSet.Unicode, Symbol.Info -> "ℹ"
         | GlyphSet.Ascii, Symbol.Info -> "i"
         | GlyphSet.Unicode, Symbol.Tip -> "💡"

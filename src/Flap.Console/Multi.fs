@@ -13,13 +13,15 @@ type TaskLine =
 /// Pure rendering of several progress lines at once, and the escape sequences that redraw them in place.
 module Multi =
 
-    /// `✔ message` or `✘ message` (`√` and `×` with ASCII glyphs) in the theme's `Success` or `Failure` style,
+    /// `✔ message` or `✘ message` (`OK message` and `x message` with ASCII glyphs) in the theme's `Success` or `Failure` style,
     /// shortened to `width` (ending in `...` with ASCII glyphs).
     let finishedLineFor (glyphs: GlyphSet) (theme: Theme) (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
         let symbol =
             Symbols.paint level theme glyphs (if ok then Symbol.Success else Symbol.Failure)
 
-        symbol + " " + Width.truncateWith (Symbols.glyph glyphs Symbol.Ellipsis) (width - 1 - Width.display (Symbols.glyph glyphs Symbol.Success)) message
+        let mark = Symbols.glyph glyphs (if ok then Symbol.Success else Symbol.Failure)
+
+        symbol + " " + Width.truncateWith (Symbols.glyph glyphs Symbol.Ellipsis) (width - 1 - Width.display mark) message
 
     /// `✔ message` or `✘ message` in the theme's `Success` or `Failure` style, shortened to `width`.
     let finishedLineThemed (theme: Theme) (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
