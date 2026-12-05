@@ -96,7 +96,7 @@ let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
           Region.leaf "footer" (RegionSize.Fixed 1) (fun w -> Width.truncate w "regions: header, menu, main, footer") ]
     |> fun r -> Region.render r total
 
-/// Charts: build durations as a bar chart and package sizes as a breakdown side by side in panels, and the demo
+/// Charts: the app name as a FIGlet banner, build durations as a bar chart and package sizes as a breakdown side by side in panels, and the demo
 /// table's JSON output highlighted in a panel of its own. Each is drawn for the width it has; at `NoColour` (a
 /// pipe) the colour is simply absent.
 let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (table: Flap.Console.Table) : string =
@@ -124,8 +124,10 @@ let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (table: Flap.Con
     // The table as JSON, laid out and highlighted. `Output.render` is in Flap; `JsonHighlight` knows nothing of it.
     let json = Output.render OutputFormat.Json total table |> JsonHighlight.pretty 2
 
+    // The app name as a banner, in the theme's own font and colours; plain text on a pipe.
     Block.joinV Left 1
-        [ Divider.renderThemed theme level (Divider.titled "Charts") total
+        [ Figlet.renderThemedIn theme level total "Flap"
+          Divider.renderThemed theme level (Divider.titled "Charts") total
           Block.joinH Top 2
               [ boxed "Build durations" (fun w -> BarChart.renderThemed theme level durations w) left
                 boxed "Package sizes" (fun w -> Breakdown.renderThemed theme level sizes w) right ]
