@@ -55,6 +55,8 @@
     <Compile Include="MultiTests.fs" />
     <Compile Include="TerminalTests.fs" />
     <Compile Include="TerminalSizeTests.fs" />
+    <Compile Include="AnsiTests.fs" />
+    <Compile Include="RecordingTests.fs" />
     <Compile Include="InputTests.fs" />
     <Compile Include="PromptTests.fs" />
     <Compile Include="ThemedOutputTests.fs" />

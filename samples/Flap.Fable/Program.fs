@@ -193,3 +193,33 @@ for (name, text) in widthCases do
     let wrapped = Flap.Console.Width.wrap 3 text |> List.length
     let clusters = Flap.Console.Width.graphemes text |> List.length
     System.Console.WriteLine("width " + name + " " + string n + " cut=" + string (Flap.Console.Width.display cut) + " wrap=" + string wrapped + " clusters=" + string clusters)
+
+// ANSI to HTML and recording are pure too: the same string comes out on .NET and under Fable.
+let ansiSample =
+    "\u001b[1;38;2;255;85;85mfail\u001b[0m: \u001b]8;;https://x.io\u001b\\<a&b>\u001b]8;;\u001b\\ \u001b[32;48;5;196mok\u001b[0m \u001b[7mrev\u001b[0m"
+
+System.Console.WriteLine("html " + Flap.Console.Ansi.toHtml Flap.Console.Ansi.defaultOptions ansiSample)
+System.Console.WriteLine("plain " + Flap.Console.Ansi.toPlain ansiSample)
+
+let recorder =
+    Flap.Console.Recording.capture
+        { Write = ignore
+          Width = fun () -> 40
+          Height = fun () -> 24
+          OnResize = Flap.Console.Terminal.noResize
+          IsTty = false
+          SupportsColour = true
+          ColourLevel = Flap.Console.TrueColour
+          Links = true
+          Glyphs = Flap.Console.GlyphSet.Unicode
+          Theme = Flap.Console.Theme.cyberpunk }
+
+Flap.Console.Terminal.printlnMarkup recorder.Terminal "[bold red]error:[/] <file> [link=https://x.io]docs[/]"
+System.Console.WriteLine("recorded " + Flap.Console.Recording.html recorder)
+System.Console.WriteLine("recorded plain " + Flap.Console.Recording.plain recorder)
+
+let resizable, resize = Flap.Console.Terminal.resizable 80 24 recorder.Terminal
+let seen = ref ""
+resizable.OnResize(fun (w, h) -> seen.Value <- string w + "x" + string h) |> ignore
+resize 100 30
+System.Console.WriteLine("resized " + seen.Value + " " + string (resizable.Width()) + " " + string (resizable.Height()))

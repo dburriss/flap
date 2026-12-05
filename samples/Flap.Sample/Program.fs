@@ -180,7 +180,7 @@ let linksAndSymbols (term: Terminal) =
 
 /// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
 /// CSV, TSV or a Markdown table. Only the terminal table is coloured.
-let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links: bool option) =
+let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links: bool option) (html: string option) =
     // The clock is read here, at the edge of the sample, and passed in.
     let today =
         let t = System.DateTime.Today
@@ -191,6 +191,18 @@ let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links:
         |> Terminal.withTheme theme
         |> fun t -> match glyphs with Some g -> Terminal.withGlyphs g t | None -> t
         |> fun t -> match links with Some l -> Terminal.withLinks l t | None -> t
+
+    // `--html FILE`: draw the same output at a fixed size in true colour to a recording terminal and save it as
+    // a standalone page, in the theme's palette (nothing is printed to the terminal for it).
+    let recorder =
+        html
+        |> Option.map (fun _ ->
+            Recording.capture (
+                { term with ColourLevel = TrueColour; SupportsColour = true; Links = true }
+                |> Terminal.withSize 100 40
+            ))
+
+    let term = match recorder with Some r -> r.Terminal | None -> term
 
     let table = demoTable theme term.ColourLevel
 
@@ -220,6 +232,12 @@ let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links:
         // Highlighted on a terminal; on a pipe the level is NoColour and the text is exactly the JSON.
         term.Write(JsonHighlight.renderThemed theme term.ColourLevel (Output.render OutputFormat.Json (term.Width()) table) + "\n")
     | other -> term.Write(Output.renderFor term.Glyphs other (term.Width()) table + "\n")
+
+    match recorder, html with
+    | Some r, Some path ->
+        System.IO.File.WriteAllText(path, Recording.htmlPageWith (Ansi.defaultOptions |> Ansi.withTheme theme |> Ansi.withTitle "Flap.Console demo") r)
+        System.Console.Error.WriteLine("wrote " + path)
+    | _ -> ()
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
     let status =
@@ -289,6 +307,7 @@ let main argv =
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Show the Flap.Console table, progress bar and spinner")
         // `--ascii` draws --demo with ASCII symbols, `--hyperlinks always|never` overrides the link detection
         |> Command.arg (Arg.create "ascii" |> Arg.long "ascii" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Draw --demo with ASCII symbols and borders")
+        |> Command.arg (Arg.create "html" |> Arg.long "html" |> Arg.valueName "FILE" |> Arg.valueHint FilePath |> Arg.noEnv |> Arg.noConfig |> Arg.help "Save the --demo output as a standalone HTML page (a recording terminal, in the theme's colours)")
         |> Command.arg (Arg.create "hyperlinks" |> Arg.long "hyperlinks" |> Arg.valueName "WHEN" |> Arg.possibleValues [ "auto"; "always"; "never" ] |> Arg.defaultValue "auto" |> Arg.noEnv |> Arg.noConfig |> Arg.help "Write hyperlinks in --demo (auto detects the terminal)")
         |> Command.arg (Arg.create "sources" |> Arg.long "show-sources" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Print where --name, --port and --timeout came from")
         // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
@@ -365,7 +384,7 @@ let main argv =
             | "never" -> Some false
             | _ -> None
 
-        demo theme (Matches.get output m) glyphs links
+        demo theme (Matches.get output m) glyphs links (Matches.tryString "html" m)
         0
     else
     // The parser only says `-` or a path; reading stdin happens here, at the edge.
