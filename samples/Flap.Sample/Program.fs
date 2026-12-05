@@ -276,6 +276,8 @@ let main argv =
         // `sample --max 5MB` for `--max-size`, `sample comp bash` for `completion bash`; `--time` fits two options, so it is an error
         |> Command.inferLongArgs
         |> Command.inferSubcommands
+        // `sample @args.txt`: one argument per line (`@@x` is a literal `@x`)
+        |> Command.responseFiles "@"
 
     // `--theme` wins over `SAMPLE_THEME`, which `Command.themeFromEnv` reads for help and errors.
     let fromArgs = themeFromArgs (List.ofArray argv)
