@@ -26,6 +26,48 @@ type FigletFont =
       /// The glyphs by code point, each as `FontHeight` rows of equal width, the hardblank still in place.
       FontGlyphs: Map<int, string list> }
 
+/// How glyphs are brought together horizontally. Used qualified: `FigletMode.Smushing`.
+[<RequireQualifiedAccess>]
+type FigletMode =
+    /// The font's own layout (its full layout bits). The default.
+    | FontDefault
+    /// Full width: glyphs keep their full width and do not touch.
+    | FullWidth
+    /// Fitting (kerning): glyphs are moved together until they touch.
+    | Fitting
+    /// Smushing: glyphs are moved together and overlap by one column where the font's rules (1 to 6) allow it,
+    /// or by the universal rule (the later character wins) when the font has none.
+    | Smushing
+
+/// Options for `Figlet.renderWith` and `Figlet.renderInWith`. Build from `FigletOptions.defaults` and pipe in changes.
+type FigletOptions =
+    { FigletMode: FigletMode
+      /// Where a banner sits in the width given to `renderIn`.
+      FigletAlign: Align
+      /// ASCII only: a font with non-ASCII glyphs is replaced by `Figlet.standard`.
+      FigletAscii: bool }
+
+module FigletOptions =
+
+    /// The font's own layout, left aligned, any glyphs.
+    let defaults : FigletOptions =
+        { FigletMode = FigletMode.FontDefault
+          FigletAlign = Left
+          FigletAscii = false }
+
+    /// Full width: no fitting.
+    let fullWidth (o: FigletOptions) : FigletOptions = { o with FigletMode = FigletMode.FullWidth }
+    /// Fitting (kerning).
+    let fitting (o: FigletOptions) : FigletOptions = { o with FigletMode = FigletMode.Fitting }
+    /// Smushing, with the rules of the font.
+    let smushing (o: FigletOptions) : FigletOptions = { o with FigletMode = FigletMode.Smushing }
+    /// The font's own layout (the default).
+    let fontLayout (o: FigletOptions) : FigletOptions = { o with FigletMode = FigletMode.FontDefault }
+    /// Where a banner sits in the width: `Left`, `Centre` or `Right`.
+    let align (a: Align) (o: FigletOptions) : FigletOptions = { o with FigletAlign = a }
+    /// ASCII only: a font with non-ASCII glyphs is replaced by `Figlet.standard`.
+    let ascii (o: FigletOptions) : FigletOptions = { o with FigletAscii = true }
+
 /// FIGlet fonts and text drawn from them in large letters. Pure.
 module Figlet =
 
@@ -257,3 +299,196 @@ module Figlet =
         | "sand" -> slant
         | "harvest" -> banner
         | _ -> standard
+
+    // ---- layout ---------------------------------------------------------------------------------------
+
+    // The layout as FIGlet's own "smush mode": bits 1 to 32 are rules 1 to 6, 64 fitting, 128 smushing, 0 full width.
+    let private layoutBits (font: FigletFont) (mode: FigletMode) : int =
+        match mode with
+        | FigletMode.FontDefault -> font.FontFullLayout &&& 255
+        | FigletMode.FullWidth -> 0
+        | FigletMode.Fitting -> 64
+        | FigletMode.Smushing -> 128 ||| (font.FontFullLayout &&& 63)
+
+    let private hierarchy (c: char) : int =
+        match c with
+        | '|' -> 1
+        | '/' | '\\' -> 2
+        | '[' | ']' -> 3
+        | '{' | '}' -> 4
+        | '(' | ')' -> 5
+        | '<' | '>' -> 6
+        | _ -> 0
+
+    // What two touching characters become when they are smushed, or None when they cannot overlap. The rules are
+    // those of FIGlet: spaces give way, glyphs of width 1 never overlap, then universal smushing (no rule bits)
+    // or rule 6 (hardblanks) and rules 1 to 5.
+    let private smushPair (bits: int) (hardblank: char) (prevWidth: int) (curWidth: int) (l: char) (r: char) : char option =
+        if l = ' ' then Some r
+        elif r = ' ' then Some l
+        elif prevWidth < 2 || curWidth < 2 then None
+        elif bits &&& 128 = 0 then None
+        elif bits &&& 63 = 0 then
+            if l = hardblank then Some r
+            elif r = hardblank then Some l
+            else Some r
+        elif bits &&& 32 <> 0 && l = hardblank && r = hardblank then
+            Some l
+        elif l = hardblank || r = hardblank then
+            None
+        else
+            let rule1 = if bits &&& 1 <> 0 && l = r then Some l else None
+
+            let rule2 () =
+                if bits &&& 2 = 0 then None
+                elif l = '_' && "|/\\[]{}()<>".IndexOf r >= 0 then Some r
+                elif r = '_' && "|/\\[]{}()<>".IndexOf l >= 0 then Some l
+                else None
+
+            let rule3 () =
+                if bits &&& 4 = 0 then None
+                else
+                    let cl, cr = hierarchy l, hierarchy r
+                    if cl > 0 && cr > 0 && cl <> cr then Some(if cl < cr then r else l) else None
+
+            let rule4 () =
+                if bits &&& 8 = 0 then None
+                else
+                    match l, r with
+                    | '[', ']' | ']', '[' | '{', '}' | '}', '{' | '(', ')' | ')', '(' -> Some '|'
+                    | _ -> None
+
+            let rule5 () =
+                if bits &&& 16 = 0 then None
+                else
+                    match l, r with
+                    | '/', '\\' -> Some '|'
+                    | '\\', '/' -> Some 'Y'
+                    | '>', '<' -> Some 'X'
+                    | _ -> None
+
+            rule1 |> Option.orElseWith rule2 |> Option.orElseWith rule3 |> Option.orElseWith rule4 |> Option.orElseWith rule5
+
+    // The glyph of a code point: the font's own, else its `?`, else its space, else one blank column.
+    let private glyphOf (font: FigletFont) (code: int) : string[] =
+        let blank () = Array.create font.FontHeight " "
+
+        match font.FontGlyphs.TryFind code with
+        | Some rows -> Array.ofList rows
+        | None ->
+            match font.FontGlyphs.TryFind 63 with
+            | Some rows -> Array.ofList rows
+            | None ->
+                match font.FontGlyphs.TryFind 32 with
+                | Some rows -> Array.ofList rows
+                | None -> blank ()
+
+    // The code points of a line of text: a tab is a space and a surrogate pair is one code point.
+    let private codesOf (line: string) : int list =
+        let rec go (i: int) (acc: int list) =
+            if i >= line.Length then
+                List.rev acc
+            else
+                let c = line.[i]
+
+                if c >= '\uD800' && c <= '\uDBFF' && i + 1 < line.Length && line.[i + 1] >= '\uDC00' && line.[i + 1] <= '\uDFFF' then
+                    go (i + 2) ((0x10000 + ((int c - 0xD800) <<< 10) + (int line.[i + 1] - 0xDC00)) :: acc)
+                else
+                    go (i + 1) ((if c = '\t' then 32 else int c) :: acc)
+
+        go 0 []
+
+    // The rows of one line of text, FIGlet's algorithm: each glyph is moved left over the ones before it by the
+    // largest amount every row allows, smushing the touching characters on the way. The hardblank is still in place.
+    let private layoutRows (font: FigletFont) (bits: int) (codes: int list) : string[] =
+        let h = font.FontHeight
+        let hb = font.FontHardblank
+        let nul = '\u0000'
+        let mutable out : string[] = Array.create h ""
+        let mutable prevWidth = 0
+
+        for code in codes do
+            let g = glyphOf font code
+            let curWidth = g.[0].Length
+            let outLen = out.[0].Length
+
+            let amount =
+                if bits = 0 then
+                    0
+                else
+                    let mutable m = curWidth
+
+                    for row in 0 .. h - 1 do
+                        let o = out.[row]
+                        let at (i: int) = if i < o.Length then o.[i] else nul
+                        let mutable cb = o.Length
+
+                        while cb > 0 && (at cb = nul || at cb = ' ') do
+                            cb <- cb - 1
+
+                        let ch1 = at cb
+                        let gr = g.[row]
+                        let mutable lb = 0
+
+                        while lb < gr.Length && gr.[lb] = ' ' do
+                            lb <- lb + 1
+
+                        let ch2 = if lb < gr.Length then gr.[lb] else nul
+                        let mutable amt = lb + outLen - 1 - cb
+
+                        if ch1 = nul || ch1 = ' ' then amt <- amt + 1
+                        elif ch2 <> nul && (smushPair bits hb prevWidth curWidth ch1 ch2).IsSome then amt <- amt + 1
+
+                        m <- min m amt
+
+                    max 0 m
+
+            out <-
+                out
+                |> Array.mapi (fun row o ->
+                    let cells = o.ToCharArray()
+                    let gr = g.[row]
+
+                    if cells.Length > 0 then
+                        for k in 0 .. amount - 1 do
+                            let col = max 0 (outLen - amount + k)
+
+                            match smushPair bits hb prevWidth curWidth cells.[col] gr.[k] with
+                            | Some c -> cells.[col] <- c
+                            | None -> ()
+
+                    System.String(cells) + gr.Substring amount)
+
+            prevWidth <- curWidth
+
+        out
+
+    let private bannerRows (options: FigletOptions) (font: FigletFont) (line: string) : string list =
+        let font = if options.FigletAscii && not (isAscii font) then standard else font
+        let rows = layoutRows font (layoutBits font options.FigletMode) (codesOf line)
+        rows |> Array.map (fun r -> r.Replace(font.FontHardblank, ' ')) |> List.ofArray
+
+    // The lines of the text, with a final line break ignored.
+    let private textLines (text: string) : string list =
+        let ls = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n') |> List.ofArray
+
+        match List.rev ls with
+        | "" :: rest when not rest.IsEmpty -> List.rev rest
+        | _ -> ls
+
+    /// Draw `text` in large letters with these options: a block of `font.FontHeight` lines per line of text,
+    /// stacked, left to right. A tab is a space. A character the font has no glyph for is drawn as the font's
+    /// `?`, or its space. The hardblank prints as a space, so the output of an ASCII font is ASCII, and lines
+    /// are not trimmed: every line of a banner is as wide as the banner. Empty text gives the empty string and
+    /// an empty line in the text an empty banner (blank lines). `FigletMode` chooses how glyphs meet; the default is
+    /// the font's own layout. Pure.
+    let renderWith (options: FigletOptions) (font: FigletFont) (text: string) : string =
+        if text = "" then
+            ""
+        else
+            textLines text
+            |> List.collect (fun line -> if line = "" then List.replicate font.FontHeight "" else bannerRows options font line)
+            |> String.concat "\n"
+
+    /// `renderWith FigletOptions.defaults`: the font's own layout.
+    let render (font: FigletFont) (text: string) : string = renderWith FigletOptions.defaults font text

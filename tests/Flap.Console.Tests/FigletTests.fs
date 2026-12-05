@@ -167,3 +167,182 @@ let ``tryFindFont finds a bundled font by name`` () =
 let ``isAscii is false for a font with a non-ASCII glyph`` () =
     let f = unwrap (Figlet.parse (fontText "flf2a$ 2 1 4 -1 0" [] "\n" (fun _ -> [ "é"; "b" ]) [ 32 ]))
     Assert.False(Figlet.isAscii f)
+
+// ---- layout rules -----------------------------------------------------------------------------------
+
+/// A font of height 1 where `A` is "a" + l and `B` is r + "b", every other glyph "zz", with these layout bits.
+let private ruleFont (full: int) (l: char) (r: char) : FigletFont =
+    let glyph c =
+        match c with
+        | 65 -> [ "a" + string l ]
+        | 66 -> [ string r + "b" ]
+        | 32 -> [ " " ]
+        | _ -> [ "zz" ]
+
+    unwrap (Figlet.parse (fontText (sprintf "flf2a$ 1 1 4 0 0 0 %d" full) [] "\n" glyph basicCodes))
+
+let private joinAB (full: int) (l: char) (r: char) (mode: FigletMode) =
+    let font = ruleFont full l r
+    (Figlet.renderWith { FigletOptions.defaults with FigletMode = mode } font "AB").TrimEnd()
+
+// The expected strings were checked against the real figlet tool on fonts built the same way.
+[<Fact>]
+let ``smushing rule 1 joins equal characters`` () =
+    Assert.Equal("axb", joinAB (128 + 1) 'x' 'x' FigletMode.FontDefault)
+    Assert.Equal("axyb", joinAB (128 + 1) 'x' 'y' FigletMode.FontDefault)
+
+[<Fact>]
+let ``smushing rule 2 lets a line be replaced by a bracket or a slash`` () =
+    Assert.Equal("a|b", joinAB (128 + 2) '_' '|' FigletMode.FontDefault)
+    Assert.Equal("a|b", joinAB (128 + 2) '|' '_' FigletMode.FontDefault)
+    Assert.Equal("a__b", joinAB (128 + 2) '_' '_' FigletMode.FontDefault)
+    Assert.Equal("a_xb", joinAB (128 + 2) '_' 'x' FigletMode.FontDefault)
+
+[<Fact>]
+let ``smushing rule 3 keeps the character of the higher class`` () =
+    Assert.Equal("a[b", joinAB (128 + 4) '/' '[' FigletMode.FontDefault)
+    Assert.Equal("a(b", joinAB (128 + 4) '(' '{' FigletMode.FontDefault)
+    Assert.Equal("a/b", joinAB (128 + 4) '|' '/' FigletMode.FontDefault)
+    Assert.Equal("a>b", joinAB (128 + 4) '>' '(' FigletMode.FontDefault)
+    Assert.Equal("a/\\b", joinAB (128 + 4) '/' '\\' FigletMode.FontDefault)
+
+[<Fact>]
+let ``smushing rule 4 turns a pair of opposite brackets into a bar`` () =
+    Assert.Equal("a|b", joinAB (128 + 8) '[' ']' FigletMode.FontDefault)
+    Assert.Equal("a|b", joinAB (128 + 8) '}' '{' FigletMode.FontDefault)
+    Assert.Equal("a[}b", joinAB (128 + 8) '[' '}' FigletMode.FontDefault)
+
+[<Fact>]
+let ``smushing rule 5 turns a slash pair into a bar, Y or X`` () =
+    Assert.Equal("a|b", joinAB (128 + 16) '/' '\\' FigletMode.FontDefault)
+    Assert.Equal("aYb", joinAB (128 + 16) '\\' '/' FigletMode.FontDefault)
+    Assert.Equal("aXb", joinAB (128 + 16) '>' '<' FigletMode.FontDefault)
+    Assert.Equal("a<>b", joinAB (128 + 16) '<' '>' FigletMode.FontDefault)
+
+[<Fact>]
+let ``smushing rule 6 joins two hardblanks and keeps one apart from anything else`` () =
+    Assert.Equal("a b", joinAB (128 + 32) '$' '$' FigletMode.FontDefault)
+    Assert.Equal("a xb", joinAB (128 + 32) '$' 'x' FigletMode.FontDefault)
+
+[<Fact>]
+let ``without rules smushing is universal and the later character wins`` () =
+    Assert.Equal("ayb", joinAB 128 'x' 'y' FigletMode.FontDefault)
+    Assert.Equal("ayb", joinAB 128 '$' 'y' FigletMode.FontDefault)
+    Assert.Equal("axb", joinAB 128 'x' '$' FigletMode.FontDefault)
+
+[<Fact>]
+let ``fitting moves glyphs together until they touch`` () =
+    let f = ruleFont 64 'x' 'y'
+    Assert.Equal("axyb", (Figlet.render f "AB").TrimEnd())
+
+[<Fact>]
+let ``full width keeps every glyph whole`` () =
+    let f = ruleFont (128 + 1) 'x' 'x'
+    Assert.Equal("axxb", (Figlet.renderWith (FigletOptions.defaults |> FigletOptions.fullWidth) f "AB").TrimEnd())
+
+[<Fact>]
+let ``the layout mode overrides the font's own layout`` () =
+    let f = ruleFont 0 'x' 'x' // full width
+    let draw o = (Figlet.renderWith o f "AB").TrimEnd()
+    Assert.Equal("axxb", draw FigletOptions.defaults)
+    Assert.Equal("axxb", draw (FigletOptions.defaults |> FigletOptions.fitting))
+    Assert.Equal("axb", draw (FigletOptions.defaults |> FigletOptions.smushing))
+    let smush = ruleFont (128 + 1) 'x' 'x'
+    Assert.Equal("axb", (Figlet.render smush "AB").TrimEnd())
+    Assert.Equal("axxb", (Figlet.renderWith (FigletOptions.defaults |> FigletOptions.fullWidth) smush "AB").TrimEnd())
+    Assert.Equal("axb", (Figlet.renderWith (FigletOptions.defaults |> FigletOptions.fullWidth |> FigletOptions.fontLayout) smush "AB").TrimEnd())
+
+[<Fact>]
+let ``glyphs one column wide never overlap`` () =
+    let glyph c = if c = 65 || c = 66 then [ "x" ] else [ "zz" ]
+    let f = unwrap (Figlet.parse (fontText "flf2a$ 1 1 4 0 0 0 129" [] "\n" glyph basicCodes))
+    Assert.Equal("xx", Figlet.render f "AB")
+
+// ---- text ---------------------------------------------------------------------------------------------
+
+let private fontOf (glyph: int -> string list) =
+    unwrap (Figlet.parse (fontText "flf2a$ 2 1 4 -1 0" [] "\n" glyph basicCodes))
+
+let private letters =
+    fontOf (fun c -> if c = 32 then [ "$"; "$" ] elif c = 63 then [ "??"; "??" ] else [ string (char c) + "."; ".." ])
+
+[<Fact>]
+let ``render gives font height lines`` () =
+    Assert.Equal<string list>([ "A.B."; "...." ], (Figlet.render letters "AB").Split('\n') |> List.ofArray)
+
+[<Fact>]
+let ``multi-line text gives one banner per line, stacked`` () =
+    let lines = (Figlet.render letters "A\nB\r\nC").Split('\n') |> List.ofArray
+    Assert.Equal<string list>([ "A."; ".."; "B."; ".."; "C."; ".." ], lines)
+
+[<Fact>]
+let ``a final line break adds no banner but an empty line in the middle does`` () =
+    Assert.Equal(Figlet.render letters "A", Figlet.render letters "A\n")
+    Assert.Equal<string list>([ "A."; ".."; ""; ""; "B."; ".." ], (Figlet.render letters "A\n\nB").Split('\n') |> List.ofArray)
+
+[<Fact>]
+let ``empty text is the empty string`` () =
+    Assert.Equal("", Figlet.render letters "")
+    Assert.Equal("", Figlet.render Figlet.standard "")
+
+[<Fact>]
+let ``a character without a glyph is drawn as the font's question mark`` () =
+    // 'A' (65) is in the font; code 0x2603 is not. Control characters are not drawn.
+    Assert.Equal("A.??", (Figlet.render letters "A☃").Split('\n').[0])
+    Assert.Equal("A.??", (Figlet.render letters "A\u0001").Split('\n').[0])
+
+[<Fact>]
+let ``a surrogate pair is one unknown character`` () =
+    Assert.Equal("??", (Figlet.render letters "😀").Split('\n').[0])
+
+[<Fact>]
+let ``without a question mark an unknown character is the space glyph, and without that one blank column`` () =
+    // a font that stops before '?' (63)
+    let short = unwrap (Figlet.parse (fontText "flf2a$ 2 1 4 -1 0" [] "\n" (fun c -> if c = 32 then [ "_"; "_" ] else [ "x"; "y" ]) [ 32..62 ]))
+    Assert.Equal("_", (Figlet.render short "☃").Split('\n').[0])
+    let bare = unwrap (Figlet.parse (fontText "flf2a$ 2 1 4 -1 0" [] "\n" (fun _ -> [ "x"; "y" ]) []))
+    Assert.Equal<string list>([ " "; " " ], (Figlet.render bare "A").Split('\n') |> List.ofArray)
+
+[<Fact>]
+let ``a tab is drawn as a space`` () =
+    Assert.Equal(Figlet.render Figlet.standard "a b", Figlet.render Figlet.standard "a\tb")
+
+[<Fact>]
+let ``the hardblank prints as a space`` () =
+    let f = fontOf (fun c -> if c = 65 then [ "a$"; "$b" ] else [ "zz"; "zz" ])
+    Assert.Equal<string list>([ "a "; " b" ], (Figlet.render f "A").Split('\n') |> List.ofArray)
+
+[<Fact>]
+let ``lines are not trimmed, so a banner is a rectangle`` () =
+    for f in Figlet.bundled do
+        let lines = (Figlet.render f "Hi, you").Split('\n')
+        let w = lines.[0].Length
+        Assert.Equal(f.FontHeight, lines.Length)
+        for l in lines do
+            Assert.Equal(w, l.Length)
+
+[<Fact>]
+let ``the plain output of every bundled font is ASCII`` () =
+    for f in Figlet.bundled do
+        let s = Figlet.render f "The quick brown fox, 123 ~!@#$%^&*()[]{}<>/\\|_ ÄÖÜäöüß"
+
+        for c in s do
+            Assert.True(c = '\n' || (int c >= 32 && int c < 127), sprintf "%s: %c" f.FontName c)
+
+[<Fact>]
+let ``the ascii option replaces a font with non-ASCII glyphs by standard`` () =
+    let wide = fontOf (fun c -> if c = 65 then [ "é"; "é" ] else [ "zz"; "zz" ])
+    let ascii = FigletOptions.defaults |> FigletOptions.ascii
+    Assert.Equal("é", (Figlet.render wide "A").Split('\n').[0])
+    Assert.Equal(Figlet.render Figlet.standard "A", Figlet.renderWith ascii wide "A")
+    // an ASCII font is left alone
+    Assert.Equal(Figlet.render Figlet.slant "A", Figlet.renderWith ascii Figlet.slant "A")
+
+[<Fact>]
+let ``the German characters have glyphs in the bundled fonts`` () =
+    for f in Figlet.bundled do
+        if f.FontName = "digital" then
+            // drawn without the marks, to keep the font ASCII
+            Assert.Equal(Figlet.render f "A", Figlet.render f "Ä")
+        else
+            Assert.NotEqual<string>(Figlet.render f "A", Figlet.render f "Ä")

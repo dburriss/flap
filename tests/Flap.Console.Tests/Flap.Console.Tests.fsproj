@@ -35,6 +35,7 @@
     <Compile Include="SparklineTests.fs" />
     <Compile Include="JsonHighlightTests.fs" />
     <Compile Include="FigletTests.fs" />
+    <Compile Include="FigletRenderingTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
