@@ -62,6 +62,40 @@ let layoutDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
               [ Panel.renderThemed theme level tree left
                 Panel.renderThemed theme level list right ] ]
 
+/// A dashboard laid out with regions: a header, a sidebar of fixed width, a main area that takes the rest and a
+/// footer. The main area is a grid of status panels, as many columns as fit. Each region is drawn for the width
+/// it gets.
+let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
+    let total = max 50 (min 80 width)
+
+    let panel (title: string) (body: string) (w: int) =
+        Panel.create body
+        |> Panel.title title
+        |> Panel.border Border.rounded
+        |> Panel.expand
+        |> fun p -> Panel.renderThemed theme level p w
+
+    let services =
+        [ "api", "12 req/s"; "web", "40 req/s"; "db", "3 conns"; "cache", "98% hit"; "queue", "4 pending" ]
+
+    let main (w: int) =
+        let cells = services |> List.map (fun (name, body) -> panel name body 16)
+        Block.grid GridOptions.defaults cells w
+
+    let menu (w: int) =
+        Panel.contentWith (fun i -> Bullets.renderThemed theme level BulletOptions.defaults (Bullets.ofStrings [ "Overview"; "Builds"; "Tests" ]) i)
+        |> Panel.title "Menu"
+        |> Panel.border Border.rounded
+        |> Panel.padding 0 1
+        |> Panel.expand
+        |> fun p -> Panel.renderThemed theme level p w
+
+    Region.column 0
+        [ Region.leaf "header" (RegionSize.Fixed 3) (panel "Flap.Console" "Dashboard")
+          Region.row 1 [ Region.leaf "menu" (RegionSize.Fixed 18) menu; Region.leaf "main" RegionSize.Fill main ]
+          Region.leaf "footer" (RegionSize.Fixed 1) (fun w -> Width.truncate w "regions: header, menu, main, footer") ]
+    |> fun r -> Region.render r total
+
 /// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
 /// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
 /// CSV, TSV or a Markdown table. Only the terminal table is coloured.
@@ -87,6 +121,7 @@ let demo (theme: Theme) (format: OutputFormat) =
 
         term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
         term.Write("\n" + layoutDemo theme term.ColourLevel (term.Width()) + "\n")
+        term.Write("\n" + dashboardDemo theme term.ColourLevel (term.Width()) + "\n")
     | other -> term.Write(Output.render other (term.Width()) table + "\n")
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
