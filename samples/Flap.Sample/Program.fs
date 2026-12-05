@@ -151,15 +151,39 @@ let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (today: Calendar
                Block.joinV Left 0 [ boxed "Table as JSON" drawJson total; boxed "Calendar" drawCalendar (min total 26) ]) ]
 
 /// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
+/// Links and symbols. `[link=...]` is a hyperlink where the terminal supports them (otherwise `text (url)`), and
+/// `[icon=...]` and the symbol list use the terminal's glyphs: Unicode, or ASCII with `--ascii` or on a terminal
+/// that cannot show them. `--hyperlinks always|never` overrides the detection.
+let linksAndSymbols (term: Terminal) =
+    let glyphs =
+        Symbols.all
+        |> List.map (fun s -> Symbols.name s + " " + Symbols.glyph term.Glyphs s)
+        |> String.concat "  "
+
+    [ Terminal.markup term "[bold]Links and symbols[/]"
+      Terminal.markup term "[icon=success] built  [icon=failure] failed  [icon=warning] slow  [icon=info] note  [icon=arrow] next"
+      Terminal.markup term (
+          "Docs: "
+          + Markup.link "https://github.com/dburriss/flap" "github.com/dburriss/flap"
+          + " and [link]https://www.nuget.org/packages/Flap[/]"
+      )
+      "Symbols: " + glyphs ]
+    |> String.concat "\n"
+
 /// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
 /// CSV, TSV or a Markdown table. Only the terminal table is coloured.
-let demo (theme: Theme) (format: OutputFormat) =
+let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links: bool option) =
     // The clock is read here, at the edge of the sample, and passed in.
     let today =
         let t = System.DateTime.Today
         (CalendarDate.tryCreate t.Year t.Month t.Day).Value
 
-    let term = Terminal.system () |> Terminal.withTheme theme
+    let term =
+        Terminal.system ()
+        |> Terminal.withTheme theme
+        |> fun t -> match glyphs with Some g -> Terminal.withGlyphs g t | None -> t
+        |> fun t -> match links with Some l -> Terminal.withLinks l t | None -> t
+
     let table = demoTable theme term.ColourLevel
 
     match format with
@@ -171,6 +195,7 @@ let demo (theme: Theme) (format: OutputFormat) =
             |> Flap.Console.Table.caption "three features"
             |> Flap.Console.Table.footer [ "Total"; ""; "1.79s" ]
             |> Flap.Console.Table.alignAs 1 Centre
+            |> Flap.Console.Table.forGlyphs term.Glyphs
 
         // The theme styles the header and borders; the footer is bold and the elapsed column is dim.
         let style =
@@ -179,6 +204,7 @@ let demo (theme: Theme) (format: OutputFormat) =
             |> TableStyle.column 2 (TableLook.Themed ThemeElement.Muted)
 
         term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
+        term.Write("\n" + linksAndSymbols term + "\n")
         term.Write("\n" + layoutDemo theme term.ColourLevel (term.Width()) + "\n")
         term.Write("\n" + dashboardDemo theme term.ColourLevel (term.Width()) + "\n")
         term.Write("\n" + chartsDemo theme term.ColourLevel (term.Width()) today table + "\n")
@@ -188,7 +214,10 @@ let demo (theme: Theme) (format: OutputFormat) =
     | other -> term.Write(Output.render other (term.Width()) table + "\n")
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
-    let status = Flap.Console.Terminal.stderr () |> Terminal.withTheme theme
+    let status =
+        Flap.Console.Terminal.stderr ()
+        |> Terminal.withTheme theme
+        |> fun t -> match glyphs with Some g -> Terminal.withGlyphs g t | None -> t
 
     let report = Flap.Console.Driver.progress status (Flap.Console.Progress.bar |> Flap.Console.Progress.withLabel "Copy")
     for i in 0..10 do
@@ -250,6 +279,9 @@ let main argv =
         |> Command.argKey input
         |> Command.argKey output
         |> Command.arg (Arg.create "demo" |> Arg.long "demo" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Show the Flap.Console table, progress bar and spinner")
+        // `--ascii` draws --demo with ASCII symbols, `--hyperlinks always|never` overrides the link detection
+        |> Command.arg (Arg.create "ascii" |> Arg.long "ascii" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Draw --demo with ASCII symbols and borders")
+        |> Command.arg (Arg.create "hyperlinks" |> Arg.long "hyperlinks" |> Arg.valueName "WHEN" |> Arg.possibleValues [ "auto"; "always"; "never" ] |> Arg.defaultValue "auto" |> Arg.noEnv |> Arg.noConfig |> Arg.help "Write hyperlinks in --demo (auto detects the terminal)")
         |> Command.arg (Arg.create "sources" |> Arg.long "show-sources" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Print where --name, --port and --timeout came from")
         // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
         |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.noConfig |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
@@ -317,7 +349,15 @@ let main argv =
         generateDocs (Matches.getString "docs" m) cmd
         0
     elif Matches.flag "demo" m then
-        demo theme (Matches.get output m)
+        let glyphs = if Matches.flag "ascii" m then Some GlyphSet.Ascii else None
+
+        let links =
+            match Matches.getString "hyperlinks" m with
+            | "always" -> Some true
+            | "never" -> Some false
+            | _ -> None
+
+        demo theme (Matches.get output m) glyphs links
         0
     else
     // The parser only says `-` or a path; reading stdin happens here, at the edge.

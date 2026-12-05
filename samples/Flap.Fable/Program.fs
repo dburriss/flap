@@ -145,3 +145,21 @@ showCode "run later, interrupted" (Command.runAsyncWith interruptedIo [ "later" 
 
 // A Task handler under the blocking `runWith` is a definition error under Fable (nothing can block).
 System.Console.WriteLine("blocking task -> " + string (Command.runWith io [ "task" ] handlerApp))
+
+// Flap.Console links and symbols are pure, so they run under Fable too: the same detection from an environment
+// function, links as OSC 8 or `text (url)`, and symbols in either glyph set.
+let private envOf (pairs: (string * string) list) (name: string) =
+    pairs |> List.tryFind (fun (k, _) -> k = name) |> Option.map snd
+
+let private links = Flap.Console.Capability.supportsLinks (envOf [ "TERM_PROGRAM", "WezTerm" ]) true Flap.Console.TrueColour
+let private glyphs = Flap.Console.Capability.glyphSet (envOf [ "LANG", "en_US.ISO-8859-1" ]) false
+
+let private markupOptions =
+    Flap.Console.MarkupOptions.create Flap.Console.NoColour
+    |> Flap.Console.MarkupOptions.withLinks links
+    |> Flap.Console.MarkupOptions.withGlyphs glyphs
+
+System.Console.WriteLine("links " + string links + " glyphs " + string glyphs)
+System.Console.WriteLine(Flap.Console.Markup.renderWith markupOptions "[icon=success] [link=https://github.com/dburriss/flap]flap[/] [icon=arrow] done")
+System.Console.WriteLine(Flap.Console.Markup.renderWith (Flap.Console.MarkupOptions.create Flap.Console.NoColour) "[icon=failure] [link=https://github.com/dburriss/flap]flap[/]")
+System.Console.WriteLine(string (Flap.Console.Width.display (Flap.Console.Markup.renderWith markupOptions "[link=https://example.com]docs[/]")))
