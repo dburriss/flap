@@ -128,6 +128,36 @@ let ``number parsers are culture invariant`` () =
             Assert.Equal("must be between 0.5 and 1.5", err ((Value.decimal |> Value.range 0.5M 1.5M) "3"))
             Assert.True(Result.isError (Value.decimal "12,5")))
 
+// --- ipv4 ---
+
+[<Fact>]
+let ``ipv4 accepts dotted quads as four bytes`` () =
+    Assert.Equal<byte[]>([| 192uy; 168uy; 0uy; 1uy |], ok (Value.ipv4 "192.168.0.1"))
+    Assert.Equal<byte[]>([| 0uy; 0uy; 0uy; 0uy |], ok (Value.ipv4 "0.0.0.0"))
+    Assert.Equal<byte[]>([| 255uy; 255uy; 255uy; 255uy |], ok (Value.ipv4 "255.255.255.255"))
+    Assert.Equal("10.0.0.7", Value.formatIpv4 (ok (Value.ipv4 "10.0.0.7")))
+
+[<Fact>]
+let ``ipv4 rejects everything that is not a strict dotted quad`` () =
+    for bad in
+        [ ""; "1"; "127.1"; "1.2.3"; "1.2.3.4.5"; "256.0.0.1"; "1.2.3.999"; "01.2.3.4"; "1.2.3.04"; "1.2.3."; ".1.2.3"
+          "1..2.3"; " 1.2.3.4"; "1.2.3.4 "; "+1.2.3.4"; "-1.2.3.4"; "0x7f.0.0.1"; "a.b.c.d"; "1.2.3.٤"; "::1"; "1,2,3,4"
+          "1.2.3.4/24" ] do
+        Assert.StartsWith("not a valid IPv4 address", err (Value.ipv4 bad))
+
+[<Fact>]
+let ``ipv4 is culture invariant`` () =
+    for c in cultures do
+        withCulture c (fun () ->
+            Assert.Equal<byte[]>([| 192uy; 168uy; 10uy; 200uy |], ok (Value.ipv4 "192.168.10.200"))
+            Assert.True(Result.isError (Value.ipv4 "192,168,10,200")))
+
+[<Fact>]
+let ``ipv4 composes with filter`` () =
+    let private' = Value.ipv4 |> Value.filter (fun b -> b.[0] = 10uy) "must be in 10.0.0.0/8"
+    Assert.Equal("must be in 10.0.0.0/8", err (private' "192.168.0.1"))
+    Assert.Equal(10uy, (ok (private' "10.1.2.3")).[0])
+
 // --- guid and uri ---
 
 [<Fact>]

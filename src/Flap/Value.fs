@@ -191,6 +191,25 @@ module Value =
     let atMost (hi: 'T) (p: string -> Result<'T, string>) : string -> Result<'T, string> =
         p |> filter (fun v -> v <= hi) ("must be at most " + Operators.string hi)
 
+    // --- IP addresses ---
+
+    /// An IPv4 address in dotted-quad form (`192.168.0.1`) as its four bytes. Strict: exactly four decimal parts of
+    /// 0 to 255, no sign, no spaces, and no leading zeros (`010` is ambiguous: some tools read it as octal), so
+    /// `127.1` and `0x7f.0.0.1` are rejected. Hand-written, so it is culture-invariant and works under Fable.
+    let ipv4 (s: string) : Result<byte[], string> =
+        let message = "not a valid IPv4 address (expected four numbers from 0 to 255, like 192.168.0.1)"
+        let parts = s.Split '.'
+        let validPart (p: string) =
+            p.Length >= 1 && p.Length <= 3 && allDigits p && (p.Length = 1 || p.[0] <> '0') && Operators.int p <= 255
+        if parts.Length = 4 && parts |> Array.forall validPart then
+            Ok(parts |> Array.map (fun p -> byte (Operators.int p)))
+        else
+            Error message
+
+    /// The dotted-quad text of four bytes, the inverse of `ipv4`.
+    let formatIpv4 (bytes: byte[]) : string =
+        bytes |> Array.map (fun b -> Operators.string (Operators.int b)) |> String.concat "."
+
     // --- Guid and Uri ---
 
     /// A GUID in its canonical form, `8-4-4-4-12` hex digits.
@@ -571,6 +590,7 @@ module Value =
         let dateTimeOffset : ValueParser<DateTimeOffset> = describe "DATETIME" None dateTimeOffset
         let guid : ValueParser<Guid> = describe "GUID" None guid
         let uri : ValueParser<Uri> = describe "URI" None uri
+        let ipv4 : ValueParser<byte[]> = describe "IPV4" None ipv4
         /// A file path (not checked) with the `<FILE>` name and a file completion hint.
         let file : ValueParser<string> = describe "FILE" (Some FilePath) file
         /// A directory path (not checked) with the `<DIR>` name and a directory completion hint.

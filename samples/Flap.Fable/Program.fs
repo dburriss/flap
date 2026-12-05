@@ -42,5 +42,7 @@ show "date" (Value.date "2026-12-04" |> Result.map (fun d -> string d.Year + "-"
 show "date" (Value.date "2026-02-30")
 show "offset minutes" (Value.dateTimeOffset "2026-12-04T09:30:00+01:00" |> Result.map (fun d -> d.Offset.TotalMinutes))
 show "guid" (Value.guid "0f8fad5b-d9cb-469f-a165-70867728950e")
+show "ipv4" (Value.ipv4 "192.168.0.1" |> Result.map Value.formatIpv4)
+show "ipv4 bad" (Value.ipv4 "127.1" |> Result.map Value.formatIpv4)
 show "uri" (Value.uri "https://example.com/a")
 show "uri" (Value.uri "/not/a/uri")

@@ -20,6 +20,7 @@ Every parser here is written by hand, works the same under .NET and Fable, and i
 | `Value.bool` | `true yes 1 on` / `false no 0 off`, any case | `bool` | |
 | `Value.oneOf [ "a", A ]` | one of the names | your type | |
 | `Value.guid` | `8-4-4-4-12` hex digits, any case | `Guid` | `GUID` |
+| `Value.ipv4` | dotted quad: four decimal parts of 0 to 255, no leading zeros, no `127.1` shorthand | `byte[]` (4 bytes) | `IPV4` |
 | `Value.uri` | absolute URI with a scheme of two or more letters; a path is not a URI | `Uri` | `URI` |
 | `Value.duration` | `d h m s ms` parts, see below | `TimeSpan` | `DURATION` |
 | `Value.durationOrSeconds` | like `duration`; a bare number is seconds | `TimeSpan` | `DURATION` |
@@ -33,7 +34,7 @@ Every parser here is written by hand, works the same under .NET and Fable, and i
 | `Value.fileOrStdin` | `-` or a path | `Input` | `FILE` |
 | `Value.existingFileOrStdin fs` | `-` or a path of an existing file | `Input` | `FILE` |
 
-The value name appears when you finish the arg with `Arg.typedWith Value.Described.duration` (or `parserWith`): help shows `--timeout <DURATION>`. The arg's own `valueName` and `valueHint` win. Plain `Arg.typed Value.duration` leaves the arg as it is. `Value.Described` has `duration`, `durationOrSeconds`, `timeSpan`, `size`, `date`, `dateTime`, `dateTimeOffset`, `guid`, `uri`, `file`, `dir`, `existingFile fs`, `existingDir fs`, `fileOrStdin` and `existingFileOrStdin fs`. The file ones also set a completion hint (`FilePath` or `DirPath`).
+The value name appears when you finish the arg with `Arg.typedWith Value.Described.duration` (or `parserWith`): help shows `--timeout <DURATION>`. The arg's own `valueName` and `valueHint` win. Plain `Arg.typed Value.duration` leaves the arg as it is. `Value.Described` has `duration`, `durationOrSeconds`, `timeSpan`, `size`, `date`, `dateTime`, `dateTimeOffset`, `guid`, `ipv4`, `uri`, `file`, `dir`, `existingFile fs`, `existingDir fs`, `fileOrStdin` and `existingFileOrStdin fs`. The file ones also set a completion hint (`FilePath` or `DirPath`).
 
 ## Combinators
 

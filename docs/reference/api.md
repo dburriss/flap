@@ -168,7 +168,7 @@ reading it cannot fail. No reflection is involved: the key holds your parser fun
 ## `Value` parsers
 
 `Value.string`, `int`, `int64`, `uint`, `uint64`, `float`, `decimal`, `bool` (`true/yes/1/on`, `false/no/0/off`),
-`oneOf [ "a", A; "b", B ]`, `guid`, `uri`, `duration`, `timeSpan`, `date`, `dateTime`, `dateTimeOffset`, `size`, `file`, `dir`,
+`oneOf [ "a", A; "b", B ]`, `guid`, `ipv4`, `uri`, `duration`, `timeSpan`, `date`, `dateTime`, `dateTimeOffset`, `size`, `file`, `dir`,
 `existingFile fs`, `existingDir fs` and `fileOrStdin` (`-` is `Input.Stdin`). Each is `string -> Result<'T, string>`.
 Combinators build your own: `map`, `andThen` / `bind`, `filter pred message`, `mapError`, `range lo hi`, `atLeast`, `atMost`.
 `Value.describe` and `Value.Described.*` bring a default value name and completion hint (`Arg.typedWith`). Accepted
