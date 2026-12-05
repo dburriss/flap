@@ -175,6 +175,8 @@ type Arg =
       Env: string option
       /// The arg gets no automatic environment variable from `Command.envPrefix` (`Arg.noEnv`).
       NoEnv: bool
+      /// Leave `[config: ..]` out of help (`Arg.hideConfigKey`).
+      HideConfigKey: bool
       /// The config key, relative to the command's section (`Arg.configKey`). `None` = the long name, or the id.
       ConfigKey: string option
       /// The arg is never read from config (`Arg.noConfig`).
@@ -349,6 +351,8 @@ type HelpArg =
       DefaultMissing: string option
       /// `[env: ..]`, unless the arg hides it.
       Env: string option
+      /// `[config: ..]`: the config key (`server.port`), only with `Command.showConfigKeys` and unless the arg hides it.
+      Config: string option
       /// The possible values to show (none when the arg hides them).
       PossibleValues: PossibleValue list }
 
@@ -448,6 +452,8 @@ type Command =
       Colour: ColourChoice
       /// Every option gets an environment variable named from this prefix (`Command.envPrefix`; root command only).
       EnvPrefix: string option
+      /// Help shows `[config: key]` for each arg that can be read from config (`Command.showConfigKeys`).
+      ShowConfigKeys: bool
       /// What to do with config keys that match no arg (read from the root command only).
       ConfigUnknown: UnknownConfigKeys
       /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless

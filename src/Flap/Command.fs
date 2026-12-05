@@ -37,6 +37,7 @@ module Command =
           Theme = Flap.Console.Theme.defaultTheme
           ThemeEnv = None
           EnvPrefix = None
+          ShowConfigKeys = false
           ConfigUnknown = UnknownConfigKeys.Ignore
           HelpRenderer = None }
 
@@ -173,6 +174,13 @@ module Command =
     /// (`Arg.hideEnv` hides them). `Command.check` reports two args with the same variable, and one that would
     /// be the completion variable (`MYAPP_COMPLETE`). Set it on the root command, before or after adding subcommands.
     let envPrefix (prefix: string) (c: Command) = { c with EnvPrefix = Some prefix }
+
+    /// Show where each arg can be set in a config file, like `[env: ..]`: `--port <PORT>  [config: server.port]`
+    /// (opt-in; root command only). The key is the arg's own: a subcommand arg shows `remote.add.url`, an
+    /// inherited global the root-level key. Args that are not read from config (`Arg.noConfig`, positionals
+    /// without `Arg.configKey`, `-h`, `-V`) and args with `Arg.hideConfigKey` show nothing. Help, man pages and
+    /// the spec carry it; without this call they are unchanged.
+    let showConfigKeys (c: Command) = { c with ShowConfigKeys = true }
 
     /// What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (the default), `Warn` (the parse
     /// works; `parseWithConfig` and `parseWithConfigFiles` print a warning per key) or `Reject`

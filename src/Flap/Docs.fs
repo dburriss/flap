@@ -384,6 +384,7 @@ module Docs =
             | NDefault d -> "Default: " + code d + "."
             | NDefaultMissing d -> "Default when no value is given: " + code d + "."
             | NEnv e -> "Env: " + code e + "."
+            | NConfig k -> "Config: " + code k + "."
             | NValues vs -> "Possible values: " + (vs |> List.map code |> String.concat ", ") + "."
 
         let indent (lines: string list) = lines |> List.map (fun l -> if l = "" then l else "  " + l)
@@ -596,7 +597,7 @@ module Docs =
         let a = d.Arg
         let kind = if a.Index.IsSome then "positional" elif Arg.takesValue a then "option" else "flag"
         let extensions = match a.ValueHint with Some(FileWithExt xs) -> xs | _ -> []
-        Json.obj
+        Json.obj(
             [ "id", JsonValue.String a.Id
               "kind", JsonValue.String kind
               "action", JsonValue.String(actionName a.Action)
@@ -640,6 +641,10 @@ module Docs =
               "requiredUnless", Json.strs a.RequiredUnless
               "groups", Json.strs a.Group
               "exclusive", JsonValue.Boolean a.Exclusive ]
+            @ (match d.Config with
+               | Some k -> [ "config", JsonValue.String k ]
+               | None -> [])
+        )
 
     let rec private specNode (inc: bool) (isRoot: bool) (n: DocNode) : JsonValue =
         let c = n.Cmd

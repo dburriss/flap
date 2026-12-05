@@ -45,6 +45,7 @@
     <Compile Include="EnvPrefixTests.fs" />
     <Compile Include="DirsTests.fs" />
     <Compile Include="ConfigFilesTests.fs" />
+    <Compile Include="ConfigHelpTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

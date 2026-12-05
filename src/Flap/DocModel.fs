@@ -14,6 +14,7 @@ module internal DocModel =
         | NDefault of string
         | NDefaultMissing of string
         | NEnv of string
+        | NConfig of string
         | NValues of string list
 
     type DocNode =
@@ -47,6 +48,9 @@ module internal DocModel =
            | None -> [])
         @ (match a.Env with
            | Some e -> [ NEnv e ]
+           | None -> [])
+        @ (match a.Config with
+           | Some k -> [ NConfig k ]
            | None -> [])
         @ (if a.PossibleValues.IsEmpty || described then []
            else [ NValues(a.PossibleValues |> List.map (fun v -> if v.Hidden then v.Name + " (hidden)" else v.Name)) ])
@@ -118,5 +122,6 @@ module internal DocModel =
                 | NDefault d -> "[default: " + d + "]"
                 | NDefaultMissing d -> "[default missing: " + d + "]"
                 | NEnv e -> "[env: " + e + "]"
+                | NConfig k -> "[config: " + k + "]"
                 | NValues vs -> "[possible values: " + String.concat ", " vs + "]")
         if parts.IsEmpty then None else Some(String.concat " " parts)

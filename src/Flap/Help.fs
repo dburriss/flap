@@ -130,6 +130,7 @@ module Help =
             HelpRenderer = parent.HelpRenderer
             PropagateVersion = parent.PropagateVersion || sub.PropagateVersion
             SortHelp = parent.SortHelp || sub.SortHelp
+            ShowConfigKeys = parent.ShowConfigKeys || sub.ShowConfigKeys
             WindowsHelp = parent.WindowsHelp || sub.WindowsHelp
             VersionText = if propagate then parent.VersionText else sub.VersionText
             LongVersion = if propagate then parent.LongVersion else sub.LongVersion }
@@ -278,6 +279,9 @@ module Help =
         @ (match a.Env with
            | Some e -> [ "[env: " + e + "]" ]
            | None -> [])
+        @ (match a.Config with
+           | Some k -> [ "[config: " + k + "]" ]
+           | None -> [])
         @ (match a.PossibleValues with
            | [] -> []
            | _ when long && hasValueHelp a -> []
@@ -346,7 +350,7 @@ module Help =
         else subs |> List.sortBy (fun s -> s.DisplayOrder)
 
     /// The model of one arg. `inc` includes what the arg hides (`IncludeHidden`).
-    let private helpArg (inc: bool) (long: bool) (builtin: bool) (inherited: bool) (a: Arg) : HelpArg =
+    let private helpArg (inc: bool) (long: bool) (builtin: bool) (inherited: bool) (configKey: string option) (a: Arg) : HelpArg =
         let takes = Arg.takesValue a
         let values = if a.HidePossibleValues && not inc then [] else (if inc then a.PossibleValues else Arg.visibleValues a)
         let label =
@@ -372,6 +376,7 @@ module Help =
             match a.Env with
             | Some e when inc || not a.HideEnv -> Some e
             | _ -> None
+          Config = (if inc || not a.HideConfigKey then configKey else None)
           PossibleValues = values }
 
     /// What help shows for `cmd`, as data (see `HelpPage`). `globals` are the global args it inherits. `long`
@@ -379,20 +384,27 @@ module Help =
     let pageWith (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
         let cmd = EnvPrefix.resolve cmd
         let shown (a: Arg) = inc || not (Arg.hiddenIn long a)
+        // The config key an arg is shown with (`Command.showConfigKeys`): its own key in this command's section,
+        // or the root-level key of an inherited global.
+        let section = path.Split(' ') |> List.ofArray |> List.tail
+        let configKeyOf (isInherited: bool) (a: Arg) : string option =
+            if cmd.ShowConfigKeys then Config.candidateKeys section isInherited a |> List.tryLast else None
         let own = cmd.Args |> List.filter shown
         let positionals =
             own
             |> List.filter (fun a -> a.Index.IsSome)
             |> List.sortBy (fun a -> a.Index.Value)
-            |> List.map (helpArg inc long false false)
+            |> List.map (fun a -> helpArg inc long false false (configKeyOf false a) a)
         let options =
             (let ownOpts = own |> List.filter (fun a -> a.Index.IsNone)
              let inheritedOpts = globals |> List.filter shown
              // Own args and inherited globals are ordered together; the order tells them apart again.
              orderArgs cmd (ownOpts @ inheritedOpts)
-             |> List.map (fun a -> helpArg inc long false (List.exists (fun g -> obj.ReferenceEquals(g, a)) inheritedOpts) a))
+             |> List.map (fun a ->
+                 let isInherited = List.exists (fun g -> obj.ReferenceEquals(g, a)) inheritedOpts
+                 helpArg inc long false isInherited (configKeyOf isInherited a) a))
             @ (builtins cmd
-               |> List.map (fun a -> helpArg inc long true false (if a.Id = "help" then builtinHelp long else a)))
+               |> List.map (fun a -> helpArg inc long true false None (if a.Id = "help" then builtinHelp long else a)))
         let plain = options |> List.filter (fun a -> a.Arg.HelpHeading.IsNone)
         let headings = options |> List.choose (fun a -> a.Arg.HelpHeading) |> List.distinct
         let nonEmpty (heading: string) (items: 'T list) =

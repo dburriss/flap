@@ -17,6 +17,7 @@ module Arg =
           Default = None
           Env = None
           NoEnv = false
+          HideConfigKey = false
           ConfigKey = None
           NoConfig = false
           Index = None
@@ -102,6 +103,9 @@ module Arg =
     /// `myapp serve` is `serve.server.port`). Without it the key is the long name, or the id. Positionals
     /// are only read from config when they have one. Keys ignore case and treat `_` and `-` alike.
     let configKey (key: string) (a: Arg) = { a with ConfigKey = Some key }
+
+    /// Leave `[config: ..]` out of this arg's help (see `Command.showConfigKeys`).
+    let hideConfigKey (a: Arg) = { a with HideConfigKey = true }
 
     /// Never read this arg from config (for `--config` itself, or args that must be typed each time).
     let noConfig (a: Arg) = { a with NoConfig = true }
