@@ -10,6 +10,15 @@ type Terminal =
         Write: string -> unit
         /// The current width in columns.
         Width: unit -> int
+        /// The current height in rows. `Terminal.system` and `stderr` fall back to 24 when it cannot be read
+        /// (output redirected, no console), as `Width` falls back to 80.
+        Height: unit -> int
+        /// Subscribe to size changes: the handler gets the new `(width, height)` whenever either changes, and
+        /// the function returned unsubscribes. The handler may run on another thread. A terminal that cannot
+        /// tell (Fable, a fake) can use `Terminal.noResize`; `Terminal.resizable` makes one you drive by hand.
+        /// On .NET: `SIGWINCH` through `PosixSignalRegistration` on net10.0 for Unix, otherwise polling every
+        /// 250 ms; netstandard2.1 polls.
+        OnResize: (int * int -> unit) -> (unit -> unit)
         /// Whether output is an interactive terminal that can redraw a line. False for pipes, redirects
         /// and `TERM=dumb`; the driver then prints static lines instead of animating.
         IsTty: bool
@@ -33,6 +42,48 @@ type Terminal =
 /// environment.
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Terminal =
+
+    /// A subscription for a terminal that never reports a resize: the handler is never called.
+    let noResize (_handler: int * int -> unit) : unit -> unit = fun () -> ()
+
+    /// The terminal's `(width, height)`.
+    let size (term: Terminal) : int * int = term.Width(), term.Height()
+
+    /// The terminal with a fixed size and no resize notifications, whatever it reported: for a `--width`
+    /// option, tests, or documentation output.
+    let withSize (width: int) (height: int) (term: Terminal) : Terminal =
+        { term with
+            Width = fun () -> width
+            Height = fun () -> height
+            OnResize = noResize }
+
+    /// A terminal whose size you change by hand, and the function that changes it: `let term, resize =
+    /// Terminal.resizable 80 24 baseTerm` then `resize 100 30` updates `Width` and `Height` and calls every
+    /// subscribed `OnResize` handler (on the calling thread). For tests, and for platforms that learn about
+    /// a resize some other way (a Fable app on a JS runtime can call it from its own `resize` event).
+    let resizable (width: int) (height: int) (term: Terminal) : Terminal * (int -> int -> unit) =
+        let current = ref (width, height)
+        let handlers = ResizeArray<int * (int * int -> unit)>()
+        let nextId = ref 0
+
+        let subscribe (handler: int * int -> unit) : unit -> unit =
+            let id = nextId.Value
+            nextId.Value <- id + 1
+            lock handlers (fun () -> handlers.Add((id, handler)))
+            fun () -> lock handlers (fun () -> handlers.RemoveAll(fun (i, _) -> i = id) |> ignore)
+
+        let resize (w: int) (h: int) =
+            current.Value <- (w, h)
+            let hs = lock handlers (fun () -> handlers |> Seq.map snd |> List.ofSeq)
+
+            for handler in hs do
+                handler (w, h)
+
+        { term with
+            Width = fun () -> fst current.Value
+            Height = fun () -> snd current.Value
+            OnResize = subscribe },
+        resize
 
     /// The terminal with another theme, for example `Terminal.stderr () |> Terminal.withTheme Theme.winter`.
     let withTheme (theme: Theme) (term: Terminal) : Terminal = { term with Theme = theme }
@@ -128,6 +179,50 @@ module Terminal =
         with _ ->
             80
 
+    let private consoleHeight () : int =
+        try
+            let h = System.Console.WindowHeight
+            if h > 0 then h else 24
+        with _ ->
+            24
+
+    /// Calls `handler` with the new `(width, height)` when the console is resized, and returns the function that
+    /// stops it. `SIGWINCH` where .NET can register for it (net10.0 on Unix), otherwise a 250 ms poll.
+    let watchResize (handler: int * int -> unit) : unit -> unit =
+        let last = ref (consoleWidth (), consoleHeight ())
+
+        let check () =
+            let now = consoleWidth (), consoleHeight ()
+
+            let changed =
+                lock last (fun () ->
+                    if now <> last.Value then
+                        last.Value <- now
+                        true
+                    else
+                        false)
+
+            if changed then handler now
+
+        let poll () =
+            let timer = new System.Threading.Timer((fun _ -> check ()), null, 250, 250)
+            fun () -> timer.Dispose()
+#if NET6_0_OR_GREATER
+        try
+            let registration =
+                System.Runtime.InteropServices.PosixSignalRegistration.Create(
+                    System.Runtime.InteropServices.PosixSignal.SIGWINCH,
+                    fun _ -> check ()
+                )
+
+            fun () -> registration.Dispose()
+        with _ ->
+            // not supported here (Windows): poll instead
+            poll ()
+#else
+        poll ()
+#endif
+
     let private isWindows =
         System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform System.Runtime.InteropServices.OSPlatform.Windows
 
@@ -143,6 +238,8 @@ module Terminal =
                 w.Write s
                 w.Flush()
           Width = consoleWidth
+          Height = consoleHeight
+          OnResize = watchResize
           IsTty = Capability.supportsAnimation tty (env "TERM")
           SupportsColour = level <> NoColour
           ColourLevel = level

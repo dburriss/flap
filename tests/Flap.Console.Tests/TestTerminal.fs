@@ -7,6 +7,8 @@ open Flap.Console
 let make (write: string -> unit) (width: int) (isTty: bool) (level: ColourLevel) : Terminal =
     { Write = write
       Width = fun () -> width
+      Height = fun () -> 24
+      OnResize = Terminal.noResize
       IsTty = isTty
       SupportsColour = (level <> NoColour)
       ColourLevel = level

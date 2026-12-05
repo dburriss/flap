@@ -54,6 +54,7 @@
     <Compile Include="DriverTests.fs" />
     <Compile Include="MultiTests.fs" />
     <Compile Include="TerminalTests.fs" />
+    <Compile Include="TerminalSizeTests.fs" />
     <Compile Include="InputTests.fs" />
     <Compile Include="PromptTests.fs" />
     <Compile Include="ThemedOutputTests.fs" />

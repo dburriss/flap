@@ -207,11 +207,23 @@ module Driver =
         let finished = ref false
         let lastDraw = ref 0L
         let lastLine = ref ""
+        let lastProgress = ref 0.0
+        let unsubscribe: (unit -> unit) ref = ref ignore
+
+        // The bar is as wide as the terminal was when it was drawn: on a resize it is drawn again at the new
+        // width straight away, instead of waiting for the next update.
+        let onResize (_: int * int) =
+            lock sync (fun () ->
+                if started.Value && not finished.Value && term.IsTty then
+                    let l = Progress.renderFor term.Glyphs bar lastProgress.Value (max 1 (term.Width() - 1))
+                    lastLine.Value <- l
+                    term.Write(clearLine + l))
 
         fun (p: float) ->
             lock sync (fun () ->
                 if not finished.Value then
                     let p = Progress.clamp p
+                    lastProgress.Value <- p
                     let line () = Progress.renderFor term.Glyphs bar p (max 1 (term.Width() - 1))
 
                     if term.IsTty then
@@ -222,6 +234,7 @@ module Driver =
                             let l = line ()
 
                             if final || not started.Value || l <> lastLine.Value then
+                                if not started.Value then unsubscribe.Value <- term.OnResize onResize
                                 started.Value <- true
                                 lastDraw.Value <- now
                                 lastLine.Value <- l
@@ -233,7 +246,8 @@ module Driver =
                         term.Write(line () + "\n")
 
                     if p >= 1.0 then
-                        finished.Value <- true)
+                        finished.Value <- true
+                        unsubscribe.Value ())
 
     /// A progress reporter for `bar`; call it with 0.0 to 1.0 (clamped). On a terminal it redraws the line
     /// in place, at most every 50 ms (the first and final updates are always drawn), and ends it with a
@@ -271,6 +285,7 @@ module Driver =
         let mutable disposed = false
         let mutable ticker: IDisposable = null
         let mutable guard: IDisposable = null
+        let mutable resizeWatch: unit -> unit = ignore
 
         let lines () =
             let now = clock ()
@@ -312,6 +327,8 @@ module Driver =
                 if term.IsTty then
                     term.Write hideCursor
                     guard <- protect (fun () -> lock sync (fun () -> if not disposed then term.Write showCursor))
+                    // lines are laid out for the width at draw time: draw them again at the new width
+                    resizeWatch <- term.OnResize(fun _ -> lock sync (fun () -> if not disposed && everDrew then draw true))
 
                     ticker <-
                         attach (fun () ->
@@ -396,6 +413,8 @@ module Driver =
                 if not disposed then
                     if not (isNull ticker) then ticker.Dispose()
                     if not (isNull guard) then guard.Dispose()
+                    resizeWatch ()
+                    resizeWatch <- ignore
                     draw true
                     disposed <- true
                     if term.IsTty then term.Write showCursor)
