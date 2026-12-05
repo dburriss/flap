@@ -141,7 +141,7 @@ With `GlyphSet.Unicode` every output is the same as before glyph sets existed.
 | `Width.truncateWith ellipsis width text` | `string` | `truncate` with another ellipsis; `truncate` is `truncateWith "…"` |
 | `Spinner.forGlyphs glyphs spinner` | `Spinner` | `Spinner.line` for ASCII unless every frame is ASCII |
 | `Progress.styleFor glyphs style`, `Progress.renderFor glyphs bar p width`, `Progress.renderWith ellipsis bar p width` | | ASCII bars and ellipsis |
-| `Line.forGlyphs glyphs columns`, `Line.renderFor glyphs level columns view width` | | Spinners and bars of a progress line (text you wrote is kept) |
+| `Line.forGlyphs glyphs columns`, `Line.renderFor glyphs level columns view width` | | Spinners, bars and `Icon` columns of a progress line (text you wrote, such as a `✔` you typed, is kept) |
 | `Multi.renderFor glyphs theme level tasks width`, `Multi.finishedLineFor glyphs ...` | | Group lines |
 | `Output.renderFor glyphs format width table` (in `Flap`) | `string` | The `table` output format with a glyph set; the other formats are data and unchanged |
 | `Table.forGlyphs`, `Panel.forGlyphs`, `TreeOptions.forGlyphs`, `BulletOptions.forGlyphs`, `Divider.forGlyphs` | same type | ASCII border, guides, bullets or line for `GlyphSet.Ascii` (a cut table cell ends in `...`); unchanged for Unicode |
@@ -161,4 +161,6 @@ A link split over styled text (`[link=...]a [bold]b[/][/]`) is one link, and its
 
 A markup error for these is `BadLink` (an unsafe or empty URL, or a bare link whose text is not a safe URL) or `UnknownIcon` (a name that is not a symbol). Strict `tryParse` returns them; lenient `parse` leaves the tag as literal text.
 
-A link or icon in a progress-line template (`Line.ofTemplate`) is written as `text (url)` and in Unicode: a template column is not given the glyph set.
+In a progress-line template (`Line.ofTemplate`) `[icon=name]` is an `Icon` column, drawn in the glyph set of `Line.renderFor`, `Multi.renderFor` and the driver (`✔`, or `OK` for `Symbol.Success` with ASCII); `{spinner}` and `{bar}` are converted as well. A `[link=...]` is written as `text (url)`: `Line.render` has no links setting, and a progress line is redrawn too often for a clickable link to matter. An unknown icon name is a `TemplateError.BadMarkup`.
+
+`Line.render` draws Unicode, as before; use `Line.renderFor glyphs` to follow a terminal.

@@ -28,6 +28,9 @@ type LineColumn =
     | Message
     /// A spinner frame.
     | Spin of Spinner
+    /// A symbol (see `Symbols`): `✔` for `Success`, or `OK` with `Line.renderFor GlyphSet.Ascii`. A template writes
+    /// it as `[icon=success]`.
+    | Icon of Symbol
     /// `42%`, or `-%` when the length is unknown.
     | Percent
     /// The position: `42`, or `12.3 MiB` for bytes.
@@ -108,11 +111,12 @@ module Line =
         | None -> Progress.pulse s v.Tick (max 1 w)
         | Some _ -> barLine s (fraction v) w
 
-    let rec private text (u: ProgressUnit) (v: TaskView) (c: LineColumn) : string option =
+    let rec private text (g: GlyphSet) (u: ProgressUnit) (v: TaskView) (c: LineColumn) : string option =
         match c with
         | Text t -> Some t
         | Message -> Some v.Message
         | Spin s -> Some(Spinner.frameAt s v.Tick)
+        | Icon sym -> Some(Symbols.glyph g sym)
         | Percent ->
             match v.Len with
             | Some l when l > 0L -> Some((string (Progress.percent (fraction v))).PadLeft 3 + "%")
@@ -140,28 +144,28 @@ module Line =
         | Rate -> Some(Format.perSecond (u = Bytes) (Format.rate v.Pos v.ElapsedMs))
         | Bar _
         | Classic _ -> None
-        | Styled(_, inner) -> text u v inner
-        | As(u2, inner) -> text u2 v inner
-        | Fixed(_, inner) -> text u v inner
+        | Styled(_, inner) -> text g u v inner
+        | As(u2, inner) -> text g u2 v inner
+        | Fixed(_, inner) -> text g u v inner
 
-    let rec private eval (ell: string) (styles: Style list) (u: ProgressUnit) (v: TaskView) (c: LineColumn) : Piece list =
+    let rec private eval (g: GlyphSet) (styles: Style list) (u: ProgressUnit) (v: TaskView) (c: LineColumn) : Piece list =
         match c with
-        | Styled(s, inner) -> eval ell (styles @ [ s ]) u v inner
-        | As(u2, inner) -> eval ell styles u2 v inner
+        | Styled(s, inner) -> eval g (styles @ [ s ]) u v inner
+        | As(u2, inner) -> eval g styles u2 v inner
         | Bar(s, Some w) -> [ Lit(styles, barOf s v w) ]
         | Bar(s, None) -> [ Flex(styles, barOf s v) ]
         | Classic b ->
             let b =
                 if v.Message = "" then b else { b with Label = Some v.Message }
 
-            [ Flex(styles, fun w -> Progress.renderWith ell b (fraction v) (max 1 w)) ]
+            [ Flex(styles, fun w -> Progress.renderWith (Symbols.glyph g Symbol.Ellipsis) b (fraction v) (max 1 w)) ]
         | Fixed(n, Bar(s, _)) -> [ Lit(styles, barOf s v n) ]
         | Fixed(n, inner) ->
-            let t = defaultArg (text u v inner) ""
+            let t = defaultArg (text g u v inner) ""
             let align = (match inner with Message | Text _ -> Left | _ -> Right)
-            [ Lit(styles, Width.pad align n (Width.truncateWith ell n t)) ]
+            [ Lit(styles, Width.pad align n (Width.truncateWith (Symbols.glyph g Symbol.Ellipsis) n t)) ]
         | Message -> [ Msg(styles, v.Message) ]
-        | other -> [ Lit(styles, defaultArg (text u v other) "") ]
+        | other -> [ Lit(styles, defaultArg (text g u v other) "") ]
 
     let private paint (level: ColourLevel) (styles: Style list) (s: string) : string =
         if s = "" then s else styles |> List.fold (fun acc st -> Style.renderAt level st acc) s
@@ -169,9 +173,11 @@ module Line =
     // A bar never gets squeezed below this by a long message.
     let private minFlex = 10
 
-    // The columns laid out in `width`; `ell` marks a shortened message.
-    let private renderCore (ell: string) (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
-        let pieces = columns |> List.collect (eval ell [] view.Unit view)
+    // The columns laid out in `width`, drawn with the glyph set `g` (an ellipsis for a shortened message, the
+    // glyphs of icons).
+    let private renderCore (g: GlyphSet) (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
+        let ell = Symbols.glyph g Symbol.Ellipsis
+        let pieces = columns |> List.collect (eval g [] view.Unit view)
 
         let fixedW =
             pieces
@@ -219,7 +225,7 @@ module Line =
     /// is shortened (with `…`) before the bar loses its space, and the bar takes whatever is left. Colours are
     /// downgraded to `level`, and are plain at `NoColour`.
     let render (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
-        renderCore "…" level columns view width
+        renderCore GlyphSet.Unicode level columns view width
 
     /// The columns for a glyph set: with ASCII, spinners that are not ASCII become `Spinner.line` and bars
     /// with other glyphs become `Progress.ascii` (see `Spinner.forGlyphs`, `Progress.styleFor`). Text you wrote
@@ -242,7 +248,7 @@ module Line =
     /// Like `render` for a glyph set: the columns as `forGlyphs` gives them and `...` for a shortened message.
     /// With `GlyphSet.Unicode` it is `render`.
     let renderFor (glyphs: GlyphSet) (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
-        renderCore (Symbols.glyph glyphs Symbol.Ellipsis) level (forGlyphs glyphs columns) view width
+        renderCore glyphs level (forGlyphs glyphs columns) view width
 
     // ---- templates ----
 
@@ -397,25 +403,28 @@ module Line =
                     let cols =
                         spans
                         |> List.collect (fun span ->
-                            let parts = ResizeArray<LineColumn>()
-                            let lit = System.Text.StringBuilder()
+                            match span.Icon with
+                            | Some sym -> [ styled span.Style (Icon sym) ]
+                            | None ->
+                                let parts = ResizeArray<LineColumn>()
+                                let lit = System.Text.StringBuilder()
 
-                            let flush () =
-                                if lit.Length > 0 then
-                                    parts.Add(styled span.Style (Text(lit.ToString())))
-                                    lit.Clear() |> ignore
+                                let flush () =
+                                    if lit.Length > 0 then
+                                        parts.Add(styled span.Style (Text(lit.ToString())))
+                                        lit.Clear() |> ignore
 
-                            for ch in span.Text do
-                                let k = int ch - 0xE000
+                                for ch in span.Text do
+                                    let k = int ch - 0xE000
 
-                                if k >= 0 && k < fields.Count then
-                                    flush ()
-                                    parts.Add(styled span.Style fields.[k])
-                                else
-                                    lit.Append ch |> ignore
+                                    if k >= 0 && k < fields.Count then
+                                        flush ()
+                                        parts.Add(styled span.Style fields.[k])
+                                    else
+                                        lit.Append ch |> ignore
 
-                            flush ()
-                            List.ofSeq parts)
+                                flush ()
+                                List.ofSeq parts)
 
                     Ok cols
 

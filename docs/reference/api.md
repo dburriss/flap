@@ -394,7 +394,7 @@ Hyperlinks (OSC 8) and symbols with an ASCII fallback. The detection rules, the 
 | `Symbols.glyph glyphs symbol` | `string` | `✔ ✘ ⚠ ℹ 💡 • → … ❯ › ◉ ◯` or `OK x ! i * * -> ... > > (x) ( )` |
 | `Symbols.paint level theme glyphs symbol` | `string` | The glyph in its theme element's style |
 | `Width.truncateWith ellipsis width text` | `string` | `truncate` with another ellipsis |
-| `Spinner.forGlyphs`, `Progress.styleFor`, `Line.forGlyphs`, `Multi.renderFor` | | ASCII spinners, bars and group lines for `GlyphSet.Ascii` |
+| `Spinner.forGlyphs`, `Progress.styleFor`, `Line.forGlyphs`, `Line.renderFor`, `Multi.renderFor` | | ASCII spinners, bars, icons and group lines for `GlyphSet.Ascii` |
 | `Table.forGlyphs`, `Panel.forGlyphs`, `TreeOptions.forGlyphs`, `BulletOptions.forGlyphs`, `Divider.forGlyphs` | same type | ASCII borders, guides and bullets for `GlyphSet.Ascii`; unchanged for `GlyphSet.Unicode` |
 
 ### `Theme`
@@ -547,7 +547,7 @@ See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empt
 
 ### `Format`, `Line` (progress lines)
 
-See [Progress bars](../how-to/progress-bars.md#show-position-eta-rate-and-bytes). Pure, and compiled under Fable. Types: `ProgressUnit` (`Items | Bytes`), `TaskView` `{ Message; Pos; Len; Unit; ElapsedMs; Finished; Tick }`, `LineColumn` (`Text`, `Message`, `Spin`, `Percent`, `Position`, `Length`, `PosLen`, `Bar`, `Classic`, `Eta`, `Elapsed`, `Rate`, `Styled`, `As`, `Fixed`), `TemplateError`.
+See [Progress bars](../how-to/progress-bars.md#show-position-eta-rate-and-bytes). Pure, and compiled under Fable. Types: `ProgressUnit` (`Items | Bytes`), `TaskView` `{ Message; Pos; Len; Unit; ElapsedMs; Finished; Tick }`, `LineColumn` (`Text`, `Message`, `Spin`, `Icon`, `Percent`, `Position`, `Length`, `PosLen`, `Bar`, `Classic`, `Eta`, `Elapsed`, `Rate`, `Styled`, `As`, `Fixed`), `TemplateError`.
 
 | Function | Returns | Notes |
 |---|---|---|

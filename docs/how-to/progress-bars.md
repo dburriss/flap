@@ -34,7 +34,7 @@ Line.render Colour16 cols view 78
 ```
 
 - Fields: `{msg}`, `{spinner}`, `{bar}`, `{percent}`, `{pos}`, `{len}`, `{eta}`, `{elapsed}`, `{rate}`. Arguments follow a colon: a number is a width (`{msg:10}`, `{bar:30}`), `bytes` / `items` sets the unit of `pos`, `len` and `rate`, `ascii` picks the bar glyphs, and `{spinner:line}` picks the frames. `{{` and `}}` are literal braces.
-- Everything else is [markup](markup.md): `[dim]...[/]` styles the columns inside it. Use `Line.ofTemplate` for a `Result` (`TemplateError`) instead of an exception.
+- Everything else is [markup](markup.md): `[dim]...[/]` styles the columns inside it, and `[icon=success]` is a symbol column (`✔`, or `OK` with `Line.renderFor GlyphSet.Ascii`; see [Links and symbols](links-and-symbols.md)). A `[link=...]` is written as `text (url)`: a progress line is redrawn too often for a clickable link to matter. Use `Line.ofTemplate` for a `Result` (`TemplateError`) instead of an exception.
 - Without a template, pass columns directly: `[ Message; Text " "; Bar(Progress.blocks, None); Text " "; PosLen; Text " "; Eta ]`. `Styled (style, column)` takes a `Style`; `As (Bytes, column)` and `Fixed (width, column)` override the unit and width.
 - The bar takes the width that is left; a long message is shortened with `…` before the bar gives up space; the line is never wider than `width`.
 - ETA and rate are the average since the start. They show `--:--` and `-/s` while nothing is done, no time has passed, or the length is unknown or 0.

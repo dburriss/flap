@@ -107,5 +107,5 @@ let term = if Matches.flag "ascii" m then term |> Terminal.withGlyphs GlyphSet.A
 ## Know the limits
 
 - Everything Flap draws in ASCII mode is 7-bit, so it is right in any charset; in return the forms are plainer than log-symbols' (`OK`, `x`, `!` where it has `√`, `×`, `‼`). Map them yourself with `Symbols.glyph` and your own table if you want others.
-- Progress-line templates and table cells you write by hand are not changed: only glyphs Flap draws are.
+- Text you write by hand is not changed, in a progress-line template or a table cell: only glyphs Flap draws are. Write `[icon=success]` in a template, not `✔`, to have it follow the terminal. A link in a template is written as `text (url)`.
 - The detection treats Terminal.app as a terminal without hyperlinks, so it shows the fallback.

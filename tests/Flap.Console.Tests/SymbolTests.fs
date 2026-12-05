@@ -584,3 +584,82 @@ let ``a table, panel, tree, list and divider are 7-bit with ASCII glyphs`` () =
     Assert.True(isSevenBit (Tree.renderWith (TreeOptions.defaults |> TreeOptions.marks true |> TreeOptions.forGlyphs ascii) (Tree.node "r" [ Tree.leaf "a" ]) 20))
     Assert.True(isSevenBit (Bullets.renderWith (BulletOptions.defaults |> BulletOptions.forGlyphs ascii) [ Bullets.item "a" [ Bullets.leaf "b" ] ] 20))
     Assert.True(isSevenBit (Divider.render (Divider.titled "T" |> Divider.forGlyphs ascii) 20))
+
+// ---- icons in progress-line templates ---------------------------------------------------------------
+
+let private jobView = { Message = "job"; Pos = 1L; Len = Some 2L; Unit = Items; ElapsedMs = 0L; Finished = false; Tick = 0 }
+
+[<Fact>]
+let ``a template icon is an Icon column`` () =
+    match Line.ofTemplate "[icon=success] {msg}" with
+    | Ok [ Icon Symbol.Success; Text " "; Message ] -> ()
+    | other -> failwithf "unexpected %A" other
+
+[<Fact>]
+let ``a styled template icon keeps its style`` () =
+    match Line.ofTemplate "[green][icon=failure][/] {msg}" with
+    | Ok(Styled(st, Icon Symbol.Failure) :: _) -> Assert.Equal(Some Green, st.Fg)
+    | other -> failwithf "unexpected %A" other
+
+[<Fact>]
+let ``an unknown icon in a template is a template error`` () =
+    match Line.ofTemplate "[icon=nope] {msg}" with
+    | Error(BadMarkup _) -> ()
+    | other -> failwithf "unexpected %A" other
+
+[<Fact>]
+let ``a template icon is drawn in the glyph set`` () =
+    let cols = Line.template "[icon=success] {msg} [icon=arrow] {pos}/{len}"
+    Assert.Equal("✔ job → 1/2", Line.render NoColour cols jobView 40)
+    Assert.Equal("✔ job → 1/2", Line.renderFor unicode NoColour cols jobView 40)
+    Assert.Equal("OK job -> 1/2", Line.renderFor ascii NoColour cols jobView 40)
+
+[<Fact>]
+let ``a template icon is styled by the template's tags`` () =
+    let cols = Line.template "[red][icon=failure][/] {msg}"
+    Assert.Equal("\u001b[31mx\u001b[0m job", Line.renderFor ascii Colour16 cols jobView 40)
+    Assert.Equal("\u001b[31m✘\u001b[0m job", Line.renderFor unicode Colour16 cols jobView 40)
+
+[<Fact>]
+let ``a fixed width icon column pads the glyph that is drawn`` () =
+    let cols = [ Fixed(4, Icon Symbol.Success); Message ]
+    Assert.Equal("   ✔job", Line.renderFor unicode NoColour cols jobView 40)
+    Assert.Equal("  OKjob", Line.renderFor ascii NoColour cols jobView 40)
+
+[<Fact>]
+let ``every symbol works as a column`` () =
+    for s in Symbols.all do
+        let cols = [ Icon s ]
+        Assert.Equal(Symbols.glyph unicode s, Line.render NoColour cols jobView 40)
+        Assert.Equal(Symbols.glyph ascii s, Line.renderFor ascii NoColour cols jobView 40)
+
+[<Fact>]
+let ``Line forGlyphs leaves icon columns for renderFor to draw`` () =
+    Assert.Equal<LineColumn list>([ Icon Symbol.Info ], Line.forGlyphs ascii [ Icon Symbol.Info ])
+
+[<Fact>]
+let ``a template written as a string follows the glyph set for its spinner, bar and message`` () =
+    let cols = Line.template "{spinner:moon} {msg} {bar} {pos}/{len}"
+    let long = { jobView with Message = "a rather long task name that needs shortening" }
+    Assert.Equal(Line.render NoColour cols long 40, Line.renderFor unicode NoColour cols long 40)
+    let asc = Line.renderFor ascii NoColour cols long 40
+    Assert.True(isSevenBit asc, asc)
+    Assert.Contains("...", asc)
+
+[<Fact>]
+let ``a template with icons is 7-bit on an ASCII terminal in group lines`` () =
+    let tasks =
+        [ { Columns = Line.template "[icon=info] {msg} {bar}"; View = jobView; Outcome = None }
+          { Columns = Line.template "[icon=success] {msg}"; View = jobView; Outcome = Some(true, "done") } ]
+
+    let lines = Multi.renderFor ascii Theme.defaultTheme NoColour tasks 30
+    for l in lines do
+        Assert.True(isSevenBit l, l)
+
+    Assert.StartsWith("i job", lines.[0])
+    Assert.Equal("OK done", lines.[1])
+
+[<Fact>]
+let ``Multi renderFor with Unicode draws the template icon as before`` () =
+    let tasks = [ { Columns = Line.template "[icon=info] {msg}"; View = jobView; Outcome = None } ]
+    Assert.Equal<string list>([ "ℹ job" ], Multi.renderFor unicode Theme.defaultTheme NoColour tasks 30)
