@@ -24,6 +24,7 @@ The docs are split by what you are trying to do.
 | Colour parts of a table, or print rows as CSV, TSV, JSON, YAML or Markdown (`--output`) | [Style and export tables](how-to/style-and-export-tables.md) |
 | Draw panels, trees, dividers and lists, and put them side by side or inside each other | [Compose layouts](how-to/compose-layouts.md), [Layout reference](reference/layout.md) |
 | Draw bar charts, a stacked breakdown or a sparkline, or highlight JSON | [Draw charts and highlight JSON](how-to/charts.md), [Charts reference](reference/charts.md) |
+| Draw big banner text from a FIGlet font, in the theme's font and colours | [Draw a banner](how-to/banners.md), [FIGlet reference](reference/figlet.md) |
 | Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
 | Show a progress bar | [Progress bars](how-to/progress-bars.md) |
 | Show a spinner while work runs | [Spinners](how-to/spinners.md) |

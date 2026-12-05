@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="176" viewBox="0 0 238 176" role="img" aria-label="FIGlet banner in the winter theme">
+  <title>winter banner, font big</title>
+  <rect width="238" height="176" rx="8" fill="#2E3440"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#ECEFF4" font-weight="bold">
+    <text x="20" y="30" xml:space="preserve"> ______ _</text>
+    <text x="20" y="47" xml:space="preserve">|  ____| |</text>
+    <text x="20" y="64" xml:space="preserve">| |__  | | __ _ _ __</text>
+    <text x="20" y="81" xml:space="preserve">|  __| | |/ _` | '_ \</text>
+    <text x="20" y="98" xml:space="preserve">| |    | | (_| | |_) |</text>
+    <text x="20" y="115" xml:space="preserve">|_|    |_|\__,_| .__/</text>
+    <text x="20" y="132" xml:space="preserve">               | |</text>
+    <text x="20" y="149" xml:space="preserve">               |_|</text>
+  </g>
+</svg>

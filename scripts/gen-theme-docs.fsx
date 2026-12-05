@@ -104,3 +104,56 @@ for t in named do
         let c = colourOf e t
         printfn "| `%s` | `#%s` | %.1f:1 |" (name e) (hexOf c) (Color.contrastRatio c bgc)
     printfn ""
+
+// FIGlet previews: the theme's own font in the theme's own colours (Header), as docs/images/themes/<name>-figlet.svg,
+// and the markdown for the "FIGlet banners" section of docs/reference/themes.md.
+let figletSvg (t: Theme) : string =
+    let font = Figlet.forTheme t
+    let rows = (Figlet.render font "Flap").Split('\n') |> Array.map (fun r -> r.TrimEnd()) |> List.ofArray
+    let rows = rows |> List.rev |> List.skipWhile (fun r -> r = "") |> List.rev
+    let cols = rows |> List.fold (fun m r -> max m r.Length) 0
+    let lh = 17
+    let w = max 200 (cols * 9 + 40)
+    let h = rows.Length * lh + 40
+    let bg = background t
+    let fg = hexOf (colourOf ThemeElement.Header t)
+    let weight = if t.Header.Bold then " font-weight=\"bold\"" else ""
+
+    let body =
+        rows
+        |> List.mapi (fun i r -> sprintf "<text x=\"20\" y=\"%d\" xml:space=\"preserve\">%s</text>" (30 + i * lh) (esc r))
+        |> String.concat "\n    "
+
+    sprintf
+        """<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="FIGlet banner in the %s theme">
+  <title>%s banner, font %s</title>
+  <rect width="%d" height="%d" rx="8" fill="#%s"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#%s"%s>
+    %s
+  </g>
+</svg>
+"""
+        w h w h t.Name t.Name font.FontName w h bg fg weight body
+
+for t in named do
+    File.WriteAllText(Path.Combine(dir, t.Name + "-figlet.svg"), figletSvg t)
+
+printfn "---- FIGlet banners ----\n"
+for t in Theme.all do
+    let font = Figlet.forTheme t
+    printfn "### %s: `%s`\n" t.Name font.FontName
+    if t.Name = "default" then
+        printfn "```"
+        printfn "%s" ((Figlet.render font "Flap").Split('\n') |> Array.map (fun r -> r.TrimEnd()) |> String.concat "\n" |> fun s -> s.TrimEnd())
+        printfn "```\n"
+        printfn "Bold, in the terminal's own colours.\n"
+    else
+        let bgc = (Color.tryHex (background t)).Value
+        let h = colourOf ThemeElement.Header t
+        let a = colourOf ThemeElement.Accent t
+        printfn "![FIGlet banner in the %s theme](../images/themes/%s-figlet.svg)\n" t.Name t.Name
+        printfn "Letters `#%s` (`Header`, %.1f:1), gradient end `#%s` (`Accent`, %.1f:1), against `#%s`. At 16 colours: %s.\n"
+            (hexOf h) (Color.contrastRatio h bgc) (hexOf a) (Color.contrastRatio a bgc) (background t)
+            (match t.Basic |> Option.bind (fun b -> b.Header.Fg) with
+             | Some c -> sprintf "`%A`" c
+             | None -> "the terminal's own colour, bold")

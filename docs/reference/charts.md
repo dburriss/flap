@@ -378,3 +378,4 @@ Like the layout components, each chart has a plain `render` and a `renderStyled`
 - [Draw charts and highlight JSON](../how-to/charts.md)
 - [Layout reference](layout.md): panels, grids and regions that hold a chart
 - [Themes](themes.md)
+- [FIGlet reference](figlet.md): large banner text

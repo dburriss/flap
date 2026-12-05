@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="292" height="159" viewBox="0 0 292 159" role="img" aria-label="FIGlet banner in the harvest theme">
+  <title>harvest banner, font banner</title>
+  <rect width="292" height="159" rx="8" fill="#FBF1C7"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#3C3836" font-weight="bold">
+    <text x="20" y="30" xml:space="preserve">#######</text>
+    <text x="20" y="47" xml:space="preserve">#       #        ##   #####</text>
+    <text x="20" y="64" xml:space="preserve">#       #       #  #  #    #</text>
+    <text x="20" y="81" xml:space="preserve">#####   #      #    # #    #</text>
+    <text x="20" y="98" xml:space="preserve">#       #      ###### #####</text>
+    <text x="20" y="115" xml:space="preserve">#       #      #    # #</text>
+    <text x="20" y="132" xml:space="preserve">#       ###### #    # #</text>
+  </g>
+</svg>

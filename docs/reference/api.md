@@ -421,6 +421,16 @@ Pure renderers like the layout ones (data in, string out, width passed in, a `re
 | `Sparkline` | `create values`, `max`, `levels`, `absent`, `ascii`, `render`, `renderStyled` (`SparklineStyle`), `renderThemed` |
 | `JsonHighlight` | `tokens` (`JsonTokenKind`), `renderStyled` (`JsonStyle`), `renderThemed`, `renderWrapped`, `pretty indent json`; lenient, no dependencies |
 
+### `Figlet` (banner text)
+
+Large text from a FIGlet font, pure like the charts (a plain `render` and a `renderStyled` / `renderThemed` equal to the plain output at `NoColour`). Nine fonts are bundled as strings. See the [FIGlet reference](figlet.md) and [Draw a banner](../how-to/banners.md).
+
+| Module | What it does |
+|---|---|
+| `Figlet` | `parse flf` (`Result<FigletFont, string>`), the fonts `standard`, `small`, `mini`, `digital`, `lean`, `big`, `script`, `slant`, `banner`, `bundled`, `tryFindFont`, `isAscii`, `forTheme theme`, `render`, `renderWith`, `renderIn`, `renderInWith`, `renderStyled`, `renderStyledIn`, `renderStyledInWith`, `renderThemed`, `renderThemedWith`, `renderThemedIn`, `renderThemedInWith` |
+| `FigletOptions` | `defaults`, `fullWidth`, `fitting`, `smushing`, `fontLayout`, `align`, `ascii`; `FigletMode` (`FontDefault`, `FullWidth`, `Fitting`, `Smushing`) |
+| `FigletStyle` | `empty`, `themed`, `themedGradient`, `look`, `gradient` |
+
 ### `Progress`
 
 See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empty; Left; Right }`, `ProgressBar` `{ Label; ShowPercent; Style }`.

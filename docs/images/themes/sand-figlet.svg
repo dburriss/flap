@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="142" viewBox="0 0 238 142" role="img" aria-label="FIGlet banner in the sand theme">
+  <title>sand banner, font slant</title>
+  <rect width="238" height="142" rx="8" fill="#FDF6E3"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#3B4A4F" font-weight="bold">
+    <text x="20" y="30" xml:space="preserve">    ________</text>
+    <text x="20" y="47" xml:space="preserve">   / ____/ /___ _____</text>
+    <text x="20" y="64" xml:space="preserve">  / /_  / / __ `/ __ \</text>
+    <text x="20" y="81" xml:space="preserve"> / __/ / / /_/ / /_/ /</text>
+    <text x="20" y="98" xml:space="preserve">/_/   /_/\__,_/ .___/</text>
+    <text x="20" y="115" xml:space="preserve">             /_/</text>
+  </g>
+</svg>
