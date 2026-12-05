@@ -350,3 +350,20 @@ let ``examples are per command and wrap descriptions but not command lines`` () 
 [<Fact>]
 let ``examples have the same text with colour`` () =
     Assert.Equal(helpOf [ "--help" ] ex, plain (helpOf [ "--help" ] (ex |> Command.colour ColourChoice.Always)))
+
+// --- Width: help wraps on grapheme clusters, so emoji sequences stay whole and aligned ---
+
+[<Fact>]
+let ``help wraps descriptions with ZWJ emoji and flags without splitting them`` () =
+    let family = System.Char.ConvertFromUtf32 0x1F468 + "‍" + System.Char.ConvertFromUtf32 0x1F469 + "‍" + System.Char.ConvertFromUtf32 0x1F467
+    let flag = System.Char.ConvertFromUtf32 0x1F1F3 + System.Char.ConvertFromUtf32 0x1F1F1
+    let c =
+        Command.create "app"
+        |> Command.arg (Arg.create "who" |> Arg.long "who" |> Arg.help ("Invite the whole " + family + " " + family + family + family + " to " + flag + flag + flag + " now"))
+        |> Command.helpWidth 28
+
+    let t = helpOf [ "-h" ] c
+    Assert.All(t.Split('\n'), fun l -> Assert.True(Flap.Console.Width.display l <= 28, l))
+    // every family and flag in the output is whole
+    Assert.Equal(4, t.Split([| family |], System.StringSplitOptions.None).Length - 1)
+    Assert.Equal(3, t.Split([| flag |], System.StringSplitOptions.None).Length - 1)

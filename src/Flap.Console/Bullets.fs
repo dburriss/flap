@@ -185,10 +185,10 @@ module Bullets =
             let markers = numbered |> List.map (fun (_, i, path) -> markerText o depth i path)
             // markers are right-aligned in a column, so `9.` and `10.` end together
             let mw = markers |> List.fold (fun m s -> max m (Width.display s)) 0
-            let textCol = indent + mw + gap.Length
+            let textCol = indent + mw + Width.display gap
             let avail = max 1 (width - textCol)
             let pre = String.replicate indent " "
-            let hang = String.replicate (mw + gap.Length) " "
+            let hang = String.replicate (mw + Width.display gap) " "
 
             List.zip numbered markers
             |> List.iter (fun ((it, _, path), marker) ->

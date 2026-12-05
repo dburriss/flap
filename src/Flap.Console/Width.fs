@@ -376,6 +376,57 @@ module Width =
     /// preserved (including trailing resets), so a styled cell never leaks its style. See `truncateWith`.
     let truncate (maxWidth: int) (s: string) : string = truncateWith "…" maxWidth s
 
+    /// The longest start of the text that fits in `maxWidth` columns, cut between grapheme clusters (never
+    /// inside a ZWJ sequence, a flag, a character with its combining marks...) and with no ellipsis. Escape
+    /// sequences met before the cut are kept. See `truncate` to mark the cut.
+    let takeColumns (maxWidth: int) (s: string) : string =
+        let sb = System.Text.StringBuilder()
+        let mutable used = 0
+        let mutable full = false
+
+        for t in tokenise s do
+            match t with
+            | Escape e -> sb.Append e |> ignore
+            | Glyph(text, w) ->
+                if not full then
+                    if used + w <= maxWidth then
+                        sb.Append text |> ignore
+                        used <- used + w
+                    else
+                        full <- true
+
+        sb.ToString()
+
+    /// The longest end of the plain text that fits in `maxWidth` columns, cut between grapheme clusters: for
+    /// showing the end of what is being typed. Escape sequences are dropped.
+    let takeEndColumns (maxWidth: int) (s: string) : string =
+        let mutable used = 0
+        let mutable full = false
+        let parts = ResizeArray<string>()
+
+        for t in List.rev (tokenise s) do
+            match t with
+            | Escape _ -> ()
+            | Glyph(text, w) ->
+                if not full then
+                    if used + w <= maxWidth then
+                        parts.Insert(0, text)
+                        used <- used + w
+                    else
+                        full <- true
+
+        String.concat "" parts
+
+    /// The text without its last grapheme cluster (a whole emoji sequence, a letter and its marks): what
+    /// Backspace should delete. The empty string for the empty string.
+    let dropLastGrapheme (s: string) : string =
+        match List.rev (tokenise s) with
+        | [] -> ""
+        | last :: rest ->
+            let keep = rest |> List.rev |> List.map (fun t -> match t with Escape e -> e | Glyph(text, _) -> text)
+            ignore last
+            String.concat "" keep
+
     /// Pad with spaces to exactly `width` columns using the given alignment. Text already at least
     /// `width` wide is returned unchanged.
     let pad (align: Align) (width: int) (s: string) : string =

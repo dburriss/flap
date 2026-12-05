@@ -131,6 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Help, usage, error and example text wraps on grapheme clusters (through `Flap.Console` `Width`): a ZWJ emoji sequence, a flag, an emoji with a skin tone or a letter with combining marks is never split across lines, and the columns stay aligned for them. Plain ASCII and CJK help is unchanged
 - A default value on an arg with `Arg.delimiter` is now split into separate values, like command-line and environment values. It was stored as one unsplit string.
 - Option aliases (`Arg.alias`) now appear in help output after the long name, e.g. `-c, --colour, --color <WHEN>`.
 - `app help remote add` now shows the help of the nested subcommand `remote add`; `help` previously resolved only the first level. An unknown name at any level reports `UnknownSubcommand` against that level's usage.

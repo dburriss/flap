@@ -124,11 +124,9 @@ module Ask =
     let private cross (look: Look) = themed look ThemeElement.Failure id (sym look Symbol.Failure)
     let private arrow (look: Look) = dim look (sym look Symbol.Prompt)
 
-    /// The last `room` characters of `text` (the end is where the cursor is).
+    /// The last `room` columns of `text` (the end is where the cursor is), cut between grapheme clusters.
     let private tail (room: int) (text: string) : string =
-        if room < 1 then ""
-        elif text.Length > room then text.Substring(text.Length - room)
-        else text
+        if room < 1 then "" else Width.takeEndColumns room text
 
     // The default mask `•` is drawn as `*` with ASCII glyphs; a mask you chose is kept.
     let private echoed (look: Look) (echo: EchoMode) (buffer: string) : string =
@@ -228,7 +226,7 @@ module Ask =
                       Error = None }
             | Key.Backspace when state.Buffer.Length > 0 ->
                 PromptStep.Continue
-                    { Buffer = state.Buffer.Substring(0, state.Buffer.Length - 1)
+                    { Buffer = Width.dropLastGrapheme state.Buffer
                       Error = None }
             | Key.Ctrl 'u' -> PromptStep.Continue init
             | Key.Ctrl 'c'
@@ -391,7 +389,7 @@ module Ask =
             | Key.Backspace when state.Buffer.Length > 0 ->
                 PromptStep.Continue
                     { state with
-                        Buffer = state.Buffer.Substring(0, state.Buffer.Length - 1)
+                        Buffer = Width.dropLastGrapheme state.Buffer
                         Error = None }
             | Key.Ctrl 'u' -> PromptStep.Continue { state with Buffer = ""; Error = None }
             | Key.Ctrl 'c'
@@ -588,7 +586,7 @@ module Ask =
                 | Key.Character c when cfg.Filterable -> PromptStep.Continue { Query = state.Query + string c; Cursor = 0 }
                 | Key.Backspace when cfg.Filterable && state.Query <> "" ->
                     PromptStep.Continue
-                        { Query = state.Query.Substring(0, state.Query.Length - 1)
+                        { Query = Width.dropLastGrapheme state.Query
                           Cursor = 0 }
                 | Key.Ctrl 'u' when cfg.Filterable -> PromptStep.Continue { Query = ""; Cursor = 0 }
                 | Key.Ctrl 'c'
@@ -720,7 +718,7 @@ module Ask =
                 | Key.Backspace when cfg.Filterable && state.Query <> "" ->
                     PromptStep.Continue
                         { state with
-                            Query = state.Query.Substring(0, state.Query.Length - 1)
+                            Query = Width.dropLastGrapheme state.Query
                             Cursor = 0 }
                 | Key.Ctrl 'u' when cfg.Filterable -> PromptStep.Continue { state with Query = ""; Cursor = 0 }
                 | Key.Ctrl 'c'

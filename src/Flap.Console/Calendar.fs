@@ -199,23 +199,8 @@ module Calendar =
 
     // ---- layout ---------------------------------------------------------------------------------------
 
-    // The first `n` columns of a name, never splitting a surrogate pair.
-    let private prefix (n: int) (s: string) : string =
-        let sb = System.Text.StringBuilder()
-        let mutable i = 0
-        let mutable go = true
-
-        while go && i < s.Length do
-            let size = if int s.[i] >= 0xD800 && int s.[i] <= 0xDBFF && i + 1 < s.Length then 2 else 1
-            let next = s.Substring(i, size)
-
-            if Width.display (sb.ToString() + next) <= n then
-                sb.Append next |> ignore
-                i <- i + size
-            else
-                go <- false
-
-        sb.ToString()
+    // The first `n` columns of a name, never splitting a grapheme cluster.
+    let private prefix (n: int) (s: string) : string = Width.takeColumns n s
 
     // A piece of a line and the part it belongs to.
     type private Seg = string * CalendarPart
