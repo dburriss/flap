@@ -16,6 +16,7 @@ module Arg =
           Required = false
           Default = None
           Env = None
+          NoEnv = false
           ConfigKey = None
           NoConfig = false
           Index = None
@@ -93,6 +94,9 @@ module Arg =
     /// Whether the arg has a `defaultValue` or `defaultWith` (without calling it).
     let hasDefault (a: Arg) : bool = a.Default.IsSome || a.DefaultFactory.IsSome
     let env (name: string) (a: Arg) = { a with Env = Some name }
+
+    /// The arg gets no automatic environment variable from `Command.envPrefix`. An explicit `Arg.env` still works.
+    let noEnv (a: Arg) = { a with NoEnv = true }
 
     /// The key the arg is read from in config, relative to its command's section (`"server.port"` for
     /// `myapp serve` is `serve.server.port`). Without it the key is the long name, or the id. Positionals

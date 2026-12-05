@@ -63,6 +63,7 @@ module internal DocModel =
     /// The tree of `root`. Hidden args (hidden from `--help`), hidden commands and hidden possible values are
     /// left out unless `includeHidden`.
     let build (includeHidden: bool) (root: Command) : DocNode =
+        let root = EnvPrefix.resolve root
         let ctxs = CompletionModel.all root
         let paras (t: string option) = t |> Option.map Help.paragraphs |> Option.defaultValue []
         let rec node (ctx: Ctx) : DocNode =

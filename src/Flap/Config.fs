@@ -88,3 +88,38 @@ module Config =
         |> Map.toList
         |> List.filter (fun (k, _) -> not (known.Contains k))
         |> List.map (fun (k, e) -> k, e.Origin)
+
+/// The automatic environment variable names of `Command.envPrefix`.
+module EnvPrefix =
+
+    let private part (s: string) : string = s.ToUpperInvariant().Replace('-', '_').Replace('.', '_').Replace(' ', '_')
+
+    // Options and flags get a variable; positionals, `-h` / `-V` and opted-out args do not.
+    let private eligible (a: Arg) : bool =
+        a.Env.IsNone && not a.NoEnv && a.Index.IsNone && a.Action <> Help && a.Action <> Version
+
+    /// The variable of arg `a` of the command at `path` (`["remote"; "add"]`): `MYAPP_REMOTE_ADD_URL`.
+    let name (prefix: string) (path: string list) (a: Arg) : string =
+        (part (prefix.TrimEnd '_') :: (path @ [ defaultArg a.Long a.Id ] |> List.map part)) |> String.concat "_"
+
+    /// The command tree with `Arg.Env` filled in from the root's prefix; the result has no prefix left, so
+    /// resolving it again changes nothing. A command without a prefix is returned as it is.
+    let resolve (root: Command) : Command =
+        match root.EnvPrefix with
+        | None -> root
+        | Some prefix ->
+            let rec go (path: string list) (c: Command) : Command =
+                { c with
+                    EnvPrefix = None
+                    Args =
+                        c.Args
+                        |> List.map (fun a -> if eligible a then { a with Env = Some(name prefix path a) } else a)
+                    Subcommands = c.Subcommands |> List.map (fun s -> go (path @ [ s.Name ]) s) }
+            go [] root
+
+    /// Every `(arg id, variable)` of a resolved tree, for checks.
+    let all (resolved: Command) : (string * string) list =
+        let rec go (c: Command) : (string * string) list =
+            (c.Args |> List.choose (fun a -> a.Env |> Option.map (fun e -> a.Id, e)))
+            @ (c.Subcommands |> List.collect go)
+        go resolved

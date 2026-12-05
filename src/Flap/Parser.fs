@@ -747,7 +747,7 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env Config.empty [] path cmd globals false argv
+        parseCommandMode colours env Config.empty [] path (EnvPrefix.resolve cmd) globals false argv
 
     /// Like `parseCommand`, with config values layered under the environment (`config`) and `section` the
     /// subcommand names `cmd` sits under (`[]` for the root).
@@ -760,12 +760,12 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env config [] path cmd globals false argv
+        parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false argv
 
     /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
     /// required args, relationships and validators are not checked. Env values and defaults are applied.
     let parseLenient (env: string -> string option) (cmd: Command) (argv: string list) : Matches =
-        match parseCommandMode Colours.none env Config.empty [] cmd.Name cmd [] true argv with
+        match parseCommandMode Colours.none env Config.empty [] cmd.Name (EnvPrefix.resolve cmd) [] true argv with
         | Ok m -> m
         | Error _ -> Matches.empty cmd.Name
 

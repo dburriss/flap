@@ -377,6 +377,7 @@ module Help =
     /// What help shows for `cmd`, as data (see `HelpPage`). `globals` are the global args it inherits. `long`
     /// is the `--help` variant. Hidden args, commands and possible values are left out unless `inc`.
     let pageWith (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
+        let cmd = EnvPrefix.resolve cmd
         let shown (a: Arg) = inc || not (Arg.hiddenIn long a)
         let own = cmd.Args |> List.filter shown
         let positionals =

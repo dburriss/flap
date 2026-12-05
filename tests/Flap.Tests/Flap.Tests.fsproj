@@ -42,6 +42,7 @@
     <Compile Include="DefaultTests.fs" />
     <Compile Include="OutputTests.fs" />
     <Compile Include="ConfigTests.fs" />
+    <Compile Include="EnvPrefixTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

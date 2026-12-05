@@ -36,6 +36,7 @@ module Command =
           HelpWidth = None
           Theme = Flap.Console.Theme.defaultTheme
           ThemeEnv = None
+          EnvPrefix = None
           ConfigUnknown = UnknownConfigKeys.Ignore
           HelpRenderer = None }
 
@@ -122,6 +123,8 @@ module Command =
             )
         let instructions =
             Arg.create "instructions"
+            |> Arg.noEnv
+            |> Arg.noConfig
             |> Arg.long "instructions"
             |> Arg.flag
             |> Arg.help "Print how to install the script instead of the script"
@@ -161,6 +164,15 @@ module Command =
     /// `MYAPP_THEME=winter` (see `Theme.names`; case-insensitive). A name that is not a theme is ignored. The
     /// variable wins over `theme`. Only the root command's setting is used.
     let themeFromEnv (name: string) (c: Command) = { c with ThemeEnv = Some name }
+
+    /// Give every option and flag an environment variable named from `prefix`: `Command.envPrefix "MYAPP"` makes
+    /// `--port` read `MYAPP_PORT`, `--dry-run` read `MYAPP_DRY_RUN`, and `remote add --url` read
+    /// `MYAPP_REMOTE_ADD_URL` (the subcommand path, then the long name or id; upper case, `-` as `_`). A global
+    /// arg has one variable, named from the command that declares it. An explicit `Arg.env` wins and `Arg.noEnv`
+    /// opts out; positionals and `-h` / `-V` get none. Help, man pages and the spec show the names as `[env: ..]`
+    /// (`Arg.hideEnv` hides them). `Command.check` reports two args with the same variable, and one that would
+    /// be the completion variable (`MYAPP_COMPLETE`). Set it on the root command, before or after adding subcommands.
+    let envPrefix (prefix: string) (c: Command) = { c with EnvPrefix = Some prefix }
 
     /// What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (the default), `Warn` (the parse
     /// works; `parseWithConfig` and `parseWithConfigFiles` print a warning per key) or `Reject`
@@ -528,7 +540,19 @@ module Command =
         mine @ (c.Subcommands |> List.collect (fun s -> checkWith forSubs (Help.inheritWidth c s)))
 
     /// Validate a command definition. Returns a list of problems (empty when OK).
-    let check (c: Command) : string list = checkWith [] c
+    let check (c: Command) : string list =
+        let c' = EnvPrefix.resolve c
+        let envNames = EnvPrefix.all c' |> List.map snd
+        let envClashes =
+            if c.EnvPrefix.IsNone then
+                []
+            else
+                (dups envNames |> List.map (fun n -> c.Name + ": more than one arg reads the environment variable " + n))
+                @ (if List.contains (Complete.envVarName c) envNames then
+                       [ c.Name + ": an arg reads " + Complete.envVarName c + ", which is the shell completion variable; use Arg.noEnv or Arg.env" ]
+                   else
+                       [])
+        checkWith [] c @ envClashes
 
     /// Throw if the definition is invalid (use in tests / at startup, like clap's debug_assert).
     let debugAssert (c: Command) : Command =

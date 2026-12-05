@@ -173,6 +173,8 @@ type Arg =
       /// `Default` is `None`; `Command.check` rejects an arg that has both.
       DefaultFactory: (unit -> string) option
       Env: string option
+      /// The arg gets no automatic environment variable from `Command.envPrefix` (`Arg.noEnv`).
+      NoEnv: bool
       /// The config key, relative to the command's section (`Arg.configKey`). `None` = the long name, or the id.
       ConfigKey: string option
       /// The arg is never read from config (`Arg.noConfig`).
@@ -444,6 +446,8 @@ type Command =
       CommandHelpHeading: string option
       /// When help and errors are coloured (read from the root command only).
       Colour: ColourChoice
+      /// Every option gets an environment variable named from this prefix (`Command.envPrefix`; root command only).
+      EnvPrefix: string option
       /// What to do with config keys that match no arg (read from the root command only).
       ConfigUnknown: UnknownConfigKeys
       /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless
