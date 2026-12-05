@@ -6,13 +6,30 @@ open System
 module Matches =
 
     let empty (name: string) =
-        { CommandName = name; Values = Map.empty; Sources = Map.empty; Sub = None; Warnings = [] }
+        { CommandName = name; Values = Map.empty; Occurrences = Map.empty; Sources = Map.empty; Sub = None; Warnings = [] }
 
     /// True when the arg has a value / was supplied (including defaults).
     let contains (id: string) (m: Matches) = m.Values.ContainsKey id
 
     let getMany (id: string) (m: Matches) : string list =
         m.Values |> Map.tryFind id |> Option.defaultValue []
+
+    /// Each appearance of the arg on the command line, in order, with where it was (`Occurrence`). Empty when the
+    /// arg was not typed: values from the environment, config or defaults are not occurrences.
+    let occurrenceList (id: string) (m: Matches) : Occurrence list =
+        m.Occurrences |> Map.tryFind id |> Option.defaultValue []
+
+    /// The values of each appearance of the arg, grouped: `-x a b -x c` gives `[ ["a"; "b"]; ["c"] ]`
+    /// for `x` (with `Arg.append` and `Arg.numArgs 1 2`). `getMany` is still the flat list. Unlike `getMany`
+    /// it shows what was typed, so with `ArgAction.Set` it keeps the values that a later appearance replaced.
+    let occurrences (id: string) (m: Matches) : string list list =
+        occurrenceList id m |> List.map (fun o -> o.Values)
+
+    /// The index in the argument list (after `@file` expansion; a subcommand's words count from the start of the
+    /// whole list) of the word each typed value came from, in command line order. For `-x a b -x c` that is
+    /// `[1; 2; 4]`; for an attached value (`-xa`, `--x=a`) the index of that word. Empty when not typed.
+    let indicesOf (id: string) (m: Matches) : int list =
+        occurrenceList id m |> List.collect (fun o -> o.Indices)
 
     let tryString (id: string) (m: Matches) : string option =
         getMany id m |> List.tryLast

@@ -190,3 +190,28 @@ Command.create "app"
 - A completion request (`<NAME>_COMPLETE`) is never expanded: the words being completed are not files.
 - The setting is read from the root command. `Command.check` rejects an empty prefix, one starting with `-` or containing whitespace, and a depth below 1.
 - New `ParseError.ResponseFileError(path, reason, usage)`.
+
+## Occurrences and indices
+
+`Matches.getMany` is flat: `-x a b -x c` gives `a b c`. To know which values went together, and where they were typed, use:
+
+```fsharp
+Matches.occurrences "x" m      // string list list
+Matches.indicesOf "x" m        // int list
+Matches.occurrenceList "x" m   // Occurrence list: { Position; Values; Indices }
+```
+
+| Input (`x` is `Arg.append` with `Arg.numArgs 1 2`) | `occurrences "x"` | `indicesOf "x"` |
+|---|---|---|
+| `-x a b -x c` | `[["a";"b"];["c"]]` | `[1;2;4]` |
+| `-xa --x=b` | `[["a"];["b"]]` | `[0;1]` |
+| `--tag a,b --tag c` (delimiter `,`) | `[["a";"b"];["c"]]` | `[1;1;3]` |
+| `--x --x a` (`numArgs 0 1`) | `[[];["a"]]` | `[1]` |
+| not typed (env, config or default only) | `[]` | `[]` |
+
+- Occurrences describe what was *typed*: values from the environment, config files and defaults are not occurrences, and with a plain (non-append) option `--mode a --mode b` has `getMany` = `[b]` but occurrences `[[a];[b]]`.
+- An index is a position in the argument list that was parsed, so with `Command.responseFiles` it counts the expanded words. A subcommand's indices count from the start of the whole list (`--g 1 run --y a` gives `y` index 4), and so do the globals recorded on it.
+- A value split by `Arg.delimiter` shares the index of its word, an attached value (`-xa`, `--x=a`) has the index of that word, and everything after `--` has an index too.
+- All the values of a positional form one occurrence; `Position` is the index of its first value (for an option, of the option word).
+- Flags and counters have no values, so they have no occurrences (`Matches.count` has the number).
+- `tryParsePartial` keeps the occurrences of what parsed. New field `Matches.Occurrences`, so code that builds a `Matches` literal needs it.

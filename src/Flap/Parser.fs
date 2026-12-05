@@ -16,6 +16,8 @@ module Parser =
 
     type State =
         { Vals: Map<string, string list>
+          /// What was typed, per arg id (see `Matches.Occurrences`).
+          Occ: Map<string, Occurrence list>
           Src: Map<string, ValueSource>
           Sub: (string * Matches) option
           ForcePositional: bool
@@ -95,6 +97,7 @@ module Parser =
         (globals: Arg list)
         (lenient: bool)
         (collect: ParseError list ref option)
+        (offset: int)
         (argv: string list)
         : Result<Matches, ParseError> =
 
@@ -194,8 +197,26 @@ module Parser =
 
         let checkValue = Arg.checkValue
 
+        // Where in the argument list a suffix of the words starts (`offset` is where this command's words start).
+        let idxOf (tokens: string list) = offset + argv.Length - tokens.Length
+
+        // A new appearance of arg `id`, at word `idx`.
+        let openOcc (occ: Map<string, Occurrence list>) (id: string) (idx: int) =
+            let existing = Map.tryFind id occ |> Option.defaultValue []
+            Map.add id (existing @ [ { Position = idx; Values = []; Indices = [] } ]) occ
+
+        // A value of the latest appearance of arg `id` (the first value of a positional opens it).
+        let addOcc (occ: Map<string, Occurrence list>) (id: string) (idx: int) (v: string) =
+            let existing = Map.tryFind id occ |> Option.defaultValue []
+            let updated =
+                match List.rev existing with
+                | [] -> [ { Position = idx; Values = [ v ]; Indices = [ idx ] } ]
+                | last :: before ->
+                    List.rev ({ last with Values = last.Values @ [ v ]; Indices = last.Indices @ [ idx ] } :: before)
+            Map.add id updated occ
+
         // Validate and store one raw value (after delimiter splitting).
-        let addValue (st: State) (a: Arg) (src: ValueSource) (raw: string) : Result<State, ParseError> =
+        let addValue (st: State) (a: Arg) (src: ValueSource) (idx: int) (raw: string) : Result<State, ParseError> =
             let pieces = splitRaw a raw
             let rec go (st: State) pieces =
                 match pieces with
@@ -221,6 +242,7 @@ module Parser =
                         go
                             { st with
                                 Vals = Map.add a.Id updated st.Vals
+                                Occ = (if src = CommandLine && idx >= 0 then addOcc st.Occ a.Id idx v else st.Occ)
                                 Src = Map.add a.Id src st.Src }
                             rest
             go st pieces
@@ -260,12 +282,13 @@ module Parser =
                 (fun st id ->
                     { st with
                         Vals = Map.remove id st.Vals
+                        Occ = Map.remove id st.Occ
                         Src = Map.remove id st.Src
                         Overridden = Set.add id st.Overridden })
                 st
 
         // The option was given without a value: store its default missing value, checked like a default.
-        let applyMissing (st: State) (a: Arg) (d: string) : Result<State, ParseError> =
+        let applyMissing (st: State) (a: Arg) (idx: int) (d: string) : Result<State, ParseError> =
             let bad =
                 splitRaw a d
                 |> List.tryPick (fun v ->
@@ -274,11 +297,12 @@ module Parser =
                     | Ok() -> None)
             match bad with
             | Some e -> Error e
-            | None -> addValue st a CommandLine d
+            | None -> addValue st a CommandLine idx d
 
         // Consume values for an option. `first` is an inline value (from `=` or short cluster).
         // `used` is the spelling on the command line (`--color` or `-c`), for the `requireEquals` tip.
         let consumeValues (st: State) (a: Arg) (used: string) (first: string option) (rest: string list) =
+            let optIdx = idxOf rest - 1
             let name = argDisplayName a
             let rec more (st: State) (taken: int) (rest: string list) =
                 if taken >= a.MaxValues then
@@ -286,26 +310,26 @@ module Parser =
                 else
                     match rest with
                     | v :: tl when not (looksLikeFlag v) || (a.AllowHyphenValues && taken = 0 && first.IsNone) ->
-                        match addValue st a CommandLine v with
+                        match addValue st a CommandLine (idxOf rest) v with
                         | Ok st -> more st (taken + 1) tl
                         | Error e -> Error e
                     | _ ->
                         if taken < a.MinValues then
                             if taken = 0 then Error(MissingValue(name, usage)) else Error(TooFewValues(name, usage))
                         elif taken = 0 && first.IsNone && a.DefaultMissing.IsSome then
-                            applyMissing st a a.DefaultMissing.Value |> Result.map (fun st -> st, rest)
+                            applyMissing st a optIdx a.DefaultMissing.Value |> Result.map (fun st -> st, rest)
                         else
                             Ok(st, rest)
             // mark present even if no value (optional value)
-            let st = { st with Src = Map.add a.Id CommandLine st.Src }
+            let st = { st with Src = Map.add a.Id CommandLine st.Src; Occ = openOcc st.Occ a.Id optIdx }
             match first with
             | Some v ->
-                match addValue st a CommandLine v with
+                match addValue st a CommandLine optIdx v with
                 | Ok st -> more st 1 rest
                 | Error e -> Error e
             | None when a.RequireEquals ->
                 match a.DefaultMissing with
-                | Some d -> applyMissing st a d |> Result.map (fun st -> st, rest)
+                | Some d -> applyMissing st a optIdx d |> Result.map (fun st -> st, rest)
                 | None ->
                     let v =
                         match rest with
@@ -369,8 +393,10 @@ module Parser =
 
         // Hand the rest of the command line (from `tokens`) to the default subcommand, as if its name had been typed.
         let intoDefault (st: State) (sub: Command) (tokens: string list) : Result<State, ParseError> =
+            // A synthetic leading `--` takes the place of the word before the first real one.
+            let subOffset = idxOf tokens - (if st.ForcePositional then 1 else 0)
             let tokens = if st.ForcePositional then "--" :: tokens else tokens
-            match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect tokens with
+            match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect subOffset tokens with
             | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
             | Error e -> Error e
 
@@ -385,7 +411,7 @@ module Parser =
                 if n >= p.MaxValues then
                     Error(UnknownArgument(tok, None, None, usage))
                 else
-                    match addValue (noteArg st p (argDisplayName p)) p CommandLine tok with
+                    match addValue (noteArg st p (argDisplayName p)) p CommandLine (idxOf (tok :: rest)) tok with
                     | Ok st -> loop st rest
                     | Error e -> Error e
             // `-?` and `/?` as whole words (`Command.windowsHelp`); never inside a cluster.
@@ -495,7 +521,7 @@ module Parser =
             match found |> Option.map fst with
             | Some sub ->
                 let st = noteSub st sub (snd found.Value)
-                match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect rest with
+                match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect (idxOf rest) rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
@@ -532,7 +558,7 @@ module Parser =
                         n < p.MaxValues)
                 match slot with
                 | Some p ->
-                    match addValue (noteArg st p (argDisplayName p)) p CommandLine tok with
+                    match addValue (noteArg st p (argDisplayName p)) p CommandLine (idxOf (tok :: rest)) tok with
                     // `Command.stopAtFirstPositional`: from the first positional on, options are values too.
                     | Ok st -> loop (if cmd.StopAtFirstPositional then { st with ForcePositional = true } else st) rest
                     | Error e -> Error e
@@ -752,7 +778,7 @@ module Parser =
                                 | true, _ -> set v
                                 | _ -> envErr a name v "expected a number"
                             | _ ->
-                                match addValue st a EnvVar v with
+                                match addValue st a EnvVar (-1) v with
                                 | Ok s -> Ok s
                                 | Error(InvalidValue(n, bv, reason, sug, u)) ->
                                     Error(InvalidValue(n, bv, "from environment variable " + name + ": " + reason, sug, u))
@@ -879,7 +905,7 @@ module Parser =
         if cmd.ArgRequiredElseHelp && argv.IsEmpty && not lenient then
             Error(helpFor false)
         else
-            let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty; Warnings = [] }
+            let init = { Vals = Map.empty; Occ = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty; Warnings = [] }
             // Nothing named a subcommand: the default one runs with no arguments of its own.
             let withDefault (st: State) : Result<State, ParseError> =
                 match defaultSub with
@@ -894,6 +920,7 @@ module Parser =
                     Ok
                         { CommandName = cmd.Name
                           Values = st.Vals
+                          Occurrences = st.Occ
                           Sources = st.Src
                           Sub = st.Sub
                           Warnings = st.Warnings @ (match st.Sub with Some(_, sm) -> sm.Warnings | None -> []) }
@@ -907,7 +934,7 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env Config.empty [] path (EnvPrefix.resolve cmd) globals false None argv
+        parseCommandMode colours env Config.empty [] path (EnvPrefix.resolve cmd) globals false None 0 argv
 
     /// Like `parseCommand`, with config values layered under the environment (`config`) and `section` the
     /// subcommand names `cmd` sits under (`[]` for the root).
@@ -920,7 +947,7 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false None argv
+        parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false None 0 argv
 
     /// Parse `argv`, carrying on after an error to find the rest: every unknown or invalid word, and every failed
     /// check of a command (missing required args, conflicts, ...), for the command and its subcommands. Help,
@@ -937,14 +964,14 @@ module Parser =
         (argv: string list)
         : Result<Matches * ParseError list, ParseError> =
         let sink = ref []
-        match parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false (Some sink) argv with
+        match parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false (Some sink) 0 argv with
         | Ok m -> Ok(m, sink.Value)
         | Error e -> Error e
 
     /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
     /// required args, relationships and validators are not checked. Env values and defaults are applied.
     let parseLenient (env: string -> string option) (cmd: Command) (argv: string list) : Matches =
-        match parseCommandMode Colours.none env Config.empty [] cmd.Name (EnvPrefix.resolve cmd) [] true None argv with
+        match parseCommandMode Colours.none env Config.empty [] cmd.Name (EnvPrefix.resolve cmd) [] true None 0 argv with
         | Ok m -> m
         | Error _ -> Matches.empty cmd.Name
 

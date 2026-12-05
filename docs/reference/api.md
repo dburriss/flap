@@ -184,6 +184,9 @@ A value an option or positional accepts. Not generic: turning the string into a 
 | `tryGet key` | `'T option` for an `ArgKey<'T>`; `None` if absent |
 | `get key` | `'T` (throws if absent) |
 | `getAll key` | `'T list`, every value (`append`, `manyValues`) |
+| `occurrences id` | `string list list`: the values of each appearance on the command line, grouped (see [Parsing options](parsing-options.md#occurrences-and-indices)) |
+| `indicesOf id` | `int list`: the argv index of each typed value |
+| `occurrenceList id` | `Occurrence list` (`Position`, `Values`, `Indices`) |
 | `valueSource id` | `ValueSource option`: `DefaultValue`, `EnvVar`, `CommandLine` |
 | `subcommand` | `(string * Matches) option` |
 | `trySubcommand name` | `Matches option` |

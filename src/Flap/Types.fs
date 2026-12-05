@@ -120,10 +120,23 @@ type Warning =
       Subject: string
       Deprecation: Deprecation }
 
+/// One appearance of an option (or the run of values of a positional) on the command line.
+type Occurrence =
+    { /// Index in the argument list (as parsed, after `@file` expansion) of the option word, or of the first value
+      /// of a positional.
+      Position: int
+      /// The values of this appearance, after splitting by `Arg.valueDelimiter`.
+      Values: string list
+      /// The index of the word each value came from (one per value; values split from one word share it).
+      Indices: int list }
+
 /// The result of a successful parse.
 type Matches =
     { CommandName: string
       Values: Map<string, string list>
+      /// What was typed, per arg id, in command line order: see `Matches.occurrences`. Only values given on the
+      /// command line (not environment, config or default values).
+      Occurrences: Map<string, Occurrence list>
       Sources: Map<string, ValueSource>
       Sub: (string * Matches) option
       /// Deprecated items the command line (or the environment) used, in the order they appeared, for this
