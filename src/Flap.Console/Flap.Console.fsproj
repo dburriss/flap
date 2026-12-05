@@ -30,6 +30,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
     <!-- Fable compiles from F# sources shipped in the package's fable/ folder. -->
     <Content Include="*.fsproj;*.fs" Exclude="obj/**;bin/**" Pack="true" PackagePath="fable/" />
   </ItemGroup>
@@ -52,6 +53,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="Breakdown.fs" />
     <Compile Include="Sparkline.fs" />
     <Compile Include="JsonHighlight.fs" />
+    <Compile Include="FigletData.fs" />
     <Compile Include="Figlet.fs" />
     <Compile Include="Progress.fs" />
     <Compile Include="Spinner.fs" />

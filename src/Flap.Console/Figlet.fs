@@ -192,3 +192,68 @@ module Figlet =
                           FontRightToLeft = rtl
                           FontComments = String.concat "\n" comments
                           FontGlyphs = (basic @ extra) |> Map.ofList }
+
+    /// Whether every glyph is ASCII (the hardblank, which prints as a space, does not count).
+    let isAscii (font: FigletFont) : bool =
+        font.FontGlyphs
+        |> Map.forall (fun _ rows -> rows |> List.forall (fun r -> r |> Seq.forall (fun c -> int c < 128 || c = font.FontHardblank)))
+
+    // The bundled fonts are parsed once. A font that failed to parse (it cannot: the tests parse each one) would be
+    // empty rather than an exception.
+    let private load (name: string) (text: string) : FigletFont =
+        match parse text with
+        | Ok f -> { f with FontName = name }
+        | Error _ ->
+            { FontName = name
+              FontHeight = 1
+              FontBaseline = 1
+              FontMaxLength = 1
+              FontHardblank = '$'
+              FontOldLayout = -1
+              FontFullLayout = 0
+              FontRightToLeft = false
+              FontComments = ""
+              FontGlyphs = Map.empty }
+
+    /// `standard`: the plain, heavy font of FIGlet, 6 lines high. The font for the `default` theme and for any
+    /// theme that is not built in.
+    let standard : FigletFont = load "standard" FigletData.standard
+    /// `small`: a compact version of `standard`, 5 lines high, for narrow widths.
+    let small : FigletFont = load "small" FigletData.small
+    /// `mini`: the smallest, 4 lines high.
+    let mini : FigletFont = load "mini" FigletData.mini
+    /// `digital`: letters in `+-+` boxes, 3 lines high. The font for `cyberpunk`.
+    let digital : FigletFont = load "digital" FigletData.digital
+    /// `lean`: jagged, slanted strokes, 8 lines high. The font for `vampire`.
+    let lean : FigletFont = load "lean" FigletData.lean
+    /// `big`: clean, open letters, 8 lines high. The font for `winter`.
+    let big : FigletFont = load "big" FigletData.big
+    /// `script`: soft, joined letters, 7 lines high. The font for `coffee`.
+    let script : FigletFont = load "script" FigletData.script
+    /// `slant`: calm slanted letters, 6 lines high. The font for `sand`.
+    let slant : FigletFont = load "slant" FigletData.slant
+    /// `banner`: solid `#` blocks, 8 lines high. The font for `harvest`.
+    let banner : FigletFont = load "banner" FigletData.banner
+
+    /// Every bundled font, by name: `standard`, `small`, `mini`, `digital`, `lean`, `big`, `script`, `slant`, `banner`.
+    let bundled : FigletFont list =
+        [ standard; small; mini; digital; lean; big; script; slant; banner ]
+
+    /// A bundled font by name, ignoring case.
+    let tryFindFont (name: string) : FigletFont option =
+        let n = name.Trim().ToLowerInvariant()
+        bundled |> List.tryFind (fun f -> f.FontName = n)
+
+    /// The font that suits a built-in theme, found by the theme's `Name` (ignoring case, like `Theme.tryFind`):
+    /// `default` `standard`, `cyberpunk` `digital`, `winter` `big`, `vampire` `lean`, `coffee` `script`, `sand`
+    /// `slant`, `harvest` `banner`. A custom theme, or a name that is not built in, gets `standard`; it never
+    /// throws. Pair a custom theme with a font of your own by passing the font to `renderThemedWith`.
+    let forTheme (theme: Theme) : FigletFont =
+        match theme.Name.Trim().ToLowerInvariant() with
+        | "cyberpunk" -> digital
+        | "winter" -> big
+        | "vampire" -> lean
+        | "coffee" -> script
+        | "sand" -> slant
+        | "harvest" -> banner
+        | _ -> standard

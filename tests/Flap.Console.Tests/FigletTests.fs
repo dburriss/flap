@@ -119,3 +119,51 @@ let ``tagged glyphs after the basic ones are read by code`` () =
     Assert.Equal<string list>([ "S"; "_" ], f.FontGlyphs.[0x263A])
     Assert.Equal<string list>([ "R"; "_" ], f.FontGlyphs.[300])
     Assert.Equal(104, f.FontGlyphs.Count)
+
+// ---- bundled fonts ----------------------------------------------------------------------------------
+
+[<Fact>]
+let ``every bundled font parses completely`` () =
+    Assert.Equal(9, Figlet.bundled.Length)
+
+    for f in Figlet.bundled do
+        Assert.True(f.FontHeight >= 3, f.FontName)
+        Assert.Equal(102, f.FontGlyphs.Count)
+        Assert.True(Figlet.isAscii f, f.FontName)
+        Assert.Contains("Trimmed to ASCII", f.FontComments)
+
+        for rows in f.FontGlyphs |> Map.toList |> List.map snd do
+            Assert.Equal(f.FontHeight, rows.Length)
+
+[<Fact>]
+let ``the bundled fonts have the heights of their FIGlet originals`` () =
+    let heights = Figlet.bundled |> List.map (fun f -> f.FontName, f.FontHeight)
+
+    Assert.Equal<(string * int) list>(
+        [ "standard", 6; "small", 5; "mini", 4; "digital", 3; "lean", 8; "big", 8; "script", 7; "slant", 6; "banner", 8 ],
+        heights
+    )
+
+[<Fact>]
+let ``forTheme gives each built-in theme its own font`` () =
+    let fonts = Theme.all |> List.map (fun t -> (Figlet.forTheme t).FontName)
+    Assert.Equal<string list>([ "standard"; "digital"; "big"; "lean"; "script"; "slant"; "banner" ], fonts)
+    Assert.Equal(7, fonts |> List.distinct |> List.length)
+
+[<Fact>]
+let ``forTheme is standard for a custom theme or an unknown name and ignores case`` () =
+    Assert.Equal("standard", (Figlet.forTheme (Theme.create "mine" Background.Dark)).FontName)
+    Assert.Equal("standard", (Figlet.forTheme Theme.plain).FontName)
+    Assert.Equal("standard", (Figlet.forTheme (Theme.rename "" Theme.winter)).FontName)
+    Assert.Equal("big", (Figlet.forTheme (Theme.rename "WINTER" Theme.winter)).FontName)
+    Assert.Equal("big", (Figlet.forTheme (Theme.rename " Winter " Theme.plain)).FontName)
+
+[<Fact>]
+let ``tryFindFont finds a bundled font by name`` () =
+    Assert.Equal(Some Figlet.slant, Figlet.tryFindFont "SLANT")
+    Assert.Equal(None, Figlet.tryFindFont "nope")
+
+[<Fact>]
+let ``isAscii is false for a font with a non-ASCII glyph`` () =
+    let f = unwrap (Figlet.parse (fontText "flf2a$ 2 1 4 -1 0" [] "\n" (fun _ -> [ "é"; "b" ]) [ 32 ]))
+    Assert.False(Figlet.isAscii f)
