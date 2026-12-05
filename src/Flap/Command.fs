@@ -38,6 +38,7 @@ module Command =
           DisplayOrder = 0
           SortHelp = false
           WindowsHelp = false
+          InferLongArgs = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -228,6 +229,13 @@ module Command =
     /// `Command.check` reports an arg that uses `-?` as its short flag, which the alias would hide. Subcommands
     /// inherit it; it does nothing on a command with `disableHelpFlag`.
     let windowsHelp (c: Command) = { c with WindowsHelp = true }
+
+    /// Accept a long option shortened to any unambiguous prefix (clap's `infer_long_args`): `--verb` for `--verbose`,
+    /// `--no-col` for `--no-colour`. The whole name always wins (`--out` stays `--out` when `--output` exists), and
+    /// aliases count, so `--col` matches `--colour` and its alias `--color` as one option. A prefix that fits
+    /// several options is an `AmbiguousArgument` error listing them. A command's own setting: subcommands do not
+    /// inherit it. Off by default.
+    let inferLongArgs (c: Command) = { c with InferLongArgs = true }
 
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values

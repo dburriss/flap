@@ -33,6 +33,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Only the root command's setting is used; subcommands inherit it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
 | `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
 | `windowsHelp` | Also show short help for `-?` and `/?` (whole words only). Opt-in; subcommands inherit it. `check` reports an arg whose short flag is `-?` |
+| `inferLongArgs` | Accept a long option shortened to an unambiguous prefix (`--verb`); ambiguous prefixes are an `AmbiguousArgument` error. Opt-in, this command only (see [Parsing options](parsing-options.md#prefix-matched-long-options)) |
 | `displayOrder n` | Where this subcommand is listed in its parent's help among the commands under its heading: lower first (default 0). Help only |
 | `sortHelp` | List args and subcommands alphabetically within each heading (`displayOrder` still first). Opt-in; root command only. `-h` / `-V` stay last |
 | `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
@@ -212,6 +213,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 | `DisplayHelp` / `DisplayVersion` | Help or version requested (exit code 0) |
 | `DisplayCompletion` | The text of a completion script or its install instructions, from the built-in `completion` subcommand (exit code 0) |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
+| `AmbiguousArgument` | An abbreviated long option (`Command.inferLongArgs`) that fits several options, with the candidates |
 | `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion; `UnknownArgument` also has an optional `tip` (see [Parsing options](parsing-options.md#unknown-short-flags)) |
 | `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values. `InvalidValue(arg, value, reason, suggestion, usage)` has an optional did-you-mean for a value outside the possible values |
 | `RequiresEquals` | An option with `requireEquals` was given a separate value; carries the `--opt=value` tip |

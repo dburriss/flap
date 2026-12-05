@@ -303,11 +303,32 @@ module Parser =
                 let n = Map.tryFind p.Id st.Vals |> Option.defaultValue [] |> List.length
                 n < p.MaxValues)
 
+        // The full name a typed long name stands for. With `Command.inferLongArgs`, a prefix of one option (or of
+        // several spellings of it) is that option; a prefix of several options is ambiguous. A whole name always
+        // wins, and a name that matches nothing is returned as typed.
+        let resolveLong (name: string) : Result<string, string list> =
+            if not cmd.InferLongArgs || name = "" || (findLong name).IsSome || (findNegated name).IsSome then
+                Ok name
+            else
+                let spellings =
+                    (allArgs @ builtin)
+                    |> List.collect (fun a ->
+                        let names = Arg.longNames a
+                        (names |> List.map (fun n -> n, (a.Id, false)))
+                        @ (if a.Negatable then names |> List.map (fun n -> "no-" + n, (a.Id, true)) else []))
+                    |> List.filter (fun (n, _) -> n.StartsWith name)
+                match spellings |> List.map snd |> List.distinct with
+                | [] -> Ok name
+                | [ _ ] -> Ok(fst spellings.Head)
+                | _ -> Error(spellings |> List.map (fun (n, _) -> "--" + n))
+
         let isKnownFlag (tok: string) =
             if tok.StartsWith "--" then
                 let body = tok.Substring 2
                 let name = (match body.IndexOf '=' with | -1 -> body | i -> body.Substring(0, i))
-                (findLong name).IsSome || (findNegated name).IsSome
+                match resolveLong name with
+                | Error _ -> true
+                | Ok name -> (findLong name).IsSome || (findNegated name).IsSome
             else
                 (findShort tok.[1]).IsSome
 
@@ -360,6 +381,9 @@ module Parser =
                     match body.IndexOf '=' with
                     | -1 -> body, None
                     | i -> body.Substring(0, i), Some(body.Substring(i + 1))
+                match resolveLong name with
+                | Error candidates -> Error(AmbiguousArgument("--" + name, candidates, usage))
+                | Ok name ->
                 match findLong name with
                 | None ->
                     match findNegated name with

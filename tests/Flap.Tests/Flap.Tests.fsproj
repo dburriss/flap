@@ -16,6 +16,7 @@
     <Compile Include="AliasTests.fs" />
     <Compile Include="SuggestionTests.fs" />
     <Compile Include="ParseAllTests.fs" />
+    <Compile Include="InferLongTests.fs" />
     <Compile Include="CompletionTests.fs" />
     <Compile Include="CompleteTests.fs" />
     <Compile Include="CompletionCommandTests.fs" />

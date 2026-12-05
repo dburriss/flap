@@ -65,3 +65,27 @@ tryParseAll [ "--bogus"; "--mode"; "turbo"; "-z" ]
 - Validators from `Command.validate` run only when nothing else failed, since their `Matches` would be incomplete.
 - The first error of the list is the one `tryParse` reports, except that a later `--help` or `--version` wins in `tryParseAll`.
 - `Command.parse` keeps printing one error and exiting with 2; to print several, call `tryParseAll` and use `ParseError.render` on each. Success is the same `Matches` as `tryParse`.
+
+## Prefix-matched long options
+
+`Command.inferLongArgs` (clap's `infer_long_args`) lets users shorten a long option to any unambiguous prefix.
+
+```fsharp
+Command.create "app" |> Command.arg verbose |> Command.inferLongArgs
+```
+
+| Input | Result |
+|---|---|
+| `--verb` | `--verbose` |
+| `--output` when `--out` and `--output` both exist | the whole name wins: `--output` |
+| `--outp` | `--output` |
+| `--ver` when `--verbose` and `--version-tag` exist | `error: the argument '--ver' is ambiguous; it could be '--verbose', '--version-tag'` (exit 2) |
+| `--col` for `--colour` with alias `--color` | `--colour`: the spellings of one option are not ambiguous with each other |
+| `--no-col` for a negatable `--colour` | the negated form |
+| `--hel` | help (the built-in flags count) |
+
+- Off by default: without it `--verb` is an unknown argument. It is a setting of the command it is set on; subcommands do not inherit it (set it on each one that should use it). Inherited global args can be abbreviated in a subcommand that opted in.
+- It applies to long options only: `-v` and clusters are untouched, a bare `--` ends the options as before, and after `--` nothing is inferred. `--opt=value` works with a prefix.
+- A prefix that reaches an alias spelled only by it (`--leg` for a deprecated `--legacy-colour`) still warns about the alias; a prefix shared by an option's name and its aliases resolves to the name.
+- `ParseError.AmbiguousArgument(arg, candidates, usage)` lists the full spellings in declaration order. `tryParseAll` reports it like any other error and carries on.
+- There is nothing for `Command.check` to reject: an option whose name is a prefix of another keeps working, because the whole name wins.

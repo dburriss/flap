@@ -512,6 +512,8 @@ type Command =
       SortHelp: bool
       /// `-?` and `/?` also show short help (`Command.windowsHelp`).
       WindowsHelp: bool
+      /// A long option may be shortened to any unambiguous prefix (`Command.inferLongArgs`). This command only.
+      InferLongArgs: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
@@ -615,6 +617,9 @@ type ParseError =
     | MissingRequired of args: string list * usage: string
     /// `tip` is a second line of advice, such as `to pass '-x' as a value, use '-- -x'` for an unknown short flag.
     | UnknownArgument of arg: string * suggestion: string option * tip: string option * usage: string
+    /// An abbreviated long option (`Command.inferLongArgs`) that matches more than one option: `candidates` are
+    /// the full spellings, `--verbose` and `--version`.
+    | AmbiguousArgument of arg: string * candidates: string list * usage: string
     | UnknownSubcommand of name: string * suggestion: string option * usage: string
     | MissingValue of arg: string * usage: string
     | InvalidValue of arg: string * value: string * reason: string * suggestion: string option * usage: string
@@ -667,6 +672,9 @@ module ParseError =
                | Some s -> "\n\n  " + tip + " a similar subcommand exists: '" + s + "'"
                | None -> "")
             + "\n\n" + u
+        | AmbiguousArgument(a, cs, u) ->
+            err + " the argument '" + a + "' is ambiguous; it could be "
+            + (cs |> List.map (fun c -> "'" + c + "'") |> String.concat ", ") + "\n\n" + u
         | MissingValue(a, u) -> err + " a value is required for '" + a + "' but none was supplied\n\n" + u
         | InvalidValue(a, v, r, s, u) ->
             err + " invalid value '" + v + "' for '" + a + "': " + r
