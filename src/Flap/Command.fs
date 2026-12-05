@@ -42,6 +42,7 @@ module Command =
           InferSubcommands = false
           StopAtFirstPositional = false
           ResponseFiles = None
+          Multicall = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -269,6 +270,16 @@ module Command =
     /// read the real files. `Command.check` rejects an empty prefix or one that starts with `-`.
     let responseFiles (prefix: string) (c: Command) =
         { c with ResponseFiles = Some { Prefix = prefix; MaxDepth = 8 } }
+
+    /// Busybox style (clap's `multicall`): the program name picks the subcommand. A binary called `ls` (a symlink or
+    /// copy of `app`) runs `app ls` and shows `Usage: ls`. `Command.forProgram argv0 cmd` returns the command to
+    /// parse: the matching subcommand (by name or alias, directory and `.exe` ignored) promoted to the root, with
+    /// the root's globals, theme, colour, version, env prefix and response files, or `cmd` itself when the program
+    /// name is the root's or matches nothing. It is pure; `Command.parse`, `run`, `runTask`, `runAsync` and
+    /// `parseWithConfigFiles` call it with the real `argv[0]` (.NET). Help, completion scripts, man pages and the
+    /// JSON spec of an applet are those functions applied to `Command.forProgram "ls" cmd`. Root command only, off
+    /// by default; `Command.check` rejects it on a command without subcommands.
+    let multicall (c: Command) = { c with Multicall = true }
 
     /// `responseFiles` with another nesting limit (1 = files may not name files).
     let responseFilesWithDepth (prefix: string) (maxDepth: int) (c: Command) =
@@ -698,6 +709,11 @@ module Command =
                 [ c.Name + ": the response file prefix '" + o.Prefix + "' must be non-empty, not start with '-' and have no whitespace" ]
             | Some o when o.MaxDepth < 1 -> [ c.Name + ": the response file depth must be at least 1" ]
             | _ -> []
+        let multicallErrors =
+            if c.Multicall && c.Subcommands.IsEmpty then
+                [ c.Name + ": multicall has no program name to pick a subcommand by; add subcommands" ]
+            else
+                []
         let inferExternal =
             if c.InferSubcommands && c.AllowExternalSubcommands then
                 [ c.Name + ": inferSubcommands cannot be combined with allowExternalSubcommands, since an external name would be read as a prefix of a subcommand" ]
@@ -748,7 +764,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ stopWithoutPositional @ responseFileErrors @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
+            @ stopWithoutPositional @ responseFileErrors @ multicallErrors @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
@@ -914,6 +930,42 @@ module Command =
     /// `tryParseAllWith`, ignoring environment variables.
     let tryParseAll (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
         tryParseAllWith (fun _ -> None) argv cmd
+
+    // The program name from `argv[0]`: no directory, no `.exe`.
+    let private programName (argv0: string) : string =
+        let n = argv0.Substring(max (argv0.LastIndexOf '/') (argv0.LastIndexOf '\\') + 1)
+        if n.ToLowerInvariant().EndsWith ".exe" then n.Substring(0, n.Length - 4) else n
+
+    /// The command to parse when the program is called `argv0` (see `Command.multicall`): the subcommand named by
+    /// the program (a name or alias, hidden ones too) becomes the root, as a program of its own, with the root's
+    /// globals, theme, colour, help width and renderer, version (when it has none), env prefix (so variables keep
+    /// their names, `MYAPP_LS_ALL` for `ls --all`) and response files. Matches, help, usage, completions and
+    /// docs then name it (`ls`), and a handler on it runs. `cmd` itself when `multicall` is off or the program name
+    /// is not a subcommand. Pure.
+    let forProgram (argv0: string) (cmd: Command) : Command =
+        if not cmd.Multicall then
+            cmd
+        else
+            let resolved = EnvPrefix.resolve cmd
+            let name = programName argv0
+            match resolved.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
+            | None -> cmd
+            | Some sub ->
+                let sub = Help.inheritWidth resolved sub
+                let globals =
+                    resolved.Args
+                    |> List.filter (fun g -> g.Global && not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
+                { sub with
+                    Args = sub.Args @ globals
+                    Colour = resolved.Colour
+                    Theme = resolved.Theme
+                    ThemeEnv = resolved.ThemeEnv
+                    ConfigUnknown = resolved.ConfigUnknown
+                    ResponseFiles = resolved.ResponseFiles
+                    EnvPrefix = None
+                    Multicall = false
+                    VersionText = (if sub.VersionText.IsNone && sub.LongVersion.IsNone then resolved.VersionText else sub.VersionText)
+                    LongVersion = (if sub.VersionText.IsNone && sub.LongVersion.IsNone then resolved.LongVersion else sub.LongVersion) }
 
     /// Expand the `@file` words of `argv` (see `Command.responseFiles`), reading each file with `read` (`None`: it
     /// cannot be read). Pure: the file system is only touched by the `read` you pass. A command without
@@ -1396,7 +1448,14 @@ module Command =
             None
 
     // The process's environment and terminals; help is wrapped to the terminal when stdout is one.
+    // The program name the process was started as (`argv[0]`), for `Command.multicall`.
+    let private argv0 () : string =
+        match System.Environment.GetCommandLineArgs() with
+        | [||] -> ""
+        | a -> a.[0]
+
     let private edge (cmd: Command) =
+        let cmd = forProgram (argv0 ()) cmd
         let env (name: string) : string option =
             match System.Environment.GetEnvironmentVariable name with
             | null -> None
@@ -1456,6 +1515,7 @@ module Command =
             | null -> None
             | v -> Some v
         let outTty = Flap.Console.Terminal.isOutputTty ()
+        let cmd = forProgram (argv0 ()) cmd
         // Help goes to stdout: wrap it to the terminal, capped so lines stay readable on wide screens.
         let cmd =
             match cmd.HelpWidth with

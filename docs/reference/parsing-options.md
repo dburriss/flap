@@ -215,3 +215,37 @@ Matches.occurrenceList "x" m   // Occurrence list: { Position; Values; Indices }
 - All the values of a positional form one occurrence; `Position` is the index of its first value (for an option, of the option word).
 - Flags and counters have no values, so they have no occurrences (`Matches.count` has the number).
 - `tryParsePartial` keeps the occurrences of what parsed. New field `Matches.Occurrences`, so code that builds a `Matches` literal needs it.
+
+## Multicall
+
+`Command.multicall` (clap's `multicall`, busybox) lets one binary act as several programs: the name it is called by picks the subcommand. Link `ls` and `cp` to `app` and `ls -l` runs `app ls -l`. Off by default.
+
+```fsharp
+Command.create "app"
+|> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.global')
+|> Command.subcommand (Command.create "ls" |> Command.arg (Arg.create "all" |> Arg.short 'a' |> Arg.flag))
+|> Command.subcommand (Command.create "cp" |> Command.arg (Arg.create "src" |> Arg.positional 1 |> Arg.required))
+|> Command.multicall
+```
+
+```text
+$ ln -s app ls
+$ ./ls -a              # same as: app ls -a
+$ ./ls --help          # Usage: ls [OPTIONS]
+$ ./app ls -a          # still works
+$ ./app --help         # the whole tree, as before
+```
+
+| Program name | Command parsed |
+|---|---|
+| `ls`, `/usr/bin/ls`, `C:\bin\ls.EXE` | the `ls` subcommand, as a program of its own |
+| an alias or hidden alias of `ls` (`dir`) | the same, shown as `ls` |
+| `app` (the root's own name) or a name that matches nothing | the root, as usual: `app ls -a` |
+
+- `Command.forProgram argv0 cmd` is the pure step: it returns the subcommand promoted to the root, or `cmd` when nothing matches. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) call it with the real `argv[0]`. Everywhere else, pass its result to the function you use: `Command.tryParse argv (Command.forProgram "ls" cmd)`, `Command.runWith io argv (Command.forProgram "ls" cmd)`.
+- The applet is a program of its own: usage, errors and help say `ls`, `Matches.CommandName` is `ls` and values are on the matches themselves, not under `Sub` as with `app ls`. Its handler runs under `run`, and its own subcommands work (`ls deep`).
+- It takes what the root shares: global args, theme and colour, help width and renderer, the version when the applet has none, response files, and environment variables under the same names (`MYAPP_LS_ALL`, with `Command.envPrefix "MYAPP"`). The root's other args do not exist for an applet (`ls --root-only` is unknown).
+- Help, completion scripts, man pages, Markdown and the JSON spec of an applet are the usual functions on `Command.forProgram "ls" cmd`, so they are consistent by construction: `Completions.generate Shell.Bash (Command.forProgram "ls" cmd)` completes the `ls` program, and the script of `app` completes `app ls`. Install a script per link you want completed.
+- Config file keys are the applet's own (`all`, not `ls.all`): sections are not nested under the applet name.
+- Root command only. `Command.check` rejects `multicall` on a command without subcommands.
+

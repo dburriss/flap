@@ -35,6 +35,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `windowsHelp` | Also show short help for `-?` and `/?` (whole words only). Opt-in; subcommands inherit it. `check` reports an arg whose short flag is `-?` |
 | `stopAtFirstPositional` | Read options only up to the first positional; the rest are values, for wrapper tools. Opt-in, this command only; `check` rejects it with no positional to stop at (see [Parsing options](parsing-options.md#stop-parsing-options-at-the-first-positional)) |
 | `inferSubcommands` | Accept a subcommand named by an unambiguous prefix (`app ins`); ambiguous prefixes are an `AmbiguousSubcommand` error. Opt-in, this command only; `check` rejects it with `allowExternalSubcommands` (see [Parsing options](parsing-options.md#prefix-matched-subcommands)) |
+| `multicall` | Busybox style: the program name picks the subcommand (`ls` runs `app ls`). Opt-in, root command; `check` rejects it without subcommands (see [Parsing options](parsing-options.md#multicall)) |
 | `responseFiles prefix` / `responseFilesWithDepth prefix depth` | Read `@file` words as response files: one argument per line, nested (8 deep by default), `@@x` is a literal `@x`. Opt-in, root command; `check` rejects an empty or `-`-leading prefix (see [Parsing options](parsing-options.md#response-files)) |
 | `inferLongArgs` | Accept a long option shortened to an unambiguous prefix (`--verb`); ambiguous prefixes are an `AmbiguousArgument` error. Opt-in, this command only (see [Parsing options](parsing-options.md#prefix-matched-long-options)) |
 | `displayOrder n` | Where this subcommand is listed in its parent's help among the commands under its heading: lower first (default 0). Help only |
@@ -64,6 +65,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `tryParseWithConfig env config argv cmd` | `Result<Matches, ParseError>` | Pure; config values under the command line and env, over the defaults (see [Config reference](config.md)) |
 | `tryParseWithConfigTty outTty errTty env config argv cmd` | `Result<Matches, ParseError>` | As above, with TTY information |
 | `parseWithConfig env config out err exit argv cmd` / `parseWithConfigTty ...` | `Matches` | Callbacks; `Warn` warnings go to `err` |
+| `forProgram argv0 cmd` | `Command` | Pure. With `multicall`: the subcommand named by the program name, promoted to the root; otherwise `cmd`. `parse`, `run`, `runTask` and `parseWithConfigFiles` apply it to the real `argv[0]` |
 | `expandResponseFiles read argv cmd` | `Result<string list, ParseError>` | Pure `@file` expansion with your `string -> string option` reader (see [Parsing options](parsing-options.md#response-files)) |
 | `parseWithResponseFiles read outTty errTty env out err exit argv cmd` | `Matches` | `parseWithTty` after expanding `@file` words with `read` |
 | `runWithResponseFiles read io argv cmd` | `int` | `runWith` after expanding `@file` words with `read` |

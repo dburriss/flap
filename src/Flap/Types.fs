@@ -541,6 +541,8 @@ type Command =
       StopAtFirstPositional: bool
       /// `@file` response files (`Command.responseFiles`; root command only). `None` = off.
       ResponseFiles: ResponseFileOptions option
+      /// Busybox style: the program name picks the subcommand (`Command.multicall`; root command only).
+      Multicall: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).

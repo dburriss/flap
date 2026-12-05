@@ -19,6 +19,7 @@
     <Compile Include="ParsePartialTests.fs" />
     <Compile Include="ResponseFileTests.fs" />
     <Compile Include="OccurrenceTests.fs" />
+    <Compile Include="MulticallTests.fs" />
     <Compile Include="InferLongTests.fs" />
     <Compile Include="InferSubcommandTests.fs" />
     <Compile Include="StopAtPositionalTests.fs" />

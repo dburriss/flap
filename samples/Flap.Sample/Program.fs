@@ -278,6 +278,9 @@ let main argv =
         |> Command.inferSubcommands
         // `sample @args.txt`: one argument per line (`@@x` is a literal `@x`)
         |> Command.responseFiles "@"
+        // `hello` is also a program of its own: a symlink called `hello` to this binary runs `sample hello` (busybox style)
+        |> Command.subcommand (Command.create "hello" |> Command.about "Say hello (also runs as a program called hello)" |> Command.arg (Arg.create "who" |> Arg.long "who" |> Arg.defaultValue "world" |> Arg.help "Whom to greet"))
+        |> Command.multicall
 
     // `--theme` wins over `SAMPLE_THEME`, which `Command.themeFromEnv` reads for help and errors.
     let fromArgs = themeFromArgs (List.ofArray argv)
@@ -293,6 +296,12 @@ let main argv =
     // The layers: /etc/sample, ~/.config/sample, then `.sample.yaml` in the current directory; `--config FILE` is read last.
     let search = ConfigSearch.defaultFor "sample" |> ConfigSearch.layer [ "sample.yaml"; "sample.json" ]
     let m = cmd |> Command.parseWithConfigFiles search (List.ofArray argv)
+    // Called as `hello` the matches are those of the applet (its own root); `sample hello` has them under `Sub`.
+    let hello = if m.CommandName = "hello" then Some m else Matches.trySubcommand "hello" m
+    if hello.IsSome then
+        System.Console.WriteLine("Hello from the hello applet, " + Matches.getString "who" hello.Value + "!")
+        0
+    else
     let name = Matches.getString "name" m
     let sourceText (id: string) =
         match Matches.valueSource id m with
