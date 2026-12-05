@@ -128,14 +128,7 @@ module Panel =
 
     let private spaces (n: int) = String.replicate (max 0 n) " "
 
-    // Make one line fit `w` columns: wrap it (only if too wide, so deliberate spacing survives) or cut it.
-    let private fitLine (wrap: bool) (w: int) (line: string) : string list =
-        if Width.display line <= w then [ line ]
-        elif wrap then Width.wrap w line
-        else [ Width.truncate w line ]
-
-    let private fitBlock (wrap: bool) (w: int) (block: string) : string list =
-        Block.lines block |> List.collect (fitLine wrap w)
+    let private fitBlock (wrap: bool) (w: int) (block: string) : string list = Block.fitLines wrap w block
 
     let private renderCore (frame: string -> string) (head: string -> string) (foot: string -> string) (p: Panel) (width: int) : string =
         let c = Border.chars p.Frame

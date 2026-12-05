@@ -6,6 +6,75 @@ type VAlign =
     | Middle
     | Bottom
 
+/// How many columns a grid has. Used qualified: `GridColumns.Count 3`.
+[<RequireQualifiedAccess>]
+type GridColumns =
+    /// As many as fit in the width, at the widest block's width plus the gap (at least one). The default.
+    | Auto
+    /// This many, or fewer when the width cannot hold them at one column each.
+    | Count of int
+
+/// How the columns of a grid are sized. Used qualified: `GridSizing.Equal`.
+[<RequireQualifiedAccess>]
+type GridSizing =
+    /// Every column as wide as the widest block (or as the width allows). The default.
+    | Equal
+    /// Each column as wide as its own widest block.
+    | Content
+
+/// Options for `Block.grid`. Build from `GridOptions.defaults` and pipe in changes.
+type GridOptions =
+    { GridColumns: GridColumns
+      /// A cap on the number of columns when they are chosen from the width.
+      GridMax: int option
+      GridSizing: GridSizing
+      /// Grow the columns so the grid is exactly as wide as the width given.
+      GridFill: bool
+      /// Spaces between columns.
+      GridGap: int
+      /// Empty lines between rows.
+      GridRowGap: int
+      /// Where a block sits in a row taller than itself.
+      GridVAlign: VAlign
+      /// Where a block sits in a column wider than itself.
+      GridAlign: Align
+      /// Word-wrap blocks wider than their column (the default); otherwise cut them with `…`.
+      GridWrap: bool }
+
+module GridOptions =
+
+    /// Columns chosen from the width, equal widths, one space between columns, no row gap, tops aligned, left
+    /// aligned, wide blocks wrapped.
+    let defaults : GridOptions =
+        { GridColumns = GridColumns.Auto
+          GridMax = None
+          GridSizing = GridSizing.Equal
+          GridFill = false
+          GridGap = 1
+          GridRowGap = 0
+          GridVAlign = Top
+          GridAlign = Left
+          GridWrap = true }
+
+    /// Exactly `n` columns (fewer when they would not fit).
+    let columns (n: int) (o: GridOptions) : GridOptions = { o with GridColumns = GridColumns.Count(max 1 n) }
+    /// At most `n` columns when they are chosen from the width.
+    let maxColumns (n: int) (o: GridOptions) : GridOptions = { o with GridMax = Some(max 1 n) }
+    /// Every column the same width (the default).
+    let equal (o: GridOptions) : GridOptions = { o with GridSizing = GridSizing.Equal }
+    /// Each column as wide as its own content.
+    let content (o: GridOptions) : GridOptions = { o with GridSizing = GridSizing.Content }
+    /// Grow the columns to use all of the width.
+    let fill (o: GridOptions) : GridOptions = { o with GridFill = true }
+    /// Spaces between columns.
+    let gap (n: int) (o: GridOptions) : GridOptions = { o with GridGap = max 0 n }
+    /// Empty lines between rows.
+    let rowGap (n: int) (o: GridOptions) : GridOptions = { o with GridRowGap = max 0 n }
+    let valign (v: VAlign) (o: GridOptions) : GridOptions = { o with GridVAlign = v }
+    let align (a: Align) (o: GridOptions) : GridOptions = { o with GridAlign = a }
+    /// Cut blocks wider than their column with `…` instead of wrapping them.
+    let noWrap (o: GridOptions) : GridOptions = { o with GridWrap = false }
+
 /// Helpers for blocks: multi-line strings that are laid out as a unit (a rendered table, panel or tree).
 /// Widths are display columns (ANSI-aware, wide-character aware, see `Width`). Everything here is pure, so it
 /// is Native AOT and Fable friendly.
@@ -30,6 +99,20 @@ module Block =
 
     /// The number of lines.
     let height (block: string) : int = (lines block).Length
+
+    /// The lines of a block made to fit `w` columns: a line that is too wide is word-wrapped (only then, so
+    /// deliberate spacing survives) or, with `wrap` false, cut with `…`.
+    let fitLines (wrap: bool) (w: int) (block: string) : string list =
+        let w = max 1 w
+
+        lines block
+        |> List.collect (fun l ->
+            if Width.display l <= w then [ l ]
+            elif wrap then Width.wrap w l
+            else [ Width.truncate w l ])
+
+    /// `fitLines` as a block.
+    let fit (wrap: bool) (w: int) (block: string) : string = fitLines wrap w block |> unlines
 
     /// Pad every line with spaces to `w` columns, aligned `Left`, `Right` or `Centre`. A line that is already
     /// at least `w` wide is left as it is.
@@ -135,6 +218,99 @@ module Block =
                 | None -> b)
 
         joinColumns Top gap widths wrapped
+
+    // `n` shared out as evenly as possible over `parts`, the first `n % parts` getting one more.
+    let private spread (n: int) (parts: int) : int list =
+        [ for i in 0 .. parts - 1 -> n / parts + (if i < n % parts then 1 else 0) ]
+
+    // Rows of (block, first column, columns spanned): cells flow left to right and a cell that does not fit
+    // the rest of the row starts a new one. A span is cut to the number of columns.
+    let private place (cols: int) (cells: (string * int) list) : (string * int * int) list list =
+        let rows = ResizeArray<ResizeArray<string * int * int>>()
+        let mutable col = 0
+
+        for (b, sp) in cells do
+            let s = min cols (max 1 sp)
+
+            if rows.Count = 0 || col + s > cols then
+                rows.Add(ResizeArray())
+                col <- 0
+
+            rows.[rows.Count - 1].Add((b, col, s))
+            col <- col + s
+
+        rows |> Seq.map List.ofSeq |> List.ofSeq
+
+    // The grid for (block, span) cells in at most `total` columns.
+    let private gridCore (o: GridOptions) (cells: (string * int) list) (total: int) : string =
+        match cells with
+        | [] -> ""
+        | _ ->
+            let total = max 1 total
+            let gap = max 0 o.GridGap
+            let singles = cells |> List.filter (fun (_, s) -> s = 1) |> List.map (fst >> width)
+            let widest = max 1 (if singles.IsEmpty then cells |> List.map (fst >> width) |> List.max else List.max singles)
+            let room = (total + gap) / (1 + gap)
+
+            let cols =
+                match o.GridColumns with
+                | GridColumns.Count n -> min (max 1 n) room
+                | GridColumns.Auto ->
+                    // No more columns than cells can fill; a full-row cell needs none of its own.
+                    let needed =
+                        cells
+                        |> List.sumBy (fun (_, s) -> if s = System.Int32.MaxValue then 0 else min s 1000)
+                        |> max 1
+
+                    let capped = match o.GridMax with Some m -> min m needed | None -> needed
+                    max 1 (min capped ((total + gap) / (widest + gap)) |> min room)
+
+            let avail = max cols (total - gap * (cols - 1))
+            let rows = place cols cells
+
+            let widths =
+                match o.GridSizing with
+                | GridSizing.Equal ->
+                    if o.GridFill then spread avail cols
+                    else List.replicate cols (max 1 (min widest (avail / cols)))
+                | GridSizing.Content ->
+                    let natural = Array.create cols 1
+
+                    for row in rows do
+                        for (b, c, s) in row do
+                            if s = 1 then natural.[c] <- max natural.[c] (width b)
+
+                    let mutable excess = Array.sum natural - avail
+
+                    while excess > 0 do
+                        let widest = Array.max natural
+                        natural.[Array.findIndex (fun n -> n = widest) natural] <- widest - 1
+                        excess <- excess - 1
+
+                    let extra = if o.GridFill then spread (avail - Array.sum natural) cols else List.replicate cols 0
+                    List.mapi (fun i e -> natural.[i] + e) extra
+
+            let widths = Array.ofList widths
+            let sep = gap
+
+            let renderRow (row: (string * int * int) list) =
+                let segs =
+                    row
+                    |> List.map (fun (b, c, s) ->
+                        let w = (Array.sub widths c s |> Array.sum) + sep * (s - 1)
+                        let fitted = fit o.GridWrap w b
+                        w, (match o.GridAlign with Left -> fitted | a -> padTo a w fitted))
+
+                joinColumns o.GridVAlign sep (List.map fst segs) (List.map snd segs)
+
+            rows |> List.map renderRow |> joinV Left (max 0 o.GridRowGap)
+
+    /// Blocks in rows and columns, drawn in at most `width` columns. Blocks flow left to right, then down.
+    /// The number of columns comes from the width (or `GridOptions.columns`); the cells of a column share a
+    /// width, the cells of a row share a height, and a block wider than its column is wrapped (or cut with
+    /// `noWrap`), so the grid never exceeds `width`. An empty list gives the empty string.
+    let grid (options: GridOptions) (blocks: string list) (width: int) : string =
+        gridCore options (blocks |> List.map (fun b -> b, 1)) width
 
     /// A horizontal rule with a title set into it, for example `╭─ Title ───────╮`: `Start`, then fill, the
     /// title with a space on each side, more fill, and `End`, exactly `width` columns wide. `line` paints the
