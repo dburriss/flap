@@ -2,8 +2,13 @@ namespace Flap.Console
 
 open System.Text
 
-/// A run of text with one resolved `Style` (nesting is already flattened).
-type MarkupSpan = { Text: string; Style: Style }
+/// A run of text with one resolved `Style` (nesting is already flattened). A link's `Style` has its `Link`
+/// set. An `[icon=name]` is a span whose `Icon` is the symbol and whose `Text` is its Unicode glyph; rendering
+/// replaces it with the glyph of the terminal's `GlyphSet`.
+type MarkupSpan =
+    { Text: string
+      Style: Style
+      Icon: Symbol option }
 
 /// Why a markup string is invalid. Each case carries the 0-based character index in the input.
 type MarkupError =
@@ -23,6 +28,39 @@ type MarkupError =
     | MismatchedClose of expected: string * found: string * position: int
     /// A lone `]` (a literal one is written `]]`).
     | StrayBracket of position: int
+    /// A link whose URL is empty, too long or has a control character (see `Link.tryUrl`): `[link=]`, or the text
+    /// of a `[link]...[/]` that is not a safe URL. `text` is that URL.
+    | BadLink of text: string * position: int
+    /// `[icon=name]` with a name that is not a symbol (see `Symbols.tryName`).
+    | UnknownIcon of name: string * position: int
+
+/// How to render markup for a terminal: the colour level, whether it supports hyperlinks, the glyphs for
+/// `[icon=...]` and, optionally, a theme that styles links and icons. `MarkupOptions.create level` is the
+/// plain case; `Terminal.markupOptions` builds them from a terminal.
+type MarkupOptions =
+    { MarkupLevel: ColourLevel
+      MarkupLinks: bool
+      MarkupGlyphs: GlyphSet
+      MarkupTheme: Theme option }
+
+/// Building `MarkupOptions`.
+module MarkupOptions =
+
+    /// Colours for `level`, no hyperlinks, Unicode glyphs and no theme: what `Markup.render level` does.
+    let create (level: ColourLevel) : MarkupOptions =
+        { MarkupLevel = level
+          MarkupLinks = false
+          MarkupGlyphs = GlyphSet.Unicode
+          MarkupTheme = None }
+
+    /// Write links as OSC 8 (true) or as `text (url)` (false).
+    let withLinks (links: bool) (o: MarkupOptions) : MarkupOptions = { o with MarkupLinks = links }
+
+    /// Draw icons in this glyph set.
+    let withGlyphs (glyphs: GlyphSet) (o: MarkupOptions) : MarkupOptions = { o with MarkupGlyphs = glyphs }
+
+    /// Style links and icons with this theme.
+    let withTheme (theme: Theme) (o: MarkupOptions) : MarkupOptions = { o with MarkupTheme = Some theme }
 
 /// A small markup language for styled text, mapped onto `Style`: `"[bold red]Error:[/] file [underline]x[/]"`.
 /// Pure: string in, string or `Result` out. Tags combine attributes (`bold`, `dim`, `italic`, `underline`,
@@ -30,7 +68,17 @@ type MarkupError =
 /// `bright-red`, `#rgb`, `#rrggbb` or `ansi256:N`) and a background (`on` followed by a colour). `[/]` closes
 /// the most recent tag and restores the style outside it; `[/bold red]` closes it too, but only when the
 /// words match the innermost open tag (in any order and case). `[[` and `]]` are literal brackets.
+///
+/// `[link=https://example.com]docs[/]` makes a hyperlink (OSC 8 where the terminal supports it, otherwise
+/// `docs (https://example.com)`); `[link]https://example.com[/]` uses its own text as the URL, and a link can
+/// be combined with styles (`[bold link=...]`). An unsafe URL is an error in `tryParse` and stays literal
+/// text in `parse`, without its control characters. `[icon=success]` draws a symbol (see `Symbols`) in the
+/// glyphs of the terminal, styled by the theme when `renderWith` is given one.
 module Markup =
+
+    // Stands in for the URL of an open `[link]` until its text is known.
+    let private pendingLink = "\u0000"
+
 
     let private isSpace (c: char) = c = ' ' || c = '\t'
 
@@ -80,7 +128,13 @@ module Markup =
         | w :: rest ->
             let lw = w.ToLowerInvariant()
 
-            if lw = "on" then
+            if startsWith "link=" lw then
+                let url = w.Substring 5
+
+                match Link.tryUrl url with
+                | Some u -> applyWords rest (Style.link u style)
+                | None -> Error(fun _ pos -> BadLink(url, pos))
+            elif lw = "on" then
                 match rest with
                 | c :: rest2 ->
                     match colourOf (c.ToLowerInvariant()) with
@@ -109,8 +163,9 @@ module Markup =
         let spans = ResizeArray<MarkupSpan>()
         let buf = StringBuilder()
         let cur = ref Style.empty
-        // Open tags, innermost first: the style outside the tag, its text and where it started.
-        let stack: (Style * string * int) list ref = ref []
+        // Open tags, innermost first: the style outside the tag, its text, where it started and, for a `[link]`,
+        // the index of its first span (otherwise -1).
+        let stack: (Style * string * int * int) list ref = ref []
         let error: MarkupError option ref = ref None
         let i = ref 0
         let n = input.Length
@@ -121,10 +176,10 @@ module Markup =
                 buf.Clear() |> ignore
                 let last = spans.Count - 1
 
-                if last >= 0 && spans.[last].Style = cur.Value then
+                if last >= 0 && spans.[last].Style = cur.Value && spans.[last].Icon.IsNone then
                     spans.[last] <- { spans.[last] with Text = spans.[last].Text + text }
                 else
-                    spans.Add { Text = text; Style = cur.Value }
+                    spans.Add { Text = text; Style = cur.Value; Icon = None }
 
         // Report an error: strict mode stops, lenient mode keeps `literal` as text and goes on.
         let fail (err: MarkupError) (literal: string) (next: int) =
@@ -133,6 +188,24 @@ module Markup =
                 i.Value <- next
             else
                 error.Value <- Some err
+
+        // A `[link]` has been closed: its text is its URL. Strict mode reports an unsafe one, lenient mode
+        // leaves the text unlinked.
+        let resolveLink (start: int) (pos: int) =
+            let text = String.concat "" [ for k in start .. spans.Count - 1 -> spans.[k].Text ]
+
+            match Link.tryUrl text with
+            | Some url ->
+                for k in start .. spans.Count - 1 do
+                    if spans.[k].Style.Link = Some pendingLink then
+                        spans.[k] <- { spans.[k] with Style = { spans.[k].Style with Link = Some url } }
+            | None ->
+                for k in start .. spans.Count - 1 do
+                    if spans.[k].Style.Link = Some pendingLink then
+                        spans.[k] <- { spans.[k] with Style = { spans.[k].Style with Link = None } }
+
+                if not lenient then
+                    error.Value <- Some(BadLink(text, pos))
 
         while i.Value < n && error.Value.IsNone do
             let i0 = i.Value
@@ -158,25 +231,48 @@ module Markup =
                             let closer = content.Substring(1).Trim()
 
                             match stack.Value with
-                            | (outer, tag, _) :: rest ->
+                            | (outer, tag, tagPos, linkStart) :: rest ->
                                 if closer = "" || sameWords closer tag then
                                     flush ()
                                     cur.Value <- outer
                                     stack.Value <- rest
                                     i.Value <- j + 1
+
+                                    if linkStart >= 0 then
+                                        resolveLink linkStart tagPos
                                 else
                                     fail (MismatchedClose(tag, closer, i0)) literal (j + 1)
                             | [] -> fail (StrayClose i0) literal (j + 1)
                         elif content.Trim() = "" then
                             fail (EmptyTag i0) literal (j + 1)
+                        elif startsWith "icon=" (content.Trim().ToLowerInvariant()) then
+                            let name = content.Trim().Substring 5
+
+                            match Symbols.tryName name with
+                            | Some sym ->
+                                flush ()
+                                spans.Add { Text = Symbols.glyph GlyphSet.Unicode sym; Style = cur.Value; Icon = Some sym }
+                                i.Value <- j + 1
+                            | None -> fail (UnknownIcon(name, i0)) literal (j + 1)
                         else
-                            match applyWords (words content) cur.Value with
+                            // a bare `link` word: the tag's text is the URL (known at the close)
+                            let ws = words content
+                            let bare = ws |> List.exists (fun w -> w.ToLowerInvariant() = "link")
+                            let ws = if bare then ws |> List.filter (fun w -> w.ToLowerInvariant() <> "link") else ws
+
+                            match applyWords ws cur.Value with
                             | Ok styled ->
                                 flush ()
-                                stack.Value <- (cur.Value, content.Trim(), i0) :: stack.Value
-                                cur.Value <- styled
+                                let linkStart = if bare then spans.Count else -1
+                                stack.Value <- (cur.Value, content.Trim(), i0, linkStart) :: stack.Value
+                                cur.Value <- (if bare then { styled with Link = Some pendingLink } else styled)
                                 i.Value <- j + 1
-                            | Error mk -> fail (mk content i0) literal (j + 1)
+                            | Error mk ->
+                                let err = mk content i0
+
+                                match err with
+                                | BadLink _ -> fail err (Link.sanitiseText literal) (j + 1)
+                                | _ -> fail err literal (j + 1)
             elif c = ']' then
                 if i0 + 1 < n && input.[i0 + 1] = ']' then
                     buf.Append ']' |> ignore
@@ -193,8 +289,14 @@ module Markup =
             flush ()
 
             match stack.Value with
-            | (_, tag, pos) :: _ when not lenient -> Error(UnclosedTag(tag, pos))
-            | _ -> Ok(List.ofSeq spans)
+            | (_, tag, pos, _) :: _ when not lenient -> Error(UnclosedTag(tag, pos))
+            | open' ->
+                // lenient: a `[link]` left open runs to the end of the text
+                for (_, _, pos, linkStart) in open' do
+                    if linkStart >= 0 then
+                        resolveLink linkStart pos
+
+                Ok(List.ofSeq spans)
 
     /// Parse markup strictly: the first problem is returned as an error. Use it for fixed strings, to catch
     /// typos in a test. See `parse` for text that must always render.
@@ -205,7 +307,7 @@ module Markup =
     let parse (input: string) : MarkupSpan list =
         match run true input with
         | Ok spans -> spans
-        | Error _ -> [ { Text = input; Style = Style.empty } ]
+        | Error _ -> [ { Text = input; Style = Style.empty; Icon = None } ]
 
     /// A short description of an error, with its position, e.g. `unknown tag 'foo' at 5`.
     let describe (e: MarkupError) : string =
@@ -219,6 +321,8 @@ module Markup =
         | MismatchedClose(expected, found, p) ->
             "[/" + found + "] at " + string p + " does not match the open tag '" + expected + "'"
         | StrayBracket p -> "stray ']' at " + string p + " (write ']]' for a literal bracket)"
+        | BadLink(t, p) -> "bad link '" + Link.sanitiseText t + "' at " + string p + " (a URL needs text and no control characters)"
+        | UnknownIcon(n, p) -> "unknown icon '" + Link.sanitiseText n + "' at " + string p
 
     /// Escape text so it is shown literally: `[` becomes `[[` and `]` becomes `]]`. Use it on untrusted text
     /// (file names, user input) before putting it in markup. `strip (escape s) = s` for any `s`.
@@ -232,10 +336,107 @@ module Markup =
 
         sb.ToString()
 
+    /// Escape a link target and text for markup: `link "https://x/?a[0]" "docs"` is `[link=https://x/?a%5B0%5D]docs[/]`.
+    /// A URL that is not safe (see `Link.tryUrl`) gives just the escaped text, and control characters in the
+    /// text are removed, so untrusted input cannot add tags or escape sequences.
+    let link (url: string) (text: string) : string =
+        let shown = escape (Link.sanitiseText text)
+
+        match Link.tryUrl url with
+        | Some u -> "[link=" + u.Replace("[", "%5B").Replace("]", "%5D") + "]" + shown + "[/]"
+        | None -> shown
+
+    // `over` on top of `under`: a colour of `over` wins, attributes add up, and the link is `over`'s.
+    let private overlay (under: Style) (over: Style) : Style =
+        { Fg = (match over.Fg with | Some _ -> over.Fg | None -> under.Fg)
+          Bg = (match over.Bg with | Some _ -> over.Bg | None -> under.Bg)
+          Bold = under.Bold || over.Bold
+          Underline = under.Underline || over.Underline
+          Dim = under.Dim || over.Dim
+          Italic = under.Italic || over.Italic
+          Inverse = under.Inverse || over.Inverse
+          Strikethrough = under.Strikethrough || over.Strikethrough
+          Hidden = under.Hidden || over.Hidden
+          Blink = under.Blink || over.Blink
+          Overline = under.Overline || over.Overline
+          Link = over.Link }
+
+    /// Render spans as ANSI text with the options: colours downgraded to the level; a link as OSC 8 when
+    /// `MarkupLinks` is true, otherwise as its text followed by ` (url)` once (not repeated when the text is the
+    /// URL); an icon in the glyph set. With a theme, a link starts from the theme's `Link` style and an icon
+    /// from its symbol's role, and the tags around them are applied on top.
+    let renderSpansWith (options: MarkupOptions) (spans: MarkupSpan list) : string =
+        let level = options.MarkupLevel
+        let theme = options.MarkupTheme |> Option.map (Theme.downgrade level)
+
+        let prepared =
+            spans
+            |> List.map (fun sp ->
+                let linked = sp.Style.Link |> Option.bind Link.tryUrl
+
+                // the text of a link never carries control characters, so it cannot end the link early
+                let text =
+                    match sp.Icon with
+                    | Some sym -> Symbols.glyph options.MarkupGlyphs sym
+                    | None -> if linked.IsSome then Link.sanitiseText sp.Text else sp.Text
+
+                let style =
+                    match theme with
+                    | None -> sp.Style
+                    | Some t ->
+                        let withRole =
+                            match sp.Icon |> Option.bind Symbols.role with
+                            | Some element -> overlay (Theme.styleOf element t) sp.Style
+                            | None -> sp.Style
+
+                        if linked.IsSome then overlay (Theme.styleOf ThemeElement.Link t) withRole else withRole
+
+                linked, { style with Link = None }, text)
+
+        // consecutive spans of one link are written as one link
+        let out = System.Text.StringBuilder()
+        let mutable i = 0
+        let arr = List.toArray prepared
+
+        while i < arr.Length do
+            let (url, style, text) = arr.[i]
+
+            match url with
+            | None ->
+                out.Append(Style.renderAt level style text) |> ignore
+                i <- i + 1
+            | Some u ->
+                let mutable j = i
+                let plain = System.Text.StringBuilder()
+                let body = System.Text.StringBuilder()
+
+                let sameLink (k: int) =
+                    let (u2, _, _) = arr.[k]
+                    u2 = Some u
+
+                while j < arr.Length && sameLink j do
+                    let (_, st, tx) = arr.[j]
+                    body.Append(Style.renderAt level st tx) |> ignore
+                    plain.Append tx |> ignore
+                    j <- j + 1
+
+                if options.MarkupLinks then
+                    out.Append(Link.openSeq u).Append(body.ToString()).Append(Link.closeSeq) |> ignore
+                else
+                    out.Append(body.ToString()) |> ignore
+
+                    if plain.ToString() <> u then
+                        out.Append(" (").Append(u).Append(")") |> ignore
+
+                i <- j
+
+        out.ToString()
+
     /// Render spans as ANSI text for a terminal at `level`, downgrading colours (see `Style.renderAt`). Plain
-    /// text at `NoColour`.
+    /// text at `NoColour`. A link is written as `text (url)` and an icon as its Unicode glyph, with no theme;
+    /// see `renderSpansWith`.
     let renderSpans (level: ColourLevel) (spans: MarkupSpan list) : string =
-        spans |> List.map (fun s -> Style.renderAt level s.Style s.Text) |> String.concat ""
+        renderSpansWith (MarkupOptions.create level) spans
 
     /// Render markup (leniently) as ANSI text for a terminal at `level`. Plain text at `NoColour`.
     let render (level: ColourLevel) (input: string) : string = renderSpans level (parse input)
@@ -243,6 +444,13 @@ module Markup =
     /// Like `render`, but an invalid markup string is an error.
     let tryRender (level: ColourLevel) (input: string) : Result<string, MarkupError> =
         tryParse input |> Result.map (renderSpans level)
+
+    /// Render markup (leniently) with `options` (see `renderSpansWith`).
+    let renderWith (options: MarkupOptions) (input: string) : string = renderSpansWith options (parse input)
+
+    /// Like `renderWith`, but an invalid markup string is an error.
+    let tryRenderWith (options: MarkupOptions) (input: string) : Result<string, MarkupError> =
+        tryParse input |> Result.map (renderSpansWith options)
 
     /// Word-wrap markup to `width` columns, returning the lines. Renders for `level` first; a style open at a
     /// line break is reset at the end of the line and re-applied on the next one (see `Width.wrap`).
@@ -252,6 +460,14 @@ module Markup =
     /// `subsequent` (plain text, not markup; see `Width.wrapIndented`).
     let wrapIndented (level: ColourLevel) (initial: string) (subsequent: string) (width: int) (input: string) : string list =
         Width.wrapIndented initial subsequent width (render level input)
+
+    /// Like `wrap`, rendered with `options`: a link that wraps stays linked on every line.
+    let wrapWith (options: MarkupOptions) (width: int) (input: string) : string list =
+        Width.wrap width (renderWith options input)
+
+    /// Like `wrapIndented`, rendered with `options`.
+    let wrapIndentedWith (options: MarkupOptions) (initial: string) (subsequent: string) (width: int) (input: string) : string list =
+        Width.wrapIndented initial subsequent width (renderWith options input)
 
     /// The text without tags (leniently parsed; escapes resolved).
     let strip (input: string) : string =

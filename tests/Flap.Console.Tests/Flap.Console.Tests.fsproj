@@ -18,6 +18,7 @@
     <Compile Include="LinkTests.fs" />
     <Compile Include="ThemeTests.fs" />
     <Compile Include="MarkupTests.fs" />
+    <Compile Include="MarkupLinkTests.fs" />
     <Compile Include="WidthTests.fs" />
     <Compile Include="TableTests.fs" />
     <Compile Include="TableBorderTests.fs" />

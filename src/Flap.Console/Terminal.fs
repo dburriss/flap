@@ -74,20 +74,29 @@ module Terminal =
     /// Write a hyperlink (see `link`) followed by a newline.
     let printLink (term: Terminal) (url: string) (text: string) : unit = term.Write(link term url text + "\n")
 
-    /// Render markup for this terminal's `ColourLevel` (see `Markup.render`), for passing to anything that
-    /// takes a plain string: a spinner message, a progress label or a table cell. The width of the result
-    /// ignores the styling.
-    let markup (term: Terminal) (input: string) : string = Markup.render term.ColourLevel input
+    /// The options to render markup for this terminal: its colour level, whether it supports hyperlinks, its
+    /// glyphs, and its theme for links and icons.
+    let markupOptions (term: Terminal) : MarkupOptions =
+        MarkupOptions.create term.ColourLevel
+        |> MarkupOptions.withLinks term.Links
+        |> MarkupOptions.withGlyphs term.Glyphs
+        |> MarkupOptions.withTheme term.Theme
 
-    /// Write markup (see `Markup`) with no newline, rendered for the terminal's `ColourLevel`: colours are
-    /// downgraded to it and tags are dropped when colour is off. Lenient: invalid markup is written as
-    /// literal text. Escape untrusted text with `Markup.escape` first.
+    /// Render markup for this terminal (see `Markup.renderWith`), for passing to anything that takes a plain
+    /// string: a spinner message, a progress label or a table cell. Colours are downgraded to its `ColourLevel`,
+    /// `[link=...]` is a hyperlink when `Links` is true (otherwise `text (url)`), and `[icon=...]` uses its
+    /// `Glyphs` and theme. The width of the result ignores the styling and the link sequences.
+    let markup (term: Terminal) (input: string) : string = Markup.renderWith (markupOptions term) input
+
+    /// Write markup (see `Markup`) with no newline, rendered for the terminal like `markup`: tags are dropped
+    /// when colour is off. Lenient: invalid markup is written as literal text. Escape untrusted text with
+    /// `Markup.escape` first, and build links from untrusted URLs with `Markup.link`.
     let printMarkup (term: Terminal) (markup: string) : unit =
-        term.Write(Markup.render term.ColourLevel markup)
+        term.Write(Markup.renderWith (markupOptions term) markup)
 
     /// Like `printMarkup`, followed by a newline.
     let printlnMarkup (term: Terminal) (markup: string) : unit =
-        term.Write(Markup.render term.ColourLevel markup + "\n")
+        term.Write(Markup.renderWith (markupOptions term) markup + "\n")
 
 #if !FABLE_COMPILER
     let private env (name: string) =
