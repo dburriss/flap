@@ -41,6 +41,8 @@
     <Compile Include="CalendarDateTests.fs" />
     <Compile Include="CalendarRenderingTests.fs" />
     <Compile Include="CalendarMarksTests.fs" />
+    <Compile Include="CalendarWidthTests.fs" />
+    <Compile Include="CalendarStyleTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
