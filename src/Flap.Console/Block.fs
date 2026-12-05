@@ -75,6 +75,11 @@ module GridOptions =
     /// Cut blocks wider than their column with `…` instead of wrapping them.
     let noWrap (o: GridOptions) : GridOptions = { o with GridWrap = false }
 
+/// A block in a grid and the number of columns it spans. Build with `Block.cell`, `Block.span` or `Block.fullRow`.
+type GridCell =
+    { CellBlock: string
+      CellSpan: int }
+
 /// Helpers for blocks: multi-line strings that are laid out as a unit (a rendered table, panel or tree).
 /// Widths are display columns (ANSI-aware, wide-character aware, see `Width`). Everything here is pure, so it
 /// is Native AOT and Fable friendly.
@@ -311,6 +316,23 @@ module Block =
     /// `noWrap`), so the grid never exceeds `width`. An empty list gives the empty string.
     let grid (options: GridOptions) (blocks: string list) (width: int) : string =
         gridCore options (blocks |> List.map (fun b -> b, 1)) width
+
+    /// A block that takes one column.
+    let cell (block: string) : GridCell = { CellBlock = block; CellSpan = 1 }
+
+    /// A block that spans `n` columns (a header across the grid). It is drawn as wide as the columns it covers
+    /// and the gaps between them, and starts a new row when the rest of the current one is too short. A span
+    /// wider than the grid is cut to the number of columns.
+    let span (n: int) (block: string) : GridCell = { CellBlock = block; CellSpan = max 1 n }
+
+    /// A block that takes a whole row, however many columns the grid has.
+    let fullRow (block: string) : GridCell = { CellBlock = block; CellSpan = System.Int32.MaxValue }
+
+    /// `grid` for cells that can span columns. Spanning cells do not decide the width of a column, so a wide
+    /// header never widens the grid; it is wrapped to the columns it covers. A grid of nothing but spans
+    /// takes its column count from the widest.
+    let gridCells (options: GridOptions) (cells: GridCell list) (width: int) : string =
+        gridCore options (cells |> List.map (fun c -> c.CellBlock, c.CellSpan)) width
 
     /// A horizontal rule with a title set into it, for example `╭─ Title ───────╮`: `Start`, then fill, the
     /// title with a space on each side, more fill, and `End`, exactly `width` columns wide. `line` paints the

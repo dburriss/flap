@@ -192,3 +192,86 @@ let ``a table and a tree in a grid`` () =
 let ``no trailing spaces`` () =
     let r = Block.grid (o |> GridOptions.columns 3) [ "a"; "bb"; "c"; "d" ] 40
     Assert.True(split r |> List.forall (fun l -> l = l.TrimEnd(' ')))
+
+// ---- spans ----
+
+let private c3 = o |> GridOptions.columns 3
+
+[<Fact>]
+let ``a header spans every column`` () =
+    let r = Block.gridCells c3 [ Block.fullRow "Services"; Block.cell "api"; Block.cell "web"; Block.cell "db"; Block.cell "log" ] 40
+    Assert.Equal("Services\napi web db\nlog", r)
+
+[<Fact>]
+let ``span n covers n columns and the gaps between them`` () =
+    // columns are 2 wide, so a span of 2 is 2 + 1 + 2 = 5 wide
+    let r = Block.gridCells c3 [ Block.span 2 "hello"; Block.cell "xx"; Block.cell "aa"; Block.span 2 "bb"; Block.cell "yy" ] 40
+    Assert.Equal("hello xx\naa bb\nyy", r)
+    // a cell after the span on the same row sits at the right offset
+    let r2 = Block.gridCells (o |> GridOptions.columns 4) [ Block.cell "aa"; Block.span 2 "bbbbb"; Block.cell "cc"; Block.cell "dd" ] 40
+    Assert.Equal("aa bbbbb cc\ndd", r2)
+
+[<Fact>]
+let ``a span that does not fit the rest of the row starts a new row`` () =
+    let r = Block.gridCells c3 [ Block.cell "a"; Block.cell "b"; Block.span 2 "cc"; Block.cell "d" ] 40
+    // "cc" fills the two columns it spans: 1 + 1 + 1 = 3 wide
+    Assert.Equal("a b\ncc  d", r)
+
+[<Fact>]
+let ``a span wider than the grid is cut to the columns`` () =
+    let r = Block.gridCells (o |> GridOptions.columns 2) [ Block.span 9 "top"; Block.cell "a"; Block.cell "b" ] 40
+    Assert.Equal("top\na b", r)
+    let one = Block.gridCells (o |> GridOptions.columns 1) [ Block.span 3 "x"; Block.cell "y" ] 40
+    Assert.Equal("x\ny", one)
+
+[<Fact>]
+let ``a spanning block is wrapped to the columns it covers`` () =
+    // the columns are 2 wide, so the header covers 2 + 1 + 2 = 5 and is wrapped to it
+    let cells = [ Block.span 2 "one two three four five"; Block.cell "ab"; Block.cell "cd" ]
+    let r = Block.gridCells (o |> GridOptions.columns 2 |> GridOptions.content) cells 11
+    fits 11 r
+    Assert.Equal("one\ntwo\nthree\nfour\nfive\nab cd", r)
+
+[<Fact>]
+let ``spans never widen the columns`` () =
+    let narrow = Block.gridCells c3 [ Block.cell "a"; Block.cell "b"; Block.cell "c" ] 80
+    let withHeader = Block.gridCells c3 [ Block.fullRow "a very long header indeed"; Block.cell "a"; Block.cell "b"; Block.cell "c" ] 80
+    Assert.EndsWith("\n" + narrow, withHeader)
+
+[<Fact>]
+let ``a full-width panel header over a grid of panels`` () =
+    let header = Divider.titled "Services" |> Divider.titleAlign Centre |> fun d -> Divider.render d 29
+    let cell t b = panel t b 9
+    let cells =
+        [ Block.fullRow header
+          Block.cell (cell "api" "up"); Block.cell (cell "web" "up"); Block.cell (cell "db" "down"); Block.cell (cell "log" "ok") ]
+    let expected =
+        [ "═════════ Services ══════════"
+          "┌─ api ─┐ ┌─ web ─┐ ┌─ db ──┐"
+          "│ up    │ │ up    │ │ down  │"
+          "└───────┘ └───────┘ └───────┘"
+          "┌─ log ─┐"
+          "│ ok    │"
+          "└───────┘" ]
+        |> String.concat "\n"
+    let divider = Divider.titled "Services" |> Divider.titleAlign Centre |> Divider.border Border.double |> fun d -> Divider.render d 29
+    let cells = Block.fullRow divider :: List.tail cells
+    Assert.Equal(expected, Block.gridCells (c3 |> GridOptions.fill) cells 29)
+
+[<Fact>]
+let ``only spans and empty input`` () =
+    Assert.Equal("", Block.gridCells o [] 40)
+    Assert.Equal("ab\ncd", Block.gridCells o [ Block.fullRow "ab"; Block.fullRow "cd" ] 40)
+    Assert.Equal("a", Block.gridCells o [ Block.span 0 "a" ] 40)
+    Assert.Equal("", Block.gridCells o [ Block.fullRow "" ] 40)
+
+[<Fact>]
+let ``styled and wide spans`` () =
+    let r = Block.gridCells (o |> GridOptions.columns 2) [ Block.fullRow (red "日本"); Block.cell "🙂"; Block.cell "x" ] 20
+    Assert.Equal("日本\n🙂 x", plain r)
+    Assert.Contains("\u001b[", r)
+
+[<Fact>]
+let ``spans in a narrow width fit`` () =
+    for w in 1 .. 15 do
+        fits w (Block.gridCells (o |> GridOptions.columns 3) [ Block.fullRow "header text"; Block.span 2 "abcd"; Block.cell "ef"; Block.cell "g" ] w)
