@@ -177,3 +177,18 @@ module Block =
     /// `titledRuleWith id id`: no painting.
     let titledRule (rule: Rule) (align: Align) (text: string) (w: int) : string =
         titledRuleWith id id rule align text w
+
+/// Painting shared by the layout components.
+module internal Looks =
+
+    /// A painter for a `TableLook` at a colour level: themes are converted to the level, the empty string is
+    /// never painted, and no look leaves text as it is.
+    let paint (theme: Theme) (level: ColourLevel) (look: TableLook option) : string -> string =
+        let d = Theme.downgrade level theme
+
+        let apply (s: Style) (text: string) = if text = "" then text else Style.renderAt level s text
+
+        match look with
+        | None -> id
+        | Some(TableLook.Fixed s) -> apply s
+        | Some(TableLook.Themed e) -> apply (Theme.styleOf e d)

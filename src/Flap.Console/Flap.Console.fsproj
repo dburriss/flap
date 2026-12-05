@@ -43,6 +43,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="Markup.fs" />
     <Compile Include="Table.fs" />
     <Compile Include="Block.fs" />
+    <Compile Include="Panel.fs" />
     <Compile Include="Progress.fs" />
     <Compile Include="Spinner.fs" />
     <Compile Include="Format.fs" />

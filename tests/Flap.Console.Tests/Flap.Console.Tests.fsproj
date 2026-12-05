@@ -24,6 +24,7 @@
     <Compile Include="TableLayoutTests.fs" />
     <Compile Include="TableStructuredTests.fs" />
     <Compile Include="BlockTests.fs" />
+    <Compile Include="PanelTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
