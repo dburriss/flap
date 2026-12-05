@@ -309,6 +309,9 @@ module Parser =
                     Ok(st, rest)
                 else
                     match rest with
+                    // `Command.subcommandPrecedenceOverArg`: once the option has the values it needs, a subcommand name ends them.
+                    | v :: _ when cmd.SubcommandPrecedenceOverArg && taken >= a.MinValues && (findSub v).IsSome ->
+                        Ok(st, rest)
                     | v :: tl when not (looksLikeFlag v) || (a.AllowHyphenValues && taken = 0 && first.IsNone) ->
                         match addValue st a CommandLine (idxOf rest) v with
                         | Ok st -> more st (taken + 1) tl
@@ -524,7 +527,7 @@ module Parser =
                 match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect (idxOf rest) rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
-            | None when tok = "help" && not st.ForcePositional && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
+            | None when tok = "help" && not st.ForcePositional && not cmd.DisableHelpSubcommand && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
                 // `help a b c` shows the help of `a b c`, walking one subcommand level per name. `gl` is the set of
                 // global args visible to `c`; a subcommand sees the ones `c` inherits plus `c`'s own globals.
                 let rec descend (c: Command) (p: string) (gl: Arg list) (names: string list) =
@@ -714,6 +717,16 @@ module Parser =
                         |> List.exists (fun a ->
                             a.Id <> ex.Id && not a.Global && not (inherited |> List.exists (fun g -> g.Id = a.Id)) && usedOnCommandLine a)
                     if others || st.Sub.IsSome then Some(ExclusiveConflict(argDisplayName ex, usage)) else None)
+            // `Command.argsConflictWithSubcommands`: an arg typed for this command cannot go with a subcommand
+            // (globals, environment and default values do not count).
+            let subConflict =
+                match cmd.ArgsConflictWithSubcommands, st.Sub with
+                | true, Some(subName, _) ->
+                    cmd.Args
+                    |> List.filter (fun a -> not a.Global)
+                    |> List.tryPick (fun a ->
+                        if usedOnCommandLine a then Some(ArgumentConflict(argDisplayName a, subName, usage)) else None)
+                | _ -> None
             // Every problem in the order they are reported; the first is the error of a normal parse.
             let problems =
                 if exclusiveErr.IsSome then [ exclusiveErr.Value ]
@@ -724,6 +737,7 @@ module Parser =
                     @ Option.toList tooFew
                     @ Option.toList groupErr
                     @ Option.toList conflict
+                    @ Option.toList subConflict
                     @ Option.toList requiresErr
                     @ Option.toList requiresIfErr
                     @ (if cmd.SubcommandRequired && st.Sub.IsNone then [ MissingSubcommand usage ] else [])

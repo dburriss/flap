@@ -543,6 +543,12 @@ type Command =
       ResponseFiles: ResponseFileOptions option
       /// Busybox style: the program name picks the subcommand (`Command.multicall`; root command only).
       Multicall: bool
+      /// No built-in `help` subcommand on this command (`Command.disableHelpSubcommand`).
+      DisableHelpSubcommand: bool
+      /// Args of this command cannot be combined with a subcommand (`Command.argsConflictWithSubcommands`).
+      ArgsConflictWithSubcommands: bool
+      /// A subcommand name ends the values of a multi-value option (`Command.subcommandPrecedenceOverArg`).
+      SubcommandPrecedenceOverArg: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).

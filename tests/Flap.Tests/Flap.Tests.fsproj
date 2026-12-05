@@ -20,6 +20,7 @@
     <Compile Include="ResponseFileTests.fs" />
     <Compile Include="OccurrenceTests.fs" />
     <Compile Include="MulticallTests.fs" />
+    <Compile Include="X10Tests.fs" />
     <Compile Include="InferLongTests.fs" />
     <Compile Include="InferSubcommandTests.fs" />
     <Compile Include="StopAtPositionalTests.fs" />

@@ -249,3 +249,56 @@ $ ./app --help         # the whole tree, as before
 - Config file keys are the applet's own (`all`, not `ls.all`): sections are not nested under the applet name.
 - Root command only. `Command.check` rejects `multicall` on a command without subcommands.
 
+## Help subcommand and args versus subcommands
+
+Three opt-in settings of the command they are set on (not inherited), after clap.
+
+```fsharp
+Command.create "app"
+|> Command.arg (Arg.create "files" |> Arg.long "files" |> Arg.append |> Arg.numArgs 1 10)
+|> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag)
+|> Command.subcommand (Command.create "sub")
+|> Command.disableHelpSubcommand
+|> Command.argsConflictWithSubcommands
+|> Command.subcommandPrecedenceOverArg
+```
+
+### `disableHelpSubcommand`
+
+| Input | Default | Disabled |
+|---|---|---|
+| `app help sub` | help of `sub` | `error: unrecognized subcommand 'help'` |
+| `app --help` | lists `help` under Commands | no `help` row; `-h` and `--help` work |
+| `app help` where you declared a `help` subcommand | yours | yours |
+
+The setting is this command's own: `app g help` is still help for a subcommand `g` that did not set it. Help, man pages, Markdown and the JSON spec follow, since they are built from the same help model.
+
+### `argsConflictWithSubcommands`
+
+| Input | Result |
+|---|---|
+| `app --verbose sub` | `error: the argument '--verbose' cannot be used with 'sub'` |
+| `app --verbose` or `app sub` | fine |
+| `app --g sub` (a global) | fine: globals are for the subcommand too |
+| `APP_LEVEL=3 app sub`, a default value | fine: only what was typed counts |
+| `app f.txt go` (a positional, then a subcommand) | conflict of `<FILE>` and `go` |
+| `app -- go` | `go` is a value after `--`, no subcommand |
+
+- The error is `ArgumentConflict(arg, subcommand, usage)`, reported with the other conflicts, so `tryParseAll` and `tryParsePartial` list it.
+- `Command.check` rejects it on a command without subcommands, without args of its own, with a default subcommand (which takes the command's options), and with required args unless `subcommandNegatesRequired` is also set, since no subcommand could ever be used.
+
+### `subcommandPrecedenceOverArg`
+
+A multi-value option reads values until something stops it. By default a subcommand name is just another value; with the setting it ends the values once the option has the values it needs.
+
+| Input | Default | With the setting |
+|---|---|---|
+| `app --files a b sub` | `files` = `a b sub`, no subcommand | `files` = `a b`, subcommand `sub` |
+| `app -f a s` (`s` an alias) | `files` = `a s` | `files` = `a`, subcommand `sub` |
+| `app --files sub` | `files` = `sub` | `files` = `sub`: the first value is always a value |
+| `app --files=a sub` | `files` = `a sub` | `files` = `a`, subcommand `sub` |
+| `app --files a b c` | `a b c` | `a b c` |
+| `app -- sub` | positional `sub` | positional `sub` |
+
+Only whole names and aliases count (not prefixes from `inferSubcommands`). `Command.check` rejects it on a command without subcommands.
+

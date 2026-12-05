@@ -463,7 +463,7 @@ module Help =
                  []
              else
                  { Heading = "Commands"
-                   Items = (subs |> List.filter (fun s -> s.CommandHelpHeading.IsNone) |> List.map subOf) @ [ helpSub ] }
+                   Items = (subs |> List.filter (fun s -> s.CommandHelpHeading.IsNone) |> List.map subOf) @ (if cmd.DisableHelpSubcommand then [] else [ helpSub ]) }
                  :: (subs
                      |> List.choose (fun s -> s.CommandHelpHeading)
                      |> List.distinct

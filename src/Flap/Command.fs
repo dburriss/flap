@@ -43,6 +43,9 @@ module Command =
           StopAtFirstPositional = false
           ResponseFiles = None
           Multicall = false
+          DisableHelpSubcommand = false
+          ArgsConflictWithSubcommands = false
+          SubcommandPrecedenceOverArg = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -280,6 +283,23 @@ module Command =
     /// JSON spec of an applet are those functions applied to `Command.forProgram "ls" cmd`. Root command only, off
     /// by default; `Command.check` rejects it on a command without subcommands.
     let multicall (c: Command) = { c with Multicall = true }
+
+    /// Leave out the built-in `help` subcommand of this command: `app help x` is no longer help, and `help` is not
+    /// listed under Commands (`-h` and `--help` stay). A subcommand you name `help` is unaffected. Off by default.
+    let disableHelpSubcommand (c: Command) = { c with DisableHelpSubcommand = true }
+
+    /// Args of this command (not globals, not environment or default values) cannot be typed together with a
+    /// subcommand: `app --verbose sub` is an `ArgumentConflict` of `--verbose` and `sub` (clap's
+    /// `args_conflicts_with_subcommands`). Without it they are accepted. `Command.check` rejects it on a command
+    /// without subcommands or args, with a default subcommand, and with required args unless
+    /// `subcommandNegatesRequired` is set. Off by default.
+    let argsConflictWithSubcommands (c: Command) = { c with ArgsConflictWithSubcommands = true }
+
+    /// A subcommand name ends the values of a multi-value option once it has the values it needs: with
+    /// `--files a b` taking up to ten values, `app --files a b sub` is `sub` the subcommand, not a third file
+    /// (clap's `subcommand_precedence_over_arg`). The first value is always a value (`--files sub`). Off by
+    /// default; `Command.check` rejects it on a command without subcommands.
+    let subcommandPrecedenceOverArg (c: Command) = { c with SubcommandPrecedenceOverArg = true }
 
     /// `responseFiles` with another nesting limit (1 = files may not name files).
     let responseFilesWithDepth (prefix: string) (maxDepth: int) (c: Command) =
@@ -710,10 +730,26 @@ module Command =
             | Some o when o.MaxDepth < 1 -> [ c.Name + ": the response file depth must be at least 1" ]
             | _ -> []
         let multicallErrors =
-            if c.Multicall && c.Subcommands.IsEmpty then
-                [ c.Name + ": multicall has no program name to pick a subcommand by; add subcommands" ]
-            else
-                []
+            [ (if c.Multicall && c.Subcommands.IsEmpty then
+                   [ c.Name + ": multicall has no program name to pick a subcommand by; add subcommands" ]
+               else
+                   [])
+              (if c.SubcommandPrecedenceOverArg && c.Subcommands.IsEmpty then
+                   [ c.Name + ": subcommandPrecedenceOverArg needs subcommands" ]
+               else
+                   [])
+              (if c.ArgsConflictWithSubcommands then
+                   let own = c.Args |> List.filter (fun a -> not a.Global)
+                   (if c.Subcommands.IsEmpty then [ c.Name + ": argsConflictWithSubcommands needs subcommands" ] else [])
+                   @ (if own.IsEmpty && not c.Subcommands.IsEmpty then [ c.Name + ": argsConflictWithSubcommands has no args of its own to conflict" ] else [])
+                   @ (if c.DefaultSubcommand.IsSome then [ c.Name + ": argsConflictWithSubcommands cannot be combined with a default subcommand, which takes this command's options" ] else [])
+                   @ (if own |> List.exists (fun a -> a.Required) && not c.SubcommandNegatesRequired then
+                          [ c.Name + ": argsConflictWithSubcommands with required args needs subcommandNegatesRequired, otherwise no subcommand could ever be used" ]
+                      else
+                          [])
+               else
+                   []) ]
+            |> List.concat
         let inferExternal =
             if c.InferSubcommands && c.AllowExternalSubcommands then
                 [ c.Name + ": inferSubcommands cannot be combined with allowExternalSubcommands, since an external name would be read as a prefix of a subcommand" ]
