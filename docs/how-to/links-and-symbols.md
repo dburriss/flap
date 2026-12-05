@@ -51,7 +51,7 @@ let term =
     | _ -> Terminal.system ()
 ```
 
-Links are off when output is piped and when colour is off (`NO_COLOR`). Use `FORCE_HYPERLINK=1` or `Terminal.withLinks true` to keep them in a pipe you know can show them, such as `less -R`.
+Links are off when output is piped, when colour is off (`NO_COLOR`) and inside a terminal multiplexer (Zellij, tmux, screen), which may drop them: there you get `text (url)`. If yours passes them through, set `FORCE_HYPERLINK=1`. Use `FORCE_HYPERLINK=1` or `Terminal.withLinks true` to keep them in a pipe you know can show them, such as `less -R`.
 
 ## Wrap and align text with links
 

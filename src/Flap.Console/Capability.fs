@@ -133,12 +133,15 @@ module Capability =
     /// 1. `FORCE_HYPERLINK`: `0` or `false` is off; any other non-empty value is on, even for a pipe or with
     ///    colour off.
     /// 2. Output is not a terminal, colour is off (`NoColour`), or `TERM` is `dumb` or `linux`: off.
-    /// 3. `TERM_PROGRAM` `WezTerm`, `vscode`, `ghostty`, or `iTerm.app` from 3.1: on. `Apple_Terminal`,
+    /// 3. Inside a terminal multiplexer (`ZELLIJ`, `TMUX` or `STY` is set): off. The multiplexer sits between
+    ///    the program and the terminal and may drop the sequence, and it leaves `TERM_PROGRAM` of the outer
+    ///    terminal in place, so the checks below would wrongly say yes. `FORCE_HYPERLINK=1` overrides this.
+    /// 4. `TERM_PROGRAM` `WezTerm`, `vscode`, `ghostty`, or `iTerm.app` from 3.1: on. `Apple_Terminal`,
     ///    `tmux`, or `TERM` starting with `screen` or `tmux`: off.
-    /// 4. `WT_SESSION` (Windows Terminal), `KITTY_WINDOW_ID`, `KONSOLE_VERSION`, or `TERM` of `xterm-kitty`,
+    /// 5. `WT_SESSION` (Windows Terminal), `KITTY_WINDOW_ID`, `KONSOLE_VERSION`, or `TERM` of `xterm-kitty`,
     ///    `xterm-ghostty`, `alacritty` or `foot*`: on.
-    /// 5. `VTE_VERSION` of 5001 or more (GNOME Terminal and others; 5000 had a bug): on.
-    /// 6. Anything else: off.
+    /// 6. `VTE_VERSION` of 5001 or more (GNOME Terminal and others; 5000 had a bug): on.
+    /// 7. Anything else: off.
     let supportsLinks (env: string -> string option) (isTty: bool) (level: ColourLevel) : bool =
         let forced =
             match env "FORCE_HYPERLINK" with
@@ -158,6 +161,8 @@ module Capability =
             let startsWith (p: string) (s: string) = s.StartsWith(p, System.StringComparison.Ordinal)
 
             if not isTty || level = NoColour || term = "dumb" || term = "linux" then
+                false
+            elif (env "ZELLIJ").IsSome || (env "TMUX").IsSome || (env "STY").IsSome then
                 false
             elif termProgram = "wezterm" || termProgram = "vscode" || termProgram = "ghostty" then
                 true

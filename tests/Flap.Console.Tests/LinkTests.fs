@@ -215,6 +215,28 @@ let ``iTerm2 has links from 3.1`` (v: string, expected: bool) =
 let ``an unknown iTerm2 version is assumed to support links`` () =
     Assert.True(links [ "TERM_PROGRAM", "iTerm.app" ] true TrueColour)
 
+[<Theory>]
+[<InlineData("ZELLIJ", "0")>]
+[<InlineData("ZELLIJ", "")>]
+[<InlineData("TMUX", "/tmp/tmux-501/default,1234,0")>]
+[<InlineData("STY", "1234.pts-0.host")>]
+let ``a terminal multiplexer turns links off even when the outer terminal is known`` (name: string, value: string) =
+    // the multiplexer leaves TERM_PROGRAM of the outer terminal in place
+    for outer in [ "TERM_PROGRAM", "ghostty"; "TERM_PROGRAM", "WezTerm"; "TERM_PROGRAM", "vscode"; "WT_SESSION", "x"; "KITTY_WINDOW_ID", "1"; "TERM", "xterm-kitty" ] do
+        Assert.False(links [ outer; name, value ] true TrueColour)
+        Assert.True(links [ outer ] true TrueColour)
+
+[<Fact>]
+let ``FORCE_HYPERLINK overrides a multiplexer both ways`` () =
+    Assert.True(links [ "ZELLIJ", "0"; "TERM_PROGRAM", "ghostty"; "FORCE_HYPERLINK", "1" ] true TrueColour)
+    Assert.True(links [ "TMUX", "x"; "FORCE_HYPERLINK", "true" ] true TrueColour)
+    Assert.False(links [ "ZELLIJ", "0"; "TERM_PROGRAM", "ghostty"; "FORCE_HYPERLINK", "0" ] true TrueColour)
+
+[<Fact>]
+let ``a multiplexer variable does not change links outside it`` () =
+    Assert.True(links [ "TERM_PROGRAM", "ghostty" ] true TrueColour)
+    Assert.False(links [ "ZELLIJ", "0" ] true TrueColour)
+
 [<Fact>]
 let ``links are off for a pipe and with colour off even in a known terminal`` () =
     let known = [ "TERM_PROGRAM", "WezTerm" ]

@@ -20,12 +20,15 @@ links off: see docs (https://flap.dev/docs) for details
 | 1 | `FORCE_HYPERLINK` is `0` or `false` | off |
 | 1 | `FORCE_HYPERLINK` is any other non-empty value | on, even for a pipe or with colour off |
 | 2 | Output is not a terminal, the colour level is `NoColour`, or `TERM` is `dumb` or `linux` | off |
-| 3 | `TERM_PROGRAM` is `WezTerm`, `vscode` or `ghostty` | on |
-| 3 | `TERM_PROGRAM` is `iTerm.app` with `TERM_PROGRAM_VERSION` 3.1 or newer (an unknown version counts as recent) | on |
-| 3 | `TERM_PROGRAM` is `Apple_Terminal` or `tmux`, or `TERM` starts with `screen` or `tmux` | off |
-| 4 | `WT_SESSION`, `KITTY_WINDOW_ID` or `KONSOLE_VERSION` is set, or `TERM` is `xterm-kitty`, `xterm-ghostty`, `alacritty` or starts with `foot` | on |
-| 5 | `VTE_VERSION` is 5001 or more (GNOME Terminal and others; 5000 had a bug) | on |
-| 6 | anything else | off |
+| 3 | `ZELLIJ`, `TMUX` or `STY` is set (inside Zellij, tmux or screen) | off, even when `TERM_PROGRAM` names a known terminal |
+| 4 | `TERM_PROGRAM` is `WezTerm`, `vscode` or `ghostty` | on |
+| 4 | `TERM_PROGRAM` is `iTerm.app` with `TERM_PROGRAM_VERSION` 3.1 or newer (an unknown version counts as recent) | on |
+| 4 | `TERM_PROGRAM` is `Apple_Terminal` or `tmux`, or `TERM` starts with `screen` or `tmux` | off |
+| 5 | `WT_SESSION`, `KITTY_WINDOW_ID` or `KONSOLE_VERSION` is set, or `TERM` is `xterm-kitty`, `xterm-ghostty`, `alacritty` or starts with `foot` | on |
+| 6 | `VTE_VERSION` is 5001 or more (GNOME Terminal and others; 5000 had a bug) | on |
+| 7 | anything else | off |
+
+A multiplexer sits between your program and the terminal and may drop an OSC 8 sequence, and it leaves `TERM_PROGRAM` of the outer terminal in place, so without rule 3 a program in Zellij inside Ghostty would write links that Zellij discards: no link and no URL. With rule 3 it writes `text (url)`. If your multiplexer does pass hyperlinks through (tmux 3.4 or newer configured for it, a Zellij version that supports them), set `FORCE_HYPERLINK=1`.
 
 Because rule 2 uses the colour level, `NO_COLOR` turns links off too (it gives `NoColour`), and so does a pipe. `FORCE_HYPERLINK=1` is the way to keep links in a pipe, for example into `less -R`.
 
