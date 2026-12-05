@@ -22,6 +22,7 @@ The docs are split by what you are trying to do.
 | Write styled text with markup | [Markup](how-to/markup.md) |
 | Print a table | [Tables](how-to/tables.md), [Tables reference](reference/tables.md) |
 | Colour parts of a table, or print rows as CSV, TSV, JSON, YAML or Markdown (`--output`) | [Style and export tables](how-to/style-and-export-tables.md) |
+| Draw panels, trees, dividers and lists, and put them side by side or inside each other | [Compose layouts](how-to/compose-layouts.md), [Layout reference](reference/layout.md) |
 | Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
 | Show a progress bar | [Progress bars](how-to/progress-bars.md) |
 | Show a spinner while work runs | [Spinners](how-to/spinners.md) |
@@ -30,5 +31,5 @@ The docs are split by what you are trying to do.
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
 | Add `--no-x`, last-one-wins overrides, optional option values or `--opt=value` only | [Negatable flags and overrides](how-to/negatable-flags-and-overrides.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Tables reference](reference/tables.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |

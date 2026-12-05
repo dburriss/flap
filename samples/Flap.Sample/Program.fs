@@ -28,6 +28,40 @@ let demoTable (theme: Theme) (level: ColourLevel) : Flap.Console.Table =
     |> Flap.Console.Table.rowOf [ Cell.text "Progress bars"; status; elapsed 250L ]
     |> Flap.Console.Table.rowOf [ Cell.text "Spinners"; status; elapsed 40L ]
 
+/// Layout pieces composed: a tree inside a titled panel next to a list in another, under a divider. Each piece is
+/// drawn for the width it has; the theme styles borders, titles and marks.
+let layoutDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
+    let deps =
+        Tree.node "Flap 0.0.2"
+            [ Tree.node "Flap.Console 0.0.2" [ Tree.leaf "Width"; Tree.leaf "Table"; Tree.leaf "Panel" ]
+              Tree.leaf "Flexi.Json 0.2.1"
+              Tree.leaf "Flexi.Yaml 0.2.1" ]
+
+    let steps = Bullets.ofStrings [ "restore"; "build"; "test"; "publish" ]
+    let total = max 40 (min 80 width)
+    let right = 18
+    let left = total - right - 2
+
+    let tree =
+        Panel.contentWith (fun w -> Tree.renderThemed theme level TreeOptions.defaults [ deps ] w)
+        |> Panel.title "Dependencies"
+        |> Panel.subtitle "4 packages"
+        |> Panel.subtitleAlign Right
+        |> Panel.border Border.rounded
+        |> Panel.padding 0 1
+
+    let list =
+        Panel.contentWith (fun w -> Bullets.renderThemed theme level BulletOptions.defaults steps w)
+        |> Panel.title "Steps"
+        |> Panel.border Border.rounded
+        |> Panel.padding 0 1
+
+    Block.joinV Left 1
+        [ Divider.renderThemed theme level (Divider.titled "Layout") total
+          Block.joinH Top 2
+              [ Panel.renderThemed theme level tree left
+                Panel.renderThemed theme level list right ] ]
+
 /// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
 /// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
 /// CSV, TSV or a Markdown table. Only the terminal table is coloured.
@@ -52,6 +86,7 @@ let demo (theme: Theme) (format: OutputFormat) =
             |> TableStyle.column 2 (TableLook.Themed ThemeElement.Muted)
 
         term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
+        term.Write("\n" + layoutDemo theme term.ColourLevel (term.Width()) + "\n")
     | other -> term.Write(Output.render other (term.Width()) table + "\n")
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.
