@@ -678,13 +678,14 @@ module Command =
     let tryParse (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
         tryParseWith (fun _ -> None) argv cmd
 
-    /// Parse and handle help/version/errors through callbacks (testable edge), with config values (see
-    /// `tryParseWithConfigTty`). In `UnknownConfigKeys.Warn` mode a warning for each unknown key goes to `err`.
-    let parseWithConfigTty
+    // The edge: completion requests, config problems, printing and exiting. `configProblems` are config files that
+    // could not be read; they are reported unless help or version was asked for (those must keep working).
+    let private parseConfigured
         (outTty: bool)
         (errTty: bool)
         (env: string -> string option)
         (config: Config)
+        (configProblems: string list)
         (out: string -> unit)
         (err: string -> unit)
         (exit: int -> Matches)
@@ -698,7 +699,14 @@ module Command =
             out text
             exit 0
         | None ->
-        match tryParseWithConfigTty outTty errTty env config argv cmd with
+        let result =
+            match tryParseWithConfigTty outTty errTty env config argv cmd, configProblems with
+            | (Error(DisplayHelp _ | DisplayVersion _ | DisplayCompletion _ | DefinitionError _) as r), _ -> r
+            | _, problem :: _ ->
+                let theme = (coloursFor env outTty errTty cmd).ErrTheme
+                Error(Custom(problem, None, Help.usageThemed theme cmd.Name cmd))
+            | r, [] -> r
+        match result with
         | Ok m ->
             if cmd.ConfigUnknown = UnknownConfigKeys.Warn then
                 Config.unknownKeys cmd config
@@ -709,6 +717,21 @@ module Command =
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then out text else err text
             exit (ParseError.exitCode e)
+
+    /// Parse and handle help/version/errors through callbacks (testable edge), with config values (see
+    /// `tryParseWithConfigTty`). In `UnknownConfigKeys.Warn` mode a warning for each unknown key goes to `err`.
+    let parseWithConfigTty
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (config: Config)
+        (out: string -> unit)
+        (err: string -> unit)
+        (exit: int -> Matches)
+        (argv: string list)
+        (cmd: Command)
+        : Matches =
+        parseConfigured outTty errTty env config [] out err exit argv cmd
 
     /// Parse and handle help/version/errors through callbacks (testable edge). `outTty`/`errTty` say whether
     /// stdout/stderr are terminals, for `ColourChoice.Auto`.
@@ -748,7 +771,65 @@ module Command =
         : Matches =
         parseWithTty false false env out err exit argv cmd
 
+    /// The testable form of `parseWithConfigFiles`: `load` is given the explicit file path (from `explicitArg`, found
+    /// with a lenient parse of the command line and the environment, so `--config FILE` and `MYAPP_CONFIG` both
+    /// work) and returns the merged `Config` and the files that could not be read. Those are reported as an
+    /// error (exit 2) unless help or version was asked for.
+    let parseWithConfigLoaderTty
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (explicitArg: string option)
+        (load: string option -> Config * ConfigError list)
+        (out: string -> unit)
+        (err: string -> unit)
+        (exit: int -> Matches)
+        (argv: string list)
+        (cmd: Command)
+        : Matches =
+        let explicitPath =
+            explicitArg
+            |> Option.bind (fun id ->
+                let rec chain (m: Matches) = m :: (match m.Sub with Some(_, s) -> chain s | None -> [])
+                chain (Parser.parseLenient env cmd argv)
+                |> List.rev
+                |> List.tryPick (fun m -> Map.tryFind id m.Values |> Option.bind List.tryLast))
+        let config, problems = load explicitPath
+        parseConfigured outTty errTty env config (problems |> List.map ConfigError.render) out err exit argv cmd
+
 #if !FABLE_COMPILER
+    // The process's environment and terminals; help is wrapped to the terminal when stdout is one.
+    let private edge (cmd: Command) =
+        let env (name: string) : string option =
+            match System.Environment.GetEnvironmentVariable name with
+            | null -> None
+            | v -> Some v
+        let outTty = Flap.Console.Terminal.isOutputTty ()
+        let cmd =
+            match cmd.HelpWidth with
+            | None when outTty -> { cmd with HelpWidth = Some(min 100 ((Flap.Console.Terminal.system ()).Width())) }
+            | _ -> cmd
+        env, outTty, Flap.Console.Terminal.isErrorTty (), cmd
+
+    /// Parse real process arguments with config files: reads the layers of `search` (a missing file is skipped),
+    /// then the file named by the explicit arg (`--config FILE`, see `Arg.configFile`; it must exist), merges
+    /// them (the explicit file wins) and parses with `tryParseWithConfig`'s precedence: command line > env >
+    /// config > default. A file that cannot be read or parsed is an error (exit 2) that names it and the line;
+    /// help and version still work. `Command.configUnknownKeys Warn` prints unknown keys to stderr. .NET only.
+    let parseWithConfigFiles (search: ConfigSearch) (argv: string list) (cmd: Command) : Matches =
+        let env, outTty, errTty, cmd = edge cmd
+        parseWithConfigLoaderTty
+            outTty
+            errTty
+            env
+            search.ExplicitArg
+            (fun explicitPath -> ConfigSearch.load explicitPath search)
+            (fun s -> System.Console.Out.Write s)
+            (fun s -> System.Console.Error.Write s)
+            (fun c -> exit c)
+            argv
+            cmd
+
     /// Parse real process arguments: prints help/version/errors and exits like clap.
     /// Not available under Fable; use `parseWith` or `tryParse` there.
     let parse (argv: string list) (cmd: Command) : Matches =

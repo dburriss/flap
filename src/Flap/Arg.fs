@@ -140,6 +140,19 @@ module Arg =
     let hiddenEverywhere (a: Arg) : bool = a.Hidden || (a.HideShortHelp && a.HideLongHelp)
     /// `global` is reserved in F#; propagates the arg to all subcommands.
     let global' (a: Arg) = { a with Global = true }
+
+    /// `--config <FILE>`: the config file to read (id `config`). Global, so it works before or after a subcommand;
+    /// never read from config itself; completes `.json`, `.yaml` and `.yml` files. Add it to the command and
+    /// run it with `Command.parseWithConfigFiles`, which reads the file it names. With `Command.envPrefix` it
+    /// also reads `MYAPP_CONFIG`.
+    let configFile : Arg =
+        create "config"
+        |> long "config"
+        |> valueName "FILE"
+        |> help "Read settings from this config file (JSON or YAML)"
+        |> valueHint (FileWithExt [ "json"; "yaml"; "yml" ])
+        |> global'
+        |> noConfig
     let delimiter (c: char) (a: Arg) = { a with Delimiter = Some c }
     /// Restrict the arg to these values. Shortcut for `possibleValuesWith` with a plain `PossibleValue.create`
     /// for each name. Replaces any possible values set before.
