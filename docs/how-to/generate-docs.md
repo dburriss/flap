@@ -76,7 +76,7 @@ The markers stay, running it twice changes nothing, and a missing, misordered or
 File.WriteAllText("greet.spec.json", Docs.spec SpecOptions.create greet)
 ```
 
-The whole command tree as JSON: names, aliases, usage, every arg (kind, short and long names, value name, required, default, env, possible values with descriptions, relationships), groups, examples and subcommands. Use it to feed an external completion engine (carapace, Fig, usage), to give an AI agent a precise description of your CLI, or to diff the command surface between releases. The format is versioned (`specVersion`, currently `1`) and documented in the [reference](../reference/docs.md#json-spec); it is written by hand, so there is no `System.Text.Json` and no reflection.
+The whole command tree as JSON: names, aliases, usage, every arg (kind, short and long names, value name, required, default, env, possible values with descriptions, relationships), groups, examples and subcommands. Use it to feed an external completion engine (carapace, Fig, usage), to give an AI agent a precise description of your CLI, or to diff the command surface between releases. The format is versioned (`specVersion`, currently `1`) and documented in the [reference](../reference/docs.md#json-spec); it is built with `Flexi.Json`, so there is no `System.Text.Json` and no reflection.
 
 ## Hidden items
 

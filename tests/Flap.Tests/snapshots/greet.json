@@ -109,7 +109,9 @@
         {
           "name": "plain",
           "help": "Plain text",
-          "aliases": ["p"],
+          "aliases": [
+            "p"
+          ],
           "hidden": false
         },
         {
@@ -135,7 +137,9 @@
       "builtin": false,
       "short": null,
       "long": "colour",
-      "aliases": ["color"],
+      "aliases": [
+        "color"
+      ],
       "index": null,
       "valueName": null,
       "help": "Colour the output",
@@ -331,7 +335,9 @@
   "commands": [
     {
       "name": "send",
-      "aliases": ["s"],
+      "aliases": [
+        "s"
+      ],
       "about": "Send a greeting",
       "longAbout": null,
       "version": null,
@@ -407,7 +413,9 @@
           "requires": [],
           "conflictsWith": [],
           "requiredUnless": [],
-          "groups": ["channel"],
+          "groups": [
+            "channel"
+          ],
           "exclusive": false
         },
         {
@@ -442,7 +450,9 @@
           "requires": [],
           "conflictsWith": [],
           "requiredUnless": [],
-          "groups": ["channel"],
+          "groups": [
+            "channel"
+          ],
           "exclusive": false
         },
         {
@@ -484,7 +494,10 @@
       "groups": [
         {
           "id": "channel",
-          "members": ["a", "b"],
+          "members": [
+            "a",
+            "b"
+          ],
           "required": true,
           "multiple": false
         }

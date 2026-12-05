@@ -94,7 +94,7 @@ let ``hidden args and values are marked when included and absent otherwise`` () 
 
 [<Fact>]
 let ``strings survive a round trip through a JSON parser`` () =
-    let nasty = "quote \" back\\slash\nnew\rline\ttab \u0001\u001f bell\b ff\u000c é ✓ 😀   </script>"
+    let nasty = "quote \" back\\slash\nnew\rline\ttab \u0001\u001f bell\b ff\u000c é ✓ 😀   </script> \u0000 \u007f \u2028"
     let cmd =
         Command.create "j"
         |> Command.about nasty

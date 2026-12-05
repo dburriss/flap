@@ -2,6 +2,7 @@ namespace Flap
 
 open System
 open System.Text
+open Flexi.Json
 
 /// Options for `Docs.man` and `Docs.manPages`. Nothing is read from the clock or the environment: the date is
 /// an input, so the same command tree always gives the same page.
@@ -563,54 +564,11 @@ module Docs =
     // ---------------------------------------------------------------- JSON
 
     module private Json =
-        type J =
-            | Null
-            | Bool of bool
-            | Int of int
-            | Str of string
-            | Arr of J list
-            | Obj of (string * J) list
-
-        let private hex = "0123456789abcdef"
-
-        /// A JSON string literal: quotes, backslashes and control characters escaped; everything else as is.
-        let quote (s: string) : string =
-            let sb = StringBuilder("\"")
-            for c in s do
-                match c with
-                | '"' -> sb.Append "\\\"" |> ignore
-                | '\\' -> sb.Append "\\\\" |> ignore
-                | '\n' -> sb.Append "\\n" |> ignore
-                | '\r' -> sb.Append "\\r" |> ignore
-                | '\t' -> sb.Append "\\t" |> ignore
-                | '\b' -> sb.Append "\\b" |> ignore
-                | '\012' -> sb.Append "\\f" |> ignore
-                | c when c < ' ' -> sb.Append("\\u00").Append(hex.[int c / 16]).Append(hex.[int c % 16]) |> ignore
-                | c -> sb.Append c |> ignore
-            sb.Append('"').ToString()
-
-        let private scalar (j: J) = match j with Arr _ | Obj _ -> false | _ -> true
-
-        /// Pretty-printed with two spaces; arrays of scalars stay on one line.
-        let rec render (ind: string) (j: J) : string =
-            match j with
-            | Null -> "null"
-            | Bool b -> if b then "true" else "false"
-            | Int i -> string i
-            | Str s -> quote s
-            | Arr [] -> "[]"
-            | Arr xs when xs |> List.forall scalar -> "[" + (xs |> List.map (render ind) |> String.concat ", ") + "]"
-            | Arr xs ->
-                let inner = ind + "  "
-                "[\n" + (xs |> List.map (fun x -> inner + render inner x) |> String.concat ",\n") + "\n" + ind + "]"
-            | Obj [] -> "{}"
-            | Obj kvs ->
-                let inner = ind + "  "
-                "{\n" + (kvs |> List.map (fun (k, v) -> inner + quote k + ": " + render inner v) |> String.concat ",\n") + "\n" + ind + "}"
-
-        let str (s: string) = Str s
-        let strOpt (s: string option) = match s with Some s -> Str s | None -> Null
-        let strs (xs: string list) = Arr(xs |> List.map Str)
+        let str (s: string) : JsonValue = JsonValue.String s
+        let strOpt (s: string option) : JsonValue = match s with Some s -> JsonValue.String s | None -> JsonValue.Null
+        let strs (xs: string list) : JsonValue = JsonValue.Array(xs |> List.map JsonValue.String |> Array.ofList)
+        let arr (xs: JsonValue list) : JsonValue = JsonValue.Array(Array.ofList xs)
+        let obj (kvs: (string * JsonValue) list) : JsonValue = JsonValue.Record(Array.ofList kvs)
 
     /// The version of the JSON format written by `Docs.spec`. It is the `specVersion` field of the document:
     /// fields are only added within a version; renaming or removing one means a new number.
@@ -634,89 +592,89 @@ module Docs =
         | FileWithExt _ -> "fileWithExt"
         | Other -> "other"
 
-    let private specArg (inc: bool) (d: HelpArg) : Json.J =
+    let private specArg (inc: bool) (d: HelpArg) : JsonValue =
         let a = d.Arg
         let kind = if a.Index.IsSome then "positional" elif Arg.takesValue a then "option" else "flag"
         let extensions = match a.ValueHint with Some(FileWithExt xs) -> xs | _ -> []
-        Json.Obj
-            [ "id", Json.Str a.Id
-              "kind", Json.Str kind
-              "action", Json.Str(actionName a.Action)
-              "builtin", Json.Bool d.Builtin
-              "short", (match a.Short with Some c -> Json.Str(string c) | None -> Json.Null)
+        Json.obj
+            [ "id", JsonValue.String a.Id
+              "kind", JsonValue.String kind
+              "action", JsonValue.String(actionName a.Action)
+              "builtin", JsonValue.Boolean d.Builtin
+              "short", (match a.Short with Some c -> JsonValue.String(string c) | None -> JsonValue.Null)
               "long", Json.strOpt a.Long
               "aliases", Json.strs a.Aliases
-              "index", (match a.Index with Some i -> Json.Int i | None -> Json.Null)
-              "valueName", (if Arg.takesValue a then Json.Str(Help.valueNameOf a) else Json.Null)
+              "index", (match a.Index with Some i -> JsonValue.Integer i | None -> JsonValue.Null)
+              "valueName", (if Arg.takesValue a then JsonValue.String(Help.valueNameOf a) else JsonValue.Null)
               "help", Json.strOpt (Help.shortText a)
               "longHelp", Json.strOpt a.LongHelp
-              "required", Json.Bool a.Required
-              "global", Json.Bool a.Global
-              "hidden", Json.Bool(Arg.hiddenEverywhere a)
-              "multiple", Json.Bool(a.Action = Append || a.MaxValues > 1)
-              "minValues", Json.Int a.MinValues
-              "maxValues", (if a.MaxValues >= CompletionModel.unbounded then Json.Null else Json.Int a.MaxValues)
-              "delimiter", (match a.Delimiter with Some c -> Json.Str(string c) | None -> Json.Null)
+              "required", JsonValue.Boolean a.Required
+              "global", JsonValue.Boolean a.Global
+              "hidden", JsonValue.Boolean(Arg.hiddenEverywhere a)
+              "multiple", JsonValue.Boolean(a.Action = Append || a.MaxValues > 1)
+              "minValues", JsonValue.Integer a.MinValues
+              "maxValues", (if a.MaxValues >= CompletionModel.unbounded then JsonValue.Null else JsonValue.Integer a.MaxValues)
+              "delimiter", (match a.Delimiter with Some c -> JsonValue.String(string c) | None -> JsonValue.Null)
               "default", Json.strOpt (Arg.defaultOf a)
               "defaultMissing", Json.strOpt a.DefaultMissing
               "env", Json.strOpt a.Env
-              "negatable", Json.Bool a.Negatable
-              "requireEquals", Json.Bool a.RequireEquals
-              "ignoreCase", Json.Bool a.IgnoreCase
+              "negatable", JsonValue.Boolean a.Negatable
+              "requireEquals", JsonValue.Boolean a.RequireEquals
+              "ignoreCase", JsonValue.Boolean a.IgnoreCase
               "possibleValues",
-              Json.Arr(
+              Json.arr(
                   a.PossibleValues
                   |> List.filter (fun pv -> inc || not pv.Hidden)
                   |> List.map (fun pv ->
-                      Json.Obj
-                          [ "name", Json.Str pv.Name
+                      Json.obj
+                          [ "name", JsonValue.String pv.Name
                             "help", Json.strOpt pv.Help
                             "aliases", Json.strs pv.Aliases
-                            "hidden", Json.Bool pv.Hidden ])
+                            "hidden", JsonValue.Boolean pv.Hidden ])
               )
-              "valueHint", (match a.ValueHint with Some h -> Json.Str(hintName h) | None -> Json.Null)
+              "valueHint", (match a.ValueHint with Some h -> JsonValue.String(hintName h) | None -> JsonValue.Null)
               "extensions", Json.strs extensions
               "helpHeading", Json.strOpt a.HelpHeading
               "requires", Json.strs a.Requires
               "conflictsWith", Json.strs a.ConflictsWith
               "requiredUnless", Json.strs a.RequiredUnless
               "groups", Json.strs a.Group
-              "exclusive", Json.Bool a.Exclusive ]
+              "exclusive", JsonValue.Boolean a.Exclusive ]
 
-    let rec private specNode (inc: bool) (isRoot: bool) (n: DocNode) : Json.J =
+    let rec private specNode (inc: bool) (isRoot: bool) (n: DocNode) : JsonValue =
         let c = n.Cmd
-        Json.Obj(
-            (if isRoot then [ "specVersion", Json.Int specVersion ] else [])
-            @ [ "name", Json.Str c.Name
+        Json.obj(
+            (if isRoot then [ "specVersion", JsonValue.Integer specVersion ] else [])
+            @ [ "name", JsonValue.String c.Name
                 "aliases", Json.strs c.CommandAliases
                 "about", Json.strOpt c.About
                 "longAbout", Json.strOpt c.LongAbout
                 "version", Json.strOpt c.VersionText
                 "author", Json.strOpt c.Author
-                "hidden", Json.Bool c.HiddenCommand
-                "usage", Json.Str n.Usage
-                "subcommandRequired", Json.Bool c.SubcommandRequired
-                "args", Json.Arr((n.Positionals @ n.Options) |> List.map (specArg inc))
+                "hidden", JsonValue.Boolean c.HiddenCommand
+                "usage", JsonValue.String n.Usage
+                "subcommandRequired", JsonValue.Boolean c.SubcommandRequired
+                "args", Json.arr((n.Positionals @ n.Options) |> List.map (specArg inc))
                 "groups",
-                Json.Arr(
+                Json.arr(
                     ArgGroup.all c
                     |> List.map (fun g ->
-                        Json.Obj
-                            [ "id", Json.Str g.GroupId
+                        Json.obj
+                            [ "id", JsonValue.String g.GroupId
                               "members", Json.strs g.Members
-                              "required", Json.Bool g.GroupRequired
-                              "multiple", Json.Bool g.Multiple ])
+                              "required", JsonValue.Boolean g.GroupRequired
+                              "multiple", JsonValue.Boolean g.Multiple ])
                 )
                 "examples",
-                Json.Arr(c.Examples |> List.map (fun (line, desc) -> Json.Obj [ "command", Json.Str line; "description", Json.Str desc ]))
-                "commands", Json.Arr(n.Subs |> List.map (specNode inc false)) ]
+                Json.arr(c.Examples |> List.map (fun (line, desc) -> Json.obj [ "command", JsonValue.String line; "description", JsonValue.String desc ]))
+                "commands", Json.arr(n.Subs |> List.map (specNode inc false)) ]
         )
 
     /// A machine-readable description of the whole command tree as JSON, for external completion engines
     /// (carapace, Fig, usage) and AI agents: names, aliases, usage, args (kind, names, value name, required,
     /// default, env, possible values with descriptions, relationships), groups, examples and subcommands. The
-    /// schema is documented in the reference and versioned by the root's `specVersion`. Written by hand: no
+    /// schema is documented in the reference and versioned by the root's `specVersion`. Built with `Flexi.Json`: no
     /// `System.Text.Json`, so it is reflection-free and Fable-safe. Inherited global args are listed once, on
     /// the command that declares them (`"global": true`); `-h` / `-V` are listed with `"builtin": true`.
     let spec (o: SpecOptions) (cmd: Command) : string =
-        Json.render "" (specNode o.IncludeHidden true (DocModel.build o.IncludeHidden cmd)) + "\n"
+        (specNode o.IncludeHidden true (DocModel.build o.IncludeHidden cmd)).ToString(true) + "\n"
