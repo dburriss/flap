@@ -50,6 +50,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="Region.fs" />
     <Compile Include="BarChart.fs" />
     <Compile Include="Breakdown.fs" />
+    <Compile Include="Sparkline.fs" />
     <Compile Include="Progress.fs" />
     <Compile Include="Spinner.fs" />
     <Compile Include="Format.fs" />

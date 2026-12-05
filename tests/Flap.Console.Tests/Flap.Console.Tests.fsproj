@@ -32,6 +32,7 @@
     <Compile Include="RegionTests.fs" />
     <Compile Include="BarChartTests.fs" />
     <Compile Include="BreakdownTests.fs" />
+    <Compile Include="SparklineTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
