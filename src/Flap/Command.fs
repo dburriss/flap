@@ -44,7 +44,8 @@ module Command =
           ShowConfigKeys = false
           ConfigUnknown = UnknownConfigKeys.Ignore
           HelpRenderer = None
-          Handler = None }
+          Handler = None
+          Middleware = [] }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
 
@@ -118,6 +119,55 @@ module Command =
                     return Ok code
                 })
             c
+
+    let private addMiddleware (persistent: bool) (kind: MiddlewareKind) (c: Command) : Command =
+        { c with Middleware = c.Middleware @ [ { Persistent = persistent; Kind = kind } ] }
+
+    /// Wrap the handler of this command **and of every subcommand below it** (cobra's `PersistentPreRun`, as one
+    /// function): `f ctx next` may do things before, call `next ctx` to run what is inside, do things after (a
+    /// `try/finally`, a stopwatch, a `use`), change the exit code it returns, or skip `next` to stop the run
+    /// with its own code. The root's middleware is outermost, then each subcommand's, then the handler; the first
+    /// one added to a command is outside the next. It runs only when a handler is about to run, not for help,
+    /// version, completion or usage errors. A handler's `Error` is printed before it reaches the middleware as an
+    /// exit code. Around a `Task` or `Async` handler on .NET a sync middleware blocks a thread while `next` runs;
+    /// use `middlewareTask` / `middlewareAsync` (or `before` / `after`) to avoid it, and under Fable.
+    let middleware (f: Context -> (Context -> int) -> int) (c: Command) : Command = addMiddleware true (SyncMiddleware f) c
+
+    /// Like `middleware`, but only for this command's own handler, not for its subcommands (cobra's `PreRun`).
+    let middlewareHere (f: Context -> (Context -> int) -> int) (c: Command) : Command = addMiddleware false (SyncMiddleware f) c
+
+    /// `middleware` with `Task` in place of `int`.
+    let middlewareTask (f: Context -> (Context -> Task<int>) -> Task<int>) (c: Command) : Command =
+        addMiddleware true (TaskMiddleware f) c
+
+    /// `middlewareHere` with `Task` in place of `int`.
+    let middlewareTaskHere (f: Context -> (Context -> Task<int>) -> Task<int>) (c: Command) : Command =
+        addMiddleware false (TaskMiddleware f) c
+
+    let private asyncToTask (f: Context -> (Context -> Async<int>) -> Async<int>) : Context -> (Context -> Task<int>) -> Task<int> =
+        fun ctx next ->
+            Async.StartAsTask(
+                f ctx (fun c -> async { return! Async.AwaitTask(next c) }),
+                cancellationToken = ctx.Cancel
+            )
+
+    /// `middleware` with `Async` in place of `int`.
+    let middlewareAsync (f: Context -> (Context -> Async<int>) -> Async<int>) (c: Command) : Command =
+        addMiddleware true (TaskMiddleware(asyncToTask f)) c
+
+    /// `middlewareHere` with `Async` in place of `int`.
+    let middlewareAsyncHere (f: Context -> (Context -> Async<int>) -> Async<int>) (c: Command) : Command =
+        addMiddleware false (TaskMiddleware(asyncToTask f)) c
+
+    /// Run `f` before the handler of this command and of every subcommand below it (set up logging from `-v`, check
+    /// a login). `Error e` stops the run: it is printed like a handler error and the exit code is `e.Code`. Works
+    /// with sync and async handlers without blocking.
+    let before (f: Context -> Result<unit, HandlerError>) (c: Command) : Command = addMiddleware true (Hooks(Some f, None)) c
+
+    /// Run `f ctx code` after the handler of this command and of every subcommand below it, with the exit code
+    /// so far; it returns the final exit code. It does not run when a `before` hook or middleware stopped the run
+    /// earlier in the chain, or when something threw.
+    let after (f: Context -> int -> int) (c: Command) : Command = addMiddleware true (Hooks(None, Some f)) c
 
     let subcommandRequired (c: Command) = { c with SubcommandRequired = true }
 
@@ -856,14 +906,15 @@ module Command =
     // Follow `Sub` down the definition: the deepest command matched, the matches on the way (deepest first) and,
     // when the name is not a declared subcommand, the external subcommand taken by `allowExternalSubcommands`.
     let private resolve (root: Command) (m: Matches) : Invocation =
-        let rec walk (cmd: Command) (m: Matches) (chain: Matches list) (path: string list) =
+        let rec walk (cmd: Command) (m: Matches) (chain: Matches list) (path: string list) (wraps: Middleware list) =
             match m.Sub with
-            | None -> cmd, m, chain, path, None
+            | None -> cmd, m, chain, path, None, wraps @ cmd.Middleware
             | Some(name, sm) ->
+                let persistent = wraps @ (cmd.Middleware |> List.filter (fun w -> w.Persistent))
                 match cmd.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
-                | Some sub -> walk (Help.inheritWidth cmd sub) sm (sm :: chain) (path @ [ sub.Name ])
-                | None -> cmd, m, chain, path, Some(name, Matches.externalArgs sm)
-        let cmd, leaf, chain, path, ext = walk root m [ m ] []
+                | Some sub -> walk (Help.inheritWidth cmd sub) sm (sm :: chain) (path @ [ sub.Name ]) persistent
+                | None -> cmd, m, chain, path, Some(name, Matches.externalArgs sm), wraps @ cmd.Middleware
+        let cmd, leaf, chain, path, ext, wraps = walk root m [ m ] [] []
         let ctx: Context =
             { Leaf = leaf
               Chain = chain
@@ -873,7 +924,7 @@ module Command =
               Cancel = CancellationToken.None
               Out = ignore
               Err = ignore }
-        { Context = ctx; Handler = cmd.Handler }
+        { Context = ctx; Handler = cmd.Handler; Middleware = wraps }
 
     /// Parse like `tryParseWithTty` and pick the handler of the deepest matched command, without running
     /// anything. Pure: test dispatch by looking at `Context.Path`, `Context.External` and the values.
@@ -898,7 +949,7 @@ module Command =
 
     // Parse and pick the handler. `Error code`: help, version, a parse error or a completion request was printed
     // and the run is over.
-    let private prepare (io: RunIo) (argv: string list) (cmd: Command) : Result<Context * Handler option * Flap.Console.Theme, int> =
+    let private prepare (io: RunIo) (argv: string list) (cmd: Command) : Result<Context * Handler option * Middleware list * Flap.Console.Theme, int> =
         let failed: int option ref = ref None
         let m =
             parseConfigured
@@ -919,7 +970,7 @@ module Command =
         | None ->
             let inv = resolve cmd m
             let ctx = { inv.Context with Out = io.Out; Err = io.Err }
-            Ok(ctx, inv.Handler, (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme)
+            Ok(ctx, inv.Handler, inv.Middleware, (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme)
 
     let private definitionError (io: RunIo) (theme: Flap.Console.Theme) (message: string) : int =
         io.Err(ParseError.renderThemed theme (DefinitionError message) + "\n")
@@ -954,10 +1005,83 @@ module Command =
     [<Literal>]
     let private InterruptedCode = 130
 
-    // Run a task handler. Ctrl+C: the first press cancels `ctx.Cancel`, the second leaves at once (code 130). A
+    // Whether the handler and everything around it return exit codes directly (no Task anywhere).
+    let private isSyncPipeline (handler: Handler) (wraps: Middleware list) : bool =
+        (match handler with
+         | SyncHandler _ -> true
+         | TaskHandler _ -> false)
+        && wraps |> List.forall (fun w ->
+            match w.Kind with
+            | TaskMiddleware _ -> false
+            | _ -> true)
+
+    // The handler wrapped in its middleware, outermost first, as one function. A hook's `Error` is printed here,
+    // where the theme and the writers are known.
+    let private syncPipeline
+        (io: RunIo)
+        (theme: Flap.Console.Theme)
+        (h: Context -> Result<int, HandlerError>)
+        (wraps: Middleware list)
+        : Context -> int =
+        let inner (ctx: Context) = finish io theme (h ctx)
+        let wrap (w: Middleware) (next: Context -> int) : Context -> int =
+            match w.Kind with
+            | SyncMiddleware f -> fun ctx -> f ctx next
+            | Hooks(b, a) ->
+                fun ctx ->
+                    match (match b with Some b -> b ctx | None -> Ok()) with
+                    | Error e -> finish io theme (Error e)
+                    | Ok() ->
+                        let code = next ctx
+                        match a with
+                        | Some a -> a ctx code
+                        | None -> code
+            | TaskMiddleware _ -> failwith "a Task middleware needs the Task pipeline"
+        List.foldBack wrap wraps inner
+
+    let private taskPipeline
+        (io: RunIo)
+        (theme: Flap.Console.Theme)
+        (h: Handler)
+        (wraps: Middleware list)
+        : Context -> Task<int> =
+        let inner (ctx: Context) : Task<int> =
+            match h with
+            | SyncHandler f -> Task.FromResult(finish io theme (f ctx))
+            | TaskHandler f ->
+                task {
+                    let! r = f ctx
+                    return finish io theme r
+                }
+        let wrap (w: Middleware) (next: Context -> Task<int>) : Context -> Task<int> =
+            match w.Kind with
+            | TaskMiddleware f -> fun ctx -> f ctx next
+            | Hooks(b, a) ->
+                fun ctx ->
+                    task {
+                        match (match b with Some b -> b ctx | None -> Ok()) with
+                        | Error e -> return finish io theme (Error e)
+                        | Ok() ->
+                            let! code = next ctx
+                            match a with
+                            | Some a -> return a ctx code
+                            | None -> return code
+                    }
+            | SyncMiddleware f ->
+                fun ctx ->
+                    task {
+#if FABLE_COMPILER
+                        return failwith "a sync middleware cannot wrap a Task or Async handler under Fable: use middlewareTask, middlewareAsync, before or after"
+#else
+                        return f ctx (fun c -> (next c).GetAwaiter().GetResult())
+#endif
+                    }
+        List.foldBack wrap wraps inner
+
+    // Run a task pipeline. Ctrl+C: the first press cancels `ctx.Cancel`, the second leaves at once (code 130). A
     // task that ends cancelled is code 130 and prints nothing. The source is not disposed: it has no timer or wait
     // handle, so there is nothing to release (and it keeps this Fable-compatible).
-    let private execTask (io: RunIo) (theme: Flap.Console.Theme) (ctx: Context) (h: Context -> Task<Result<int, HandlerError>>) : Task<int> =
+    let private execTask (io: RunIo) (theme: Flap.Console.Theme) (ctx: Context) (run: Context -> Task<int>) : Task<int> =
         task {
             let cts = new CancellationTokenSource()
             let presses = ref 0
@@ -967,8 +1091,7 @@ module Command =
                     if presses.Value = 1 then cts.Cancel() else io.Exit InterruptedCode)
             try
                 try
-                    let! r = h { ctx with Cancel = cts.Token }
-                    return finish io theme r
+                    return! run { ctx with Cancel = cts.Token }
                 with
                 | :? OperationCanceledException -> return InterruptedCode
                 | ex -> return fromException io theme ex
@@ -977,22 +1100,23 @@ module Command =
         }
 
     /// Like `runWith`, returning a `Task` so a `Task` or `Async` handler is awaited instead of blocked on. While
-    /// such a handler runs, `io.OnInterrupt` is subscribed: the first Ctrl+C cancels `Context.Cancel`, the second
-    /// calls `io.Exit 130`; a handler that ends with `OperationCanceledException` gives exit code 130.
+    /// such a handler (or `Task` middleware) runs, `io.OnInterrupt` is subscribed: the first Ctrl+C cancels
+    /// `Context.Cancel`, the second calls `io.Exit 130`; a handler that ends with `OperationCanceledException`
+    /// gives exit code 130.
     let runTaskWith (io: RunIo) (argv: string list) (cmd: Command) : Task<int> =
         match prepare io argv cmd with
         | Error code -> Task.FromResult code
-        | Ok(ctx, handler, theme) ->
+        | Ok(ctx, handler, wraps, theme) ->
             match handler with
-            | Some(TaskHandler h) -> execTask io theme ctx h
-            | Some(SyncHandler h) ->
+            | None -> Task.FromResult(noHandler io theme cmd ctx)
+            | Some(SyncHandler f as h) when isSyncPipeline h wraps ->
                 Task.FromResult(
                     try
-                        finish io theme (h ctx)
+                        syncPipeline io theme f wraps ctx
                     with ex ->
                         fromException io theme ex
                 )
-            | None -> Task.FromResult(noHandler io theme cmd ctx)
+            | Some h -> execTask io theme ctx (taskPipeline io theme h wraps)
 
     /// `runTaskWith` as an `Async`.
     let runAsyncWith (io: RunIo) (argv: string list) (cmd: Command) : Async<int> =
@@ -1009,20 +1133,20 @@ module Command =
     let runWith (io: RunIo) (argv: string list) (cmd: Command) : int =
         match prepare io argv cmd with
         | Error code -> code
-        | Ok(ctx, handler, theme) ->
+        | Ok(ctx, handler, wraps, theme) ->
             match handler with
-            | Some(SyncHandler h) ->
+            | None -> noHandler io theme cmd ctx
+            | Some(SyncHandler f as h) when isSyncPipeline h wraps ->
                 try
-                    finish io theme (h ctx)
+                    syncPipeline io theme f wraps ctx
                 with ex ->
                     fromException io theme ex
-            | Some(TaskHandler h) ->
+            | Some h ->
 #if FABLE_COMPILER
-                definitionError io theme ("'" + String.concat " " (cmd.Name :: ctx.Path) + "' has a Task or Async handler: use Command.runTaskWith or runAsyncWith")
+                definitionError io theme ("'" + String.concat " " (cmd.Name :: ctx.Path) + "' has a Task or Async handler or middleware: use Command.runTaskWith or runAsyncWith")
 #else
-                (execTask io theme ctx h).GetAwaiter().GetResult()
+                (execTask io theme ctx (taskPipeline io theme h wraps)).GetAwaiter().GetResult()
 #endif
-            | None -> noHandler io theme cmd ctx
 
 #if !FABLE_COMPILER
     // The process's environment and terminals; help is wrapped to the terminal when stdout is one.

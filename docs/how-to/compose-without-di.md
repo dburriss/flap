@@ -47,7 +47,7 @@ Passing functions keeps slices easy to test: a test supplies `fun _ -> fixedTime
 
 ## Setup that depends on the command line
 
-Dependencies that depend on a flag (a verbose logger, a `--config` path) are built after parsing. Build them inside the handler from `Context.flag "verbose" ctx`, or lazily the first time they are used.
+Dependencies that depend on a flag (a verbose logger, a `--config` path) are built after parsing. Use a `Command.before` hook on the root to set them up from `-v` ([Hooks reference](../reference/hooks.md)), or build them inside the handler from `Context.flag "verbose" ctx`.
 
 ## When a container is still the right choice
 

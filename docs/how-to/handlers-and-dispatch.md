@@ -164,4 +164,8 @@ let code = Command.runWith io [ "serve"; "--port"; "9" ] app
 
 `runWith` is available under Fable; `Command.run` is .NET only, like `Command.parse`.
 
+## Run code before and after
+
+`Command.before`, `Command.after` and `Command.middleware` wrap every handler below the command they are added to: set up logging from `-v`, time a command, check a login, clean up. See the [Hooks reference](../reference/hooks.md).
+
 See [Structure an application](structure-an-application.md) for a whole app built this way and [Compose an application without a DI container](compose-without-di.md) for passing dependencies to handlers.

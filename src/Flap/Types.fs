@@ -477,7 +477,9 @@ type Command =
       HelpRenderer: HelpRenderer option
       /// What runs when this is the deepest command matched (`Command.handler` and friends); only `Command.run`
       /// and its variants read it, parsing never does.
-      Handler: Handler option }
+      Handler: Handler option
+      /// Code that wraps the handler (`Command.middleware`, `before`, `after`), outermost first.
+      Middleware: Middleware list }
 
 /// What a handler receives: the matches of the deepest command, its parents, and the I/O of the run.
 and Context =
@@ -505,12 +507,28 @@ and Handler =
     | SyncHandler of (Context -> Result<int, HandlerError>)
     | TaskHandler of (Context -> Task<Result<int, HandlerError>>)
 
+/// Code that runs around a handler (see `Command.middleware`). `Persistent` ones also wrap the handlers of every
+/// subcommand below the command they were added to.
+and Middleware =
+    { Persistent: bool
+      Kind: MiddlewareKind }
+
+and MiddlewareKind =
+    /// Gets the context and `next`; calling `next` runs what is inside, not calling it short-circuits.
+    | SyncMiddleware of (Context -> (Context -> int) -> int)
+    | TaskMiddleware of (Context -> (Context -> Task<int>) -> Task<int>)
+    /// `before` runs first (an `Error` stops the run, like a handler error); `after` gets the exit code and returns one.
+    | Hooks of before: (Context -> Result<unit, HandlerError>) option * after: (Context -> int -> int) option
+
 /// The handler `Command.tryRun` picked for a command line, not yet run: what a test can look at without any I/O.
 /// `Context.Out` and `Context.Err` do nothing until `Command.runWith` fills them in.
 type Invocation =
     { Context: Context
       /// `None` when the deepest matched command has no handler.
-      Handler: Handler option }
+      Handler: Handler option
+      /// The middleware that wraps it, outermost first: the persistent middleware of the commands from the root down,
+      /// then all of the deepest command's own.
+      Middleware: Middleware list }
 
 /// The edges of a run: where output goes and what the environment says. `Command.run` fills it from the process;
 /// tests build their own.

@@ -68,6 +68,8 @@ See [Handlers and dispatch](../how-to/handlers-and-dispatch.md).
 | `handler f cmd` | `Command` | `f: Context -> int`, the exit code |
 | `handlerResult f cmd` | `Command` | `f: Context -> Result<int, HandlerError>`; `Error` prints `error:` / `tip:` to stderr and exits with the error's code |
 | `handlerTask` / `handlerTaskResult` / `handlerAsync` / `handlerAsyncResult` | `Command` | A `Task` or `Async` handler; `ctx.Cancel` is cancelled by the first Ctrl+C, a cancelled handler exits 130 |
+| `middleware f` / `middlewareHere f` | `Command` | Wrap this command's handler and its subcommands' / only its own: `f: Context -> (Context -> int) -> int`. `middlewareTask`, `middlewareTaskHere`, `middlewareAsync`, `middlewareAsyncHere` take `Task` / `Async`. See [Hooks reference](hooks.md) |
+| `before f` / `after f` | `Command` | Persistent hooks: `before: Context -> Result<unit, HandlerError>` (an `Error` stops the run), `after: Context -> int -> int` (changes the exit code) |
 | `tryRun argv cmd` / `tryRunWithTty outTty errTty env argv cmd` | `Result<Invocation, ParseError>` | Pure: parse and pick the handler of the deepest matched command, without running it |
 | `runWith io argv cmd` | `int` | Parse and run with a `RunIo` (env, stdout, stderr, tty flags); returns the exit code, never exits. Fable-safe |
 | `runTaskWith io argv cmd` / `runAsyncWith io argv cmd` | `Task<int>` / `Async<int>` | Awaits `Task` and `Async` handlers; subscribes to `io.OnInterrupt` while they run (first press cancels `ctx.Cancel`, second calls `io.Exit 130`). Fable-safe |

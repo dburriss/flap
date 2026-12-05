@@ -3,6 +3,7 @@
 ///   handlers hello --name Ada
 ///   handlers wait --seconds 30        (press Ctrl+C once: it stops with code 130)
 ///   handlers fail                     (error: ..., exit code 74)
+///   handlers -v hello                 (a before hook and a timing middleware log to stderr)
 module Handlers.Program
 
 open Flap
@@ -36,11 +37,26 @@ let fail =
     |> Command.handlerResult (fun _ ->
         Error(HandlerError.fail "the disk is full" |> HandlerError.withTip "free some space" |> HandlerError.withCode 74))
 
+let verbose =
+    Arg.create "verbose" |> Arg.short 'v' |> Arg.long "verbose" |> Arg.flag |> Arg.global' |> Arg.help "Log what is happening to stderr"
+
 let root =
     Command.create "handlers"
     |> Command.version "0.1.0"
     |> Command.about "Handlers, async and Ctrl+C"
     |> Command.subcommandRequired
+    |> Command.arg verbose
+    // Middleware on the root wraps every subcommand's handler: here it times the command (sync or async).
+    |> Command.middleware (fun ctx next ->
+        let clock = System.Diagnostics.Stopwatch.StartNew()
+        let code = next ctx
+        if Context.flag "verbose" ctx then
+            ctx.Err("took " + string clock.ElapsedMilliseconds + " ms, exit code " + string code + "\n")
+        code)
+    // A hook before every handler: a place to set up logging from -v.
+    |> Command.before (fun ctx ->
+        if Context.flag "verbose" ctx then ctx.Err("running " + String.concat " " ctx.Path + "\n")
+        Ok())
     |> Command.subcommand hello
     |> Command.subcommand wait
     |> Command.subcommand fail
