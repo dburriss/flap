@@ -19,6 +19,7 @@ The docs are split by what you are trying to do.
 | Require an arg only for certain values, default it by another arg, or make it exclusive | [Argument relationships](how-to/argument-relationships.md) |
 | Write a value parser of my own (ranges, durations, sizes, your own types) | [Write your own value parser](how-to/write-a-value-parser.md) |
 | Validate across arguments or raise your own error | [Custom validation and errors](how-to/custom-validation-and-errors.md) |
+| Test my CLI: run it in memory and snapshot its help, errors, completions and docs | [Snapshot test a CLI](how-to/snapshot-test-a-cli.md), [Testing reference](reference/testing.md) |
 | Generate man pages, Markdown docs or a JSON spec from the command definition | [Generate documentation](how-to/generate-docs.md) |
 | Customize `--help` output | [Customize help](how-to/customize-help.md) |
 | Take the version from the project file, without reflection | [Version from the build](how-to/version-from-the-build.md) |
@@ -45,6 +46,6 @@ The docs are split by what you are trying to do.
 | Read options from a config file (JSON or YAML), with `MYAPP_PORT`-style env vars for every option | [Read settings from a config file](how-to/config-file.md), [Config reference](reference/config.md) |
 | Build the config layers with Foncig instead | [Use Foncig for the config layers](how-to/foncig.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Links and symbols reference](reference/links-and-symbols.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Terminal, size and recording reference](reference/terminal-and-recording.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Links and symbols reference](reference/links-and-symbols.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Terminal, size and recording reference](reference/terminal-and-recording.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md), [Testing reference](reference/testing.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |
 | Understand how git-style plugins (`app-<name>` on PATH) would work | [Plugins](explanation/plugins.md) |

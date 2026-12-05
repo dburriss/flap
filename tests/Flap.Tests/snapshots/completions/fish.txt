@@ -1,0 +1,60 @@
+function __greet_flap_ctx
+    set -l toks (commandline -opc)
+    set -e toks[1]
+    set -l cmd 'greet'
+    set -l pos 0
+    set -l skip 0
+    for w in $toks
+        if test $skip -eq 1
+            set skip 0
+            continue
+        end
+        switch "$cmd,$w"
+            case 'greet,send'
+                set cmd 'greet__send'
+                set pos 0
+                continue
+            case 'greet,s'
+                set cmd 'greet__send'
+                set pos 0
+                continue
+            case 'greet,debug'
+                set cmd 'greet__debug'
+                set pos 0
+                continue
+        end
+        switch "$cmd,$w"
+            case 'greet,-n' 'greet,--name' 'greet,--style' 'greet,--mode'
+                set skip 1
+                continue
+            case 'greet__send,--to'
+                set skip 1
+                continue
+        end
+        if not string match -q -- '-*' $w
+            set pos (math $pos + 1)
+        end
+    end
+    test "$cmd" = $argv[1]; or return 1
+    set -q argv[2]; or return 0
+    test $skip -eq 0; or return 1
+    string match -q -- '-*' (commandline -ct); and return 1
+    test $pos -ge $argv[2]; or return 1
+    test "$argv[3]" = inf; or test $pos -le $argv[3]
+end
+complete -c greet -n '__greet_flap_ctx greet' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c greet -n '__greet_flap_ctx greet' -s V -l version -d 'Print version'
+complete -c greet -n '__greet_flap_ctx greet' -s n -l name -d 'Who to greet' -r
+complete -c greet -n '__greet_flap_ctx greet' -l style -d 'Output style' -r -f -a '(printf "%s\\t%s\\n" "plain" "Plain text" "fancy" "Boxed output")'
+complete -c greet -n '__greet_flap_ctx greet' -l colour -l color -d 'Colour the output'
+complete -c greet -n '__greet_flap_ctx greet' -l no-colour -l no-color -d 'Disable --colour'
+complete -c greet -n '__greet_flap_ctx greet' -l mode -d 'Speed, as a | b *c* `d` <e>' -r -f -a '(printf "%s\\n" "fast" "slow")'
+complete -c greet -n '__greet_flap_ctx greet' -s v -l verbose -d 'Print more'
+complete -c greet -n '__greet_flap_ctx greet' -f -a 'send' -d 'Send a greeting'
+complete -c greet -n '__greet_flap_ctx greet__send' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c greet -n '__greet_flap_ctx greet__send' -l to -d 'Where to send it' -r
+complete -c greet -n '__greet_flap_ctx greet__send' -l by-post
+complete -c greet -n '__greet_flap_ctx greet__send' -l by-mail
+complete -c greet -n '__greet_flap_ctx greet__send' -s v -l verbose -d 'Print more'
+complete -c greet -n '__greet_flap_ctx greet__debug' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c greet -n '__greet_flap_ctx greet__debug' -s v -l verbose -d 'Print more'

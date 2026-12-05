@@ -1,0 +1,6 @@
+$ greet --bogus
+? 2
+--- stderr
+error: unexpected argument '--bogus' found
+
+Usage: greet --name <NAME> [OPTIONS] [<FILE>]... [COMMAND]

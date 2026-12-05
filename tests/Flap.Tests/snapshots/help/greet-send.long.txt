@@ -1,0 +1,14 @@
+Send a greeting
+
+Usage: greet send --to <ADDR> <--by-post|--by-mail> [OPTIONS]
+
+Options:
+      --to <ADDR>  Where to send it
+      --by-post
+      --by-mail
+  -v, --verbose    Print more
+  -h, --help       Print help (see a summary with '-h')
+
+Examples:
+  # Post it.
+  greet send --to bob --by-post

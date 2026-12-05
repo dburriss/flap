@@ -1,0 +1,32 @@
+def "nu-complete greet style" [] { [ { value: "plain", description: "Plain text" } { value: "fancy", description: "Boxed output" } ] }
+def "nu-complete greet mode" [] { [ "fast" "slow" ] }
+# Greets people
+export extern "greet" [
+    --help (-h) # Print help (see more with '--help')
+    --version (-V) # Print version
+    --name (-n): string # Who to greet
+    --style: string@"nu-complete greet style" # Output style
+    --colour # Colour the output
+    --no-colour # Disable --colour
+    --mode: string@"nu-complete greet mode" # Speed, as a | b *c* `d` <e>
+    --verbose (-v) # Print more
+    ...file: string # Files to greet
+]
+
+# Send a greeting
+export extern "greet send" [
+    --help (-h) # Print help (see more with '--help')
+    --to: string # Where to send it
+    --by-post
+    --by-mail
+    --verbose (-v) # Print more
+]
+
+# Send a greeting
+export extern "greet s" [
+    --help (-h) # Print help (see more with '--help')
+    --to: string # Where to send it
+    --by-post
+    --by-mail
+    --verbose (-v) # Print more
+]

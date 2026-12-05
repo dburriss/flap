@@ -1,0 +1,6 @@
+$ greet send --by-post --by-mail --to bob
+? 2
+--- stderr
+error: the arguments in group 'channel' cannot be used together
+
+Usage: greet send --to <ADDR> <--by-post|--by-mail> [OPTIONS]

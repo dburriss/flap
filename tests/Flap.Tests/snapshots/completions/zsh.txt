@@ -1,0 +1,61 @@
+#compdef greet
+_greet() {
+    local cur="${words[CURRENT]}" cmd='greet' w pos=0 skip=0 dyn=0 lastopt="" hint=""
+    local -a opts subs vals vdesc
+    for w in "${(@)words[2,CURRENT-1]}"; do
+        if [[ "$w" == "=" && -n "$lastopt" ]]; then skip=1; continue; fi
+        if (( skip )); then skip=0; lastopt=""; continue; fi
+        case "$cmd,$w" in
+        'greet,send') cmd='greet__send'; pos=0; continue ;;
+        'greet,s') cmd='greet__send'; pos=0; continue ;;
+        'greet,debug') cmd='greet__debug'; pos=0; continue ;;
+        esac
+        case "$cmd,$w" in
+        'greet,-n'|'greet,--name') skip=1; lastopt="$w"; continue ;;
+        'greet,--style') skip=1; lastopt="$w"; continue ;;
+        'greet,--mode') skip=1; lastopt="$w"; continue ;;
+        'greet__send,--to') skip=1; lastopt="$w"; continue ;;
+        esac
+        [[ "$w" == -* ]] || pos=$((pos+1))
+    done
+    if (( skip )); then
+        case "$cmd,$lastopt" in
+        'greet,--style') vals=('plain' 'fancy'); vdesc=('plain -- Plain text' 'fancy -- Boxed output') ;;
+        'greet,--mode') vals=('fast' 'slow') ;;
+        esac
+    else
+        case "$cmd" in
+        'greet')
+            opts=('-h' '--help' '-V' '--version' '-n' '--name' '--style' '--colour' '--no-colour' '--mode' '-v' '--verbose')
+            subs=('send' 's')
+            ;;
+        'greet__send')
+            opts=('-h' '--help' '--to' '--by-post' '--by-mail' '-v' '--verbose')
+            subs=()
+            ;;
+        'greet__debug')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=()
+            ;;
+        esac
+    fi
+    if (( ! skip )) && [[ "$cur" == --*=* ]]; then
+        lastopt="${cur%%=*}"; skip=1; vals=(); vdesc=(); hint=""; dyn=0
+        compset -P '*='
+        case "$cmd,$lastopt" in
+            'greet,--style') vals=('plain' 'fancy'); vdesc=('plain -- Plain text' 'fancy -- Boxed output') ;;
+            'greet,--mode') vals=('fast' 'slow') ;;
+        esac
+    fi
+    if (( skip || ${#vals} )) || [[ -n "$hint" ]]; then
+        if (( ${#vdesc} )); then compadd -d vdesc -- "${vals[@]}"; elif (( ${#vals} )); then compadd -- "${vals[@]}"; fi
+        (( skip || ! ${#subs} )) || compadd -- "${subs[@]}"
+        case "$hint" in
+            f) _files ;;
+            d) _files -/ ;;
+        esac
+        return 0
+    fi
+    compadd -- "${opts[@]}" "${subs[@]}"
+}
+compdef _greet greet

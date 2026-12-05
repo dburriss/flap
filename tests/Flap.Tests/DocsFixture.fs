@@ -41,13 +41,7 @@ let app : Command =
         |> Command.example "greet send --to bob --by-post" "Post it.")
     |> Command.subcommand (Command.create "debug" |> Command.about "Internal" |> Command.hidden)
 
-/// Compare `actual` with `snapshots/<name>`. Set `FLAP_UPDATE_SNAPSHOTS=1` to rewrite the snapshots (then
-/// review the diff).
+/// Compare `actual` with `snapshots/<name>` (Flap.Testing). Set `FLAP_UPDATE_SNAPSHOTS=1` to rewrite the
+/// snapshots (then review the diff).
 let checkSnapshot (name: string) (actual: string) =
-    let dir = System.IO.Path.Combine(__SOURCE_DIRECTORY__, "snapshots")
-    let path = System.IO.Path.Combine(dir, name)
-    if not (isNull (System.Environment.GetEnvironmentVariable "FLAP_UPDATE_SNAPSHOTS")) then
-        System.IO.Directory.CreateDirectory dir |> ignore
-        System.IO.File.WriteAllText(path, actual)
-    else
-        Xunit.Assert.Equal(System.IO.File.ReadAllText path, actual)
+    Flap.Testing.Snapshot.verify (Flap.Testing.Snapshot.options (System.IO.Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) name actual

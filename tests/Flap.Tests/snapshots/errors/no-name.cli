@@ -1,0 +1,7 @@
+$ greet
+? 2
+--- stderr
+error: the following required arguments were not provided:
+  --name
+
+Usage: greet --name <NAME> [OPTIONS] [<FILE>]... [COMMAND]

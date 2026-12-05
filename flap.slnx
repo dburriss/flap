@@ -12,6 +12,7 @@
   <Folder Name="/src/">
     <Project Path="src/Flap.Console/Flap.Console.fsproj" />
     <Project Path="src/Flap/Flap.fsproj" />
+    <Project Path="src/Flap.Testing/Flap.Testing.fsproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />

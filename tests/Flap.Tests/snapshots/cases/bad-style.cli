@@ -1,0 +1,6 @@
+$ greet --style loud --name Ada
+? 2
+--- stderr
+error: invalid value 'loud' for '--style': expected one of: plain, fancy
+
+Usage: greet --name <NAME> [OPTIONS] [<FILE>]... [COMMAND]

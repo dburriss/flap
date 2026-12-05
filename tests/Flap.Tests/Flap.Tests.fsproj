@@ -62,11 +62,15 @@
     <Compile Include="DirsTests.fs" />
     <Compile Include="ConfigFilesTests.fs" />
     <Compile Include="ConfigHelpTests.fs" />
+    <Compile Include="CliRunnerTests.fs" />
+    <Compile Include="SnapshotTests.fs" />
+    <Compile Include="CasesTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.1" />
     <ProjectReference Include="../../src/Flap/Flap.fsproj" />
+    <ProjectReference Include="../../src/Flap.Testing/Flap.Testing.fsproj" />
   </ItemGroup>
 
 </Project>

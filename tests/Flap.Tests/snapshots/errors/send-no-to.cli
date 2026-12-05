@@ -1,0 +1,7 @@
+$ greet send
+? 2
+--- stderr
+error: the following required arguments were not provided:
+  --to
+
+Usage: greet send --to <ADDR> <--by-post|--by-mail> [OPTIONS]

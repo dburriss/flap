@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarnOn>3390</WarnOn>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <NoWarn>$(NoWarn);NU1900</NoWarn>
+    <PackageId>Flap.Testing</PackageId>
+    <Version>0.0.1</Version>
+    <Authors>Devon Burriss</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>fsharp;cli;command-line;testing;snapshot;flap</PackageTags>
+    <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Description>Test helpers for Flap command line apps: run a command in memory and snapshot its help, errors, completions and docs. Works with any test framework.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Cli.fs" />
+    <Compile Include="Snapshot.fs" />
+    <Compile Include="Cases.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Flap/Flap.fsproj" />
+  </ItemGroup>
+</Project>
