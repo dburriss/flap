@@ -421,7 +421,7 @@ module Figlet =
             else
                 let c = line.[i]
 
-                if c >= '\uD800' && c <= '\uDBFF' && i + 1 < line.Length && line.[i + 1] >= '\uDC00' && line.[i + 1] <= '\uDFFF' then
+                if int c >= 0xD800 && int c <= 0xDBFF && i + 1 < line.Length && int line.[i + 1] >= 0xDC00 && int line.[i + 1] <= 0xDFFF then
                     go (i + 2) ((0x10000 + ((int c - 0xD800) <<< 10) + (int line.[i + 1] - 0xDC00)) :: acc)
                 else
                     go (i + 1) ((if c = '\t' then 32 else int c) :: acc)
