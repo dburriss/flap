@@ -66,6 +66,26 @@ tryParseAll [ "--bogus"; "--mode"; "turbo"; "-z" ]
 - The first error of the list is the one `tryParse` reports, except that a later `--help` or `--version` wins in `tryParseAll`.
 - `Command.parse` keeps printing one error and exiting with 2; to print several, call `tryParseAll` and use `ParseError.render` on each. Success is the same `Matches` as `tryParse`.
 
+## Partial parsing
+
+`tryParseAll` gives the errors but throws the matches away. For an editor integration, a linter, or a wrapper that wants to act on what was understood, use:
+
+```fsharp
+Command.tryParsePartial argv cmd             // Matches * ParseError list
+Command.tryParsePartialWith env argv cmd     // with an environment lookup
+```
+
+```text
+tryParsePartial [ "--name"; "x"; "--bogus"; "--mode"; "turbo" ]
+  → matches { name = x }, errors [ UnknownArgument "--bogus"; InvalidValue ("--mode", "turbo", ...) ]
+```
+
+- The errors are exactly those of `tryParseAll`, in the same order. An empty list is a success, and the matches are those of `tryParse`.
+- A failing word is left out, and so is the value of an option whose value was invalid. A failing short-flag cluster (`-vz`) is skipped as one word. Everything else, including subcommand matches, is kept.
+- Words after `--` are positionals, as always.
+- Help, version and completion requests, and a definition error, are not partial results: the list holds only that error and the matches are empty.
+- It never prints or exits. `Command.parse` is unchanged.
+
 ## Prefix-matched long options
 
 `Command.inferLongArgs` (clap's `infer_long_args`) lets users shorten a long option to any unambiguous prefix.

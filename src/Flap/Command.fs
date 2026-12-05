@@ -892,6 +892,29 @@ module Command =
     let tryParseAll (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
         tryParseAllWith (fun _ -> None) argv cmd
 
+    /// Best-effort parse that keeps what it could read. Returns the `Matches` built from every word that parsed,
+    /// plus the errors `tryParseAll` would report (in the order found; none: a normal success, and the matches
+    /// are then those of `tryParse`). A word that fails is left out, with the value of an option whose value was
+    /// invalid. Help, version and completion requests, and a definition error, are not partial results: they
+    /// come back as the only error with empty matches. `Command.validate` validators run only when nothing else
+    /// failed, as in `tryParseAll`.
+    let tryParsePartialWith (env: string -> string option) (argv: string list) (cmd: Command) : Matches * ParseError list =
+        match check cmd with
+        | [] ->
+            let colours = coloursFor env false false cmd
+            match Parser.parseCommandCollect colours env Config.empty cmd.Name cmd [] argv with
+            | Error e -> Matches.empty cmd.Name, [ e ]
+            | Ok(m, (_ :: _ as errors)) -> m, errors
+            | Ok(m, []) ->
+                match tryParseWith env argv cmd with
+                | Ok m2 -> m2, []
+                | Error e -> m, [ e ]
+        | errs -> Matches.empty cmd.Name, [ DefinitionError(String.concat "; " errs) ]
+
+    /// `tryParsePartialWith`, ignoring environment variables.
+    let tryParsePartial (argv: string list) (cmd: Command) : Matches * ParseError list =
+        tryParsePartialWith (fun _ -> None) argv cmd
+
     // The edge: completion requests, config problems, printing and exiting. `configProblems` are config files that
     // could not be read; they are reported unless help or version was asked for (those must keep working).
     let private parseConfigured

@@ -30,3 +30,20 @@ Without `stopAtFirstPositional`, `--oneline` would be an unknown option of `wrap
 - Read the result with `Matches.tryString "program"` and `Matches.getMany "args"` and start the process yourself; the parser never does.
 
 See the [reference](../reference/parsing-options.md#stop-parsing-options-at-the-first-positional) for the details and the interaction with subcommands, globals and `check`.
+
+## Act on what was understood
+
+A wrapper often wants to use the options it did understand even when the rest of the line is wrong, for example to honour `--quiet` while reporting the problem, or to offer fixes in an editor. `Command.tryParsePartial` returns the matches that parsed together with the errors:
+
+```fsharp
+let matches, errors = Command.tryParsePartial argv wrap
+let quiet = Matches.flag "quiet" matches      // still read when other words failed
+if not quiet then
+    for e in errors do eprintfn "%s" (ParseError.render e)
+```
+
+- An empty error list is a normal success.
+- Help and version requests are returned as the single error with empty matches, so check for `DisplayHelp` / `DisplayVersion` first if you handle them yourself.
+- Combine with `stopAtFirstPositional`: the wrapped program's words are positionals and are never errors.
+
+See the [reference](../reference/parsing-options.md#partial-parsing).

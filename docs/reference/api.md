@@ -55,6 +55,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 |---|---|---|
 | `tryParse argv cmd` | `Result<Matches, ParseError>` | Pure; ignores environment variables |
 | `tryParseAll argv cmd` / `tryParseAllWith env argv cmd` | `Result<Matches, ParseError list>` | Every error found, not just the first (see [Parsing options](parsing-options.md#reporting-all-errors)) |
+| `tryParsePartial argv cmd` / `tryParsePartialWith env argv cmd` | `Matches * ParseError list` | What parsed plus every error (see [Parsing options](parsing-options.md#partial-parsing)) |
 | `tryParseWith env argv cmd` | `Result<Matches, ParseError>` | Pure; `env` resolves `Arg.env`. Coloured only for `ColourChoice.Always` |
 | `tryParseWithTty outTty errTty env argv cmd` | `Result<Matches, ParseError>` | Pure; also says whether stdout/stderr are terminals, for `ColourChoice.Auto` |
 | `parseWith env out err exit argv cmd` | `Matches` | Callbacks for output and exit. Coloured only for `Always` |
