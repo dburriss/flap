@@ -96,6 +96,41 @@ let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
           Region.leaf "footer" (RegionSize.Fixed 1) (fun w -> Width.truncate w "regions: header, menu, main, footer") ]
     |> fun r -> Region.render r total
 
+/// Charts: build durations as a bar chart and package sizes as a breakdown side by side in panels, and the demo
+/// table's JSON output highlighted in a panel of its own. Each is drawn for the width it has; at `NoColour` (a
+/// pipe) the colour is simply absent.
+let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (table: Flap.Console.Table) : string =
+    let total = max 50 (min 80 width)
+
+    let durations =
+        BarChart.create [ "Restore", 1.2; "Build", 8.4; "Test", 5.1; "Pack", 0.35; "Publish", 3.0 ]
+        |> BarChart.format (fun v -> string v + "s")
+
+    let sizes =
+        Breakdown.create [ "Flap", 412.0; "Flap.Console", 268.0; "Flexi.Json", 96.0; "Flexi.Yaml", 71.0; "Other", 12.0 ]
+        |> Breakdown.format (fun v -> string v + " KiB")
+
+    let boxed (title: string) (draw: int -> string) (w: int) =
+        Panel.contentWith draw
+        |> Panel.title title
+        |> Panel.border Border.rounded
+        |> Panel.padding 0 1
+        |> Panel.width w
+        |> fun p -> Panel.renderThemed theme level p w
+
+    let left = (total - 2) / 2
+    let right = total - 2 - left
+
+    // The table as JSON, laid out and highlighted. `Output.render` is in Flap; `JsonHighlight` knows nothing of it.
+    let json = Output.render OutputFormat.Json total table |> JsonHighlight.pretty 2
+
+    Block.joinV Left 1
+        [ Divider.renderThemed theme level (Divider.titled "Charts") total
+          Block.joinH Top 2
+              [ boxed "Build durations" (fun w -> BarChart.renderThemed theme level durations w) left
+                boxed "Package sizes" (fun w -> Breakdown.renderThemed theme level sizes w) right ]
+          boxed "Table as JSON" (fun w -> JsonHighlight.renderWrapped JsonStyle.themed theme level w json) total ]
+
 /// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
 /// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
 /// CSV, TSV or a Markdown table. Only the terminal table is coloured.
@@ -122,6 +157,10 @@ let demo (theme: Theme) (format: OutputFormat) =
         term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
         term.Write("\n" + layoutDemo theme term.ColourLevel (term.Width()) + "\n")
         term.Write("\n" + dashboardDemo theme term.ColourLevel (term.Width()) + "\n")
+        term.Write("\n" + chartsDemo theme term.ColourLevel (term.Width()) table + "\n")
+    | OutputFormat.Json ->
+        // Highlighted on a terminal; on a pipe the level is NoColour and the text is exactly the JSON.
+        term.Write(JsonHighlight.renderThemed theme term.ColourLevel (Output.render OutputFormat.Json (term.Width()) table) + "\n")
     | other -> term.Write(Output.render other (term.Width()) table + "\n")
 
     // Status output goes to stderr, so `sample --demo | cat` pipes only the table. Its `✔` and `✘` use the theme.

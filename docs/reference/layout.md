@@ -595,6 +595,7 @@ Styles are `TableLook` values: `TableLook.Fixed style` or `TableLook.Themed elem
 ## Related
 
 - [Compose layouts](../how-to/compose-layouts.md)
+- [Charts reference](charts.md) for bar charts, breakdowns, sparklines and JSON highlighting
 - [Tables reference](tables.md) for the border presets
 - [Wrap text](../how-to/wrap-text.md)
 - [Themes](themes.md)

@@ -410,6 +410,17 @@ Pure renderers that return strings and take the width, all ANSI-aware and wide-c
 | `Region` | `leaf name size draw`, `row gap regions`, `column gap regions`, `sized`, `render region width`, `renderIn region width height`, `measure`; `RegionSize` (`Fixed`, `Ratio`, `Fill`; used qualified) |
 | `Bullets` | `item`, `leaf`, `ofStrings`, `render`, `renderWith`, `renderStyled` (`BulletStyle`), `renderThemed`; `BulletOptions` (`symbols`, `numbered`, `numberedBy`, `custom`, `startAt`, `gap`, `ascii`), `NumberStyle` (`Decimal`, `Paren`, `Alpha`, `Roman`, `Dotted`), `BulletMarker` |
 
+### `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight` (charts)
+
+Pure renderers like the layout ones (data in, string out, width passed in, a `renderStyled` / `renderThemed` equal to the plain output at `NoColour`). See the [Charts reference](charts.md) and [Draw charts and highlight JSON](../how-to/charts.md).
+
+| Module | What it does |
+|---|---|
+| `BarChart` | `create items`, `title`, `max`, `format`, `labelsLeft`, `labelsRight`, `labelAlign`, `glyphs` (`ChartGlyphs`: `Blocks`, `Ascii`, `Custom`), `ascii`, `vertical`, `horizontal`, `height`, `barWidth`, `render`, `renderStyled` (`ChartStyle`), `renderThemed`; `ChartDirection` (`Horizontal`, `Vertical`) |
+| `Breakdown` | `create items`, `title`, `format`, `glyphs`, `ascii`, `legend`, `legendStacked`, `legendFlow`, `noLegend`, `segmentWidths`, `percentages`, `render`, `renderStyled` (`BreakdownStyle`), `renderThemed`; `LegendLayout` (`Stacked`, `Flow`, `Hidden`) |
+| `Sparkline` | `create values`, `max`, `levels`, `absent`, `ascii`, `render`, `renderStyled` (`SparklineStyle`), `renderThemed` |
+| `JsonHighlight` | `tokens` (`JsonTokenKind`), `renderStyled` (`JsonStyle`), `renderThemed`, `renderWrapped`, `pretty indent json`; lenient, no dependencies |
+
 ### `Progress`
 
 See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empty; Left; Right }`, `ProgressBar` `{ Label; ShowPercent; Style }`.
