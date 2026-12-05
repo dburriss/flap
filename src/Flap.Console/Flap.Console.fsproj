@@ -55,6 +55,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
     <Compile Include="JsonHighlight.fs" />
     <Compile Include="FigletData.fs" />
     <Compile Include="Figlet.fs" />
+    <Compile Include="CalendarDate.fs" />
     <Compile Include="Progress.fs" />
     <Compile Include="Spinner.fs" />
     <Compile Include="Format.fs" />

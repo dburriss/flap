@@ -38,6 +38,7 @@
     <Compile Include="FigletRenderingTests.fs" />
     <Compile Include="FigletWidthTests.fs" />
     <Compile Include="FigletStyleTests.fs" />
+    <Compile Include="CalendarDateTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
