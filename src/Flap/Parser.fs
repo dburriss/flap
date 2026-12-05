@@ -20,7 +20,9 @@ module Parser =
           Sub: (string * Matches) option
           ForcePositional: bool
           /// Args removed by `overridesWith`: their environment variable is ignored too.
-          Overridden: Set<string> }
+          Overridden: Set<string>
+          /// Deprecated items used so far, in order (one per subject).
+          Warnings: Warning list }
 
     let private editDistance (a: string) (b: string) : int =
         let n = b.Length
@@ -97,6 +99,32 @@ module Parser =
         let findSub (name: string) =
             cmd.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases)
 
+        // Record that a deprecated thing was used, once per subject.
+        let warn (st: State) (kind: DeprecationKind) (subject: string) (d: Deprecation) : State =
+            if st.Warnings |> List.exists (fun w -> w.Subject = subject) then
+                st
+            else
+                { st with Warnings = st.Warnings @ [ { Kind = kind; Subject = subject; Deprecation = d } ] }
+
+        // `a` was used as `used` (`--old`, `-o`): its own deprecation, or that of the alias it was spelled with.
+        let noteArg (st: State) (a: Arg) (used: string) : State =
+            match a.Deprecated with
+            | Some d -> warn st DeprecatedArg ("argument '" + used + "'") d
+            | None ->
+                match a.DeprecatedAliases |> List.tryFind (fun (n, _) -> used = "--" + n) with
+                | Some(_, d) -> warn st DeprecatedAlias ("alias '" + used + "' of '" + argDisplayName a + "'") d
+                | None -> st
+
+        // A subcommand named as `tok`: its own deprecation, or that of the alias it was named with.
+        let noteSub (st: State) (sub: Command) (tok: string) : State =
+            let subject = path + " " + sub.Name
+            match sub.Deprecated with
+            | Some d -> warn st DeprecatedSubcommand ("subcommand '" + subject + "'") d
+            | None ->
+                match sub.DeprecatedAliases |> List.tryFind (fun (n, _) -> n = tok) with
+                | Some(_, d) -> warn st DeprecatedAlias ("alias '" + tok + "' of subcommand '" + subject + "'") d
+                | None -> st
+
         let expand (st: State) (ids: string list) : string list =
             let groups = ArgGroup.all cmd
             ids
@@ -147,7 +175,14 @@ module Parser =
                     let bad reason = Error(InvalidValue(argDisplayName a, v, reason, suggestValue a v, usage))
                     match Arg.resolveValue a v with
                     | Error e -> bad e
-                    | Ok v ->
+                    | Ok resolved ->
+                        // A deprecated possible value warns when typed (or set in the environment), never for a default.
+                        let st =
+                            match Arg.tryFindValue a v with
+                            | Some pv when pv.Deprecated.IsSome && src <> DefaultValue ->
+                                warn st DeprecatedValue ("value '" + v + "' of '" + argDisplayName a + "'") pv.Deprecated.Value
+                            | _ -> st
+                        let v = resolved
                         let existing = Map.tryFind a.Id st.Vals |> Option.defaultValue []
                         let isNew = Map.tryFind a.Id st.Src <> Some src
                         let updated =
@@ -298,7 +333,7 @@ module Parser =
                 if n >= p.MaxValues then
                     Error(UnknownArgument(tok, None, usage))
                 else
-                    match addValue st p CommandLine tok with
+                    match addValue (noteArg st p (argDisplayName p)) p CommandLine tok with
                     | Ok st -> loop st rest
                     | Error e -> Error e
             // `-?` and `/?` as whole words (`Command.windowsHelp`); never inside a cluster.
@@ -322,7 +357,7 @@ module Parser =
                     | Some a ->
                         match inline' with
                         | Some v -> Error(TooManyValues("--" + name, v, usage))
-                        | None -> loop (applyNegated st a) rest
+                        | None -> loop (applyNegated (noteArg st a ("--" + name)) a) rest
                     | None ->
                         let negated =
                             allArgs
@@ -331,7 +366,7 @@ module Parser =
                             |> List.map (fun l -> "no-" + l)
                         let candidates = ((allArgs @ builtin) |> List.choose (fun a -> a.Long)) @ negated
                         Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), usage))
-                | Some a -> handleOption st a ("--" + name) inline' rest (name = "help")
+                | Some a -> handleOption (noteArg st a ("--" + name)) a ("--" + name) inline' rest (name = "help")
             | tok :: rest when not st.ForcePositional && looksLikeFlag tok ->
                 handleShort st (tok.Substring 1) rest
             | tok :: rest -> handlePositional st tok rest
@@ -359,6 +394,7 @@ module Parser =
                 match findShort c with
                 | None -> Error(UnknownArgument("-" + string c, None, usage))
                 | Some a ->
+                    let st = noteArg st a ("-" + string c)
                     let tail = cluster.Substring 1
                     match a.Action with
                     | Help -> Error(helpFor false)
@@ -383,6 +419,7 @@ module Parser =
         and handlePositional st tok rest =
             match (if st.ForcePositional then None else findSub tok) with
             | Some sub ->
+                let st = noteSub st sub tok
                 match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
@@ -418,7 +455,7 @@ module Parser =
                         n < p.MaxValues)
                 match slot with
                 | Some p ->
-                    match addValue st p CommandLine tok with
+                    match addValue (noteArg st p (argDisplayName p)) p CommandLine tok with
                     | Ok st -> loop st rest
                     | Error e -> Error e
                 | None ->
@@ -578,6 +615,11 @@ module Parser =
                     | Some name ->
                         match env name with
                         | Some v when v <> "" ->
+                            let st =
+                                match a.Deprecated with
+                                | Some d ->
+                                    warn st DeprecatedArg ("argument '" + argDisplayName a + "' (from environment variable " + name + ")") d
+                                | None -> st
                             // Flag-action args interpret the env value as a boolean
                             // (Value.bool semantics) instead of storing the raw string.
                             // SetTrue: truthy -> "true"; falsy -> "false".
@@ -742,7 +784,7 @@ module Parser =
         if cmd.ArgRequiredElseHelp && argv.IsEmpty && not lenient then
             Error(helpFor false)
         else
-            let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty }
+            let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty; Warnings = [] }
             // Nothing named a subcommand: the default one runs with no arguments of its own.
             let withDefault (st: State) : Result<State, ParseError> =
                 match defaultSub with
@@ -758,7 +800,8 @@ module Parser =
                         { CommandName = cmd.Name
                           Values = st.Vals
                           Sources = st.Src
-                          Sub = st.Sub }
+                          Sub = st.Sub
+                          Warnings = st.Warnings @ (match st.Sub with Some(_, sm) -> sm.Warnings | None -> []) }
 
     /// Parse `argv` for `cmd` (see `parseLenient` for the mode used by completions).
     let parseCommand

@@ -269,6 +269,10 @@ module Help =
 
     /// The `[default: ..]`-style notes. With `--help` (`long`), possible values that have descriptions are
     /// not noted here: they get a `Possible values:` list of their own (see `valueList`).
+    // A possible value's name, marked when it is deprecated.
+    let private valueName (pv: PossibleValue) : string =
+        if pv.Deprecated.IsSome then pv.Name + " (deprecated)" else pv.Name
+
     let private extras (long: bool) (a: HelpArg) : string list =
         (match a.Default with
          | Some d -> [ "[default: " + d + "]" ]
@@ -285,7 +289,10 @@ module Help =
         @ (match a.PossibleValues with
            | [] -> []
            | _ when long && hasValueHelp a -> []
-           | vs -> [ "[possible values: " + (vs |> List.map (fun pv -> pv.Name) |> String.concat ", ") + "]" ])
+           | vs -> [ "[possible values: " + (vs |> List.map valueName |> String.concat ", ") + "]" ])
+        @ (match a.Arg.Deprecated with
+           | Some _ -> [ "[deprecated]" ]
+           | None -> [])
 
     /// The `Possible values:` list of the long layout: a `- name: description` line per visible value, wrapped
     /// with the description hanging under the name. Empty unless a value has a description.
@@ -297,8 +304,8 @@ module Help =
             let entry (pv: PossibleValue) =
                 let text =
                     match pv.Help with
-                    | Some h when flat h <> "" -> pv.Name + ": " + flat h
-                    | _ -> pv.Name
+                    | Some h when flat h <> "" -> valueName pv + ": " + flat h
+                    | _ -> valueName pv
                 match width with
                 | Some w -> Width.wrapIndented (nextLineIndent + "- ") (nextLineIndent + "  ") w text
                 | None -> [ nextLineIndent + "- " + text ]
@@ -416,14 +423,16 @@ module Help =
               About = s.About
               Hidden = s.HiddenCommand
               Builtin = false
-              Default = (cmd.DefaultSubcommand = Some s.Name) }
+              Default = (cmd.DefaultSubcommand = Some s.Name)
+              Deprecated = s.Deprecated }
         let helpSub : HelpCommand =
             { Name = "help"
               Aliases = []
               About = Some "Print this message or the help of the given subcommand(s)"
               Hidden = false
               Builtin = true
-              Default = false }
+              Default = false
+              Deprecated = None }
         // The default subcommand's own args, listed under the root's so `app --help` shows what `app --port 80` takes.
         let defaultArgs =
             match cmd.DefaultSubcommand |> Option.bind (fun n -> cmd.Subcommands |> List.tryFind (fun s -> s.Name = n)) with
@@ -498,7 +507,7 @@ module Help =
                      let names = s.Name :: s.Aliases
                      String.concat ", " names,
                      String.concat ", " (names |> List.map (nameStyle theme)),
-                     defaultArg s.About "" + (if s.Default then (if s.About.IsSome then " " else "") + "(default)" else "")))
+                     String.concat " " (List.filter (fun x -> x <> "") [ defaultArg s.About ""; (if s.Default then "(default)" else ""); (if s.Deprecated.IsSome then "[deprecated]" else "") ])))
         let h (text: string) = heading theme text
         let block (text: string) =
             (match width with

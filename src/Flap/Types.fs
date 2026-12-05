@@ -99,12 +99,36 @@ type Candidate =
       /// Optional description shown next to the candidate by shells that support it.
       Help: string option }
 
+/// Why something is deprecated: a message, and what to use instead (see `Arg.deprecated`, `Command.deprecated`,
+/// `PossibleValue.deprecated`). A deprecated item is still accepted.
+type Deprecation =
+    { Message: string
+      Replacement: string option }
+
+/// What was used.
+type DeprecationKind =
+    | DeprecatedArg
+    | DeprecatedAlias
+    | DeprecatedValue
+    | DeprecatedSubcommand
+
+/// A deprecated arg, alias, value or subcommand that the command line used. Parsing still succeeds: the warnings
+/// come with the `Matches` (`Matches.warnings`) and `Command.parse` / `run` print them to stderr.
+type Warning =
+    { Kind: DeprecationKind
+      /// What was used, with its kind: `argument '--old'`, `value 'json' of '--format'`, `subcommand 'app old'`.
+      Subject: string
+      Deprecation: Deprecation }
+
 /// The result of a successful parse.
 type Matches =
     { CommandName: string
       Values: Map<string, string list>
       Sources: Map<string, ValueSource>
-      Sub: (string * Matches) option }
+      Sub: (string * Matches) option
+      /// Deprecated items the command line (or the environment) used, in the order they appeared, for this
+      /// command and everything below it (see `Matches.warnings`).
+      Warnings: Warning list }
 
 /// What a completer sees when it is asked for candidates (`Arg.completerWith`).
 type CompletionContext =
@@ -128,7 +152,8 @@ type PossibleValue =
         { PvName: string
           PvAliases: string list
           PvHelp: string option
-          PvHidden: bool }
+          PvHidden: bool
+          PvDeprecated: Deprecation option }
 
     /// The canonical value: what is stored in `Matches`, shown in help and offered by completions.
     member pv.Name = pv.PvName
@@ -138,13 +163,15 @@ type PossibleValue =
     member pv.Help = pv.PvHelp
     /// Accepted when parsing, but left out of help, error lists, completions and suggestions.
     member pv.Hidden = pv.PvHidden
+    /// Still accepted, but using it produces a warning (`PossibleValue.deprecated`).
+    member pv.Deprecated = pv.PvDeprecated
 
 /// Builder functions for `PossibleValue`, designed for piping.
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module PossibleValue =
     /// A value with the given canonical name.
     let create (name: string) : PossibleValue =
-        { PvName = name; PvAliases = []; PvHelp = None; PvHidden = false }
+        { PvName = name; PvAliases = []; PvHelp = None; PvHidden = false; PvDeprecated = None }
 
     /// Describe the value (shown by `--help` and in shell completions).
     let help (h: string) (pv: PossibleValue) = { pv with PvHelp = Some h }
@@ -157,6 +184,14 @@ module PossibleValue =
 
     /// Accept the value, but leave it out of help, the "expected one of" list, completions and suggestions.
     let hidden (pv: PossibleValue) = { pv with PvHidden = true }
+
+    /// Still accept the value, but warn when it is used: `message` says why. Help marks it `(deprecated)`.
+    let deprecated (message: string) (pv: PossibleValue) =
+        { pv with PvDeprecated = Some { Message = message; Replacement = None } }
+
+    /// Like `deprecated`, naming the value to use instead.
+    let deprecatedWith (message: string) (replacement: string) (pv: PossibleValue) =
+        { pv with PvDeprecated = Some { Message = message; Replacement = Some replacement } }
 
 /// A command line argument definition (flag, option or positional).
 type Arg =
@@ -201,6 +236,10 @@ type Arg =
       Validator: (string -> Result<unit, string>) option
       /// Hidden from help and completions.
       Hidden: bool
+      /// Still accepted, but using it warns (`Arg.deprecated`); help marks it `[deprecated]`.
+      Deprecated: Deprecation option
+      /// Long aliases that warn when used (`Arg.deprecatedAlias`); they are also in `Aliases`.
+      DeprecatedAliases: (string * Deprecation) list
       /// Left out of `-h` (still in `--help`).
       HideShortHelp: bool
       /// Left out of `--help` (still in `-h`).
@@ -372,7 +411,9 @@ type HelpCommand =
       /// The `help` subcommand Flap adds.
       Builtin: bool
       /// Runs when no subcommand is named (`Command.defaultSubcommand`).
-      Default: bool }
+      Default: bool
+      /// Marked `[deprecated]` (`Command.deprecated`).
+      Deprecated: Deprecation option }
 
 /// A heading and the entries listed under it.
 type HelpGroup<'T> = { Heading: string; Items: 'T list }
@@ -447,6 +488,10 @@ type Command =
       AllowExternalSubcommands: bool
       /// The subcommand that runs when none is named (`Command.defaultSubcommand`).
       DefaultSubcommand: string option
+      /// Still accepted, but naming it warns (`Command.deprecated`); help marks it `[deprecated]`.
+      Deprecated: Deprecation option
+      /// Aliases that warn when used (`Command.deprecatedAlias`); they are also in `CommandAliases`.
+      DeprecatedAliases: (string * Deprecation) list
       HelpFlag: bool
       VersionFlag: bool
       HiddenCommand: bool

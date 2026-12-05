@@ -29,6 +29,8 @@ module Command =
           ArgRequiredElseHelp = false
           AllowExternalSubcommands = false
           DefaultSubcommand = None
+          Deprecated = None
+          DeprecatedAliases = []
           HelpFlag = true
           VersionFlag = true
           HiddenCommand = false
@@ -190,6 +192,22 @@ module Command =
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
     let hidden (c: Command) = { c with HiddenCommand = true }
+
+    /// Still accept the subcommand, but warn when it is named: `message` says why. Help marks it `[deprecated]`
+    /// (add `hidden` to leave it out). The warning is in `Matches.warnings` and `Command.parse` / `run` print it.
+    let deprecated (message: string) (c: Command) : Command =
+        { c with Deprecated = Some { Message = message; Replacement = None } }
+
+    /// Like `deprecated`, naming the subcommand to use instead.
+    let deprecatedWith (message: string) (replacement: string) (c: Command) : Command =
+        { c with Deprecated = Some { Message = message; Replacement = Some replacement } }
+
+    /// Accept `name` as another name of this subcommand, but warn when it is used (the subcommand's own name is
+    /// the replacement).
+    let deprecatedAlias (name: string) (message: string) (c: Command) : Command =
+        { c with
+            CommandAliases = c.CommandAliases @ [ name ]
+            DeprecatedAliases = c.DeprecatedAliases @ [ name, { Message = message; Replacement = Some c.Name } ] }
 
     /// Where this subcommand is listed in its parent's help among the commands under its heading: lower numbers
     /// first. Commands with the same number keep the order they were added (or go alphabetically with
@@ -840,6 +858,9 @@ module Command =
             | r, [] -> r
         match result with
         | Ok m ->
+            // Deprecations go to stderr only, so nothing the program prints to stdout is changed.
+            let theme = (coloursFor env outTty errTty cmd).ErrTheme
+            m.Warnings |> List.iter (fun w -> err (Warning.renderThemed theme w + "\n"))
             if cmd.ConfigUnknown = UnknownConfigKeys.Warn then
                 Config.unknownKeys cmd config
                 |> List.iter (fun (key, origin) -> err ("warning: unknown key '" + key + "' in config " + origin + "\n"))

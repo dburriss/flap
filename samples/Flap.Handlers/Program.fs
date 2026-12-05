@@ -1,6 +1,7 @@
 /// Handlers on top of parsing: sync and async handlers, errors with exit codes, Ctrl+C cancellation.
 /// Try it:
 ///   handlers hello --name Ada       (or just `handlers --name Ada`: hello is the default command)
+///   handlers hello --who Ada         (deprecated alias: warns on stderr, still works)
 ///   handlers wait --seconds 30        (press Ctrl+C once: it stops with code 130)
 ///   handlers fail                     (error: ..., exit code 74)
 ///   handlers -v hello                 (a before hook and a timing middleware log to stderr)
@@ -9,7 +10,14 @@ module Handlers.Program
 open Flap
 
 let hello =
-    let name = Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.defaultValue "world" |> Arg.typed Value.string
+    let name =
+        Arg.create "name"
+        |> Arg.short 'n'
+        |> Arg.long "name"
+        // `--who` still works, but warns on stderr: `warning: alias '--who' of '--name' is deprecated: ...`.
+        |> Arg.deprecatedAlias "who" "renamed to --name"
+        |> Arg.defaultValue "world"
+        |> Arg.typed Value.string
     Command.create "hello"
     |> Command.about "Say hello"
     |> Command.argKey name

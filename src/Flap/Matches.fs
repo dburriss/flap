@@ -6,7 +6,7 @@ open System
 module Matches =
 
     let empty (name: string) =
-        { CommandName = name; Values = Map.empty; Sources = Map.empty; Sub = None }
+        { CommandName = name; Values = Map.empty; Sources = Map.empty; Sub = None; Warnings = [] }
 
     /// True when the arg has a value / was supplied (including defaults).
     let contains (id: string) (m: Matches) = m.Values.ContainsKey id
@@ -96,6 +96,10 @@ module Matches =
 
     let valueSource (id: string) (m: Matches) : ValueSource option = Map.tryFind id m.Sources
 
+    /// Deprecated args, aliases, values and subcommands the command line used (see `Arg.deprecated`), in order, for
+    /// this command and the subcommands below it; read it on the root `Matches`. `Command.parse` and `run` print them.
+    let warnings (m: Matches) : Warning list = m.Warnings
+
     let subcommand (m: Matches) : (string * Matches) option = m.Sub
 
     /// Matches of a specific subcommand, if it was used.
@@ -173,3 +177,25 @@ module Context =
 
     /// The `Matches` of the deepest command, for anything not covered here.
     let matches (ctx: Context) : Matches = ctx.Leaf
+
+/// Show a `Warning`.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module Warning =
+
+    /// `warning: argument '--old' is deprecated: use JSON; use '--new' instead` with `warning:` in the theme's
+    /// `Warning` style (bold). The theme should already be converted to the terminal's colour level; `Theme.plain`
+    /// gives plain text. No trailing newline.
+    let renderThemed (theme: Flap.Console.Theme) (w: Warning) : string =
+        let label =
+            Flap.Console.Style.render
+                (if theme.Warning = Flap.Console.Style.empty then Flap.Console.Style.empty else Flap.Console.Style.bold theme.Warning)
+                "warning:"
+        let message = if w.Deprecation.Message = "" then "" else ": " + w.Deprecation.Message
+        let replacement =
+            match w.Deprecation.Replacement with
+            | Some r -> (if message = "" then ": use '" else "; use '") + r + "' instead"
+            | None -> ""
+        label + " " + w.Subject + " is deprecated" + message + replacement
+
+    /// `renderThemed` without colour.
+    let render (w: Warning) : string = renderThemed Flap.Console.Theme.plain w

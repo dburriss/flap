@@ -32,6 +32,8 @@ module Arg =
           ValueParser = None
           Validator = None
           Hidden = false
+          Deprecated = None
+          DeprecatedAliases = []
           HideShortHelp = false
           HideLongHelp = false
           Global = false
@@ -128,6 +130,25 @@ module Arg =
 
     /// Hide from `-h`, `--help` and shell completions.
     let hidden (a: Arg) = { a with Hidden = true }
+
+    /// Still accept the arg, but warn when the command line or an environment variable uses it: `message` says
+    /// why. Help marks it `[deprecated]` (add `hidden` to leave it out). The warning is in `Matches.warnings` and
+    /// `Command.parse` / `run` print it to stderr.
+    let deprecated (message: string) (a: Arg) : Arg =
+        { a with Deprecated = Some { Message = message; Replacement = None } }
+
+    /// Like `deprecated`, naming what to use instead (`--new`).
+    let deprecatedWith (message: string) (replacement: string) (a: Arg) : Arg =
+        { a with Deprecated = Some { Message = message; Replacement = Some replacement } }
+
+    /// Accept `--name` as another spelling of this arg, but warn when it is used. The warning names the arg's
+    /// own long name as the replacement.
+    let deprecatedAlias (name: string) (message: string) (a: Arg) : Arg =
+        { a with
+            Aliases = a.Aliases @ [ name ]
+            DeprecatedAliases =
+                a.DeprecatedAliases
+                @ [ name, { Message = message; Replacement = a.Long |> Option.map (fun l -> "--" + l) } ] }
 
     /// Leave the arg out of `-h` but keep it in `--help`: for advanced options a short summary can skip.
     /// It still parses and still completes. Combined with `hideLongHelp` it is the same as `hidden`.
