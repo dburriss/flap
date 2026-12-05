@@ -45,6 +45,27 @@ Help is built as a string inside the parser, so whether to colour has to be know
 
 Help goes to stdout and errors to stderr, and one can be a terminal while the other is redirected, so colour is decided for each stream separately. Spinners and progress are status too, so the docs and samples drive them on `Terminal.stderr ()`: `tool | jq` gets only the data, and the animation stays on the terminal. Columns are padded on the plain text before styling, so escape codes never affect alignment.
 
+## Why config is data, and flat
+
+The parser reads the environment through a lookup you pass in; config works the same way, as a `Config` value you
+pass to `Command.tryParseWithConfig`. Reading files, finding directories and printing happen in a few functions at
+the edge (`parseWithConfigFiles`, `ConfigFiles.loadFile`, `Dirs.configDir`), so the core stays pure, testable
+without a disk and usable under Fable.
+
+`Config` is a flat map of dotted keys, not a tree. A subcommand is a prefix (`remote.add.url`), a list is the entry's
+list of values, and layering several files is a map merge in which the later file wins per key. A tree would give
+the parser nothing more and would make merging and unknown-key checks harder. Each entry remembers where it came
+from, so an error can say which file and key a bad value was in.
+
+Config sits under the environment and over the defaults because that is the order of how specific and how
+deliberate each source is: a flag typed now beats an exported variable, which beats a file written last month.
+
+Flap keeps its own loaders small: one file per layer, JSON and YAML, with the packages it already uses for `Output`.
+Libraries such as [Foncig](https://github.com/dburriss/foncig) do much more (environment layers, provenance,
+typed decoding, other formats), so `Config` is the seam: build one from whatever you like. Flap does not depend on
+Foncig; [a how-to](../how-to/foncig.md) shows the conversion. TOML would need a new dependency and is left for
+later.
+
 ## Ideas not yet built
 
 - **TSV and Markdown codecs.** It would be good to have small, Fable- and AOT-safe codecs for TSV and Markdown (GitHub pipe tables), in the same spirit as `Flexi.Json` and `Flexi.Yaml`: a writer for table rows, and ideally a reader back into rows. The table work hand-writes the encoders it needs inside `Flap.Console` (Markdown with column alignment markers and escaped pipes, CSV with RFC 4180 quoting, TSV with tab and newline escaping). A standalone package would let other tools share them and add decoding. `FuncyDown` was considered and rejected: its table element has no alignment markers or pipe escaping, and it uses `sprintf`.

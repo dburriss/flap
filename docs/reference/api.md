@@ -38,6 +38,9 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `validate f` | Add a `Matches -> Result<unit, string>` check across arguments. Runs after a successful parse, outermost command first; a failure is a `Custom` error. See [Custom validation and errors](../how-to/custom-validation-and-errors.md) |
 | `error cmd msg` / `errorAt path root msg` | Build a `Custom` parse error for the app: `error:`, the message and the usage of `cmd` (or of the subcommand at `path`) |
+| `envPrefix p` | Every option reads `P_<PATH>_<LONG>` (`--port` is `MYAPP_PORT`, `remote add --url` is `MYAPP_REMOTE_ADD_URL`); `Arg.env` wins, `Arg.noEnv` opts out. See [Config reference](config.md#environment-prefix) |
+| `configUnknownKeys mode` | What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (default), `Warn` or `Reject` |
+| `showConfigKeys` | Help shows `[config: key]` after `[env: ..]` (opt-in) |
 | `check cmd` | List definition errors (`string list`): duplicate ids, shorts, longs, positional indexes or subcommand names/aliases; unknown `requires`/`conflictsWith`/`requiredUnless`/`requiredIfEq`/`requiredUnlessAll`/`requiresIf`/`defaultValueIf` refs, condition values outside the possible values, invalid `defaultValueIf` defaults, and `exclusive` args that are also required, need another arg or are global; non-contiguous positionals, a misplaced `trailingVarArg` or a positional after an unbounded one; args with no short, long or index; invalid defaults or `required` with a default; args hiding the built-in `-h`/`--help`/`-V`/`--version`; subcommand args reusing an inherited global's flag. Every parse runs it and fails with `DefinitionError` |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |
 
@@ -50,6 +53,10 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `tryParseWithTty outTty errTty env argv cmd` | `Result<Matches, ParseError>` | Pure; also says whether stdout/stderr are terminals, for `ColourChoice.Auto` |
 | `parseWith env out err exit argv cmd` | `Matches` | Callbacks for output and exit. Coloured only for `Always` |
 | `parseWithTty outTty errTty env out err exit argv cmd` | `Matches` | As `parseWith`, with TTY information for `Auto` |
+| `tryParseWithConfig env config argv cmd` | `Result<Matches, ParseError>` | Pure; config values under the command line and env, over the defaults (see [Config reference](config.md)) |
+| `tryParseWithConfigTty outTty errTty env config argv cmd` | `Result<Matches, ParseError>` | As above, with TTY information |
+| `parseWithConfig env config out err exit argv cmd` / `parseWithConfigTty ...` | `Matches` | Callbacks; `Warn` warnings go to `err` |
+| `parseWithConfigFiles search argv cmd` | `Matches` | .NET only. Reads the config files of a `ConfigSearch` and `--config FILE`, then parses, prints and exits |
 | `parse argv cmd` | `Matches` | Uses console, prints and exits; detects TTY, `NO_COLOR` and `TERM`. Not available under Fable |
 
 `ParseError.render e` gives plain text; `ParseError.renderWith true e` colours the `error:` and `tip:` prefixes.
@@ -212,6 +219,20 @@ Help text is built as a string by the parser, so colour is decided when it is re
 | `show theme path cmd globals long` | Help as `-h` prints it: through the command's `helpRenderer`, or `renderPage` |
 
 `Command.tryParse*`/`parse*` use these for you; call them directly only to render help yourself.
+
+## Config
+
+See the [Config reference](config.md).
+
+| Function | Notes |
+|---|---|
+| `Arg.configKey key` / `noConfig` / `hideConfigKey` / `noEnv` | The key relative to the command's section; never read from config; hide `[config: ..]`; no automatic env var |
+| `Arg.configFile` | `--config <FILE>` (global, not read from config, completes `.json` / `.yaml` / `.yml`) |
+| `Config.ofList origin pairs` / `add` / `layer` / `tryFind` / `keys` / `unknownKeys` | `Config` is flat dotted keys with values and an origin |
+| `ConfigFiles.parseJson` / `parseYaml` / `parse` / `loadFile` | Text or a file to a `Config`; errors are `ConfigError` (`ConfigError.render`) |
+| `ConfigSearch.defaultFor app` / `defaultWith env os app` / `layer` / `load` | Where config files are looked for |
+| `Dirs.configDirWith` / `dataDirWith` / `cacheDirWith` / `systemConfigDirWith` (and `configDir` ... on .NET) | XDG and `%APPDATA%` directories of an app |
+| `ValueSource.Config origin` | In `Matches.valueSource`: the value came from config |
 
 ## `Output`
 

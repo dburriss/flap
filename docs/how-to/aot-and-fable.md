@@ -27,6 +27,8 @@ Referencing Flap never causes AOT warnings. If your app calls `Output` (`--outpu
 
 `samples/Flap.Sample` does exactly this. Apps that only use `Flap.Console.Table` (including `toCsv` and `toTsv`) or never call `Output` are unaffected.
 
+The same two codes appear for an app that loads YAML config (`ConfigFiles.parseYaml`, `Command.parseWithConfigFiles`), for the same reason; suppress them the same way. Config files are checked in the published `Flap.Sample` binary (`sample.yaml`, `--config`). Under Fable, `ConfigFiles.parseYaml` / `parseJson` and `Command.tryParseWithConfig` work (checked in `samples/Flap.Fable`); reading files and `Dirs` are .NET only, so pass the text in yourself.
+
 ## Fable
 
 `Command.parse` uses the console and process environment and is not available under Fable. Use the pure functions instead:
@@ -46,7 +48,7 @@ Referencing Flap never causes AOT warnings. If your app calls `Output` (`--outpu
    cd samples/Flap.Fable && dotnet fable --lang js
    ```
 
-The `Flap` and `Flap.Console` NuGet packages ship their F# sources under `fable/`, which is where Fable looks, so a plain `PackageReference` to `Flap` is enough. `Flap` depends on `Flexi.Json` and `Flexi.Yaml` for `Output`, and both compile under Fable the same way.
+The `Flap` and `Flap.Console` NuGet packages ship their F# sources under `fable/`, which is where Fable looks, so a plain `PackageReference` to `Flap` is enough. `Flap` depends on `Flexi.Json` and `Flexi.Yaml` for `Output` and config files, and both compile under Fable the same way.
 
 If you want callbacks for output and exit instead of a `Result`, use `Command.parseWith`.
 
