@@ -12,7 +12,9 @@ type Style =
       Strikethrough: bool
       Hidden: bool
       Blink: bool
-      Overline: bool }
+      Overline: bool
+      /// A hyperlink target (OSC 8) for the text, or `None`. Set with `Style.link`, which checks the URL.
+      Link: string option }
 
 /// Pure, pipe-friendly style building and rendering. No I/O.
 module Style =
@@ -32,7 +34,8 @@ module Style =
           Strikethrough = false
           Hidden = false
           Blink = false
-          Overline = false }
+          Overline = false
+          Link = None }
 
     /// Set the foreground colour.
     let fg (c: Color) (s: Style) = { s with Fg = Some c }
@@ -67,6 +70,11 @@ module Style =
     /// Draw a line over the text. Not supported by every terminal.
     let overline (s: Style) = { s with Overline = true }
 
+    /// Make the text a hyperlink to `url` (OSC 8). A URL that is empty, too long or contains a control
+    /// character is rejected (see `Link.tryUrl`) and the style gets no link, so a link can never inject
+    /// escape sequences. Where links are not supported the text is followed by ` (url)`; see `renderFor`.
+    let link (url: string) (s: Style) : Style = { s with Link = Link.tryUrl url }
+
     // Standard colours are 30-37 / 90-97 for the foreground; the background adds 10.
     let private colourCodes (background: bool) (c: Color) : string =
         let offset = if background then 10 else 0
@@ -99,10 +107,8 @@ module Style =
             + ";"
             + string b
 
-    /// Wrap text in the style's ANSI codes, followed by a reset. An empty style or empty text is returned unchanged.
-    /// Text that already contains resets (`ESC[0m`, e.g. from a nested `render` or `Paint`) keeps this style:
-    /// the opening codes are re-emitted after each inner reset (except one at the very end of the text).
-    let render (s: Style) (text: string) : string =
+    // The text in the style's colours and attributes; the link is not part of it.
+    let private renderCodes (s: Style) (text: string) : string =
         if text = "" then
             text
         else
@@ -138,18 +144,73 @@ module Style =
 
                 opening + body + reset
 
-    /// Like `render`, but returns plain text when `enabled` is false (for piped output or NO_COLOR).
+    // The link target of a style, when it has a safe one.
+    let private linkOf (s: Style) : string option = s.Link |> Option.bind Link.tryUrl
+
+    // OSC 8 around `inner`. Text that already closes a link (a nested link) reopens this one after the close,
+    // except at the very end, the way `renderCodes` re-emits styles after an inner reset.
+    let private wrapLink (url: string) (inner: string) : string =
+        if inner = "" then
+            inner
+        else
+            let opening = Link.openSeq url
+            let close = Link.closeSeq
+
+            let body =
+                if inner.Contains close then
+                    let trailing = inner.EndsWith(close, System.StringComparison.Ordinal)
+                    let core = if trailing then inner.Substring(0, inner.Length - close.Length) else inner
+                    core.Replace(close, close + opening) + (if trailing then close else "")
+                else
+                    inner
+
+            opening + body + close
+
+    // What a terminal without link support shows: the text, then the URL unless the text is the URL.
+    let private withUrl (url: string) (text: string) : string =
+        if text = "" || text = url then text else text + " (" + url + ")"
+
+    /// Wrap text in the style's ANSI codes, followed by a reset, and in an OSC 8 hyperlink when the style has a
+    /// link. An empty style or empty text is returned unchanged. Text that already contains resets
+    /// (`ESC[0m`, e.g. from a nested `render` or `Paint`) keeps this style: the opening codes are re-emitted
+    /// after each inner reset (except one at the very end of the text); the same goes for a link and an inner
+    /// link close. This always writes the escape sequences; see `renderFor` to adapt to a terminal.
+    let render (s: Style) (text: string) : string =
+        let styled = renderCodes s text
+
+        match linkOf s with
+        | Some url -> wrapLink url styled
+        | None -> styled
+
+    /// Like `render`, but returns plain text when `enabled` is false (for piped output or NO_COLOR). A style
+    /// with a link gives `text (url)`.
     let renderIf (enabled: bool) (s: Style) (text: string) : string =
-        if enabled then render s text else text
+        if enabled then
+            render s text
+        else
+            match linkOf s with
+            | Some url -> withUrl url text
+            | None -> text
+
+    /// Like `render`, but for a terminal at colour `level` and with or without `links` (OSC 8) support: the
+    /// colours are downgraded (see `Color.downgrade`), and a link is written as OSC 8 when `links` is true,
+    /// otherwise as `text (url)`. At `NoColour` there are no colour codes, only the link when `links` is true.
+    let renderFor (level: ColourLevel) (links: bool) (s: Style) (text: string) : string =
+        let paint (t: string) =
+            match level with
+            | NoColour -> t
+            | _ ->
+                renderCodes
+                    { s with
+                        Fg = s.Fg |> Option.bind (Color.downgrade level)
+                        Bg = s.Bg |> Option.bind (Color.downgrade level) }
+                    t
+
+        match linkOf s with
+        | None -> paint text
+        | Some url -> if links then wrapLink url (paint text) else paint (withUrl url text)
 
     /// Like `render`, but first downgrades the colours to what a terminal at `level` can show (see
-    /// `Color.downgrade`). At `NoColour` returns plain text, like `renderIf false`.
-    let renderAt (level: ColourLevel) (s: Style) (text: string) : string =
-        match level with
-        | NoColour -> text
-        | _ ->
-            render
-                { s with
-                    Fg = s.Fg |> Option.bind (Color.downgrade level)
-                    Bg = s.Bg |> Option.bind (Color.downgrade level) }
-                text
+    /// `Color.downgrade`). At `NoColour` returns plain text, like `renderIf false`. Links are not written
+    /// (the text is followed by ` (url)`); use `renderFor` for a terminal that supports them.
+    let renderAt (level: ColourLevel) (s: Style) (text: string) : string = renderFor level false s text

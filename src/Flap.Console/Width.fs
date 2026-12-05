@@ -7,7 +7,7 @@ type Align =
     | Centre
 
 /// Pure, ANSI-aware display-width helpers. Widths are measured in terminal columns, not `String.Length`:
-/// escape sequences count as 0, combining and zero-width characters as 0, East Asian wide characters and
+/// escape sequences (CSI colours and OSC hyperlinks, ended by BEL or `ESC \`) count as 0, combining and zero-width characters as 0, East Asian wide characters and
 /// emoji as 2. Uses no `System.Globalization`, so it is Native AOT and Fable friendly.
 module Width =
 
@@ -113,7 +113,20 @@ module Width =
                 let c = s.[i]
 
                 if c = '\u001b' then
-                    if i + 1 < n && s.[i + 1] = '[' then
+                    if i + 1 < n && s.[i + 1] = ']' then
+                        // An OSC sequence (a hyperlink, a title...) ends at BEL or ESC \; one that never ends
+                        // runs to the end of the text, as a terminal would treat it.
+                        let mutable j = i + 2
+                        let mutable stop = -1
+
+                        while stop < 0 && j < n do
+                            if s.[j] = '\u0007' then stop <- j + 1
+                            elif s.[j] = '\u001b' && j + 1 < n && s.[j + 1] = '\\' then stop <- j + 2
+                            else j <- j + 1
+
+                        let stop = if stop < 0 then n else stop
+                        go stop (Escape(s.Substring(i, stop - i)) :: acc)
+                    elif i + 1 < n && s.[i + 1] = '[' then
                         let mutable j = i + 2
 
                         while j < n && not (s.[j] >= '@' && s.[j] <= '~') do
@@ -217,6 +230,22 @@ module Width =
     let private isSgr (e: string) = e.Length >= 3 && e.StartsWith "\u001b[" && e.EndsWith "m"
     let private isReset (e: string) = e = "\u001b[0m" || e = "\u001b[m"
 
+    // An OSC 8 hyperlink sequence: `ESC ] 8 ; params ; uri` and a terminator. The target is "" for a close.
+    let private linkTarget (e: string) : string option =
+        if e.StartsWith("\u001b]8;", System.StringComparison.Ordinal) then
+            let semi = e.IndexOf(';', 4)
+
+            if semi < 0 then
+                None
+            else
+                let tail = e.Substring(semi + 1)
+
+                if tail.EndsWith("\u001b\\", System.StringComparison.Ordinal) then Some(tail.Substring(0, tail.Length - 2))
+                elif tail.EndsWith("\u0007", System.StringComparison.Ordinal) then Some(tail.Substring(0, tail.Length - 1))
+                else Some tail
+        else
+            None
+
     let private segments (ts: Token list) : Segment list =
         let acc = ResizeArray<Segment>()
         // None = only escapes so far, Some true = spaces, Some false = a word
@@ -255,11 +284,14 @@ module Width =
     /// indentation are kept. `\n` (or `\r\n`) starts a new paragraph, and tabs become four spaces. A word
     /// longer than the line is broken by columns, never inside a character. ANSI-aware: escapes take no
     /// room, and a style still open at a break is reset at the end of the line and re-applied after the
-    /// next line's indent, so indents and padding are never styled. Pure.
+    /// next line's indent, so indents and padding are never styled. A hyperlink (OSC 8) is zero width too, and
+    /// one still open at a break is closed at the end of the line and opened again after the next line's indent,
+    /// so every line of a wrapped link stays linked. Pure.
     let wrapIndented (initial: string) (subsequent: string) (width: int) (s: string) : string list =
         let lines = ResizeArray<string>()
         let active = ResizeArray<string>() // SGR sequences in effect since the last reset
         let pre = ResizeArray<string>() // non-SGR escapes seen before the line's first glyph
+        let mutable link: string option = None // the OSC 8 sequence that opened the link in effect
         let sb = System.Text.StringBuilder()
         let mutable started = false
         let mutable used = 0
@@ -274,6 +306,11 @@ module Width =
                 for a in active do
                     sb.Append a |> ignore
 
+                // a link still open from the previous line is opened again, after the indent
+                match link with
+                | Some l -> sb.Append l |> ignore
+                | None -> ()
+
                 for p in pre do
                     sb.Append p |> ignore
 
@@ -281,11 +318,17 @@ module Width =
                 started <- true
 
         let escape (e: string) =
-            if isSgr e then
-                if isReset e then active.Clear() else active.Add e
+            match linkTarget e with
+            | Some target ->
+                link <- (if target = "" then None else Some e)
+                // not yet on a line: `start` writes the link in effect
+                if started then sb.Append e |> ignore
+            | None ->
+                if isSgr e then
+                    if isReset e then active.Clear() else active.Add e
 
-            if started then sb.Append e |> ignore
-            elif not (isSgr e) then pre.Add e
+                if started then sb.Append e |> ignore
+                elif not (isSgr e) then pre.Add e
 
         let glyph (text: string) (w: int) =
             start ()
@@ -293,6 +336,10 @@ module Width =
             used <- used + w
 
         let endLine () =
+            // a link open at the break is closed here and opened again on the next line
+            if started && link.IsSome then
+                sb.Append "\u001b]8;;\u001b\\" |> ignore
+
             if started && active.Count > 0 then
                 sb.Append "\u001b[0m" |> ignore
 

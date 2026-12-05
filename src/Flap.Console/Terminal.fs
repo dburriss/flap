@@ -18,6 +18,9 @@ type Terminal =
         /// How many colours the terminal can show (see `Capability.colourLevel`). `Terminal.print` downgrades
         /// colours to this level.
         ColourLevel: ColourLevel
+        /// Whether to write hyperlinks (OSC 8) rather than `text (url)` (see `Capability.supportsLinks`).
+        /// `Terminal.print` and `Terminal.link` follow it; see `Terminal.withLinks`.
+        Links: bool
         /// The theme for the styled output drawn to this terminal: spinner and progress outcomes (`✔`, `✘`)
         /// and prompts. `Theme.defaultTheme` by default; see `Terminal.withTheme`.
         Theme: Theme
@@ -31,15 +34,34 @@ module Terminal =
     /// The terminal with another theme, for example `Terminal.stderr () |> Terminal.withTheme Theme.winter`.
     let withTheme (theme: Theme) (term: Terminal) : Terminal = { term with Theme = theme }
 
+    /// The terminal with hyperlinks forced on or off, whatever was detected: for a `--hyperlinks` option, or a
+    /// terminal the detection does not know.
+    let withLinks (links: bool) (term: Terminal) : Terminal = { term with Links = links }
+
     /// Write `text` in `style` with no newline, downgraded to the terminal's `ColourLevel`. Plain text (no
-    /// escape codes) when the terminal does not support colour, so callers need no `renderIf`. Pure apart from
-    /// calling `term.Write`; compiles under Fable.
+    /// escape codes) when the terminal does not support colour, so callers need no `renderIf`. A style with a
+    /// link (`Style.link`) is written as a hyperlink when `Links` is true, otherwise as `text (url)`. Pure
+    /// apart from calling `term.Write`; compiles under Fable.
     let print (term: Terminal) (style: Style) (text: string) : unit =
-        term.Write(Style.renderAt term.ColourLevel style text)
+        term.Write(Style.renderFor term.ColourLevel term.Links style text)
 
     /// Like `print`, followed by a newline.
     let println (term: Terminal) (style: Style) (text: string) : unit =
-        term.Write(Style.renderAt term.ColourLevel style text + "\n")
+        term.Write(Style.renderFor term.ColourLevel term.Links style text + "\n")
+
+    /// A hyperlink to `url` showing `text`, styled by the terminal's theme (`ThemeElement.Link`), as a string:
+    /// OSC 8 when `Links` is true, otherwise `text (url)` (just `text` when it is the URL). A URL with a control
+    /// character is rejected and the text is returned plain (see `Link.tryUrl`); control characters in the text
+    /// are removed.
+    let link (term: Terminal) (url: string) (text: string) : string =
+        let style =
+            Theme.styleOf ThemeElement.Link (Theme.downgrade term.ColourLevel term.Theme)
+            |> Style.link url
+
+        Style.renderFor term.ColourLevel term.Links style (Link.sanitiseText text)
+
+    /// Write a hyperlink (see `link`) followed by a newline.
+    let printLink (term: Terminal) (url: string) (text: string) : unit = term.Write(link term url text + "\n")
 
     /// Render markup for this terminal's `ColourLevel` (see `Markup.render`), for passing to anything that
     /// takes a plain string: a spinner message, a progress label or a table cell. The width of the result
@@ -99,6 +121,7 @@ module Terminal =
           IsTty = Capability.supportsAnimation tty (env "TERM")
           SupportsColour = level <> NoColour
           ColourLevel = level
+          Links = Capability.supportsLinks env tty level
           Theme = Theme.defaultTheme }
 
     /// The real terminal on stdout, for data such as tables. `IsTty` is true only when stdout is a terminal

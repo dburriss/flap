@@ -33,6 +33,8 @@ type ThemeElement =
     | Info
     /// A suggestion: `tip:`.
     | Tip
+    /// A hyperlink (see `Style.link`): used for `Terminal.link` and `[link=...]` markup when a theme is given.
+    | Link
 
 /// A set of styles, one per `ThemeElement`. Elements are base styles: callers may add attributes on top (for
 /// example `error:` is the `Failure` style made bold). Build one with `Theme.create`, or copy a named theme with
@@ -52,6 +54,8 @@ type Theme =
       Failure: Style
       Info: Style
       Tip: Style
+      /// How a hyperlink looks. Applied under any style given to the link, so `[bold link=...]` is bold too.
+      Link: Style
       /// The theme to use on a terminal that only shows the 16 standard colours. Without one, colours are
       /// converted to the nearest of the 16 (see `Color.downgrade`), which can lose contrast.
       Basic: Theme option }
@@ -81,6 +85,7 @@ module Theme =
           Failure = Style.empty
           Info = Style.empty
           Tip = Style.empty
+          Link = Style.empty
           Basic = None }
 
     /// The default theme: the 16 standard colours, so it follows the terminal's palette. This is how output
@@ -97,7 +102,8 @@ module Theme =
             Warning = sty (Style.fg Yellow)
             Failure = sty (Style.fg Red)
             Info = sty (Style.fg Cyan)
-            Tip = sty (Style.fg Green) }
+            Tip = sty (Style.fg Green)
+            Link = sty (Style.underline >> Style.fg Cyan) }
 
     // 16-colour variants: regular colours for light backgrounds, bright ones for dark. Elements stay distinct.
     let private basicLight : Theme =
@@ -113,7 +119,8 @@ module Theme =
             Warning = sty (Style.fg Yellow)
             Failure = sty (Style.fg Red)
             Info = sty (Style.fg Blue)
-            Tip = sty (Style.fg Green) }
+            Tip = sty (Style.fg Green)
+            Link = sty (Style.underline >> Style.fg Blue) }
 
     let private basicDark : Theme =
         { plain with
@@ -128,9 +135,11 @@ module Theme =
             Warning = sty (Style.fg BrightYellow)
             Failure = sty (Style.fg BrightRed)
             Info = sty (Style.fg BrightCyan)
-            Tip = sty (Style.fg BrightGreen) }
+            Tip = sty (Style.fg BrightGreen)
+            Link = sty (Style.underline >> Style.fg BrightBlue) }
 
     // Colours in element order: header, literal, placeholder, muted, accent, success, warning, error, info, tip.
+    // Links are underlined in the info colour.
     let private palette
         (name: string)
         (background: Background)
@@ -151,6 +160,7 @@ module Theme =
               Failure = sty (hex error)
               Info = sty (hex info)
               Tip = sty (hex tip)
+              Link = sty (Style.underline >> hex info)
               Basic = Some basic }
         | _ -> plain
 
@@ -207,7 +217,8 @@ module Theme =
           ThemeElement.Warning
           ThemeElement.Failure
           ThemeElement.Info
-          ThemeElement.Tip ]
+          ThemeElement.Tip
+          ThemeElement.Link ]
 
     /// The style a theme gives an element.
     let styleOf (element: ThemeElement) (theme: Theme) : Style =
@@ -222,6 +233,7 @@ module Theme =
         | ThemeElement.Failure -> theme.Failure
         | ThemeElement.Info -> theme.Info
         | ThemeElement.Tip -> theme.Tip
+        | ThemeElement.Link -> theme.Link
 
     /// A theme named `name` that styles nothing, to build up with the `with...` functions.
     let create (name: string) (background: Background) : Theme =
@@ -243,6 +255,7 @@ module Theme =
         | ThemeElement.Failure -> { theme with Failure = style }
         | ThemeElement.Info -> { theme with Info = style }
         | ThemeElement.Tip -> { theme with Tip = style }
+        | ThemeElement.Link -> { theme with Link = style }
 
     /// Set the theme to use on a 16-colour terminal.
     let withBasic (basic: Theme) (theme: Theme) : Theme = { theme with Basic = Some basic }
@@ -276,6 +289,7 @@ module Theme =
                 Failure = mapColours level source.Failure
                 Info = mapColours level source.Info
                 Tip = mapColours level source.Tip
+                Link = mapColours level source.Link
                 Basic = None }
 
     /// Render `text` in an element's style at `level`: the theme is downgraded to `level` first, so the text

@@ -10,4 +10,5 @@ let make (write: string -> unit) (width: int) (isTty: bool) (level: ColourLevel)
       IsTty = isTty
       SupportsColour = (level <> NoColour)
       ColourLevel = level
+      Links = false
       Theme = Theme.defaultTheme }

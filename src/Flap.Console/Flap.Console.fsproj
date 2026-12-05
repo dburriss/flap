@@ -36,6 +36,7 @@ Fable consumers can compile the package: its F# sources and project file ship un
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Color.fs" />
+    <Compile Include="Link.fs" />
     <Compile Include="Style.fs" />
     <Compile Include="Paint.fs" />
     <Compile Include="Capability.fs" />
