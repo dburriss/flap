@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="292" height="210" viewBox="0 0 292 210" role="img" aria-label="Calendar in the vampire theme">
+  <title>vampire calendar</title>
+  <rect width="292" height="210" rx="8" fill="#282A36"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#F8F8F2">
+    <text x="20" y="30" xml:space="preserve"><tspan fill="#A3A8C0">╭</tspan><tspan fill="#A3A8C0">──────────────────────────</tspan><tspan fill="#A3A8C0">╮</tspan></text>
+    <text x="20" y="50" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan>      </tspan><tspan fill="#F8F8F2" font-weight="bold">December 2026</tspan><tspan>       </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="70" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan> </tspan><tspan fill="#A3A8C0">Wk</tspan><tspan> </tspan><tspan fill="#A3A8C0">Mo</tspan><tspan> </tspan><tspan fill="#A3A8C0">Tu</tspan><tspan> </tspan><tspan fill="#A3A8C0">We</tspan><tspan> </tspan><tspan fill="#A3A8C0">Th</tspan><tspan> </tspan><tspan fill="#A3A8C0">Fr</tspan><tspan> </tspan><tspan fill="#A3A8C0">Sa</tspan><tspan> </tspan><tspan fill="#A3A8C0">Su</tspan><tspan>  </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="90" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan> </tspan><tspan fill="#A3A8C0">49</tspan><tspan> </tspan><tspan fill="#A3A8C0">30</tspan><tspan>  1  2  3  4</tspan><tspan fill="#BD93F9">(</tspan><tspan> </tspan><tspan fill="#BD93F9">5</tspan><tspan fill="#BD93F9">)</tspan><tspan> </tspan><tspan fill="#8BE9FD">6</tspan><tspan>  </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="110" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan> </tspan><tspan fill="#A3A8C0">50</tspan><tspan>  7  8  9 10 11 </tspan><tspan fill="#8BE9FD">12</tspan><tspan> </tspan><tspan fill="#8BE9FD">13</tspan><tspan>  </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="130" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan> </tspan><tspan fill="#A3A8C0">51</tspan><tspan> 14 15 16 17 18 </tspan><tspan fill="#8BE9FD">19</tspan><tspan> </tspan><tspan fill="#8BE9FD">20</tspan><tspan>  </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="150" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan> </tspan><tspan fill="#A3A8C0">52</tspan><tspan> 21 22 23</tspan><tspan fill="#F1FA8C">[</tspan><tspan fill="#F1FA8C">24</tspan><tspan fill="#F1FA8C">]</tspan><tspan>25 </tspan><tspan fill="#8BE9FD">26</tspan><tspan> </tspan><tspan fill="#8BE9FD">27</tspan><tspan>  </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="170" xml:space="preserve"><tspan fill="#A3A8C0">│</tspan><tspan> </tspan><tspan fill="#A3A8C0">53</tspan><tspan> 28 29 30 31  </tspan><tspan fill="#A3A8C0">1</tspan><tspan>  </tspan><tspan fill="#A3A8C0">2</tspan><tspan>  </tspan><tspan fill="#A3A8C0">3</tspan><tspan>  </tspan><tspan fill="#A3A8C0">│</tspan></text>
+    <text x="20" y="190" xml:space="preserve"><tspan fill="#A3A8C0">╰</tspan><tspan fill="#A3A8C0">──────────────────────────</tspan><tspan fill="#A3A8C0">╯</tspan></text>
+  </g>
+</svg>

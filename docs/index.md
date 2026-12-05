@@ -25,6 +25,7 @@ The docs are split by what you are trying to do.
 | Draw panels, trees, dividers and lists, and put them side by side or inside each other | [Compose layouts](how-to/compose-layouts.md), [Layout reference](reference/layout.md) |
 | Draw bar charts, a stacked breakdown or a sparkline, or highlight JSON | [Draw charts and highlight JSON](how-to/charts.md), [Charts reference](reference/charts.md) |
 | Draw big banner text from a FIGlet font, in the theme's font and colours | [Draw a banner](how-to/banners.md), [FIGlet reference](reference/figlet.md) |
+| Show a month, a quarter or a year as a calendar, with today and deadlines marked | [Show a calendar](how-to/calendar.md), [Calendar reference](reference/calendar.md) |
 | Wrap long text to the terminal width | [Wrap text](how-to/wrap-text.md) |
 | Show a progress bar | [Progress bars](how-to/progress-bars.md) |
 | Show a spinner while work runs | [Spinners](how-to/spinners.md) |
@@ -33,5 +34,5 @@ The docs are split by what you are trying to do.
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
 | Add `--no-x`, last-one-wins overrides, optional option values or `--opt=value` only | [Negatable flags and overrides](how-to/negatable-flags-and-overrides.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |

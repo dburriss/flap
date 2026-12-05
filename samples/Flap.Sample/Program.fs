@@ -97,9 +97,10 @@ let dashboardDemo (theme: Theme) (level: ColourLevel) (width: int) : string =
     |> fun r -> Region.render r total
 
 /// Charts: the app name as a FIGlet banner, build durations as a bar chart and package sizes as a breakdown side by side in panels, and the demo
-/// table's JSON output highlighted in a panel of its own. Each is drawn for the width it has; at `NoColour` (a
-/// pipe) the colour is simply absent.
-let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (table: Flap.Console.Table) : string =
+/// table's JSON output highlighted next to a calendar of the month of `today`, with a deadline marked. Each is drawn
+/// for the width it has; at `NoColour` (a pipe) the colour is simply absent. The library never reads the clock, so
+/// `today` is passed in from the edge of the program.
+let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (today: CalendarDate) (table: Flap.Console.Table) : string =
     let total = max 50 (min 80 width)
 
     let durations =
@@ -131,12 +132,33 @@ let chartsDemo (theme: Theme) (level: ColourLevel) (width: int) (table: Flap.Con
           Block.joinH Top 2
               [ boxed "Build durations" (fun w -> BarChart.renderThemed theme level durations w) left
                 boxed "Package sizes" (fun w -> Breakdown.renderThemed theme level sizes w) right ]
-          boxed "Table as JSON" (fun w -> JsonHighlight.renderWrapped JsonStyle.themed theme level w json) total ]
+          (let calendar =
+              let deadline = CalendarDate.addDays 10 today |> Option.filter (fun d -> d.DayMonth = today.DayMonth)
+
+              Calendar.month today.DayYear today.DayMonth
+              |> Calendar.today today
+              |> Calendar.markDates (Option.toList deadline)
+
+           let drawJson w = JsonHighlight.renderWrapped JsonStyle.themed theme level w json
+           let drawCalendar w = Calendar.renderThemed theme level calendar w
+
+           // A month needs 22 columns with a marked day, and its panel four more.
+           if total >= 70 then
+               Block.joinH Top 2
+                   [ boxed "Table as JSON" drawJson (total - 28)
+                     boxed "Calendar" drawCalendar 26 ]
+           else
+               Block.joinV Left 0 [ boxed "Table as JSON" drawJson total; boxed "Calendar" drawCalendar (min total 26) ]) ]
 
 /// Shows the Flap.Console table, progress bar and spinner in `theme`. On a pipe it prints plain static lines.
 /// `--output` picks the table's format: the terminal table (rounded, with a title, caption and footer), JSON, YAML,
 /// CSV, TSV or a Markdown table. Only the terminal table is coloured.
 let demo (theme: Theme) (format: OutputFormat) =
+    // The clock is read here, at the edge of the sample, and passed in.
+    let today =
+        let t = System.DateTime.Today
+        (CalendarDate.tryCreate t.Year t.Month t.Day).Value
+
     let term = Terminal.system () |> Terminal.withTheme theme
     let table = demoTable theme term.ColourLevel
 
@@ -159,7 +181,7 @@ let demo (theme: Theme) (format: OutputFormat) =
         term.Write(Flap.Console.Table.renderStyled style theme term.ColourLevel pretty (term.Width()) + "\n")
         term.Write("\n" + layoutDemo theme term.ColourLevel (term.Width()) + "\n")
         term.Write("\n" + dashboardDemo theme term.ColourLevel (term.Width()) + "\n")
-        term.Write("\n" + chartsDemo theme term.ColourLevel (term.Width()) table + "\n")
+        term.Write("\n" + chartsDemo theme term.ColourLevel (term.Width()) today table + "\n")
     | OutputFormat.Json ->
         // Highlighted on a terminal; on a pipe the level is NoColour and the text is exactly the JSON.
         term.Write(JsonHighlight.renderThemed theme term.ColourLevel (Output.render OutputFormat.Json (term.Width()) table) + "\n")

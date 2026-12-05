@@ -431,6 +431,16 @@ Large text from a FIGlet font, pure like the charts (a plain `render` and a `ren
 | `FigletOptions` | `defaults`, `fullWidth`, `fitting`, `smushing`, `fontLayout`, `align`, `ascii`; `FigletMode` (`FontDefault`, `FullWidth`, `Fitting`, `Smushing`) |
 | `FigletStyle` | `empty`, `themed`, `themedGradient`, `look`, `gradient` |
 
+### `Calendar` (months and years)
+
+A month as a grid of days, with marked days, a run of months or a year; pure like the charts (a plain `render` and a `renderStyled` / `renderThemed` equal to the plain output at `NoColour`). Dates are a hand-written `CalendarDate` for years 1 to 9999 with no `System.DateTime`, culture or clock. See the [Calendar reference](calendar.md) and [Show a calendar](../how-to/calendar.md).
+
+| Module | What it does |
+|---|---|
+| `CalendarDate` | `tryCreate`, `isLeapYear`, `daysInMonth`, `dayOfWeek`, `weekdayIndex`, `isoWeek`, `addDays`, `daysBetween`, `toIso`; `CalendarDate` is `{ DayYear; DayMonth; DayOfMonth }` and `Weekday` is `Monday` ... `Sunday` (used qualified) |
+| `Calendar` | `month`, `ofDate`, `firstDay`, `mondayFirst`, `sundayFirst`, `names`, `headerWidth`, `weekNumbers`, `neighbours` (`Neighbours.Hidden`, `Shown`), `border`, `noBorder`, `ascii`, `today`, `mark`, `markDates`, `markRange`, `noMarks`, `render`, `renderStyled`, `renderThemed`, `run`, `yearOf`, `renderMonths`, `renderMonthsWith`, `monthsGrid`, `renderYear`, `renderYearOf`, and coloured `renderMonthsStyled`, `renderMonthsThemed`, `renderMonthsStyledWith`, `renderYearStyled`, `renderYearThemed`, `renderYearOfStyled`, `renderYearOfThemed` |
+| `CalendarStyle` | `empty`, `themed`, `title`, `weekdays`, `day`, `weekend`, `today`, `marked`, `markedBy`, `outside`, `weekNumber`, `frame` |
+
 ### `Progress`
 
 See [Progress bars](../how-to/progress-bars.md). Types: `BarStyle` `{ Fill; Empty; Left; Right }`, `ProgressBar` `{ Label; ShowPercent; Style }`.

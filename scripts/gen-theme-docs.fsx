@@ -157,3 +157,100 @@ for t in Theme.all do
             (match t.Basic |> Option.bind (fun b -> b.Header.Fg) with
              | Some c -> sprintf "`%A`" c
              | None -> "the terminal's own colour, bold")
+
+// Calendar previews: one month with every part in use (week numbers, neighbouring days, today, a marked day, a
+// border), drawn by Calendar.renderThemed at TrueColour and turned into SVG from the real escape codes, as
+// docs/images/themes/<name>-calendar.svg; and the markdown for the "Calendars" section of docs/reference/themes.md.
+let calendarSample =
+    let day y m d = (CalendarDate.tryCreate y m d).Value
+    Calendar.month 2026 12
+    |> Calendar.today (day 2026 12 5)
+    |> Calendar.markDates [ day 2026 12 24 ]
+    |> Calendar.neighbours Neighbours.Shown
+    |> Calendar.weekNumbers
+    |> Calendar.border Border.rounded
+
+// A coloured line as <tspan>s: the escape codes are read back, so the picture is what the library draws.
+let ansiSpans (line: string) : string =
+    let rx = System.Text.RegularExpressions.Regex(@"\u001b\[([0-9;]*)m")
+    let sb = System.Text.StringBuilder()
+    let mutable pos = 0
+    let mutable fill : string option = None
+    let mutable bold = false
+
+    let emit (text: string) =
+        if text <> "" then
+            let attrs =
+                (match fill with Some f -> sprintf " fill=\"#%s\"" f | None -> "")
+                + (if bold then " font-weight=\"bold\"" else "")
+            sb.Append(sprintf "<tspan%s>%s</tspan>" attrs (esc text)) |> ignore
+
+    for m in rx.Matches line do
+        emit (line.Substring(pos, m.Index - pos))
+        pos <- m.Index + m.Length
+        let codes = m.Groups.[1].Value.Split(';') |> List.ofArray
+        let rec apply cs =
+            match cs with
+            | "0" :: rest | "" :: rest -> fill <- None; bold <- false; apply rest
+            | "1" :: rest -> bold <- true; apply rest
+            | "38" :: "2" :: r :: g :: b :: rest ->
+                fill <- Some(sprintf "%02X%02X%02X" (int r) (int g) (int b))
+                apply rest
+            | _ :: rest -> apply rest
+            | [] -> ()
+        apply codes
+
+    emit (line.Substring pos)
+    sb.ToString()
+
+let calendarSvg (t: Theme) : string =
+    let rows = (Calendar.renderThemed t TrueColour calendarSample 80).Split('\n') |> List.ofArray
+    let cols = Calendar.render calendarSample 80 |> fun s -> s.Split('\n') |> Array.map (fun r -> r.Length) |> Array.max
+    let lh = 20
+    let w = max 220 (cols * 9 + 40)
+    let h = rows.Length * lh + 30
+    let bg = background t
+    let fg = hexOf (colourOf ThemeElement.Header t)
+
+    let body =
+        rows
+        |> List.mapi (fun i r -> sprintf "<text x=\"20\" y=\"%d\" xml:space=\"preserve\">%s</text>" (30 + i * lh) (ansiSpans r))
+        |> String.concat "\n    "
+
+    sprintf
+        """<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Calendar in the %s theme">
+  <title>%s calendar</title>
+  <rect width="%d" height="%d" rx="8" fill="#%s"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#%s">
+    %s
+  </g>
+</svg>
+"""
+        w h w h t.Name t.Name w h bg fg body
+
+for t in named do
+    File.WriteAllText(Path.Combine(dir, t.Name + "-calendar.svg"), calendarSvg t)
+
+printfn "---- Calendars ----\n"
+let basicName (t: Theme) (e: ThemeElement) =
+    match t.Basic |> Option.bind (fun b -> (Theme.styleOf e b).Fg) with
+    | Some c -> sprintf "`%A`" c
+    | None -> "terminal default"
+
+for t in Theme.all do
+    printfn "### %s\n" t.Name
+    if t.Name = "default" then
+        printfn "```"
+        printfn "%s" (Calendar.render calendarSample 80 |> fun s -> s.Split('\n') |> Array.map (fun r -> r.TrimEnd()) |> String.concat "\n")
+        printfn "```\n"
+        printfn "Title bold, weekday names, week numbers, neighbouring days and border dim, weekends and today cyan (today is also `( )`), the marked day yellow, all in the terminal's own colours.\n"
+    else
+        let bgc = (Color.tryHex (background t)).Value
+        printfn "![Calendar in the %s theme](../images/themes/%s-calendar.svg)\n" t.Name t.Name
+        printfn "| Part | Element | Colour | Contrast | At 16 colours |"
+        printfn "|---|---|---|---|---|"
+        for part, e in [ "Title", ThemeElement.Header; "Weekday names, week numbers, neighbouring days, border", ThemeElement.Muted
+                         "Weekends", ThemeElement.Placeholder; "Today", ThemeElement.Accent; "Marked days", ThemeElement.Warning ] do
+            let c = colourOf e t
+            printfn "| %s | `%s` | `#%s` | %.1f:1 | %s |" part (name e) (hexOf c) (Color.contrastRatio c bgc) (basicName t e)
+        printfn ""
