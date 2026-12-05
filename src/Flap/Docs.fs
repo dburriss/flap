@@ -644,6 +644,9 @@ module Docs =
             @ (match d.Config with
                | Some k -> [ "config", JsonValue.String k ]
                | None -> [])
+            // Only when the arg has visible short aliases, so the output of a spec without any is unchanged.
+            @ (if a.VisibleShortAliases.IsEmpty then []
+               else [ "shortAliases", Json.strs (a.VisibleShortAliases |> List.map string) ])
         )
 
     let rec private specNode (inc: bool) (isRoot: bool) (n: DocNode) : JsonValue =

@@ -9,6 +9,9 @@ module Arg =
           Short = None
           Long = None
           Aliases = []
+          HiddenAliases = []
+          ShortAliases = []
+          VisibleShortAliases = []
           HelpText = None
           LongHelp = None
           ValueName = None
@@ -62,7 +65,19 @@ module Arg =
 
     let short (c: char) (a: Arg) = { a with Short = Some c }
     let long (l: string) (a: Arg) = { a with Long = Some l }
+    /// Another long name, shown in help (`-c, --colour, --color`) and offered by completions.
     let alias (l: string) (a: Arg) = { a with Aliases = a.Aliases @ [ l ] }
+    /// Another long name that is accepted but left out of help, docs and completions (clap's `alias`).
+    let hiddenAlias (l: string) (a: Arg) = { a with HiddenAliases = a.HiddenAliases @ [ l ] }
+    /// Another short name, accepted but left out of help, docs and completions (clap's `short_alias`).
+    let shortAlias (c: char) (a: Arg) = { a with ShortAliases = a.ShortAliases @ [ c ] }
+    /// Another short name, shown in help (`-c, -k, --colour`) and offered by completions
+    /// (clap's `visible_short_alias`).
+    let visibleShortAlias (c: char) (a: Arg) = { a with VisibleShortAliases = a.VisibleShortAliases @ [ c ] }
+    /// Every long name the parser accepts: the long name, then the visible and hidden aliases.
+    let longNames (a: Arg) : string list = Option.toList a.Long @ a.Aliases @ a.HiddenAliases
+    /// Every short name the parser accepts: the short name, then the visible and hidden short aliases.
+    let shortNames (a: Arg) : char list = Option.toList a.Short @ a.VisibleShortAliases @ a.ShortAliases
     let help (h: string) (a: Arg) = { a with HelpText = Some h }
 
     /// Longer help shown by `--help` only; `-h` and shell completions show `help`. Separate paragraphs with a

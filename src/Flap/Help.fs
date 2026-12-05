@@ -86,6 +86,9 @@ module Help =
         | Some n -> n
         | None -> a.Id.ToUpperInvariant()
 
+    /// Every name the parser accepts for a subcommand: its name, then the visible and hidden aliases.
+    let commandNames (c: Command) : string list = c.Name :: c.CommandAliases @ c.HiddenCommandAliases
+
     /// Display name of an arg in messages, e.g. `--name <NAME>` or `<FILE>`.
     let argDisplay (a: Arg) : string =
         match a.Index, a.Long, a.Short with
@@ -105,12 +108,18 @@ module Help =
                 match a.Long with
                 | Some _ -> a.Aliases |> List.collect (fun al -> [ LabelPart.Text ", "; longName al ])
                 | None -> []
+            // Visible short aliases follow the short name: `-c, -k, --colour`.
+            let shorts =
+                (Option.toList a.Short @ a.VisibleShortAliases)
+                |> List.map (fun s -> LabelPart.Name("-" + string s))
+                |> List.mapi (fun i p -> if i = 0 then [ p ] else [ LabelPart.Text ", "; p ])
+                |> List.concat
             let names =
-                match a.Short, a.Long with
-                | Some s, Some l -> [ LabelPart.Name("-" + string s); LabelPart.Text ", "; longName l ] @ aliasSegs
-                | Some s, None -> [ LabelPart.Name("-" + string s) ]
-                | None, Some l -> [ LabelPart.Text "    "; longName l ] @ aliasSegs
-                | None, None -> [ LabelPart.Name a.Id ]
+                match shorts, a.Long with
+                | [], Some l -> [ LabelPart.Text "    "; longName l ] @ aliasSegs
+                | [], None -> [ LabelPart.Name a.Id ]
+                | ss, Some l -> ss @ [ LabelPart.Text ", "; longName l ] @ aliasSegs
+                | ss, None -> ss
             // `--opt <V>`, `--opt=<V>` (requireEquals), `--opt [<V>]` / `--opt[=<V>]` (optional value).
             let valueSegs =
                 let v = "<" + valueNameOf a + ">"
@@ -333,7 +342,7 @@ module Help =
 
     /// An option without a short name is indented so the long names line up: `    --name`.
     let private paddedLabel (a: HelpArg) : LabelPart list =
-        if a.Arg.Index.IsNone && a.Arg.Short.IsNone && a.Arg.Long.IsSome then
+        if a.Arg.Index.IsNone && a.Arg.Short.IsNone && a.Arg.VisibleShortAliases.IsEmpty && a.Arg.Long.IsSome then
             LabelPart.Text "    " :: a.Label
         else
             a.Label

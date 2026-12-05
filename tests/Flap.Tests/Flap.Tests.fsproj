@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Compile Include="ParserTests.fs" />
+    <Compile Include="AliasTests.fs" />
     <Compile Include="CompletionTests.fs" />
     <Compile Include="CompleteTests.fs" />
     <Compile Include="CompletionCommandTests.fs" />

@@ -29,7 +29,7 @@ module internal CompletionModel =
     /// (word, child id) pairs for every subcommand name/alias of a context.
     let transitionsOf (ctx: Ctx) : (string * string) list =
         ctx.Cmd.Subcommands
-        |> List.collect (fun s -> (s.Name :: s.CommandAliases) |> List.map (fun n -> n, ctx.CtxId + "__" + ident s.Name))
+        |> List.collect (fun s -> Help.commandNames s |> List.map (fun n -> n, ctx.CtxId + "__" + ident s.Name))
 
     /// The `--no-<long>` flag a negatable arg accepts, as an arg of its own (so every generator lists it).
     let negation (a: Arg) : Arg =
@@ -51,16 +51,17 @@ module internal CompletionModel =
         visibleOptions ctx
         |> List.collect (fun a ->
             (a.Short |> Option.map (fun c -> "-" + string c) |> Option.toList)
+            @ (a.VisibleShortAliases |> List.map (fun c -> "-" + string c))
             @ (a.Long |> Option.map (fun l -> "--" + l) |> Option.toList))
 
     let subNames (cmd: Command) =
         cmd.Subcommands |> List.filter (fun s -> not s.HiddenCommand) |> List.collect (fun s -> s.Name :: s.CommandAliases)
 
-    /// All spellings of an option: `-s`, `--long`, `--alias`.
+    /// All spellings of an option the parser accepts, hidden ones included (they still take a value): `-s`,
+    /// `--long`, `--alias`.
     let optNames (a: Arg) : string list =
-        (a.Short |> Option.map (fun c -> "-" + string c) |> Option.toList)
-        @ (a.Long |> Option.map (fun l -> "--" + l) |> Option.toList)
-        @ (a.Aliases |> List.map (fun l -> "--" + l))
+        (Arg.shortNames a |> List.map (fun c -> "-" + string c))
+        @ (Arg.longNames a |> List.map (fun l -> "--" + l))
 
     let pathOf (a: Arg) : char option =
         match a.ValueHint with

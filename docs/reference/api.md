@@ -17,7 +17,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `author a` | Author text |
 | `arg a` / `args xs` | Add argument(s) |
 | `subcommand c` / `subcommands cs` | Add subcommand(s) |
-| `alias a` | Alternate command name |
+| `alias a` / `hiddenAlias a` | Alternate command name: shown in help and offered by completions / accepted but left out of help, docs and completions (see [Parsing options](parsing-options.md)) |
 | `group id members required multiple` | Define an argument group |
 | `deprecated message` / `deprecatedWith message replacement` / `deprecatedAlias name message` | Still accepted, warns when used; help marks it `[deprecated]` (see [Deprecation reference](deprecation.md)) |
 | `defaultSubcommand name` | Run the subcommand `name` when none is given; the root reads its own options, the rest goes to the default (see [Default subcommand](../how-to/default-subcommand.md)) |
@@ -88,6 +88,7 @@ See [Handlers and dispatch](../how-to/handlers-and-dispatch.md).
 |---|---|
 | `create id` | New argument |
 | `short c` / `long l` / `alias l` | Option spellings (`-c`, `--l`); long aliases are listed after the long name in help (`-c, --colour, --color`) |
+| `hiddenAlias l` / `shortAlias c` / `visibleShortAlias c` | More spellings: a hidden long alias, a hidden short alias, a short alias that help shows (`-c, -k, --colour`). See [Parsing options](parsing-options.md) |
 | `help h` / `valueName n` | Help text / placeholder name |
 | `longHelp h` | Longer help for `--help` only; `-h` and completions use `help` (or the first paragraph of `longHelp` when there is no `help`). Paragraphs are separated by a blank line |
 | `helpHeading h` | Group under a custom help section |

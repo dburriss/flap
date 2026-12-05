@@ -198,7 +198,14 @@ type Arg =
     { Id: string
       Short: char option
       Long: string option
+      /// Extra long names (`--color` for `--colour`) that help and completions show (`Arg.alias`).
       Aliases: string list
+      /// Extra long names that are accepted but left out of help, docs and completions (`Arg.hiddenAlias`).
+      HiddenAliases: string list
+      /// Extra short names that are accepted but left out of help, docs and completions (`Arg.shortAlias`).
+      ShortAliases: char list
+      /// Extra short names that help and completions show (`Arg.visibleShortAlias`).
+      VisibleShortAliases: char list
       HelpText: string option
       /// Longer help shown by `--help` only (`-h` shows `HelpText`, or the first paragraph of this).
       LongHelp: string option
@@ -480,7 +487,10 @@ type Command =
       Args: Arg list
       Subcommands: Command list
       Groups: ArgGroup list
+      /// Other names that help and completions show (`Command.alias`).
       CommandAliases: string list
+      /// Other names that are accepted but left out of help, docs and completions (`Command.hiddenAlias`).
+      HiddenCommandAliases: string list
       SubcommandRequired: bool
       /// When a subcommand is given, this command's required args and required groups are not enforced.
       SubcommandNegatesRequired: bool

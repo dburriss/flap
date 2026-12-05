@@ -345,7 +345,7 @@ module Completions =
                 visibleOptions c
                 |> List.map (fun a ->
                     complete + cond c.CtxId
-                    + (a.Short |> Option.map (fun s -> " -s " + string s) |> Option.defaultValue "")
+                    + ((Option.toList a.Short @ a.VisibleShortAliases) |> List.map (fun s -> " -s " + string s) |> String.concat "")
                     + (a.Long |> Option.map (fun l -> " -l " + l) |> Option.defaultValue "")
                     + (a.Aliases |> List.map (fun l -> " -l " + l) |> String.concat "")
                     + desc (Help.shortText a)

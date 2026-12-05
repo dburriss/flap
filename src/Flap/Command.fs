@@ -24,6 +24,7 @@ module Command =
           Subcommands = []
           Groups = []
           CommandAliases = []
+          HiddenCommandAliases = []
           SubcommandRequired = false
           SubcommandNegatesRequired = false
           ArgRequiredElseHelp = false
@@ -81,7 +82,10 @@ module Command =
     let argKey (k: ArgKey<'T>) (c: Command) = arg k.Arg c
     let subcommand (s: Command) (c: Command) = { c with Subcommands = c.Subcommands @ [ s ] }
     let subcommands (xs: Command list) (c: Command) = { c with Subcommands = c.Subcommands @ xs }
+    /// Another name for the subcommand, shown in help and offered by completions.
     let alias (a: string) (c: Command) = { c with CommandAliases = c.CommandAliases @ [ a ] }
+    /// Another name that is accepted but left out of help, docs and completions (clap's `alias`).
+    let hiddenAlias (a: string) (c: Command) = { c with HiddenCommandAliases = c.HiddenCommandAliases @ [ a ] }
     /// Run `f` when this is the deepest command matched by `Command.run`; its result is the exit code. Parsing
     /// ignores handlers, so `Command.tryParse` and `Command.parse` behave as before. With `allowExternalSubcommands`
     /// the handler also receives the external subcommand (`Context.External`).
@@ -354,7 +358,7 @@ module Command =
             match names with
             | [] -> Custom(msg, None, Help.usageWithGlobalsThemed theme p cmd inherited)
             | n :: rest ->
-                match cmd.Subcommands |> List.tryFind (fun s -> s.Name = n || List.contains n s.CommandAliases) with
+                match cmd.Subcommands |> List.tryFind (fun s -> List.contains n (Help.commandNames s)) with
                 | Some sub ->
                     go (p + " " + sub.Name) (Help.inheritWidth cmd sub) (inherited @ (cmd.Args |> List.filter (fun a -> a.Global))) rest
                 | None -> DefinitionError("no subcommand '" + n + "' under '" + p + "'")
@@ -364,14 +368,14 @@ module Command =
         xs |> List.countBy id |> List.filter (fun (_, n) -> n > 1) |> List.map fst
 
     let private flagNames (a: Arg) : string list =
-        (a.Short |> Option.map (fun s -> "-" + string s) |> Option.toList)
-        @ (Option.toList a.Long @ a.Aliases |> List.map (fun l -> "--" + l))
+        (Arg.shortNames a |> List.map (fun s -> "-" + string s))
+        @ (Arg.longNames a |> List.map (fun l -> "--" + l))
 
     // `inherited` are the global args visible to `c` from its ancestors, as the parser sees them.
     let rec private checkWith (inherited: Arg list) (c: Command) : string list =
         let ids = c.Args |> List.map (fun a -> a.Id)
-        let shorts = c.Args |> List.choose (fun a -> a.Short)
-        let longs = c.Args |> List.collect (fun a -> Option.toList a.Long @ a.Aliases)
+        let shorts = c.Args |> List.collect Arg.shortNames
+        let longs = c.Args |> List.collect Arg.longNames
         let positions = c.Args |> List.choose (fun a -> a.Index)
         let known = set ids
         let groupIds = ArgGroup.all c |> List.map (fun g -> g.GroupId) |> set
@@ -577,7 +581,7 @@ module Command =
                     |> List.map (fun n ->
                         c.Name + ": arg '" + a.Id + "' uses '" + n + "', which is already used by global arg '" + g.Id + "'")))
         let negatedNames (a: Arg) =
-            if a.Negatable then (Option.toList a.Long @ a.Aliases) |> List.map (fun l -> "no-" + l) else []
+            if a.Negatable then Arg.longNames a |> List.map (fun l -> "no-" + l) else []
         let negatable =
             c.Args
             |> List.filter (fun a -> a.Negatable)
@@ -592,7 +596,7 @@ module Command =
                     |> List.filter (fun o -> o.Id <> a.Id)
                     |> List.collect (fun o ->
                         negatedNames a
-                        |> List.filter (fun n -> List.contains n (Option.toList o.Long @ o.Aliases))
+                        |> List.filter (fun n -> List.contains n (Arg.longNames o))
                         |> List.map (fun n ->
                             c.Name + ": arg '" + a.Id + "' is negatable, but '--" + n + "' is already used by arg '" + o.Id + "'")))
         // An inherited negatable global takes `--no-x` in this command too, so an arg here cannot use that name.
@@ -603,7 +607,7 @@ module Command =
                 c.Args
                 |> List.collect (fun a ->
                     negatedNames g
-                    |> List.filter (fun n -> List.contains n (Option.toList a.Long @ a.Aliases))
+                    |> List.filter (fun n -> List.contains n (Arg.longNames a))
                     |> List.map (fun n ->
                         c.Name + ": arg '" + a.Id + "' uses '--" + n + "', which is the negated form of global arg '" + g.Id + "'")))
         let overrides =
@@ -637,7 +641,7 @@ module Command =
             c.Args
             |> List.filter (fun a -> a.LongHelp.IsSome && (a.Hidden || a.HideLongHelp))
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden from --help, so it is never shown; remove one of them")
-        let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
+        let subNames = c.Subcommands |> List.collect Help.commandNames
         let defaultErrors =
             match c.DefaultSubcommand with
             | None -> []
@@ -960,7 +964,7 @@ module Command =
             | None -> cmd, m, chain, path, None, wraps @ cmd.Middleware
             | Some(name, sm) ->
                 let persistent = wraps @ (cmd.Middleware |> List.filter (fun w -> w.Persistent))
-                match cmd.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
+                match cmd.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
                 | Some sub -> walk (Help.inheritWidth cmd sub) sm (sm :: chain) (path @ [ sub.Name ]) persistent
                 | None -> cmd, m, chain, path, Some(name, Matches.externalArgs sm), wraps @ cmd.Middleware
         let cmd, leaf, chain, path, ext, wraps = walk root m [ m ] [] []

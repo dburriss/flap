@@ -42,7 +42,7 @@ module Complete =
         anyValueOptions ctx |> List.tryFind (fun a -> optNames a |> List.contains word)
 
     let private findSub (ctx: Ctx) (word: string) : Command option =
-        ctx.Cmd.Subcommands |> List.tryFind (fun s -> s.Name = word || List.contains word s.CommandAliases)
+        ctx.Cmd.Subcommands |> List.tryFind (fun s -> List.contains word (Help.commandNames s))
 
     /// Candidates for the value of `a`: the runtime completer if set (it receives the partial
     /// word and decides what to return), otherwise the visible `PossibleValues` (with their descriptions) filtered by prefix.

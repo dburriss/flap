@@ -86,18 +86,17 @@ module Parser =
             allArgs |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)
 
         let findLong (name: string) =
-            (allArgs @ builtin)
-            |> List.tryFind (fun a -> a.Long = Some name || List.contains name a.Aliases)
+            (allArgs @ builtin) |> List.tryFind (fun a -> List.contains name (Arg.longNames a))
         // `--no-<long>` (or `--no-<alias>`) of a negatable flag.
         let findNegated (name: string) =
             if name.StartsWith "no-" then
                 let rest = name.Substring 3
-                allArgs |> List.tryFind (fun a -> a.Negatable && (a.Long = Some rest || List.contains rest a.Aliases))
+                allArgs |> List.tryFind (fun a -> a.Negatable && List.contains rest (Arg.longNames a))
             else
                 None
-        let findShort (c: char) = (allArgs @ builtin) |> List.tryFind (fun a -> a.Short = Some c)
+        let findShort (c: char) = (allArgs @ builtin) |> List.tryFind (fun a -> List.contains c (Arg.shortNames a))
         let findSub (name: string) =
-            cmd.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases)
+            cmd.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s))
 
         // Record that a deprecated thing was used, once per subject.
         let warn (st: State) (kind: DeprecationKind) (subject: string) (d: Deprecation) : State =
@@ -430,7 +429,7 @@ module Parser =
                     match names with
                     | [] -> Error(DisplayHelp(Help.show colours.OutTheme p c gl true))
                     | name :: more ->
-                        match c.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
+                        match c.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
                         | Some sub ->
                             let forSub =
                                 (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
