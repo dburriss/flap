@@ -39,6 +39,7 @@ module Command =
           SortHelp = false
           WindowsHelp = false
           InferLongArgs = false
+          InferSubcommands = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -236,6 +237,15 @@ module Command =
     /// several options is an `AmbiguousArgument` error listing them. A command's own setting: subcommands do not
     /// inherit it. Off by default.
     let inferLongArgs (c: Command) = { c with InferLongArgs = true }
+
+    /// Accept a subcommand named by any unambiguous prefix (clap's `infer_subcommands`, cobra's
+    /// `EnablePrefixMatching`): `app ins` for `install`, also `app help ins`. The whole name or alias always wins,
+    /// the name and aliases of one subcommand are not ambiguous with each other, and a prefix that fits several
+    /// subcommands is an `AmbiguousSubcommand` error listing them. Hidden subcommands are only reached by their
+    /// whole name, and a word is only read as a prefix once the command's positionals are filled. The built-in
+    /// `help` subcommand is not abbreviated. A command's own setting, off by default. `Command.check` rejects it
+    /// together with `allowExternalSubcommands`.
+    let inferSubcommands (c: Command) = { c with InferSubcommands = true }
 
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values
@@ -650,6 +660,11 @@ module Command =
             |> List.filter (fun a -> a.LongHelp.IsSome && (a.Hidden || a.HideLongHelp))
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden from --help, so it is never shown; remove one of them")
         let subNames = c.Subcommands |> List.collect Help.commandNames
+        let inferExternal =
+            if c.InferSubcommands && c.AllowExternalSubcommands then
+                [ c.Name + ": inferSubcommands cannot be combined with allowExternalSubcommands, since an external name would be read as a prefix of a subcommand" ]
+            else
+                []
         let defaultErrors =
             match c.DefaultSubcommand with
             | None -> []
@@ -695,7 +710,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
+            @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))

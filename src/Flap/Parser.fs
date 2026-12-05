@@ -65,6 +65,26 @@ module Parser =
 
     let private looksLikeFlag (s: string) = s.Length > 1 && s.[0] = '-' && not (isNegativeNumber s)
 
+    /// The subcommand of `c` that `name` stands for, and the spelling it was reached by. A whole name or alias
+    /// (hidden ones too) always wins. With `Command.inferSubcommands`, a prefix of the name or a visible alias
+    /// of one visible subcommand is that subcommand, and a prefix of several is `Error` with their names.
+    let private resolveSubIn (c: Command) (name: string) : Result<(Command * string) option, string list> =
+        match c.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
+        | Some s -> Ok(Some(s, name))
+        | None when c.InferSubcommands && name <> "" ->
+            let hits =
+                c.Subcommands
+                |> List.filter (fun s -> not s.HiddenCommand)
+                |> List.choose (fun s ->
+                    (s.Name :: s.CommandAliases)
+                    |> List.tryFind (fun n -> n.StartsWith name)
+                    |> Option.map (fun n -> s, n))
+            match hits with
+            | [] -> Ok None
+            | [ one ] -> Ok(Some one)
+            | many -> Error(many |> List.map (fun (s, _) -> s.Name))
+        | None -> Ok None
+
     let rec parseCommandMode
         (colours: Colours)
         (env: string -> string option)
@@ -464,9 +484,17 @@ module Parser =
                             | Error e -> Error e
 
         and handlePositional st tok rest =
-            match (if st.ForcePositional then None else findSub tok) with
+            // A prefix is only read as a subcommand when no positional is waiting for the word.
+            let resolved =
+                if st.ForcePositional then Ok None
+                elif cmd.InferSubcommands && (nextSlot st).IsSome then Ok(findSub tok |> Option.map (fun s -> s, tok))
+                else resolveSubIn cmd tok
+            match resolved with
+            | Error names -> Error(AmbiguousSubcommand(tok, names, usage))
+            | Ok found ->
+            match found |> Option.map fst with
             | Some sub ->
-                let st = noteSub st sub tok
+                let st = noteSub st sub (snd found.Value)
                 match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
@@ -477,13 +505,15 @@ module Parser =
                     match names with
                     | [] -> Error(DisplayHelp(Help.show colours.OutTheme p c gl true))
                     | name :: more ->
-                        match c.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
-                        | Some sub ->
+                        match resolveSubIn c name with
+                        | Error names ->
+                            Error(AmbiguousSubcommand(name, names, Help.usageWithGlobalsThemed colours.ErrTheme p c gl))
+                        | Ok(Some(sub, _)) ->
                             let forSub =
                                 (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
                                 @ (c.Args |> List.filter (fun a -> a.Global))
                             descend (Help.inheritWidth c sub) (p + " " + sub.Name) forSub more
-                        | None ->
+                        | Ok None ->
                             Error(
                                 UnknownSubcommand(
                                     name,

@@ -90,3 +90,27 @@ Command.create "app" |> Command.arg verbose |> Command.inferLongArgs
 - A prefix that reaches an alias spelled only by it (`--leg` for a deprecated `--legacy-colour`) still warns about the alias; a prefix shared by an option's name and its aliases resolves to the name.
 - `ParseError.AmbiguousArgument(arg, candidates, usage)` lists the full spellings in declaration order. `tryParseAll` reports it like any other error and carries on.
 - There is nothing for `Command.check` to reject: an option whose name is a prefix of another keeps working, because the whole name wins.
+
+## Prefix-matched subcommands
+
+`Command.inferSubcommands` (clap's `infer_subcommands`, cobra's `EnablePrefixMatching`) lets users name a subcommand by any unambiguous prefix.
+
+```fsharp
+Command.create "app" |> Command.subcommand install |> Command.subcommand init |> Command.inferSubcommands
+```
+
+| Input | Result |
+|---|---|
+| `app ins` | `install` |
+| `app install` | the whole name or alias always wins |
+| `app ad` with `install` aliased `add` | `install`: a prefix of an alias reaches its subcommand |
+| `app in` | `error: the subcommand 'in' is ambiguous; it could be 'install', 'init'` (exit 2) |
+| `app help ins` | help of `install` (an ambiguous prefix is an error here too) |
+
+- Off by default: without it `app ins` is an unknown subcommand. A command's own setting: a subcommand's own subcommands are abbreviated only when that subcommand sets it too.
+- The name and aliases of one subcommand never make each other ambiguous. `ParseError.AmbiguousSubcommand(name, candidates, usage)` lists the subcommands' names.
+- Hidden subcommands (`Command.hidden`) and hidden aliases (`Command.hiddenAlias`) need their whole name, like hidden options under `inferLongArgs`.
+- A word is read as a prefix only when no positional of the command is still waiting for a value; a whole name always selects the subcommand, as it does without the setting. After `--` nothing is a subcommand.
+- Deprecations still apply: a prefix of a deprecated alias that only it reaches warns about the alias.
+- The built-in `help` subcommand is not abbreviated.
+- `Command.check` rejects `inferSubcommands` together with `allowExternalSubcommands`: an external name would be read as a prefix of a subcommand.
