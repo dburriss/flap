@@ -86,6 +86,7 @@ Command.create "app" |> Command.arg verbose |> Command.inferLongArgs
 
 - Off by default: without it `--verb` is an unknown argument. It is a setting of the command it is set on; subcommands do not inherit it (set it on each one that should use it). Inherited global args can be abbreviated in a subcommand that opted in.
 - It applies to long options only: `-v` and clusters are untouched, a bare `--` ends the options as before, and after `--` nothing is inferred. `--opt=value` works with a prefix.
+- Only what help shows can be abbreviated: a hidden arg (`Arg.hidden`) or a hidden alias (`Arg.hiddenAlias`) needs its whole name, so it can never make a visible option ambiguous.
 - A prefix that reaches an alias spelled only by it (`--leg` for a deprecated `--legacy-colour`) still warns about the alias; a prefix shared by an option's name and its aliases resolves to the name.
 - `ParseError.AmbiguousArgument(arg, candidates, usage)` lists the full spellings in declaration order. `tryParseAll` reports it like any other error and carries on.
 - There is nothing for `Command.check` to reject: an option whose name is a prefix of another keeps working, because the whole name wins.

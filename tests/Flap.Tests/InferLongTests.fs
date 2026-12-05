@@ -45,7 +45,16 @@ let ``an ambiguous prefix is an error listing the candidates`` () =
 let ``aliases of one option are not ambiguous with each other`` () =
     // --col matches colour, color and colorize: all the one option
     Assert.Equal(Some "true", Matches.tryString "colour" (ok [ "--col" ] app))
-    Assert.Equal(Some "true", Matches.tryString "colour" (ok [ "--colori" ] app))
+    // a hidden alias or a hidden arg needs its whole name: it is not offered to abbreviation
+    match Command.tryParse [ "--colori" ] app with
+    | Error(UnknownArgument("--colori", _, _, _)) -> ()
+    | _ -> failwith "hidden aliases are not abbreviated"
+    Assert.Equal(Some "true", Matches.tryString "colour" (ok [ "--colorize" ] app))
+    let c = Command.create "app" |> Command.arg (Arg.create "secret" |> Arg.long "secret-key" |> Arg.hidden) |> Command.inferLongArgs
+    match Command.tryParse [ "--sec"; "x" ] c with
+    | Error(UnknownArgument _) -> ()
+    | _ -> failwith "hidden args are not abbreviated"
+    Assert.Equal(Some "x", Matches.tryString "secret" (ok [ "--secret-key"; "x" ] c))
 
 [<Fact>]
 let ``negated forms are inferred too`` () =

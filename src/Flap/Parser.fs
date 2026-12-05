@@ -311,9 +311,11 @@ module Parser =
                 Ok name
             else
                 let spellings =
+                    // Only what help shows can be abbreviated: hidden args and hidden aliases need their whole name.
                     (allArgs @ builtin)
+                    |> List.filter (fun a -> not (Arg.hiddenEverywhere a))
                     |> List.collect (fun a ->
-                        let names = Arg.longNames a
+                        let names = Option.toList a.Long @ a.Aliases
                         (names |> List.map (fun n -> n, (a.Id, false)))
                         @ (if a.Negatable then names |> List.map (fun n -> "no-" + n, (a.Id, true)) else []))
                     |> List.filter (fun (n, _) -> n.StartsWith name)
