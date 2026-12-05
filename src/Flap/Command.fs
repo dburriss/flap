@@ -832,6 +832,28 @@ module Command =
     let tryParse (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
         tryParseWith (fun _ -> None) argv cmd
 
+    /// Like `tryParseWith`, but reports every problem it can find instead of the first: each unknown or invalid
+    /// word, and every failed check (missing required args, conflicts, a missing subcommand, ...) of the command
+    /// and the subcommands it reached, in the order found. A word that fails is skipped (with the value of an
+    /// option whose value was invalid), so one mistake does not cascade into others. Help, version and
+    /// completion requests still stop at once and come back as the only error. Validators added with
+    /// `Command.validate` run only when nothing else failed. `tryParse` and `Command.parse` are unchanged and
+    /// report the first error only, like clap; the first error of this list is the one they report, except where
+    /// a later help or version request wins.
+    let tryParseAllWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
+        match check cmd with
+        | [] ->
+            let colours = coloursFor env false false cmd
+            match Parser.parseCommandCollect colours env Config.empty cmd.Name cmd [] argv with
+            | Error e -> Error [ e ]
+            | Ok(_, (_ :: _ as errors)) -> Error errors
+            | Ok(_, []) -> tryParseWith env argv cmd |> Result.mapError (fun e -> [ e ])
+        | errs -> Error [ DefinitionError(String.concat "; " errs) ]
+
+    /// `tryParseAllWith`, ignoring environment variables.
+    let tryParseAll (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
+        tryParseAllWith (fun _ -> None) argv cmd
+
     // The edge: completion requests, config problems, printing and exiting. `configProblems` are config files that
     // could not be read; they are reported unless help or version was asked for (those must keep working).
     let private parseConfigured
