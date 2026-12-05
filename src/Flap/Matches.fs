@@ -199,20 +199,19 @@ module Context =
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Warning =
 
-    /// `warning: argument '--old' is deprecated: use JSON; use '--new' instead` with `warning:` in the theme's
-    /// `Warning` style (bold). The theme should already be converted to the terminal's colour level; `Theme.plain`
-    /// gives plain text. No trailing newline.
-    let renderThemed (theme: Flap.Console.Theme) (w: Warning) : string =
+    /// `warning: argument '--old' is deprecated: use JSON; use '--new' instead` with the warning label from `m`
+    /// (`warning:`) in the theme's `Warning` style (bold). The subject was worded when the warning was raised,
+    /// with the command's own messages. The theme should already be converted to the terminal's colour level;
+    /// `Theme.plain` gives plain text. No trailing newline.
+    let renderMessages (m: Messages) (theme: Flap.Console.Theme) (w: Warning) : string =
         let label =
             Flap.Console.Style.render
                 (if theme.Warning = Flap.Console.Style.empty then Flap.Console.Style.empty else Flap.Console.Style.bold theme.Warning)
-                "warning:"
-        let message = if w.Deprecation.Message = "" then "" else ": " + w.Deprecation.Message
-        let replacement =
-            match w.Deprecation.Replacement with
-            | Some r -> (if message = "" then ": use '" else "; use '") + r + "' instead"
-            | None -> ""
-        label + " " + w.Subject + " is deprecated" + message + replacement
+                m.LabelWarning
+        label + " " + m.WarnDeprecated w.Subject w.Deprecation.Message w.Deprecation.Replacement
+
+    /// `renderMessages` with the English messages.
+    let renderThemed (theme: Flap.Console.Theme) (w: Warning) : string = renderMessages Messages.english theme w
 
     /// `renderThemed` without colour.
     let render (w: Warning) : string = renderThemed Flap.Console.Theme.plain w

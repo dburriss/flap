@@ -60,6 +60,7 @@ Fish completions no longer leak the continuation lines of multi-line help text a
     <PackageReference Include="Flexi.Yaml" Version="0.2.1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Messages.fs" />
     <Compile Include="Types.fs" />
     <Compile Include="Arg.fs" />
     <Compile Include="Value.fs" />

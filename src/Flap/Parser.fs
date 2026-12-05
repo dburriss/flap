@@ -105,6 +105,7 @@ module Parser =
         let allArgs = cmd.Args @ inherited
         let builtin = Help.builtins cmd
         let usage = Help.usageWithGlobalsThemed colours.ErrTheme path cmd inherited
+        let msgs = Help.messagesOf cmd
         let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
         // Collecting mode (`tryParseAll`, `tryParsePartial`): errors go here and parsing carries on.
         let record (e: ParseError) =
@@ -141,20 +142,20 @@ module Parser =
         // `a` was used as `used` (`--old`, `-o`): its own deprecation, or that of the alias it was spelled with.
         let noteArg (st: State) (a: Arg) (used: string) : State =
             match a.Deprecated with
-            | Some d -> warn st DeprecatedArg ("argument '" + used + "'") d
+            | Some d -> warn st DeprecatedArg (msgs.SubjectArgument used) d
             | None ->
                 match a.DeprecatedAliases |> List.tryFind (fun (n, _) -> used = "--" + n) with
-                | Some(_, d) -> warn st DeprecatedAlias ("alias '" + used + "' of '" + argDisplayName a + "'") d
+                | Some(_, d) -> warn st DeprecatedAlias (msgs.SubjectAlias used (argDisplayName a)) d
                 | None -> st
 
         // A subcommand named as `tok`: its own deprecation, or that of the alias it was named with.
         let noteSub (st: State) (sub: Command) (tok: string) : State =
             let subject = path + " " + sub.Name
             match sub.Deprecated with
-            | Some d -> warn st DeprecatedSubcommand ("subcommand '" + subject + "'") d
+            | Some d -> warn st DeprecatedSubcommand (msgs.SubjectSubcommand subject) d
             | None ->
                 match sub.DeprecatedAliases |> List.tryFind (fun (n, _) -> n = tok) with
-                | Some(_, d) -> warn st DeprecatedAlias ("alias '" + tok + "' of subcommand '" + subject + "'") d
+                | Some(_, d) -> warn st DeprecatedAlias (msgs.SubjectSubcommandAlias tok subject) d
                 | None -> st
 
         let expand (st: State) (ids: string list) : string list =
@@ -195,7 +196,7 @@ module Parser =
             | Some d -> raw.Split d |> List.ofArray
             | None -> [ raw ]
 
-        let checkValue = Arg.checkValue
+        let checkValue = Arg.checkValueWith msgs
 
         // Where in the argument list a suffix of the words starts (`offset` is where this command's words start).
         let idxOf (tokens: string list) = offset + argv.Length - tokens.Length
@@ -223,14 +224,14 @@ module Parser =
                 | [] -> Ok st
                 | v :: rest ->
                     let bad reason = Error(InvalidValue(argDisplayName a, v, reason, suggestValue a v, usage))
-                    match Arg.resolveValue a v with
+                    match Arg.resolveValueWith msgs a v with
                     | Error e -> bad e
                     | Ok resolved ->
                         // A deprecated possible value warns when typed (or set in the environment), never for a default.
                         let st =
                             match Arg.tryFindValue a v with
                             | Some pv when pv.Deprecated.IsSome && src <> DefaultValue ->
-                                warn st DeprecatedValue ("value '" + v + "' of '" + argDisplayName a + "'") pv.Deprecated.Value
+                                warn st DeprecatedValue (msgs.SubjectValue v (argDisplayName a)) pv.Deprecated.Value
                             | _ -> st
                         let v = resolved
                         let existing = Map.tryFind a.Id st.Vals |> Option.defaultValue []
@@ -293,7 +294,7 @@ module Parser =
                 splitRaw a d
                 |> List.tryPick (fun v ->
                     match checkValue a v with
-                    | Error e -> Some(InvalidValue(argDisplayName a, v, "default missing value: " + e, suggestValue a v, usage))
+                    | Error e -> Some(InvalidValue(argDisplayName a, v, msgs.WhyDefaultMissing e, suggestValue a v, usage))
                     | Ok() -> None)
             match bad with
             | Some e -> Error e
@@ -487,7 +488,7 @@ module Parser =
                     let flag = "-" + string c
                     // A positional could take it as a value, after `--`.
                     let tip =
-                        if (nextSlot st).IsSome then Some("to pass '" + flag + "' as a value, use '-- " + flag + "'") else None
+                        if (nextSlot st).IsSome then Some(msgs.TipPassAsValue flag) else None
                     Error(UnknownArgument(flag, suggestion, tip, usage))
                 | Some a ->
                     let st = noteArg st a ("-" + string c)
@@ -659,15 +660,8 @@ module Parser =
                 | None -> id
             let given (a: Arg) = isPresent a.Id || Map.containsKey a.Id st.Vals
             let eqText (pairs: (string * string) list) =
-                pairs |> List.map (fun (id, v) -> "'" + bare id + "' is '" + v + "'") |> String.concat " and "
-            let listText (ids: string list) =
-                let names = ids |> List.map (fun id -> "'" + bare id + "'")
-                match names with
-                | [ one ] -> one + " is given"
-                | [ x; y ] -> "both " + x + " and " + y + " are given"
-                | _ ->
-                    (names |> List.take (names.Length - 1) |> String.concat ", ") + " and " + List.last names
-                    + " are all given"
+                msgs.WhyIs(pairs |> List.map (fun (id, v) -> bare id, v))
+            let listText (ids: string list) = msgs.WhyGiven(ids |> List.map bare)
             // a conditionally required arg that is missing, with the reason it is required
             let requiredIf =
                 if negated then
@@ -679,11 +673,11 @@ module Parser =
                         let byEq =
                             a.RequiredIfEq
                             |> List.tryFind (fun pairs -> pairs |> List.forall (fun (id, v) -> hasValue st id v))
-                            |> Option.map (fun pairs -> "required when " + eqText pairs)
+                            |> Option.map (fun pairs -> msgs.WhyRequiredWhen(eqText pairs))
                         let byUnless =
                             if not a.RequiredUnlessAll.IsEmpty
                                && not (a.RequiredUnlessAll |> List.forall (fun id -> expand st [ id ] |> List.exists isPresent)) then
-                                Some("required unless " + listText a.RequiredUnlessAll)
+                                Some(msgs.WhyRequiredUnless(listText a.RequiredUnlessAll))
                             else
                                 None
                         Option.orElse byUnless byEq
@@ -695,7 +689,7 @@ module Parser =
                     a.RequiresIf
                     |> List.tryPick (fun (v, id) ->
                         if hasValue st a.Id v && not (expand st [ id ] |> List.exists isPresent) then
-                            Some(MissingRequiredIf(nameOf id, "required when " + eqText [ a.Id, v ], usage))
+                            Some(MissingRequiredIf(nameOf id, msgs.WhyRequiredWhen(eqText [ a.Id, v ]), usage))
                         else
                             None))
             let tooFew =
@@ -751,7 +745,7 @@ module Parser =
         let finalize (st: State) : Result<State, ParseError> =
             // environment fallbacks, then defaults. Invalid env values are errors.
             let envErr (a: Arg) (name: string) (v: string) (reason: string) =
-                Error(InvalidValue(argDisplayName a, v, "from environment variable " + name + ": " + reason, None, usage))
+                Error(InvalidValue(argDisplayName a, v, msgs.WhyFromEnv name reason, None, usage))
             let applyEnv (st: State) (a: Arg) : Result<State, ParseError> =
                 if Map.containsKey a.Id st.Vals || Map.containsKey a.Id st.Src || st.Overridden.Contains a.Id then Ok st
                 else
@@ -763,7 +757,7 @@ module Parser =
                             let st =
                                 match a.Deprecated with
                                 | Some d ->
-                                    warn st DeprecatedArg ("argument '" + argDisplayName a + "' (from environment variable " + name + ")") d
+                                    warn st DeprecatedArg (msgs.SubjectEnvArgument (argDisplayName a) name) d
                                 | None -> st
                             // Flag-action args interpret the env value as a boolean
                             // (Value.bool semantics) instead of storing the raw string.
@@ -781,21 +775,21 @@ module Parser =
                                 match Value.bool v with
                                 | Ok true -> set "true"
                                 | Ok false -> set "false"
-                                | Error _ -> envErr a name v "expected true or false"
+                                | Error _ -> envErr a name v msgs.WhyExpectedBool
                             | SetFalse ->
                                 match Value.bool v with
                                 | Ok true -> set "false"
                                 | Ok false -> Ok st
-                                | Error _ -> envErr a name v "expected true or false"
+                                | Error _ -> envErr a name v msgs.WhyExpectedBool
                             | Count ->
                                 match System.Int32.TryParse v with
                                 | true, _ -> set v
-                                | _ -> envErr a name v "expected a number"
+                                | _ -> envErr a name v msgs.WhyExpectedNumber
                             | _ ->
                                 match addValue st a EnvVar (-1) v with
                                 | Ok s -> Ok s
                                 | Error(InvalidValue(n, bv, reason, sug, u)) ->
-                                    Error(InvalidValue(n, bv, "from environment variable " + name + ": " + reason, sug, u))
+                                    Error(InvalidValue(n, bv, msgs.WhyFromEnv name reason, sug, u))
                                 | Error e -> Error e
                         | _ -> Ok st
             // Applies `apply` to every arg. Collecting, an error is recorded and the next arg is tried.
@@ -830,9 +824,9 @@ module Parser =
                     | None -> Ok st
                     | Some(key, entry) ->
                         let src = Config entry.Origin
-                        let where' = "from config " + entry.Origin + " (key '" + key + "')"
+                        let why (reason: string) = msgs.WhyFromConfig entry.Origin key reason
                         let fail (v: string) (reason: string) =
-                            Error(InvalidValue(argDisplayName a, v, where' + ": " + reason, None, usage))
+                            Error(InvalidValue(argDisplayName a, v, why reason, None, usage))
                         let set (x: string) =
                             Ok
                                 { st with
@@ -841,25 +835,25 @@ module Parser =
                         let joined = String.concat ", " entry.Values
                         match a.Action, entry.Values with
                         | _, [] -> Ok st
-                        | (SetTrue | SetFalse | Count), (_ :: _ :: _) -> fail joined "expected a single value, found a list"
+                        | (SetTrue | SetFalse | Count), (_ :: _ :: _) -> fail joined msgs.WhyExpectedSingle
                         | SetTrue, [ v ] ->
                             match Value.bool v with
                             | Ok true -> set "true"
                             | Ok false -> set "false"
-                            | Error _ -> fail v "expected true or false"
+                            | Error _ -> fail v msgs.WhyExpectedBool
                         | SetFalse, [ v ] ->
                             match Value.bool v with
                             | Ok true -> set "false"
                             | Ok false -> Ok st
-                            | Error _ -> fail v "expected true or false"
+                            | Error _ -> fail v msgs.WhyExpectedBool
                         | Count, [ v ] ->
                             match System.Int32.TryParse v with
                             | true, _ -> set v
-                            | _ -> fail v "expected a number"
+                            | _ -> fail v msgs.WhyExpectedNumber
                         | _, values ->
                             let isList = a.Action = Append || a.MaxValues > 1
                             if not isList && values.Length > 1 then
-                                fail joined "expected a single value, found a list"
+                                fail joined msgs.WhyExpectedSingle
                             else
                                 let resolved =
                                     values
@@ -869,11 +863,11 @@ module Parser =
                                             match acc with
                                             | Error e -> Error e
                                             | Ok xs ->
-                                                match Arg.resolveValue a v with
+                                                match Arg.resolveValueWith msgs a v with
                                                 | Ok r -> Ok(xs @ [ r ])
                                                 | Error reason ->
                                                     Error(
-                                                        InvalidValue(argDisplayName a, v, where' + ": " + reason, suggestValue a v, usage)
+                                                        InvalidValue(argDisplayName a, v, why reason, suggestValue a v, usage)
                                                     ))
                                         (Ok [])
                                 resolved
@@ -901,14 +895,14 @@ module Parser =
                         splitRaw a d
                         |> List.tryPick (fun v ->
                             match checkValue a v with
-                            | Error e -> Some(InvalidValue(argDisplayName a, v, "default value: " + e, suggestValue a v, usage))
+                            | Error e -> Some(InvalidValue(argDisplayName a, v, msgs.WhyDefault e, suggestValue a v, usage))
                             | Ok() -> None)
                     match bad with
                     | Some e -> Error e
                     | None ->
                         // stored as the canonical names, like values from the command line
                         let canonical =
-                            splitRaw a d |> List.map (fun v -> Arg.resolveValue a v |> Result.defaultValue v)
+                            splitRaw a d |> List.map (fun v -> Arg.resolveValueWith msgs a v |> Result.defaultValue v)
                         Ok
                             { st with
                                 Vals = Map.add a.Id canonical st.Vals

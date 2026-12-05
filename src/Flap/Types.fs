@@ -468,7 +468,9 @@ type HelpPage =
 /// terminal can show; `Theme.plain` for plain text) and the width to wrap to (`None` = do not wrap).
 type HelpContext =
     { Theme: Theme
-      Width: int option }
+      Width: int option
+      /// The text to draw labels and notes with (`Command.messages`; `Messages.english` by default).
+      Messages: Messages }
 
 /// Draws a `HelpPage` as text (see `Command.helpRenderer`). Pure: no I/O.
 type HelpRenderer = HelpContext -> HelpPage -> string
@@ -564,6 +566,9 @@ type Command =
       /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless
       /// `Command.parse` detects a terminal).
       HelpWidth: int option
+      /// The text of help, errors and warnings (read from the root command only; subcommands use it too).
+      /// `None` = `Messages.english` (`Command.messages`).
+      Messages: Messages option
       /// The colours of help, usage and errors (read from the root command only; subcommands use it too).
       Theme: Theme
       /// The environment variable the end user can name a theme in (`Command.themeFromEnv`); it wins over `Theme`.
@@ -681,70 +686,69 @@ type ParseError =
     | Custom of message: string * tip: string option * usage: string
 
 module ParseError =
-    /// The message to show the user, with `error:` (the theme's `Failure` style, bold) and `tip:` (`Tip`)
-    /// prefixes in `theme`. The theme should already be converted to the terminal's colour level (see
-    /// `Theme.downgrade`); `Theme.plain` gives plain text. Help/version text is returned as built; any colour in
-    /// it was applied when it was rendered.
-    let renderThemed (theme: Theme) (e: ParseError) : string =
+    /// The message to show the user, with the error label (`error:`, the theme's `Failure` style, bold) and the
+    /// tip label (`tip:`, `Tip`) from `m`, in `theme`. The theme should already be converted to the terminal's
+    /// colour level (see `Theme.downgrade`); `Theme.plain` gives plain text. Help/version text is returned as
+    /// built; any colour in it was applied when it was rendered. The usage line and any reasons inside the error
+    /// were built when it was raised, with the command's own messages.
+    let renderMessages (m: Messages) (theme: Theme) (e: ParseError) : string =
         // Bold on top of the theme's style; nothing at all for a theme that styles nothing (colour off).
-        let err = Style.render (if theme.Failure = Style.empty then Style.empty else Style.bold theme.Failure) "error:"
-        let tip = Style.render theme.Tip "tip:"
+        let err = Style.render (if theme.Failure = Style.empty then Style.empty else Style.bold theme.Failure) m.LabelError
+        let tip = Style.render theme.Tip m.LabelTip
         match e with
         | DisplayHelp t -> t
         | DisplayVersion t -> t
         | DisplayCompletion t -> t
-        | DefinitionError m -> err + " invalid command definition: " + m
+        | DefinitionError d -> err + " " + m.ErrInvalidDefinition d
         | MissingRequired(args, u) ->
-            err + " the following required arguments were not provided:\n"
+            err + " " + m.ErrRequired args.Length + "\n"
             + (args |> List.map (fun a -> "  " + a) |> String.concat "\n")
             + "\n\n" + u
         | UnknownArgument(a, s, t, u) ->
-            err + " unexpected argument '" + a + "' found"
+            err + " " + m.ErrUnexpectedArgument a
             + (match s with
-               | Some s -> "\n\n  " + tip + " a similar argument exists: '" + s + "'"
+               | Some s -> "\n\n  " + tip + " " + m.TipSimilarArgument s
                | None -> "")
             + (match t with
                | Some t -> (if s.IsSome then "\n  " else "\n\n  ") + tip + " " + t
                | None -> "")
             + "\n\n" + u
         | UnknownSubcommand(a, s, u) ->
-            err + " unrecognized subcommand '" + a + "'"
+            err + " " + m.ErrUnrecognizedSubcommand a
             + (match s with
-               | Some s -> "\n\n  " + tip + " a similar subcommand exists: '" + s + "'"
+               | Some s -> "\n\n  " + tip + " " + m.TipSimilarSubcommand s
                | None -> "")
             + "\n\n" + u
-        | AmbiguousSubcommand(a, cs, u) ->
-            err + " the subcommand '" + a + "' is ambiguous; it could be "
-            + (cs |> List.map (fun c -> "'" + c + "'") |> String.concat ", ") + "\n\n" + u
-        | ResponseFileError(p, r, u) -> err + " response file '" + p + "': " + r + "\n\n" + u
-        | AmbiguousArgument(a, cs, u) ->
-            err + " the argument '" + a + "' is ambiguous; it could be "
-            + (cs |> List.map (fun c -> "'" + c + "'") |> String.concat ", ") + "\n\n" + u
-        | MissingValue(a, u) -> err + " a value is required for '" + a + "' but none was supplied\n\n" + u
+        | AmbiguousSubcommand(a, cs, u) -> err + " " + m.ErrAmbiguousSubcommand a cs + "\n\n" + u
+        | ResponseFileError(p, r, u) -> err + " " + m.ErrResponseFile p r + "\n\n" + u
+        | AmbiguousArgument(a, cs, u) -> err + " " + m.ErrAmbiguousArgument a cs + "\n\n" + u
+        | MissingValue(a, u) -> err + " " + m.ErrValueRequired a + "\n\n" + u
         | InvalidValue(a, v, r, s, u) ->
-            err + " invalid value '" + v + "' for '" + a + "': " + r
+            err + " " + m.ErrInvalidValue a v r
             + (match s with
-               | Some s -> "\n\n  " + tip + " a similar value exists: '" + s + "'"
+               | Some s -> "\n\n  " + tip + " " + m.TipSimilarValue s
                | None -> "")
             + "\n\n" + u
-        | TooManyValues(a, v, u) -> err + " unexpected value '" + v + "' for '" + a + "' found; no more were expected\n\n" + u
-        | TooFewValues(a, u) -> err + " more values required for '" + a + "'\n\n" + u
-        | RequiresEquals(a, s, u) ->
-            err + " equal sign is needed when assigning a value to '" + a + "'\n\n  " + tip + " use '" + s + "'\n\n" + u
-        | ArgumentConflict(a, o, u) -> err + " the argument '" + a + "' cannot be used with '" + o + "'\n\n" + u
-        | MissingRequiredBy(a, r, u) -> err + " the argument '" + a + "' requires '" + r + "' to also be provided\n\n" + u
-        | MissingRequiredIf(a, r, u) -> err + " the argument '" + a + "' is " + r + "\n\n" + u
-        | ExclusiveConflict(a, u) ->
-            err + " the argument '" + a + "' cannot be used with one or more of the other specified arguments\n\n" + u
-        | MissingSubcommand u -> err + " a subcommand is required but one was not provided\n\n" + u
-        | GroupConflict(g, u) -> err + " the arguments in group '" + g + "' cannot be used together\n\n" + u
-        | GroupRequired(g, u) -> err + " one of the arguments in group '" + g + "' is required\n\n" + u
-        | Custom(m, t, u) ->
-            err + " " + m
+        | TooManyValues(a, v, u) -> err + " " + m.ErrUnexpectedValue a v + "\n\n" + u
+        | TooFewValues(a, u) -> err + " " + m.ErrMoreValues a + "\n\n" + u
+        | RequiresEquals(a, s, u) -> err + " " + m.ErrEqualsNeeded a + "\n\n  " + tip + " " + m.TipUse s + "\n\n" + u
+        | ArgumentConflict(a, o, u) -> err + " " + m.ErrConflict a o + "\n\n" + u
+        | MissingRequiredBy(a, r, u) -> err + " " + m.ErrRequiresAlso a r + "\n\n" + u
+        | MissingRequiredIf(a, r, u) -> err + " " + m.ErrRequiredIf a r + "\n\n" + u
+        | ExclusiveConflict(a, u) -> err + " " + m.ErrExclusive a + "\n\n" + u
+        | MissingSubcommand u -> err + " " + m.ErrSubcommandRequired + "\n\n" + u
+        | GroupConflict(g, u) -> err + " " + m.ErrGroupConflict g + "\n\n" + u
+        | GroupRequired(g, u) -> err + " " + m.ErrGroupRequired g + "\n\n" + u
+        | Custom(msg, t, u) ->
+            err + " " + msg
             + (match t with
                | Some t -> "\n\n  " + tip + " " + t
                | None -> "")
             + "\n\n" + u
+
+    /// `renderMessages` with the English messages: `error:` (the theme's `Failure` style, bold) and `tip:`
+    /// (`Tip`) prefixes in `theme`.
+    let renderThemed (theme: Theme) (e: ParseError) : string = renderMessages Messages.english theme e
 
     /// Add a `tip:` line to an app-raised error (`Custom`). Other errors are returned unchanged.
     let withTip (tip: string) (e: ParseError) : ParseError =

@@ -272,7 +272,7 @@ module Arg =
     /// Check one value against the arg's possible values, then its parser, then its validator, and return
     /// the value to store: the canonical name when it matched a possible value or alias, else `v`. The
     /// parser and validator see the canonical value.
-    let resolveValue (a: Arg) (v: string) : Result<string, string> =
+    let resolveValueWith (m: Messages) (a: Arg) (v: string) : Result<string, string> =
         let canonical =
             if a.PossibleValues.IsEmpty then
                 Ok v
@@ -281,8 +281,8 @@ module Arg =
                 | Some pv -> Ok pv.Name
                 | None ->
                     match visibleValues a with
-                    | [] -> Error "not an accepted value"
-                    | vs -> Error("expected one of: " + (vs |> List.map (fun pv -> pv.Name) |> String.concat ", "))
+                    | [] -> Error m.WhyNotAccepted
+                    | vs -> Error(m.WhyExpectedOneOf(vs |> List.map (fun pv -> pv.Name)))
         canonical
         |> Result.bind (fun c ->
             let parsed =
@@ -295,8 +295,15 @@ module Arg =
             | Ok(), None -> Ok()
             |> Result.map (fun () -> c))
 
+    /// `resolveValueWith` with the English messages.
+    let resolveValue (a: Arg) (v: string) : Result<string, string> = resolveValueWith Messages.english a v
+
+    /// Check one value against the arg's possible values, then its parser, then its validator, wording a
+    /// rejected possible value with `m`.
+    let checkValueWith (m: Messages) (a: Arg) (v: string) : Result<unit, string> = resolveValueWith m a v |> Result.map ignore
+
     /// Check one value against the arg's possible values, then its parser, then its validator.
-    let checkValue (a: Arg) (v: string) : Result<unit, string> = resolveValue a v |> Result.map ignore
+    let checkValue (a: Arg) (v: string) : Result<unit, string> = checkValueWith Messages.english a v
 
     /// Complete this argument's value at runtime. The function receives the partial word being
     /// completed and returns candidates. The generated shell script calls back into the program for it.

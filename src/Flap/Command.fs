@@ -50,6 +50,7 @@ module Command =
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
           HelpWidth = None
+          Messages = None
           Theme = Flap.Console.Theme.defaultTheme
           ThemeEnv = None
           EnvPrefix = None
@@ -317,12 +318,14 @@ module Command =
               Shells = [ Bash; Zsh; Fish; PowerShell; Nushell; Elvish ]
               About = None }
         let o = f defaults
+        // The text is worded when the command is added, so set `Command.messages` before it.
+        let m = defaultArg c.Messages Messages.english
         let shellArg =
             Arg.create "shell"
             |> Arg.positional 1
             |> Arg.required
             |> Arg.valueName "SHELL"
-            |> Arg.help "The shell to generate the script for"
+            |> Arg.help m.CompletionShellHelp
             |> Arg.possibleValuesWith (
                 o.Shells
                 |> List.map (fun s -> PossibleValue.create (Completions.shellName s) |> PossibleValue.help (Completions.shellDescription s))
@@ -333,9 +336,9 @@ module Command =
             |> Arg.noConfig
             |> Arg.long "instructions"
             |> Arg.flag
-            |> Arg.help "Print how to install the script instead of the script"
+            |> Arg.help m.CompletionInstructionsHelp
         let installing =
-            "Installing:\n"
+            m.CompletionInstalling + "\n"
             + (o.Shells
                |> List.map (fun s ->
                    let text = Completions.installWith o.Name s c
@@ -343,7 +346,7 @@ module Command =
                |> String.concat "\n\n")
         let sub =
             { create o.Name with
-                About = Some(o.About |> Option.defaultValue "Generate the autocompletion script for the specified shell")
+                About = Some(o.About |> Option.defaultValue m.CompletionAbout)
                 AfterHelp = Some installing
                 HiddenCommand = o.Hidden }
             |> arg shellArg
@@ -370,6 +373,12 @@ module Command =
     /// `MYAPP_THEME=winter` (see `Theme.names`; case-insensitive). A name that is not a theme is ignored. The
     /// variable wins over `theme`. Only the root command's setting is used.
     let themeFromEnv (name: string) (c: Command) = { c with ThemeEnv = Some name }
+
+    /// The text Flap writes itself (help headings, `error:` and `tip:`, every parse error, notes and warnings)
+    /// from a `Messages` record, such as `Messages.dutch`, or your own copy of `Messages.english` with some
+    /// fields replaced. Only the root command's setting is used, and subcommands use it too. The default is
+    /// `Messages.english`, which is Flap's output unchanged.
+    let messages (m: Messages) (c: Command) = { c with Messages = Some m }
 
     /// Give every option and flag an environment variable named from `prefix`: `Command.envPrefix "MYAPP"` makes
     /// `--port` read `MYAPP_PORT`, `--dry-run` read `MYAPP_DRY_RUN`, and `remote add --url` read
@@ -896,8 +905,8 @@ module Command =
                 | (key, origin) :: _ ->
                     let known = Config.knownKeys cmd |> Set.toList
                     let tip =
-                        Parser.suggest key known |> Option.map (fun s -> "a similar key exists: '" + s + "'")
-                    Error(Custom("unknown key '" + key + "' in config " + origin, tip, Help.usageThemed colours.ErrTheme cmd.Name cmd))
+                        Parser.suggest key known |> Option.map (fun s -> (Help.messagesOf cmd).TipSimilarKey s)
+                    Error(Custom((Help.messagesOf cmd).ErrUnknownConfigKey key origin, tip, Help.usageThemed colours.ErrTheme cmd.Name cmd))
             | _ -> parsed
         | errs -> Error(DefinitionError(String.concat "; " errs))
 
@@ -995,6 +1004,7 @@ module Command =
                     Args = sub.Args @ globals
                     Colour = resolved.Colour
                     Theme = resolved.Theme
+                    Messages = resolved.Messages
                     ThemeEnv = resolved.ThemeEnv
                     ConfigUnknown = resolved.ConfigUnknown
                     ResponseFiles = resolved.ResponseFiles
@@ -1010,6 +1020,7 @@ module Command =
         match cmd.ResponseFiles with
         | None -> Ok argv
         | Some o ->
+            let m = Help.messagesOf cmd
             let usage () = Help.usageThemed Flap.Console.Theme.plain cmd.Name cmd
             let fail path reason = Error(ResponseFileError(path, reason, usage ()))
             let lines (text: string) =
@@ -1028,12 +1039,12 @@ module Command =
                     elif w.StartsWith o.Prefix && w.Length > o.Prefix.Length then
                         let path = w.Substring o.Prefix.Length
                         if List.contains path stack then
-                            fail path "includes itself"
+                            fail path m.WhyIncludesItself
                         elif stack.Length >= o.MaxDepth then
-                            fail path ("is nested more than " + string o.MaxDepth + " deep")
+                            fail path (m.WhyTooDeep o.MaxDepth)
                         else
                             match read path with
-                            | None -> fail path "cannot be read"
+                            | None -> fail path m.WhyUnreadable
                             | Some text ->
                                 match go (path :: stack) false (lines text) with
                                 | Error e -> Error e
@@ -1098,13 +1109,13 @@ module Command =
         | Ok m ->
             // Deprecations go to stderr only, so nothing the program prints to stdout is changed.
             let theme = (coloursFor env outTty errTty cmd).ErrTheme
-            m.Warnings |> List.iter (fun w -> err (Warning.renderThemed theme w + "\n"))
+            m.Warnings |> List.iter (fun w -> err (Warning.renderMessages (Help.messagesOf cmd) theme w + "\n"))
             if cmd.ConfigUnknown = UnknownConfigKeys.Warn then
                 Config.unknownKeys cmd config
-                |> List.iter (fun (key, origin) -> err ("warning: unknown key '" + key + "' in config " + origin + "\n"))
+                |> List.iter (fun (key, origin) -> err ((Help.messagesOf cmd).LabelWarning + " " + (Help.messagesOf cmd).ErrUnknownConfigKey key origin + "\n"))
             m
         | Error e ->
-            let rendered = ParseError.renderThemed (coloursFor env outTty errTty cmd).ErrTheme e
+            let rendered = ParseError.renderMessages (Help.messagesOf cmd) (coloursFor env outTty errTty cmd).ErrTheme e
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then out text else err text
             exit (ParseError.exitCode e)
@@ -1228,15 +1239,21 @@ module Command =
     let tryRun (argv: string list) (cmd: Command) : Result<Invocation, ParseError> =
         tryRunWithTty false false (fun _ -> None) argv cmd
 
-    let private handlerErrorText (theme: Flap.Console.Theme) (e: HandlerError) : string =
+    // What the run writes to stderr is drawn with: the error theme at the stream's colour level, and the messages.
+    type private Look = { LookTheme: Flap.Console.Theme; LookMessages: Messages }
+
+    let private handlerErrorText (look: Look) (e: HandlerError) : string =
+        let theme = look.LookTheme
         let err =
-            Flap.Console.Style.render (if theme.Failure = Flap.Console.Style.empty then Flap.Console.Style.empty else Flap.Console.Style.bold theme.Failure) "error:"
-        let tip = Flap.Console.Style.render theme.Tip "tip:"
+            Flap.Console.Style.render
+                (if theme.Failure = Flap.Console.Style.empty then Flap.Console.Style.empty else Flap.Console.Style.bold theme.Failure)
+                look.LookMessages.LabelError
+        let tip = Flap.Console.Style.render theme.Tip look.LookMessages.LabelTip
         err + " " + e.Message + (match e.Tip with Some t -> "\n\n  " + tip + " " + t | None -> "") + "\n"
 
     // Parse and pick the handler. `Error code`: help, version, a parse error or a completion request was printed
     // and the run is over.
-    let private prepare (io: RunIo) (argv: string list) (cmd: Command) : Result<Context * Handler option * Middleware list * Flap.Console.Theme, int> =
+    let private prepare (io: RunIo) (argv: string list) (cmd: Command) : Result<Context * Handler option * Middleware list * Look, int> =
         let failed: int option ref = ref None
         let m =
             parseConfigured
@@ -1257,14 +1274,14 @@ module Command =
         | None ->
             let inv = resolve cmd m
             let ctx = { inv.Context with Out = io.Out; Err = io.Err }
-            Ok(ctx, inv.Handler, inv.Middleware, (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme)
+            Ok(ctx, inv.Handler, inv.Middleware, { LookTheme = (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme; LookMessages = Help.messagesOf cmd })
 
-    let private definitionError (io: RunIo) (theme: Flap.Console.Theme) (message: string) : int =
-        io.Err(ParseError.renderThemed theme (DefinitionError message) + "\n")
+    let private definitionError (io: RunIo) (theme: Look) (message: string) : int =
+        io.Err(ParseError.renderMessages theme.LookMessages theme.LookTheme (DefinitionError message) + "\n")
         ParseError.exitCode (DefinitionError message)
 
     // The commands without a handler: a group shows its help, anything else is a definition error.
-    let private noHandler (io: RunIo) (theme: Flap.Console.Theme) (cmd: Command) (ctx: Context) : int =
+    let private noHandler (io: RunIo) (theme: Look) (cmd: Command) (ctx: Context) : int =
         let name = String.concat " " (cmd.Name :: ctx.Path)
         match ctx.External with
         | Some(ext, _) -> definitionError io theme ("no handler for external subcommand '" + ext + "' of '" + name + "'")
@@ -1277,14 +1294,14 @@ module Command =
                 0
             | _ -> definitionError io theme ("no handler for '" + name + "'")
 
-    let private finish (io: RunIo) (theme: Flap.Console.Theme) (r: Result<int, HandlerError>) : int =
+    let private finish (io: RunIo) (theme: Look) (r: Result<int, HandlerError>) : int =
         match r with
         | Ok code -> code
         | Error e ->
             io.Err(handlerErrorText theme e)
             e.Code
 
-    let private fromException (io: RunIo) (theme: Flap.Console.Theme) (ex: exn) : int =
+    let private fromException (io: RunIo) (theme: Look) (ex: exn) : int =
         io.Err(handlerErrorText theme (HandlerError.fail ex.Message))
         1
 
@@ -1306,7 +1323,7 @@ module Command =
     // where the theme and the writers are known.
     let private syncPipeline
         (io: RunIo)
-        (theme: Flap.Console.Theme)
+        (theme: Look)
         (h: Context -> Result<int, HandlerError>)
         (wraps: Middleware list)
         : Context -> int =
@@ -1328,7 +1345,7 @@ module Command =
 
     let private taskPipeline
         (io: RunIo)
-        (theme: Flap.Console.Theme)
+        (theme: Look)
         (h: Handler)
         (wraps: Middleware list)
         : Context -> Task<int> =
@@ -1368,7 +1385,7 @@ module Command =
     // Run a task pipeline. Ctrl+C: the first press cancels `ctx.Cancel`, the second leaves at once (code 130). A
     // task that ends cancelled is code 130 and prints nothing. The source is not disposed: it has no timer or wait
     // handle, so there is nothing to release (and it keeps this Fable-compatible).
-    let private execTask (io: RunIo) (theme: Flap.Console.Theme) (ctx: Context) (run: Context -> Task<int>) : Task<int> =
+    let private execTask (io: RunIo) (theme: Look) (ctx: Context) (run: Context -> Task<int>) : Task<int> =
         task {
             let cts = new CancellationTokenSource()
             let presses = ref 0
@@ -1444,7 +1461,7 @@ module Command =
             match expandResponseFiles read argv cmd with
             | Ok a -> Ok a
             | Error e ->
-                let text = ParseError.renderThemed (coloursFor env false false cmd).ErrTheme e
+                let text = ParseError.renderMessages (Help.messagesOf cmd) (coloursFor env false false cmd).ErrTheme e
                 Error(if text.EndsWith "\n" then text else text + "\n")
 
     /// `parseWithTty` that first expands `@file` words (see `Command.responseFiles`) with `read`. A file problem is

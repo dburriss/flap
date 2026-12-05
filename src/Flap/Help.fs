@@ -26,23 +26,26 @@ module Help =
             | LabelPart.Value t -> placeholder theme t)
         |> String.concat ""
 
-    let private builtinHelp (long: bool) : Arg =
+    /// The messages of a command: its own, or the English ones.
+    let internal messagesOf (cmd: Command) : Messages = defaultArg cmd.Messages Messages.english
+
+    let private builtinHelp (m: Messages) (long: bool) : Arg =
         { Arg.create "help" with
             Short = Some 'h'
             Long = Some "help"
             Action = Help
             MinValues = 0
             MaxValues = 0
-            HelpText = Some(if long then "Print help (see a summary with '-h')" else "Print help (see more with '--help')") }
+            HelpText = Some(if long then m.HelpLong else m.HelpShort) }
 
-    let private builtinVersion : Arg =
+    let private builtinVersion (m: Messages) : Arg =
         { Arg.create "version" with
             Short = Some 'V'
             Long = Some "version"
             Action = Version
             MinValues = 0
             MaxValues = 0
-            HelpText = Some "Print version" }
+            HelpText = Some m.HelpVersion }
 
     /// Whether the command has the built-in `-V` / `--version` flag: it has a version and the flag is not disabled.
     let hasVersion (cmd: Command) : bool =
@@ -50,8 +53,9 @@ module Help =
 
     /// Built-in help/version flags for a command.
     let builtins (cmd: Command) : Arg list =
-        (if cmd.HelpFlag then [ builtinHelp false ] else [])
-        @ (if hasVersion cmd then [ builtinVersion ] else [])
+        let m = messagesOf cmd
+        (if cmd.HelpFlag then [ builtinHelp m false ] else [])
+        @ (if hasVersion cmd then [ builtinVersion m ] else [])
 
     /// Text up to the first blank line.
     let private firstParagraph (t: string) : string =
@@ -137,6 +141,7 @@ module Help =
         { sub with
             HelpWidth = parent.HelpWidth
             HelpRenderer = parent.HelpRenderer
+            Messages = (match parent.Messages with Some _ -> parent.Messages | None -> sub.Messages)
             PropagateVersion = parent.PropagateVersion || sub.PropagateVersion
             SortHelp = parent.SortHelp || sub.SortHelp
             ShowConfigKeys = parent.ShowConfigKeys || sub.ShowConfigKeys
@@ -202,9 +207,10 @@ module Help =
                 let n = "<" + valueNameOf a + (if a.MaxValues > 1 then ">..." else ">")
                 if a.Required then n else "[" + n.TrimEnd('.') + "]" + (if a.MaxValues > 1 then "..." else ""))
         let sub =
+            let m = messagesOf cmd
             if cmd.Subcommands.IsEmpty then []
-            elif cmd.SubcommandRequired then [ "<COMMAND>" ]
-            else [ "[COMMAND]" ]
+            elif cmd.SubcommandRequired then [ "<" + m.PlaceholderCommand + ">" ]
+            else [ "[" + m.PlaceholderCommand + "]" ]
         let groupParts =
             groups
             |> List.map (fun (g, ms) ->
@@ -212,21 +218,22 @@ module Help =
         { Command = path
           Parts =
             List.map usageOption required @ groupParts
-            @ (if hasOpts then [ "[OPTIONS]" ] else [])
+            @ (if hasOpts then [ "[" + (messagesOf cmd).PlaceholderOptions + "]" ] else [])
             @ positionals @ sub }
 
     /// `Usage: app ...` drawn in `theme`, wrapped to `width` with continuation lines aligned after `Usage: `.
-    let private renderUsage (theme: Theme) (width: int option) (u: HelpUsage) : string =
+    let private renderUsage (m: Messages) (theme: Theme) (width: int option) (u: HelpUsage) : string =
         let parts = nameStyle theme u.Command :: (u.Parts |> List.map (placeholder theme))
-        let line = heading theme "Usage:" + " " + String.concat " " parts
+        let label = m.HeadingUsage + m.HeadingColon
+        let line = heading theme label + " " + String.concat " " parts
         match width with
-        | Some w -> Width.wrapIndented "" (String.replicate 7 " ") w line |> String.concat "\n"
+        | Some w -> Width.wrapIndented "" (String.replicate (Width.display label + 1) " ") w line |> String.concat "\n"
         | None -> line
 
     /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, drawn in `theme`. See `usageOf`. Wrapped to the
     /// command's help width.
     let usageWithGlobalsThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) : string =
-        renderUsage theme cmd.HelpWidth (usageOf path cmd globals)
+        renderUsage (messagesOf cmd) theme cmd.HelpWidth (usageOf path cmd globals)
 
     /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, in the default theme when `colour` is true. See
     /// `usageWithGlobalsThemed`.
@@ -279,33 +286,33 @@ module Help =
     /// The `[default: ..]`-style notes. With `--help` (`long`), possible values that have descriptions are
     /// not noted here: they get a `Possible values:` list of their own (see `valueList`).
     // A possible value's name, marked when it is deprecated.
-    let private valueName (pv: PossibleValue) : string =
-        if pv.Deprecated.IsSome then pv.Name + " (deprecated)" else pv.Name
+    let private valueName (m: Messages) (pv: PossibleValue) : string =
+        if pv.Deprecated.IsSome then m.NoteDeprecatedValue pv.Name else pv.Name
 
-    let private extras (long: bool) (a: HelpArg) : string list =
+    let private extras (m: Messages) (long: bool) (a: HelpArg) : string list =
         (match a.Default with
-         | Some d -> [ "[default: " + d + "]" ]
+         | Some d -> [ m.NoteDefault d ]
          | None -> [])
         @ (match a.DefaultMissing with
-           | Some d -> [ "[default missing: " + d + "]" ]
+           | Some d -> [ m.NoteDefaultMissing d ]
            | None -> [])
         @ (match a.Env with
-           | Some e -> [ "[env: " + e + "]" ]
+           | Some e -> [ m.NoteEnv e ]
            | None -> [])
         @ (match a.Config with
-           | Some k -> [ "[config: " + k + "]" ]
+           | Some k -> [ m.NoteConfig k ]
            | None -> [])
         @ (match a.PossibleValues with
            | [] -> []
            | _ when long && hasValueHelp a -> []
-           | vs -> [ "[possible values: " + (vs |> List.map valueName |> String.concat ", ") + "]" ])
+           | vs -> [ m.NotePossibleValues(vs |> List.map (valueName m)) ])
         @ (match a.Arg.Deprecated with
-           | Some _ -> [ "[deprecated]" ]
+           | Some _ -> [ m.NoteDeprecated ]
            | None -> [])
 
     /// The `Possible values:` list of the long layout: a `- name: description` line per visible value, wrapped
     /// with the description hanging under the name. Empty unless a value has a description.
-    let private valueList (width: int option) (a: HelpArg) : string list =
+    let private valueList (m: Messages) (width: int option) (a: HelpArg) : string list =
         if not (hasValueHelp a) then
             []
         else
@@ -313,16 +320,16 @@ module Help =
             let entry (pv: PossibleValue) =
                 let text =
                     match pv.Help with
-                    | Some h when flat h <> "" -> valueName pv + ": " + flat h
-                    | _ -> valueName pv
+                    | Some h when flat h <> "" -> valueName m pv + ": " + flat h
+                    | _ -> valueName m pv
                 match width with
                 | Some w -> Width.wrapIndented (nextLineIndent + "- ") (nextLineIndent + "  ") w text
                 | None -> [ nextLineIndent + "- " + text ]
-            (nextLineIndent + "Possible values:") :: (a.PossibleValues |> List.collect entry)
+            (nextLineIndent + m.HeadingPossibleValues + m.HeadingColon) :: (a.PossibleValues |> List.collect entry)
 
-    let private annotate (a: HelpArg) (long: bool) : string =
+    let private annotate (m: Messages) (a: HelpArg) (long: bool) : string =
         let h = String.concat "\n\n" a.Paragraphs
-        String.concat " " (List.filter (fun s -> s <> "") (h :: extras long a))
+        String.concat " " (List.filter (fun s -> s <> "") (h :: extras m long a))
 
     /// The long layout: each entry is the label, then its paragraphs on the lines below, indented, with a blank
     /// line between entries. The `[default: ..]`-style notes are a paragraph of their own, and the possible
@@ -399,6 +406,7 @@ module Help =
     /// is the `--help` variant. Hidden args, commands and possible values are left out unless `inc`.
     let pageWith (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
         let cmd = EnvPrefix.resolve cmd
+        let m = messagesOf cmd
         let shown (a: Arg) = inc || not (Arg.hiddenIn long a)
         // The config key an arg is shown with (`Command.showConfigKeys`): its own key in this command's section,
         // or the root-level key of an inherited global.
@@ -420,7 +428,7 @@ module Help =
                  let isInherited = List.exists (fun g -> obj.ReferenceEquals(g, a)) inheritedOpts
                  helpArg inc long false isInherited (configKeyOf isInherited a) a))
             @ (builtins cmd
-               |> List.map (fun a -> helpArg inc long true false None (if a.Id = "help" then builtinHelp long else a)))
+               |> List.map (fun a -> helpArg inc long true false None (if a.Id = "help" then builtinHelp m long else a)))
         let plain = options |> List.filter (fun a -> a.Arg.HelpHeading.IsNone)
         let headings = options |> List.choose (fun a -> a.Arg.HelpHeading) |> List.distinct
         let nonEmpty (heading: string) (items: 'T list) =
@@ -437,7 +445,7 @@ module Help =
         let helpSub : HelpCommand =
             { Name = "help"
               Aliases = []
-              About = Some "Print this message or the help of the given subcommand(s)"
+              About = Some m.HelpSubcommand
               Hidden = false
               Builtin = true
               Default = false
@@ -451,7 +459,7 @@ module Help =
                     (d.Args |> List.filter (fun a -> a.Index.IsSome && ownOf a) |> List.sortBy (fun a -> a.Index.Value))
                     @ (d.Args |> List.filter (fun a -> a.Index.IsNone && ownOf a) |> orderArgs d)
                     |> List.map (fun a -> helpArg inc long false false None a)
-                if items.IsEmpty then [] else [ { Heading = "Options of the default command '" + d.Name + "'"; Items = items } ]
+                if items.IsEmpty then [] else [ { Heading = m.HeadingDefaultCommand d.Name; Items = items } ]
             | None -> []
         { Path = path
           Long = long
@@ -462,7 +470,7 @@ module Help =
             (if subs.IsEmpty then
                  []
              else
-                 { Heading = "Commands"
+                 { Heading = m.HeadingCommands
                    Items = (subs |> List.filter (fun s -> s.CommandHelpHeading.IsNone) |> List.map subOf) @ (if cmd.DisableHelpSubcommand then [] else [ helpSub ]) }
                  :: (subs
                      |> List.choose (fun s -> s.CommandHelpHeading)
@@ -471,8 +479,8 @@ module Help =
                          { Heading = name
                            Items = subs |> List.filter (fun s -> s.CommandHelpHeading = Some name) |> List.map subOf })))
           Args =
-            nonEmpty "Arguments" positionals
-            @ nonEmpty "Options" plain
+            nonEmpty m.HeadingArguments positionals
+            @ nonEmpty m.HeadingOptions plain
             @ (headings
                |> List.map (fun name ->
                    { Heading = name; Items = options |> List.filter (fun a -> a.Arg.HelpHeading = Some name) }))
@@ -488,6 +496,7 @@ module Help =
     /// Draw a page in `theme`, wrapped to `width` columns (`None` = no wrapping). The built-in renderer.
     let renderPage (ctx: HelpContext) (page: HelpPage) : string =
         let theme, width = ctx.Theme, ctx.Width
+        let m = ctx.Messages
         let long = page.Long
         let hasLongLayout =
             long
@@ -497,9 +506,9 @@ module Help =
             if hasLongLayout then
                 xs
                 |> List.map (fun a ->
-                    let notes = extras long a
+                    let notes = extras m long a
                     let paras = a.Paragraphs @ (if notes.IsEmpty then [] else [ String.concat " " notes ])
-                    styledOf theme (paddedLabel a), paras, valueList width a)
+                    styledOf theme (paddedLabel a), paras, valueList m width a)
                 |> longTable width
             else
                 table
@@ -507,7 +516,7 @@ module Help =
                     (xs
                      |> List.map (fun a ->
                          let segs = paddedLabel a
-                         plainOf segs, styledOf theme segs, annotate a long))
+                         plainOf segs, styledOf theme segs, annotate m a long))
         let subTable (xs: HelpCommand list) : string list =
             table
                 width
@@ -516,7 +525,7 @@ module Help =
                      let names = s.Name :: s.Aliases
                      String.concat ", " names,
                      String.concat ", " (names |> List.map (nameStyle theme)),
-                     String.concat " " (List.filter (fun x -> x <> "") [ defaultArg s.About ""; (if s.Default then "(default)" else ""); (if s.Deprecated.IsSome then "[deprecated]" else "") ])))
+                     String.concat " " (List.filter (fun x -> x <> "") [ defaultArg s.About ""; (if s.Default then m.NoteDefaultCommand else ""); (if s.Deprecated.IsSome then m.NoteDeprecated else "") ])))
         let h (text: string) = heading theme text
         let block (text: string) =
             (match width with
@@ -530,9 +539,9 @@ module Help =
               (match page.About with
                | Some a -> block a
                | None -> [])
-              [ renderUsage theme width page.Usage; "" ]
-              (page.Commands |> List.collect (fun g -> h (g.Heading + ":") :: subTable g.Items @ [ "" ]))
-              (page.Args |> List.collect (fun g -> h (g.Heading + ":") :: argTable g.Items @ [ "" ]))
+              [ renderUsage m theme width page.Usage; "" ]
+              (page.Commands |> List.collect (fun g -> h (g.Heading + m.HeadingColon) :: subTable g.Items @ [ "" ]))
+              (page.Args |> List.collect (fun g -> h (g.Heading + m.HeadingColon) :: argTable g.Items @ [ "" ]))
               (if page.Examples.IsEmpty then []
                else
                    let anyDesc = page.Examples |> List.exists (fun (_, d) -> d <> "")
@@ -544,7 +553,7 @@ module Help =
                             | None -> [ "  # " + desc ])
                        @ [ "  " + line ]
                    let entries = page.Examples |> List.map entry
-                   h "Examples:" :: (if anyDesc then joinBlank entries else List.concat entries) @ [ "" ])
+                   h (m.HeadingExamples + m.HeadingColon) :: (if anyDesc then joinBlank entries else List.concat entries) @ [ "" ])
               (match page.After with
                | Some a -> block a
                | None -> []) ]
@@ -552,14 +561,14 @@ module Help =
 
     /// Full help text for a command, drawn in `theme`. `globals` are inherited global args.
     let renderThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
-        renderPage { Theme = theme; Width = cmd.HelpWidth } (page long path cmd globals)
+        renderPage { Theme = theme; Width = cmd.HelpWidth; Messages = messagesOf cmd } (page long path cmd globals)
 
     /// Help for a command as `-h`, `--help` and `help <sub>` show it: the command's renderer
     /// (`Command.helpRenderer`) draws its page, or the built-in layout when it has none. `theme` is the theme to
     /// draw in and the width is the command's help width.
     let show (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
         let render = defaultArg cmd.HelpRenderer renderPage
-        render { Theme = theme; Width = cmd.HelpWidth } (page long path cmd globals)
+        render { Theme = theme; Width = cmd.HelpWidth; Messages = messagesOf cmd } (page long path cmd globals)
 
     /// Full help text for a command, in the default theme when `colour` is true. `globals` are inherited global
     /// args. See `renderThemed`.
