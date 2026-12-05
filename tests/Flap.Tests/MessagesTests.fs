@@ -334,3 +334,11 @@ let ``the completion command is worded with the messages set before it`` () =
     let m = { Messages.english with CompletionAbout = "ABOUT-COMPLETION" }
     let c = Command.create "app" |> Command.messages m |> Command.withCompletionCommand
     Assert.Contains("ABOUT-COMPLETION", run [ "-h" ] c)
+
+[<Fact>]
+let ``messagesOf is the record set, or English`` () =
+    Assert.Equal("error:", (Command.messagesOf (Command.create "a")).LabelError)
+    Assert.Equal("ERR:", (Command.messagesOf custom).LabelError)
+    match Command.tryParse [ "--bogus" ] custom with
+    | Error e -> Assert.StartsWith("ERR: no such argument --bogus", ParseError.renderMessages (Command.messagesOf custom) Theme.plain e)
+    | Ok _ -> failwith "expected an error"

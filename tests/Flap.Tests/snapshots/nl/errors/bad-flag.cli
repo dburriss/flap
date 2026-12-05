@@ -1,0 +1,6 @@
+$ greet --bogus
+? 2
+--- stderr
+fout: onverwacht argument '--bogus' gevonden
+
+Gebruik: greet --name <NAME> [OPTIES] [<FILE>]... [OPDRACHT]

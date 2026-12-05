@@ -1,0 +1,8 @@
+$ greet --nme Ada
+? 2
+--- stderr
+fout: onverwacht argument '--nme' gevonden
+
+  tip: er bestaat een vergelijkbaar argument: '--name'
+
+Gebruik: greet --name <NAME> [OPTIES] [<FILE>]... [OPDRACHT]

@@ -1,0 +1,22 @@
+Greets people
+
+Verwendung: greet --name <NAME> [OPTIONEN] [<FILE>]... [BEFEHL]
+
+Befehle:
+  send, s  Send a greeting
+  help     Diese Meldung oder die Hilfe der angegebenen Unterbefehle anzeigen
+
+Argumente:
+  <FILE>...  Files to greet
+
+Optionen:
+  -n, --name <NAME>                Who to greet [Umgebung: GREET_NAME]
+      --style <STYLE>              Output style [Standard: plain] [mögliche
+                                   Werte: plain, fancy]
+      --[no-]colour, --[no-]color  Colour the output
+  -v, --verbose                    Print more
+  -h, --help                       Hilfe anzeigen (mehr mit '--help')
+  -V, --version                    Version anzeigen
+
+Tuning:
+      --mode <MODE>  Speed, as a | b *c* `d` <e> [mögliche Werte: fast, slow]

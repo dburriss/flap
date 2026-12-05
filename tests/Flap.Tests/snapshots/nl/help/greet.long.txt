@@ -1,0 +1,53 @@
+Says hello to everyone you name.
+
+Second paragraph with a back\slash and a 'quote'.
+.not a macro
+
+Gebruik: greet --name <NAME> [OPTIES] [<FILE>]... [OPDRACHT]
+
+Opdrachten:
+  send, s  Send a greeting
+  help     Toon dit bericht of de hulp van de opgegeven subopdracht(en)
+
+Argumenten:
+  <FILE>...
+          Files to greet
+
+Opties:
+  -n, --name <NAME>
+          Who to greet
+
+          [omgeving: GREET_NAME]
+
+      --style <STYLE>
+          Output style
+
+          [standaard: plain]
+
+          Mogelijke waarden:
+          - plain: Plain text
+          - fancy: Boxed output
+
+      --[no-]colour, --[no-]color
+          Colour the output
+
+  -v, --verbose
+          Print more
+
+  -h, --help
+          Toon hulp (een samenvatting met '-h')
+
+  -V, --version
+          Toon de versie
+
+Tuning:
+      --mode <MODE>
+          Speed, as a | b *c* `d` <e>
+
+          [mogelijke waarden: fast, slow]
+
+Voorbeelden:
+  # Greet Ada.
+  greet --name Ada
+
+  greet --name 'it''s' -v

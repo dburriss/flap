@@ -380,6 +380,11 @@ module Command =
     /// `Messages.english`, which is Flap's output unchanged.
     let messages (m: Messages) (c: Command) = { c with Messages = Some m }
 
+    /// The messages of a command: the record set with `messages`, or `Messages.english`. Draw an error that
+    /// `tryParse` returned with `ParseError.renderMessages (Command.messagesOf cmd) theme error`;
+    /// `parse` and `run` do that themselves.
+    let messagesOf (c: Command) : Messages = defaultArg c.Messages Messages.english
+
     /// Give every option and flag an environment variable named from `prefix`: `Command.envPrefix "MYAPP"` makes
     /// `--port` read `MYAPP_PORT`, `--dry-run` read `MYAPP_DRY_RUN`, and `remote add --url` read
     /// `MYAPP_REMOTE_ADD_URL` (the subcommand path, then the long name or id; upper case, `-` as `_`). A global

@@ -223,3 +223,19 @@ let seen = ref ""
 resizable.OnResize(fun (w, h) -> seen.Value <- string w + "x" + string h) |> ignore
 resize 100 30
 System.Console.WriteLine("resized " + seen.Value + " " + string (resizable.Width()) + " " + string (resizable.Height()))
+
+// Translated help and errors: the messages are a plain record, so they compile under Fable too.
+let localised =
+    Flap.Command.create "app"
+    |> Flap.Command.messages Flap.Messages.dutch
+    |> Flap.Command.arg (Flap.Arg.create "name" |> Flap.Arg.long "name" |> Flap.Arg.required)
+
+match Flap.Command.tryParse [ "--nmae"; "x" ] localised with
+| Error e -> System.Console.WriteLine("nl " + Flap.ParseError.renderMessages (Flap.Command.messagesOf localised) Flap.Console.Theme.plain e)
+| Ok _ -> ()
+
+match Flap.Command.tryParse [] localised with
+| Error e -> System.Console.WriteLine("nl " + Flap.ParseError.renderMessages (Flap.Command.messagesOf localised) Flap.Console.Theme.plain e)
+| Ok _ -> ()
+
+System.Console.WriteLine("locale " + (Flap.Messages.fromLocale (fun n -> if n = "LANG" then Some "de_DE.UTF-8" else None)).LabelError)

@@ -1,0 +1,6 @@
+$ greet send --to bob
+? 2
+--- stderr
+Fehler: eines der Argumente in der Gruppe 'channel' ist erforderlich
+
+Verwendung: greet send --to <ADDR> <--by-post|--by-mail> [OPTIONEN]

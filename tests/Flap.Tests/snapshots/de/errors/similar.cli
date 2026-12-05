@@ -1,0 +1,8 @@
+$ greet --nme Ada
+? 2
+--- stderr
+Fehler: unerwartetes Argument '--nme' gefunden
+
+  Tipp: ein ähnliches Argument existiert: '--name'
+
+Verwendung: greet --name <NAME> [OPTIONEN] [<FILE>]... [BEFEHL]

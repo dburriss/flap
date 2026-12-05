@@ -229,3 +229,228 @@ module Messages =
           CompletionInstalling = "Installing:"
           CompletionAbout = "Generate the autocompletion script for the specified shell" }
 
+
+    let private ofList (xs: string list) = String.concat ", " xs
+
+    /// Dutch. Written for Flap and checked for completeness by a test; a native speaker's corrections are welcome.
+    let dutch : Messages =
+        { HeadingUsage = "Gebruik"
+          HeadingArguments = "Argumenten"
+          HeadingOptions = "Opties"
+          HeadingCommands = "Opdrachten"
+          HeadingExamples = "Voorbeelden"
+          HeadingPossibleValues = "Mogelijke waarden"
+          HeadingColon = ":"
+          HeadingDefaultCommand = fun name -> "Opties van de standaardopdracht '" + name + "'"
+          PlaceholderOptions = "OPTIES"
+          PlaceholderCommand = "OPDRACHT"
+          HelpShort = "Toon hulp (meer met '--help')"
+          HelpLong = "Toon hulp (een samenvatting met '-h')"
+          HelpVersion = "Toon de versie"
+          HelpSubcommand = "Toon dit bericht of de hulp van de opgegeven subopdracht(en)"
+          NoteDefault = fun d -> "[standaard: " + d + "]"
+          NoteDefaultMissing = fun d -> "[standaard zonder waarde: " + d + "]"
+          NoteEnv = fun e -> "[omgeving: " + e + "]"
+          NoteConfig = fun k -> "[configuratie: " + k + "]"
+          NotePossibleValues = fun vs -> "[mogelijke waarden: " + ofList vs + "]"
+          NoteDeprecated = "[verouderd]"
+          NoteDeprecatedValue = fun v -> v + " (verouderd)"
+          NoteDefaultCommand = "(standaard)"
+          LabelError = "fout:"
+          LabelTip = "tip:"
+          LabelWarning = "waarschuwing:"
+          ErrInvalidDefinition = fun m -> "ongeldige opdrachtdefinitie: " + m
+          ErrRequired =
+            fun n ->
+                if n = 1 then "het volgende verplichte argument is niet opgegeven:"
+                else "de volgende verplichte argumenten zijn niet opgegeven:"
+          ErrUnexpectedArgument = fun a -> "onverwacht argument '" + a + "' gevonden"
+          ErrUnrecognizedSubcommand = fun a -> "onbekende subopdracht '" + a + "'"
+          ErrAmbiguousSubcommand = fun a cs -> "de subopdracht '" + a + "' is dubbelzinnig; het kan " + quoted cs + " zijn"
+          ErrAmbiguousArgument = fun a cs -> "het argument '" + a + "' is dubbelzinnig; het kan " + quoted cs + " zijn"
+          ErrResponseFile = fun p r -> "responsbestand '" + p + "': " + r
+          ErrValueRequired = fun a -> "voor '" + a + "' is een waarde vereist, maar er is er geen opgegeven"
+          ErrInvalidValue = fun a v r -> "ongeldige waarde '" + v + "' voor '" + a + "': " + r
+          ErrUnexpectedValue = fun a v -> "onverwachte waarde '" + v + "' voor '" + a + "' gevonden; er werden er geen meer verwacht"
+          ErrMoreValues = fun a -> "voor '" + a + "' zijn meer waarden vereist"
+          ErrEqualsNeeded = fun a -> "een gelijkteken is nodig om een waarde aan '" + a + "' toe te kennen"
+          ErrConflict = fun a o -> "het argument '" + a + "' kan niet samen met '" + o + "' worden gebruikt"
+          ErrRequiresAlso = fun a r -> "het argument '" + a + "' vereist dat ook '" + r + "' wordt opgegeven"
+          ErrRequiredIf = fun a r -> "het argument '" + a + "' is " + r
+          ErrExclusive = fun a -> "het argument '" + a + "' kan niet samen met een of meer van de andere opgegeven argumenten worden gebruikt"
+          ErrSubcommandRequired = "een subopdracht is vereist, maar er is er geen opgegeven"
+          ErrGroupConflict = fun g -> "de argumenten in groep '" + g + "' kunnen niet samen worden gebruikt"
+          ErrGroupRequired = fun g -> "een van de argumenten in groep '" + g + "' is vereist"
+          ErrUnknownConfigKey = fun k o -> "onbekende sleutel '" + k + "' in configuratie " + o
+          TipSimilarArgument = fun s -> "er bestaat een vergelijkbaar argument: '" + s + "'"
+          TipSimilarSubcommand = fun s -> "er bestaat een vergelijkbare subopdracht: '" + s + "'"
+          TipSimilarValue = fun s -> "er bestaat een vergelijkbare waarde: '" + s + "'"
+          TipSimilarKey = fun s -> "er bestaat een vergelijkbare sleutel: '" + s + "'"
+          TipPassAsValue = fun f -> "gebruik '-- " + f + "' om '" + f + "' als waarde door te geven"
+          TipUse = fun s -> "gebruik '" + s + "'"
+          WhyFromEnv = fun n r -> "uit omgevingsvariabele " + n + ": " + r
+          WhyFromConfig = fun o k r -> "uit configuratie " + o + " (sleutel '" + k + "'): " + r
+          WhyDefault = fun r -> "standaardwaarde: " + r
+          WhyDefaultMissing = fun r -> "standaardwaarde zonder waarde: " + r
+          WhyExpectedBool = "true of false verwacht"
+          WhyExpectedNumber = "een getal verwacht"
+          WhyExpectedSingle = "één waarde verwacht, maar een lijst gevonden"
+          WhyNotAccepted = "geen geaccepteerde waarde"
+          WhyExpectedOneOf = fun vs -> "een van deze verwacht: " + ofList vs
+          WhyRequiredWhen = fun c -> "verplicht wanneer " + c
+          WhyRequiredUnless = fun c -> "verplicht tenzij " + c
+          WhyIs = fun pairs -> pairs |> List.map (fun (n, v) -> "'" + n + "' gelijk is aan '" + v + "'") |> String.concat " en "
+          WhyGiven =
+            fun names ->
+                let q = names |> List.map (fun n -> "'" + n + "'")
+                match q with
+                | [ one ] -> one + " is opgegeven"
+                | [ x; y ] -> "zowel " + x + " als " + y + " zijn opgegeven"
+                | _ -> (q |> List.take (q.Length - 1) |> String.concat ", ") + " en " + List.last q + " allemaal zijn opgegeven"
+          WhyIncludesItself = "bevat zichzelf"
+          WhyTooDeep = fun n -> "is dieper dan " + string n + " niveaus genest"
+          WhyUnreadable = "kan niet worden gelezen"
+          WarnDeprecated =
+            fun subject message replacement ->
+                let msg = if message = "" then "" else ": " + message
+                let repl =
+                    match replacement with
+                    | Some r -> (if msg = "" then ": gebruik '" else "; gebruik '") + r + "' in plaats daarvan"
+                    | None -> ""
+                subject + " is verouderd" + msg + repl
+          SubjectArgument = fun a -> "argument '" + a + "'"
+          SubjectAlias = fun used a -> "alias '" + used + "' van '" + a + "'"
+          SubjectSubcommand = fun s -> "subopdracht '" + s + "'"
+          SubjectSubcommandAlias = fun tok s -> "alias '" + tok + "' van subopdracht '" + s + "'"
+          SubjectValue = fun v a -> "waarde '" + v + "' van '" + a + "'"
+          SubjectEnvArgument = fun a n -> "argument '" + a + "' (uit omgevingsvariabele " + n + ")"
+          CompletionShellHelp = "De shell waarvoor het script wordt gegenereerd"
+          CompletionInstructionsHelp = "Toon hoe het script wordt geïnstalleerd in plaats van het script"
+          CompletionInstalling = "Installeren:"
+          CompletionAbout = "Genereer het aanvulscript voor de opgegeven shell" }
+
+    /// German. Written for Flap and checked for completeness by a test; a native speaker's corrections are welcome.
+    let german : Messages =
+        { HeadingUsage = "Verwendung"
+          HeadingArguments = "Argumente"
+          HeadingOptions = "Optionen"
+          HeadingCommands = "Befehle"
+          HeadingExamples = "Beispiele"
+          HeadingPossibleValues = "Mögliche Werte"
+          HeadingColon = ":"
+          HeadingDefaultCommand = fun name -> "Optionen des Standardbefehls '" + name + "'"
+          PlaceholderOptions = "OPTIONEN"
+          PlaceholderCommand = "BEFEHL"
+          HelpShort = "Hilfe anzeigen (mehr mit '--help')"
+          HelpLong = "Hilfe anzeigen (eine Zusammenfassung mit '-h')"
+          HelpVersion = "Version anzeigen"
+          HelpSubcommand = "Diese Meldung oder die Hilfe der angegebenen Unterbefehle anzeigen"
+          NoteDefault = fun d -> "[Standard: " + d + "]"
+          NoteDefaultMissing = fun d -> "[Standard ohne Wert: " + d + "]"
+          NoteEnv = fun e -> "[Umgebung: " + e + "]"
+          NoteConfig = fun k -> "[Konfiguration: " + k + "]"
+          NotePossibleValues = fun vs -> "[mögliche Werte: " + ofList vs + "]"
+          NoteDeprecated = "[veraltet]"
+          NoteDeprecatedValue = fun v -> v + " (veraltet)"
+          NoteDefaultCommand = "(Standard)"
+          LabelError = "Fehler:"
+          LabelTip = "Tipp:"
+          LabelWarning = "Warnung:"
+          ErrInvalidDefinition = fun m -> "ungültige Befehlsdefinition: " + m
+          ErrRequired =
+            fun n ->
+                if n = 1 then "das folgende erforderliche Argument wurde nicht angegeben:"
+                else "die folgenden erforderlichen Argumente wurden nicht angegeben:"
+          ErrUnexpectedArgument = fun a -> "unerwartetes Argument '" + a + "' gefunden"
+          ErrUnrecognizedSubcommand = fun a -> "unbekannter Unterbefehl '" + a + "'"
+          ErrAmbiguousSubcommand = fun a cs -> "der Unterbefehl '" + a + "' ist mehrdeutig; gemeint sein könnte " + quoted cs
+          ErrAmbiguousArgument = fun a cs -> "das Argument '" + a + "' ist mehrdeutig; gemeint sein könnte " + quoted cs
+          ErrResponseFile = fun p r -> "Antwortdatei '" + p + "': " + r
+          ErrValueRequired = fun a -> "für '" + a + "' ist ein Wert erforderlich, es wurde aber keiner angegeben"
+          ErrInvalidValue = fun a v r -> "ungültiger Wert '" + v + "' für '" + a + "': " + r
+          ErrUnexpectedValue = fun a v -> "unerwarteter Wert '" + v + "' für '" + a + "' gefunden; es wurden keine weiteren erwartet"
+          ErrMoreValues = fun a -> "für '" + a + "' sind weitere Werte erforderlich"
+          ErrEqualsNeeded = fun a -> "beim Zuweisen eines Werts an '" + a + "' ist ein Gleichheitszeichen nötig"
+          ErrConflict = fun a o -> "das Argument '" + a + "' kann nicht zusammen mit '" + o + "' verwendet werden"
+          ErrRequiresAlso = fun a r -> "das Argument '" + a + "' erfordert, dass auch '" + r + "' angegeben wird"
+          ErrRequiredIf = fun a r -> "das Argument '" + a + "' ist " + r
+          ErrExclusive = fun a -> "das Argument '" + a + "' kann nicht mit einem oder mehreren der anderen angegebenen Argumente verwendet werden"
+          ErrSubcommandRequired = "ein Unterbefehl ist erforderlich, es wurde aber keiner angegeben"
+          ErrGroupConflict = fun g -> "die Argumente in der Gruppe '" + g + "' können nicht zusammen verwendet werden"
+          ErrGroupRequired = fun g -> "eines der Argumente in der Gruppe '" + g + "' ist erforderlich"
+          ErrUnknownConfigKey = fun k o -> "unbekannter Schlüssel '" + k + "' in der Konfiguration " + o
+          TipSimilarArgument = fun s -> "ein ähnliches Argument existiert: '" + s + "'"
+          TipSimilarSubcommand = fun s -> "ein ähnlicher Unterbefehl existiert: '" + s + "'"
+          TipSimilarValue = fun s -> "ein ähnlicher Wert existiert: '" + s + "'"
+          TipSimilarKey = fun s -> "ein ähnlicher Schlüssel existiert: '" + s + "'"
+          TipPassAsValue = fun f -> "um '" + f + "' als Wert zu übergeben, verwende '-- " + f + "'"
+          TipUse = fun s -> "verwende '" + s + "'"
+          WhyFromEnv = fun n r -> "aus der Umgebungsvariable " + n + ": " + r
+          WhyFromConfig = fun o k r -> "aus der Konfiguration " + o + " (Schlüssel '" + k + "'): " + r
+          WhyDefault = fun r -> "Standardwert: " + r
+          WhyDefaultMissing = fun r -> "Standardwert ohne Wert: " + r
+          WhyExpectedBool = "true oder false erwartet"
+          WhyExpectedNumber = "eine Zahl erwartet"
+          WhyExpectedSingle = "ein einzelner Wert erwartet, aber eine Liste gefunden"
+          WhyNotAccepted = "kein zulässiger Wert"
+          WhyExpectedOneOf = fun vs -> "einer von diesen erwartet: " + ofList vs
+          WhyRequiredWhen = fun c -> "erforderlich, wenn " + c
+          WhyRequiredUnless = fun c -> "erforderlich, sofern nicht " + c
+          WhyIs = fun pairs -> pairs |> List.map (fun (n, v) -> "'" + n + "' den Wert '" + v + "' hat") |> String.concat " und "
+          WhyGiven =
+            fun names ->
+                let q = names |> List.map (fun n -> "'" + n + "'")
+                match q with
+                | [ one ] -> one + " angegeben ist"
+                | [ x; y ] -> "sowohl " + x + " als auch " + y + " angegeben sind"
+                | _ -> (q |> List.take (q.Length - 1) |> String.concat ", ") + " und " + List.last q + " alle angegeben sind"
+          WhyIncludesItself = "enthält sich selbst"
+          WhyTooDeep = fun n -> "ist mehr als " + string n + " Ebenen tief verschachtelt"
+          WhyUnreadable = "kann nicht gelesen werden"
+          WarnDeprecated =
+            fun subject message replacement ->
+                let msg = if message = "" then "" else ": " + message
+                let repl =
+                    match replacement with
+                    | Some r -> (if msg = "" then ": verwende stattdessen '" else "; verwende stattdessen '") + r + "'"
+                    | None -> ""
+                subject + " ist veraltet" + msg + repl
+          SubjectArgument = fun a -> "Argument '" + a + "'"
+          SubjectAlias = fun used a -> "Alias '" + used + "' von '" + a + "'"
+          SubjectSubcommand = fun s -> "Unterbefehl '" + s + "'"
+          SubjectSubcommandAlias = fun tok s -> "Alias '" + tok + "' von Unterbefehl '" + s + "'"
+          SubjectValue = fun v a -> "Wert '" + v + "' von '" + a + "'"
+          SubjectEnvArgument = fun a n -> "Argument '" + a + "' (aus der Umgebungsvariable " + n + ")"
+          CompletionShellHelp = "Die Shell, für die das Skript erzeugt wird"
+          CompletionInstructionsHelp = "Zeigen, wie das Skript installiert wird, statt des Skripts"
+          CompletionInstalling = "Installation:"
+          CompletionAbout = "Das Vervollständigungsskript für die angegebene Shell erzeugen" }
+
+    /// The languages with built-in messages, by their two-letter code: `en`, `nl`, `de`.
+    let all : (string * Messages) list = [ "en", english; "nl", dutch; "de", german ]
+
+    /// The codes of `all`.
+    let names : string list = all |> List.map fst
+
+    /// The built-in messages for a language or locale name: `nl`, `nl-NL` (a .NET culture name such as
+    /// `CultureInfo.CurrentUICulture.Name`), `nl_NL.UTF-8` (a POSIX locale), case-insensitive; only the language
+    /// counts. `None` for a language without built-in messages, and for `C`, `POSIX` and the empty name.
+    let tryFind (name: string) : Messages option =
+        let cut (c: char) (s: string) =
+            match s.IndexOf c with
+            | -1 -> s
+            | i -> s.Substring(0, i)
+        let language = name.Trim().ToLowerInvariant() |> cut '.' |> cut '@' |> cut '_' |> cut '-'
+        all |> List.tryFind (fun (code, _) -> code = language) |> Option.map snd
+
+    /// The messages for the language the locale variables name: the first of `LC_ALL`, `LC_MESSAGES` and `LANG`
+    /// that is set and not empty decides (the POSIX order), through `tryFind`. `None` when none is set or its
+    /// language has no built-in messages. `env` looks a variable up, so this is pure; call it with the real
+    /// environment at the edge of the program, never from inside parsing.
+    let tryFromLocale (env: string -> string option) : Messages option =
+        [ "LC_ALL"; "LC_MESSAGES"; "LANG" ]
+        |> List.tryPick (fun n -> env n |> Option.filter (fun v -> v.Trim() <> ""))
+        |> Option.bind tryFind
+
+    /// `tryFromLocale`, or `english`.
+    let fromLocale (env: string -> string option) : Messages = tryFromLocale env |> Option.defaultValue english

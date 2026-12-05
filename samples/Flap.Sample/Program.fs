@@ -12,6 +12,17 @@ let themeFromArgs (argv: string list) : Theme option =
         | [] -> None
     go argv
 
+/// The language named by `--lang CODE` or `--lang=CODE` in the arguments (`en`, `nl`, `de`). Like the theme, it has
+/// to be known before parsing: help and errors are worded while the command line is parsed.
+let langFromArgs (argv: string list) : Messages option =
+    let rec go (args: string list) =
+        match args with
+        | "--lang" :: code :: _ -> Messages.tryFind code
+        | a :: rest ->
+            if a.StartsWith "--lang=" then Messages.tryFind (a.Substring 7) else go rest
+        | [] -> None
+    go argv
+
 /// The demo table. Each status has a display string (coloured) and a raw value (plain), so `--output json`
 /// gets `"done"` and not an escape sequence; the elapsed time is a number for JSON and CSV, `1.5s` on screen.
 let demoTable (theme: Theme) (level: ColourLevel) : Flap.Console.Table =
@@ -287,8 +298,18 @@ let input = Arg.create "input" |> Arg.short 'i' |> Arg.long "input" |> Arg.help 
 
 [<EntryPoint>]
 let main argv =
+    // The language of Flap's own text (help headings, errors, tips): `--lang nl`, then `SAMPLE_LANG`, then the
+    // locale (LC_ALL, LC_MESSAGES, LANG), then English. Chosen here, at the edge, never inside the parse.
+    let env (name: string) = match System.Environment.GetEnvironmentVariable name with null -> None | v -> Some v
+    let messages =
+        langFromArgs (List.ofArray argv)
+        |> Option.orElse (env "SAMPLE_LANG" |> Option.bind Messages.tryFind)
+        |> Option.defaultWith (fun () -> Messages.fromLocale env)
+
     let cmd =
         Command.create "sample"
+        // set before `withCompletionCommand`, which words its own help when it is added
+        |> Command.messages messages
         |> Command.version "0.1.0"
         |> Command.about "Flap sample (Native AOT)"
         // SAMPLE_PORT for --port and so on; settings also come from a config file (`sample.yaml` in the current
@@ -312,6 +333,8 @@ let main argv =
         |> Command.arg (Arg.create "sources" |> Arg.long "show-sources" |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help "Print where --name, --port and --timeout came from")
         // `sample --theme winter --help`, or SAMPLE_THEME=winter: the colours of help, errors and --demo
         |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.noConfig |> Arg.valueName "NAME" |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.help "Colour theme for help, errors and --demo (or set SAMPLE_THEME)")
+        // `sample --lang nl --help`, or SAMPLE_LANG=nl: the language of Flap's own text
+        |> Command.arg (Arg.create "lang" |> Arg.long "lang" |> Arg.noConfig |> Arg.valueName "CODE" |> Arg.possibleValues Messages.names |> Arg.ignoreCase |> Arg.help "Language of help and errors (or set SAMPLE_LANG; the default follows LANG)")
         |> Command.argKey times
         // `sample --generate-docs docs/` writes the man pages, Markdown docs and JSON spec (hidden: it is for the maintainer, not the user)
         |> Command.arg (Arg.create "docs" |> Arg.long "generate-docs" |> Arg.valueName "DIR" |> Arg.valueHint DirPath |> Arg.hidden |> Arg.noEnv |> Arg.noConfig |> Arg.help "Write the man pages, Markdown docs and JSON spec to DIR")

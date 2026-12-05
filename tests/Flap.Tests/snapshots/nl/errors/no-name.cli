@@ -1,0 +1,7 @@
+$ greet
+? 2
+--- stderr
+fout: het volgende verplichte argument is niet opgegeven:
+  --name
+
+Gebruik: greet --name <NAME> [OPTIES] [<FILE>]... [OPDRACHT]

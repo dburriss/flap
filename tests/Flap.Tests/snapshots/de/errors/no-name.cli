@@ -1,0 +1,7 @@
+$ greet
+? 2
+--- stderr
+Fehler: das folgende erforderliche Argument wurde nicht angegeben:
+  --name
+
+Verwendung: greet --name <NAME> [OPTIONEN] [<FILE>]... [BEFEHL]

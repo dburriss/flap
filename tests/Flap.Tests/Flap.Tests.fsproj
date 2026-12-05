@@ -63,6 +63,7 @@
     <Compile Include="ConfigFilesTests.fs" />
     <Compile Include="ConfigHelpTests.fs" />
     <Compile Include="MessagesTests.fs" />
+    <Compile Include="TranslationTests.fs" />
     <Compile Include="CliRunnerTests.fs" />
     <Compile Include="SnapshotTests.fs" />
     <Compile Include="CasesTests.fs" />

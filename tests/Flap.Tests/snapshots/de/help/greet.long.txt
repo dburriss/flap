@@ -1,0 +1,53 @@
+Says hello to everyone you name.
+
+Second paragraph with a back\slash and a 'quote'.
+.not a macro
+
+Verwendung: greet --name <NAME> [OPTIONEN] [<FILE>]... [BEFEHL]
+
+Befehle:
+  send, s  Send a greeting
+  help     Diese Meldung oder die Hilfe der angegebenen Unterbefehle anzeigen
+
+Argumente:
+  <FILE>...
+          Files to greet
+
+Optionen:
+  -n, --name <NAME>
+          Who to greet
+
+          [Umgebung: GREET_NAME]
+
+      --style <STYLE>
+          Output style
+
+          [Standard: plain]
+
+          Mögliche Werte:
+          - plain: Plain text
+          - fancy: Boxed output
+
+      --[no-]colour, --[no-]color
+          Colour the output
+
+  -v, --verbose
+          Print more
+
+  -h, --help
+          Hilfe anzeigen (eine Zusammenfassung mit '-h')
+
+  -V, --version
+          Version anzeigen
+
+Tuning:
+      --mode <MODE>
+          Speed, as a | b *c* `d` <e>
+
+          [mögliche Werte: fast, slow]
+
+Beispiele:
+  # Greet Ada.
+  greet --name Ada
+
+  greet --name 'it''s' -v

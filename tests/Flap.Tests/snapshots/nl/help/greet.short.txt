@@ -1,0 +1,22 @@
+Greets people
+
+Gebruik: greet --name <NAME> [OPTIES] [<FILE>]... [OPDRACHT]
+
+Opdrachten:
+  send, s  Send a greeting
+  help     Toon dit bericht of de hulp van de opgegeven subopdracht(en)
+
+Argumenten:
+  <FILE>...  Files to greet
+
+Opties:
+  -n, --name <NAME>                Who to greet [omgeving: GREET_NAME]
+      --style <STYLE>              Output style [standaard: plain] [mogelijke
+                                   waarden: plain, fancy]
+      --[no-]colour, --[no-]color  Colour the output
+  -v, --verbose                    Print more
+  -h, --help                       Toon hulp (meer met '--help')
+  -V, --version                    Toon de versie
+
+Tuning:
+      --mode <MODE>  Speed, as a | b *c* `d` <e> [mogelijke waarden: fast, slow]

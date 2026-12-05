@@ -1,0 +1,8 @@
+$ greet --name Ada --style fnacy
+? 2
+--- stderr
+Fehler: ungültiger Wert 'fnacy' für '--style': einer von diesen erwartet: plain, fancy
+
+  Tipp: ein ähnlicher Wert existiert: 'fancy'
+
+Verwendung: greet --name <NAME> [OPTIONEN] [<FILE>]... [BEFEHL]
