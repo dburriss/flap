@@ -411,13 +411,30 @@ module Help =
             if items.IsEmpty then [] else [ { Heading = heading; Items = items } ]
         let subs = cmd.Subcommands |> List.filter (fun s -> inc || not s.HiddenCommand) |> orderCommands cmd
         let subOf (s: Command) : HelpCommand =
-            { Name = s.Name; Aliases = s.CommandAliases; About = s.About; Hidden = s.HiddenCommand; Builtin = false }
+            { Name = s.Name
+              Aliases = s.CommandAliases
+              About = s.About
+              Hidden = s.HiddenCommand
+              Builtin = false
+              Default = (cmd.DefaultSubcommand = Some s.Name) }
         let helpSub : HelpCommand =
             { Name = "help"
               Aliases = []
               About = Some "Print this message or the help of the given subcommand(s)"
               Hidden = false
-              Builtin = true }
+              Builtin = true
+              Default = false }
+        // The default subcommand's own args, listed under the root's so `app --help` shows what `app --port 80` takes.
+        let defaultArgs =
+            match cmd.DefaultSubcommand |> Option.bind (fun n -> cmd.Subcommands |> List.tryFind (fun s -> s.Name = n)) with
+            | Some d ->
+                let ownOf (a: Arg) = inc || not (Arg.hiddenIn long a)
+                let items =
+                    (d.Args |> List.filter (fun a -> a.Index.IsSome && ownOf a) |> List.sortBy (fun a -> a.Index.Value))
+                    @ (d.Args |> List.filter (fun a -> a.Index.IsNone && ownOf a) |> orderArgs d)
+                    |> List.map (fun a -> helpArg inc long false false None a)
+                if items.IsEmpty then [] else [ { Heading = "Options of the default command '" + d.Name + "'"; Items = items } ]
+            | None -> []
         { Path = path
           Long = long
           Before = cmd.BeforeHelp
@@ -441,6 +458,7 @@ module Help =
             @ (headings
                |> List.map (fun name ->
                    { Heading = name; Items = options |> List.filter (fun a -> a.Arg.HelpHeading = Some name) }))
+            @ defaultArgs
           Examples = (if long then cmd.Examples else [])
           After = cmd.AfterHelp }
 
@@ -480,7 +498,7 @@ module Help =
                      let names = s.Name :: s.Aliases
                      String.concat ", " names,
                      String.concat ", " (names |> List.map (nameStyle theme)),
-                     defaultArg s.About ""))
+                     defaultArg s.About "" + (if s.Default then (if s.About.IsSome then " " else "") + "(default)" else "")))
         let h (text: string) = heading theme text
         let block (text: string) =
             (match width with

@@ -28,6 +28,7 @@ module Command =
           SubcommandNegatesRequired = false
           ArgRequiredElseHelp = false
           AllowExternalSubcommands = false
+          DefaultSubcommand = None
           HelpFlag = true
           VersionFlag = true
           HiddenCommand = false
@@ -175,6 +176,16 @@ module Command =
     /// (for tools like `tool <input>` that also have `tool completions <shell>`).
     let subcommandNegatesRequired (c: Command) = { c with SubcommandNegatesRequired = true }
     let argRequiredElseHelp (c: Command) = { c with ArgRequiredElseHelp = true }
+    /// Run the subcommand `name` when none is given: `app` and `app --port 80` behave as `app serve` and
+    /// `app serve --port 80` (commander's `isDefault`, Spectre's `SetDefaultCommand`). The root's own options are
+    /// still read at the root; the first option or positional it does not know starts the default command's
+    /// arguments, so the default's flags work at the root. A positional the root declares wins, and a word that
+    /// names another subcommand always selects it. A stray word that is not a flag still reports an unknown
+    /// subcommand (with a suggestion) when the default takes no positional arguments. Help marks it `(default)`
+    /// and lists its options under the root's. `Command.check` rejects a name that is not a subcommand,
+    /// `subcommandRequired`, `argRequiredElseHelp`, `allowExternalSubcommands`, and a default arg that reuses a
+    /// root arg's flag.
+    let defaultSubcommand (name: string) (c: Command) = { c with DefaultSubcommand = Some name }
     let allowExternalSubcommands (c: Command) = { c with AllowExternalSubcommands = true }
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
@@ -609,6 +620,23 @@ module Command =
             |> List.filter (fun a -> a.LongHelp.IsSome && (a.Hidden || a.HideLongHelp))
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden from --help, so it is never shown; remove one of them")
         let subNames = c.Subcommands |> List.collect (fun s -> s.Name :: s.CommandAliases)
+        let defaultErrors =
+            match c.DefaultSubcommand with
+            | None -> []
+            | Some d ->
+                let own = c.Name + ": default subcommand '" + d + "' "
+                match c.Subcommands |> List.tryFind (fun s -> s.Name = d) with
+                | None -> [ own + "is not one of its subcommands" ]
+                | Some sub ->
+                    (if c.SubcommandRequired then [ own + "cannot be combined with subcommandRequired" ] else [])
+                    @ (if c.ArgRequiredElseHelp then [ own + "cannot be combined with argRequiredElseHelp" ] else [])
+                    @ (if c.AllowExternalSubcommands then [ own + "cannot be combined with allowExternalSubcommands" ] else [])
+                    @ (let rootFlags = c.Args @ inherited |> List.collect flagNames
+                       sub.Args
+                       |> List.collect flagNames
+                       |> List.filter (fun f -> List.contains f rootFlags)
+                       |> List.distinct
+                       |> List.map (fun f -> own + "has an arg '" + f + "' that '" + c.Name + "' also takes, so the root would read it"))
         // Standard input can only be read once.
         let stdinReaders =
             match
@@ -637,7 +665,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
+            @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))

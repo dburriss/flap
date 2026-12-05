@@ -370,7 +370,9 @@ type HelpCommand =
       /// Listed only when the page was built with `IncludeHidden`.
       Hidden: bool
       /// The `help` subcommand Flap adds.
-      Builtin: bool }
+      Builtin: bool
+      /// Runs when no subcommand is named (`Command.defaultSubcommand`).
+      Default: bool }
 
 /// A heading and the entries listed under it.
 type HelpGroup<'T> = { Heading: string; Items: 'T list }
@@ -443,6 +445,8 @@ type Command =
       SubcommandNegatesRequired: bool
       ArgRequiredElseHelp: bool
       AllowExternalSubcommands: bool
+      /// The subcommand that runs when none is named (`Command.defaultSubcommand`).
+      DefaultSubcommand: string option
       HelpFlag: bool
       VersionFlag: bool
       HiddenCommand: bool

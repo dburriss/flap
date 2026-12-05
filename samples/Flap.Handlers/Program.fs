@@ -1,6 +1,6 @@
 /// Handlers on top of parsing: sync and async handlers, errors with exit codes, Ctrl+C cancellation.
 /// Try it:
-///   handlers hello --name Ada
+///   handlers hello --name Ada       (or just `handlers --name Ada`: hello is the default command)
 ///   handlers wait --seconds 30        (press Ctrl+C once: it stops with code 130)
 ///   handlers fail                     (error: ..., exit code 74)
 ///   handlers -v hello                 (a before hook and a timing middleware log to stderr)
@@ -44,7 +44,8 @@ let root =
     Command.create "handlers"
     |> Command.version "0.1.0"
     |> Command.about "Handlers, async and Ctrl+C"
-    |> Command.subcommandRequired
+    // `handlers --name Ada` is `handlers hello --name Ada`.
+    |> Command.defaultSubcommand "hello"
     |> Command.arg verbose
     // Middleware on the root wraps every subcommand's handler: here it times the command (sync or async).
     |> Command.middleware (fun ctx next ->

@@ -276,6 +276,17 @@ module Parser =
 
         let trailing = positionals |> List.tryLast |> Option.filter (fun p -> p.TrailingVarArg)
 
+        // `Command.defaultSubcommand`: the declared default, while no subcommand has been named.
+        let defaultSub =
+            cmd.DefaultSubcommand |> Option.bind (fun n -> cmd.Subcommands |> List.tryFind (fun s -> s.Name = n))
+
+        // Hand the rest of the command line (from `tokens`) to the default subcommand, as if its name had been typed.
+        let intoDefault (st: State) (sub: Command) (tokens: string list) : Result<State, ParseError> =
+            let tokens = if st.ForcePositional then "--" :: tokens else tokens
+            match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient tokens with
+            | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
+            | Error e -> Error e
+
         let rec loopStep (st: State) (tokens: string list) : Result<State, ParseError> =
             match tokens with
             | [] -> Ok st
@@ -295,6 +306,9 @@ module Parser =
                 Error(helpFor false)
             | tok :: rest when not st.ForcePositional && hyphenPositional st tok && tok <> "--" ->
                 handlePositional st tok rest
+            // An option the command does not know belongs to the default subcommand, if there is one.
+            | tok :: rest when defaultSub.IsSome && st.Sub.IsNone && not st.ForcePositional && tok <> "--" && looksLikeFlag tok && not (isKnownFlag tok) ->
+                intoDefault st defaultSub.Value (tok :: rest)
             | "--" :: rest when not st.ForcePositional -> loop { st with ForcePositional = true } rest
             | tok :: rest when not st.ForcePositional && tok.StartsWith "--" ->
                 let body = tok.Substring 2
@@ -408,7 +422,10 @@ module Parser =
                     | Ok st -> loop st rest
                     | Error e -> Error e
                 | None ->
-                    if cmd.AllowExternalSubcommands then
+                    if defaultSub.IsSome && st.Sub.IsNone && (defaultSub.Value.Args |> List.exists (fun a -> a.Index.IsSome)) then
+                        // A positional nobody here takes belongs to the default subcommand, when it takes positionals.
+                        intoDefault st defaultSub.Value (tok :: rest)
+                    elif cmd.AllowExternalSubcommands then
                         let m = { Matches.empty tok with Values = Map.ofList [ "", rest ] }
                         Ok { st with Sub = Some(tok, m) }
                     elif not cmd.Subcommands.IsEmpty && positionals.IsEmpty then
@@ -726,7 +743,12 @@ module Parser =
             Error(helpFor false)
         else
             let init = { Vals = Map.empty; Src = Map.empty; Sub = None; ForcePositional = false; Overridden = Set.empty }
-            match loop init argv with
+            // Nothing named a subcommand: the default one runs with no arguments of its own.
+            let withDefault (st: State) : Result<State, ParseError> =
+                match defaultSub with
+                | Some sub when st.Sub.IsNone && not lenient -> intoDefault st sub []
+                | _ -> Ok st
+            match loop init argv |> Result.bind withDefault with
             | Error e -> Error e
             | Ok st ->
                 match (if lenient then Ok(finalize st |> Result.defaultValue st) else finalize st |> Result.bind validate) with

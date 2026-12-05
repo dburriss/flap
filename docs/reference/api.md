@@ -19,6 +19,7 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `subcommand c` / `subcommands cs` | Add subcommand(s) |
 | `alias a` | Alternate command name |
 | `group id members required multiple` | Define an argument group |
+| `defaultSubcommand name` | Run the subcommand `name` when none is given; the root reads its own options, the rest goes to the default (see [Default subcommand](../how-to/default-subcommand.md)) |
 | `subcommandRequired` | Error when no subcommand given |
 | `withCompletionCommand` | Add a `completion <shell>` subcommand that prints the completion script (`--instructions` prints how to install it). See [Completions reference](completions.md) |
 | `withCompletionCommandWith f` | Like `withCompletionCommand`, with `CompletionOptions.named`, `hidden`, `shells` and `about` |

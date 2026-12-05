@@ -35,6 +35,7 @@
     <Compile Include="HandlerTests.fs" />
     <Compile Include="AsyncHandlerTests.fs" />
     <Compile Include="MiddlewareTests.fs" />
+    <Compile Include="DefaultSubcommandTests.fs" />
     <Compile Include="DocsFixture.fs" />
     <Compile Include="ManTests.fs" />
     <Compile Include="MarkdownTests.fs" />
