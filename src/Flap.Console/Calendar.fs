@@ -329,7 +329,7 @@ module Calendar =
     // ---- one month --------------------------------------------------------------------------------------
 
     let private titleText (c: Calendar) : string =
-        sprintf "%s %d" (List.item (c.CalendarMonth - 1) c.CalendarMonthNames) c.CalendarYear
+        List.item (c.CalendarMonth - 1) c.CalendarMonthNames + " " + string c.CalendarYear
 
     // Paint the text of a piece but not the spaces round it: a right-aligned number's padding is layout.
     let private paintBody (paint: string -> string) (text: string) : string =
