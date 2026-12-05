@@ -325,7 +325,7 @@ A separate package with no dependency on `Flap` (`Flap` uses it for coloured hel
 
 A small markup language mapped onto `Style` (see [Markup](../how-to/markup.md) for the syntax). Pure.
 
-Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`UnknownTag`, `BadColour`, `EmptyTag`, `UnterminatedTag`, `UnclosedTag`, `StrayClose`, `MismatchedClose`, `StrayBracket`; each carries its 0-based position).
+Types: `MarkupSpan = { Text: string; Style: Style; Icon: Symbol option }`, `MarkupError` (`UnknownTag`, `BadColour`, `EmptyTag`, `UnterminatedTag`, `UnclosedTag`, `StrayClose`, `MismatchedClose`, `StrayBracket`, `BadLink`, `UnknownIcon`; each carries its 0-based position) and `MarkupOptions` (`MarkupLevel`, `MarkupLinks`, `MarkupGlyphs`, `MarkupTheme`; build with `MarkupOptions.create level |> withLinks |> withGlyphs |> withTheme`). `[link=url]text[/]`, `[link]url[/]` and `[icon=name]` are described in [Links and symbols](links-and-symbols.md#markup).
 
 | Function | Returns | Notes |
 |---|---|---|
@@ -335,7 +335,10 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 | `Markup.escape text` | `string` | `[` becomes `[[`, `]` becomes `]]`. Use on untrusted text |
 | `Markup.render level text` | `string` | Lenient. ANSI text with colours downgraded to `level`; plain at `NoColour` |
 | `Markup.tryRender level text` | `Result<string, MarkupError>` | Strict `render` |
-| `Markup.renderSpans level spans` | `string` | Render already parsed spans |
+| `Markup.renderSpans level spans` | `string` | Render already parsed spans (links as `text (url)`, icons in Unicode) |
+| `Markup.renderWith options text` / `tryRenderWith` / `renderSpansWith options spans` | `string` / `Result` | Render with links as OSC 8 or `text (url)`, icons in the glyph set and an optional theme |
+| `Markup.wrapWith options width text` / `wrapIndentedWith options initial subsequent width text` | `string list` | `wrap` rendered with `options`; a link that wraps stays linked on each line |
+| `Markup.link url text` | `string` | A `[link=...]` tag from untrusted input: escaped, control characters removed, just the text when the URL is unsafe |
 | `Terminal.printMarkup term text` / `Terminal.printlnMarkup term text` | `unit` | See `Terminal` below |
 | `Markup.wrap level width text` | `string list` | Renders for `level`, then word-wraps like `Width.wrap`; an open style is re-applied on each line |
 | `Markup.wrapIndented level initial subsequent width text` | `string list` | Like `wrap` with a plain-text hanging indent |
@@ -348,11 +351,17 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 |---|---|---|
 | `Capability.colourLevel env isTty` | `ColourLevel` | Pure. `NoColour`, `Colour16`, `Colour256` or `TrueColour` from the `env` lookup (`NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE`, `CLICOLOR`, `TERM`, `COLORTERM`, `WT_SESSION`, ...). See [Colour output](../how-to/colour-output.md#respect-no_color-pipes-and-dumb-terminals) for the precedence |
 | `Terminal.print term style text` / `Terminal.println term style text` | `unit` | Writes `Style.renderAt term.ColourLevel style text` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
-| `Terminal.markup term markup` | `string` | `Markup.render term.ColourLevel markup`, for spinner messages, progress labels and table cells. Compiles under Fable |
-| `Terminal.printMarkup term markup` / `Terminal.printlnMarkup term markup` | `unit` | Writes `Markup.render term.ColourLevel markup` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
+| `Terminal.markup term markup` | `string` | `Markup.renderWith (Terminal.markupOptions term) markup`: the terminal's colours, links, glyphs and theme, for spinner messages, progress labels and table cells. Compiles under Fable |
+| `Terminal.markupOptions term` | `MarkupOptions` | The terminal's level, `Links`, `Glyphs` and theme |
+| `Terminal.printMarkup term markup` / `Terminal.printlnMarkup term markup` | `unit` | Writes `Terminal.markup term markup` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
+| `Terminal.link term url text` / `Terminal.printLink term url text` | `string` / `unit` | A hyperlink in the theme's `Link` style, or `text (url)`. See [Links and symbols](links-and-symbols.md) |
+| `Terminal.withLinks links term` / `Terminal.withGlyphs glyphs term` | `Terminal` | Force hyperlinks on or off, or the glyph set |
+| `Terminal.symbol term symbol` | `string` | A `Symbol` in the terminal's glyphs and theme |
+| `Capability.supportsLinks env isTty level` / `Capability.glyphSet env isWindows` | `bool` / `GlyphSet` | Pure detection; the rules are in [Links and symbols](links-and-symbols.md) |
 | `Terminal.colourLevel ()` | `ColourLevel` | .NET only. `Capability.colourLevel` for stdout |
 | `Color.downgrade level c` | `Color option` | Pure. The colour a terminal at `level` can show; `None` at `NoColour` |
-| `Style.renderAt level style text` | `string` | Like `render`, with colours downgraded to `level`; plain text at `NoColour` |
+| `Style.renderAt level style text` | `string` | Like `render`, with colours downgraded to `level`; plain text at `NoColour`. A link is written as `text (url)`; `Style.renderFor level links style text` writes it as OSC 8 when `links` |
+| `Style.link url style` | `Style` | Sets `Style.Link` (see [Links and symbols](links-and-symbols.md)) |
 | `Capability.supportsColour isTty noColor term` | `bool` | Pure. False when not a TTY, when `noColor` is `Some` non-empty (`NO_COLOR`), or when `term` is `Some "dumb"` |
 | `Terminal.supportsColour ()` | `bool` | .NET only (not under Fable). `Terminal.colourLevel () <> NoColour` (reads `Console.IsOutputRedirected` and the environment) |
 | `Capability.supportsAnimation isTty term` | `bool` | Pure. False when not a TTY or when `term` is `Some "dumb"`. `NO_COLOR` does not affect it |
@@ -369,11 +378,27 @@ Types: `MarkupSpan = { Text: string; Style: Style }` and `MarkupError` (`Unknown
 | `IsTty` | `bool` | Interactive: a terminal and `TERM` not `dumb` (`system`/`stderr` use `Capability.supportsAnimation` on their own stream) |
 | `SupportsColour` | `bool` | `ColourLevel <> NoColour` (from `Capability.colourLevel` on the stream in `system`/`stderr`) |
 | `ColourLevel` | `ColourLevel` | How many colours the stream supports |
+| `Links` | `bool` | Whether to write hyperlinks (OSC 8) rather than `text (url)` (from `Capability.supportsLinks` in `system`/`stderr`; `Terminal.withLinks` sets it) |
+| `Glyphs` | `GlyphSet` | `Unicode` or `Ascii` (from `Capability.glyphSet` in `system`/`stderr`; `Terminal.withGlyphs` sets it). The driver, `Multi` and prompts follow it |
 | `Theme` | `Theme` | The theme prompts and the driver draw with; `Terminal.withTheme theme term` sets it. `system`/`stderr` use `Theme.defaultTheme`. See [Themes](themes.md) |
+
+### Links and symbols
+
+Hyperlinks (OSC 8) and symbols with an ASCII fallback. The detection rules, the symbol table and every function are in the [Links and symbols reference](links-and-symbols.md); the short version:
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Style.link url style` | `Style` | Text with this style is a link; an unsafe URL gives no link. `Style.renderFor level links style text` writes it |
+| `Link.create url text`, `Link.render enabled link`, `Link.tryUrl url` | `Link`, `string`, `string option` | Checked URL and text, OSC 8 or `text (url)` |
+| `Symbols.glyph glyphs symbol` | `string` | `✔ ✘ ⚠ ℹ 💡 • → … ❯ › ◉ ◯` or `√ × ‼ i * * -> ... > > (x) ( )` |
+| `Symbols.paint level theme glyphs symbol` | `string` | The glyph in its theme element's style |
+| `Width.truncateWith ellipsis width text` | `string` | `truncate` with another ellipsis |
+| `Spinner.forGlyphs`, `Progress.styleFor`, `Line.forGlyphs`, `Multi.renderFor` | | ASCII spinners, bars and group lines for `GlyphSet.Ascii` |
+| `Table.forGlyphs`, `Panel.forGlyphs`, `TreeOptions.forGlyphs`, `BulletOptions.forGlyphs`, `Divider.forGlyphs` | same type | ASCII borders, guides and bullets for `GlyphSet.Ascii`; unchanged for `GlyphSet.Unicode` |
 
 ### `Theme`
 
-A style for each element of console output (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`), six named themes and builders for your own. See [How to theme console output](../how-to/themes.md) and the [Themes reference](themes.md) for every function, element and named theme.
+A style for each element of console output (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`, `Link`), six named themes and builders for your own. See [How to theme console output](../how-to/themes.md) and the [Themes reference](themes.md) for every function, element and named theme.
 
 ### `Key` and `TerminalInput`
 

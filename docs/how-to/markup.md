@@ -33,6 +33,10 @@ Markup.render Colour16 "[bold red]a [underline]b[/] c[/] d"
 
 A named close must have the same words as the innermost open tag (in any order and case): `[/red bold]` closes `[bold red]`, but `[/bold]` does not. It can't close an outer tag from inside an inner one; use `[/]` for the innermost, or close the inner tag first. A named close with nothing open is a stray close.
 
+## Links and icons
+
+`[link=https://flap.dev/docs]docs[/]` is a hyperlink, `[link]https://flap.dev/docs[/]` uses its own text as the URL, and a link combines with styles (`[bold link=...]`). `[icon=success]` draws a symbol by name in the terminal's glyphs. Both need the terminal's settings, so print them with `Terminal.printlnMarkup term` or render with `Markup.renderWith (Terminal.markupOptions term)`; `Markup.render level` writes a link as `docs (url)` and an icon in Unicode. See [Links and symbols](links-and-symbols.md).
+
 ## Literal brackets and untrusted text
 
 Write `[[` for a literal `[` and `]]` for a literal `]`: `"[[bold]]"` shows `[bold]`.

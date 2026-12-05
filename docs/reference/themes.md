@@ -16,6 +16,7 @@ A theme is a style for each *element* of console output. This page lists the ele
 | `Failure` | `error:` (also bold), `✘`, prompt errors | red |
 | `Info` | Neutral information | cyan |
 | `Tip` | `tip:` | green |
+| `Link` | A hyperlink (`Style.link`, `[link=...]`, `Terminal.link`) | underline, cyan |
 
 Elements are base styles. Callers add attributes on top: `error:` is the `Failure` style made bold, and a prompt's `?` is `Accent` made bold. A theme that styles nothing (`Theme.plain`) stays plain.
 
@@ -54,6 +55,7 @@ Dark, inspired by Tokyo Night. Contrast is against the background `#1A1B26`.
 | `Warning` | `#E0AF68` | 8.5:1 |
 | `Failure` | `#F7768E` | 6.5:1 |
 | `Info` | `#2AC3DE` | 8.1:1 |
+| `Link` | `#2AC3DE` (underlined) | 8.1:1 |
 | `Tip` | `#73DACA` | 10.3:1 |
 
 ### winter
@@ -73,6 +75,7 @@ Dark, inspired by Nord. Contrast is against the background `#2E3440`.
 | `Warning` | `#EBCB8B` | 8.0:1 |
 | `Failure` | `#E08A93` | 4.9:1 |
 | `Info` | `#8FBCBB` | 6.0:1 |
+| `Link` | `#8FBCBB` (underlined) | 6.0:1 |
 | `Tip` | `#A3D3C2` | 7.5:1 |
 
 ### vampire
@@ -92,6 +95,7 @@ Dark, inspired by Dracula. Contrast is against the background `#282A36`.
 | `Warning` | `#F1FA8C` | 12.7:1 |
 | `Failure` | `#FF6E6E` | 5.2:1 |
 | `Info` | `#8BE9FD` | 10.3:1 |
+| `Link` | `#8BE9FD` (underlined) | 10.3:1 |
 | `Tip` | `#FFB86C` | 8.4:1 |
 
 ### coffee
@@ -111,6 +115,7 @@ Light, inspired by Catppuccin Latte. Contrast is against the background `#FBF3E8
 | `Warning` | `#8A5A00` | 5.4:1 |
 | `Failure` | `#B3261E` | 5.9:1 |
 | `Info` | `#1F6C8F` | 5.3:1 |
+| `Link` | `#1F6C8F` (underlined) | 5.3:1 |
 | `Tip` | `#0F766E` | 5.0:1 |
 
 ### sand
@@ -130,6 +135,7 @@ Light, inspired by Solarized Light. Contrast is against the background `#FDF6E3`
 | `Warning` | `#8A5A00` | 5.5:1 |
 | `Failure` | `#B02A24` | 6.1:1 |
 | `Info` | `#2B6AA3` | 5.3:1 |
+| `Link` | `#2B6AA3` (underlined) | 5.3:1 |
 | `Tip` | `#2F7A5E` | 4.8:1 |
 
 ### harvest
@@ -149,6 +155,7 @@ Light, inspired by Gruvbox Light. Contrast is against the background `#FBF1C7`.
 | `Warning` | `#8A5A00` | 5.2:1 |
 | `Failure` | `#9D0006` | 7.6:1 |
 | `Info` | `#0B6378` | 6.0:1 |
+| `Link` | `#0B6378` (underlined) | 6.0:1 |
 | `Tip` | `#3A6F50` | 5.2:1 |
 
 ## FIGlet banners
@@ -304,8 +311,8 @@ All in `Flap.Console`, pure.
 
 | Type | Notes |
 |---|---|
-| `Theme` | Record: `Name`, `Background`, one `Style` per element (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`) and `Basic: Theme option`, the theme for a 16-colour terminal |
-| `ThemeElement` | `Header \| Literal \| Placeholder \| Muted \| Accent \| Success \| Warning \| Failure \| Info \| Tip`. Used qualified: `ThemeElement.Success` |
+| `Theme` | Record: `Name`, `Background`, one `Style` per element (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`, `Link`) and `Basic: Theme option`, the theme for a 16-colour terminal |
+| `ThemeElement` | `Header \| Literal \| Placeholder \| Muted \| Accent \| Success \| Warning \| Failure \| Info \| Tip \| Link`. Used qualified: `ThemeElement.Success` |
 | `Background` | `Light \| Dark \| Adaptive`. Used qualified: `Background.Dark` |
 
 ### `Theme` functions

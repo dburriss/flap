@@ -26,6 +26,7 @@ The docs are split by what you are trying to do.
 | Colour console output | [Colour output](how-to/colour-output.md) |
 | Colour help, errors and console output with a theme (named or your own), and let users choose | [Themes](how-to/themes.md), [Themes reference](reference/themes.md) |
 | Write styled text with markup | [Markup](how-to/markup.md) |
+| Make text clickable (hyperlinks), and draw `✔` `✘` and other symbols with an ASCII fallback | [Links and symbols](how-to/links-and-symbols.md), [Links and symbols reference](reference/links-and-symbols.md) |
 | Print a table | [Tables](how-to/tables.md), [Tables reference](reference/tables.md) |
 | Colour parts of a table, or print rows as CSV, TSV, JSON, YAML or Markdown (`--output`) | [Style and export tables](how-to/style-and-export-tables.md) |
 | Draw panels, trees, dividers and lists, and put them side by side or inside each other | [Compose layouts](how-to/compose-layouts.md), [Layout reference](reference/layout.md) |
@@ -42,6 +43,6 @@ The docs are split by what you are trying to do.
 | Read options from a config file (JSON or YAML), with `MYAPP_PORT`-style env vars for every option | [Read settings from a config file](how-to/config-file.md), [Config reference](reference/config.md) |
 | Build the config layers with Foncig instead | [Use Foncig for the config layers](how-to/foncig.md) |
 | Wrap another command (`tool run cmd --flag`) | [Exec-style wrappers](how-to/exec-style-wrappers.md) |
-| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
+| Look up a function, type or option | [API reference](reference/api.md), [Value parsers reference](reference/value-parsers.md), [Links and symbols reference](reference/links-and-symbols.md), [Tables reference](reference/tables.md), [Layout reference](reference/layout.md), [Charts reference](reference/charts.md), [FIGlet reference](reference/figlet.md), [Calendar reference](reference/calendar.md), [Themes reference](reference/themes.md), [Config reference](reference/config.md), [Completions reference](reference/completions.md), [Documentation generation reference](reference/docs.md), [Help model reference](reference/help-model.md) |
 | Understand why Flap is designed this way | [Design](explanation/design.md) |
 | Understand how git-style plugins (`app-<name>` on PATH) would work | [Plugins](explanation/plugins.md) |

@@ -66,3 +66,5 @@ To drive a spinner from code that must not know about the console, and to ask a 
 ## Other runtimes
 
 The pure part (`Spinner.start`, `Spinner.tick`, the `Terminal` record) compiles under Fable. `Driver` does not: it uses `System.Threading`. On JS or Python, call `Spinner.tick` from your own timer and write through your own `Terminal`.
+
+On a terminal without Unicode (see [Links and symbols](links-and-symbols.md)) the driver draws `Spinner.line` instead of a spinner with non-ASCII frames, and ends with `√` or `×` instead of `✔` or `✘`; nothing to configure.

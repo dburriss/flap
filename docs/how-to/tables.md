@@ -180,3 +180,5 @@ let t = Table.empty |> Table.column "Status" |> Table.row [ ok ]
 ```
 
 `Width.display`, `Width.truncate`, `Width.pad`, `Width.wrap` and `Width.stripAnsi` are public if you need the same measurements for your own layout.
+
+On a terminal that cannot show box-drawing characters, `Table.forGlyphs term.Glyphs` draws the border with `+`, `-` and `|` and ends a cut cell with `...`; see [Links and symbols](links-and-symbols.md#make-everything-follow-the-terminals-glyphs).
