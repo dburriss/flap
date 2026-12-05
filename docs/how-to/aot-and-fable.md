@@ -17,6 +17,16 @@
 
 See `samples/Flap.Sample` for a working project, or [Structure an application](structure-an-application.md) for a larger AOT-published example.
 
+### `Output.render` and the `IL2104` / `IL3053` warnings
+
+Referencing Flap never causes AOT warnings. If your app calls `Output` (`--output json|yaml|...`, see [Style and export tables](style-and-export-tables.md)), publishing with `TreatWarningsAsErrors` reports `IL2104` and `IL3053` for `FSharp.Core`. They come from `Flexi.Yaml`: its `YamlValue` carries a `[<StructuredFormatDisplay>]`, which makes FSharp.Core's reflection-based formatter reachable. `Output` never calls it (it emits YAML with the emitter, not `ToString()`), and the published binary runs correctly, but the analyser cannot know that. Suppress the two codes in the project that calls `Output`:
+
+```xml
+<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
+```
+
+`samples/Flap.Sample` does exactly this. Apps that only use `Flap.Console.Table` (including `toCsv` and `toTsv`) or never call `Output` are unaffected.
+
 ## Fable
 
 `Command.parse` uses the console and process environment and is not available under Fable. Use the pure functions instead:
@@ -36,7 +46,7 @@ See `samples/Flap.Sample` for a working project, or [Structure an application](s
    cd samples/Flap.Fable && dotnet fable --lang js
    ```
 
-The `Flap` and `Flap.Console` NuGet packages ship their F# sources under `fable/`, which is where Fable looks, so a plain `PackageReference` to `Flap` is enough.
+The `Flap` and `Flap.Console` NuGet packages ship their F# sources under `fable/`, which is where Fable looks, so a plain `PackageReference` to `Flap` is enough. `Flap` depends on `Flexi.Json` and `Flexi.Yaml` for `Output`, and both compile under Fable the same way.
 
 If you want callbacks for output and exit instead of a `Result`, use `Command.parseWith`.
 

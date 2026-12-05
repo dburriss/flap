@@ -213,6 +213,20 @@ Help text is built as a string by the parser, so colour is decided when it is re
 
 `Command.tryParse*`/`parse*` use these for you; call them directly only to render help yourself.
 
+## `Output`
+
+`--output table|json|yaml|csv|tsv|markdown` for a command that prints rows (uses `Flexi.Json` and `Flexi.Yaml`). See [Style and export tables](../how-to/style-and-export-tables.md#output-format-option). `OutputFormat` is `Table | Json | Yaml | Csv | Tsv | Markdown`, used qualified.
+
+| Function | Returns | Notes |
+|---|---|---|
+| `Output.names` | `string list` | The format names, for `Arg.possibleValues` |
+| `Output.format s` | `Result<OutputFormat, string>` | Case-insensitive; `md` is `markdown` |
+| `Output.parser` | `ValueParser<OutputFormat>` | For `Arg.typedWith`; value name `FORMAT` |
+| `Output.render format width table` | `string` | Raw values; only `Table` uses `width`; no trailing newline |
+| `Output.renderWith source format width table` | `string` | `source` is `RawValues` or `DisplayText` |
+| `Output.toJson table` / `Output.toJsonWith source table` | `JsonValue` | An array of objects keyed by `Table.key` or the header |
+| `Output.toYaml table` / `Output.toYamlWith source table` | `YamlValue` | A sequence of mappings |
+
 ## `Flap.Console`
 
 A separate package with no dependency on `Flap` (`Flap` uses it for coloured help). Namespace `Flap.Console`. See [Colour console output](../how-to/colour-output.md) for usage.
@@ -367,7 +381,7 @@ ANSI-aware display widths. Escape sequences and combining marks count as 0 colum
 
 ### `Table`
 
-See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorder`), `Overflow` (`Truncate`, `Wrap`), `Column` `{ Header; Align; MinWidth; MaxWidth; Overflow }`, `Table` `{ Columns; Rows; Border; ShowHeader }`.
+See [Tables](../how-to/tables.md), [Style and export tables](../how-to/style-and-export-tables.md) and the [Tables reference](tables.md) for borders, styles, separators, footer, title, caption, padding, expand, structured output and every new type. Types: `Border` (`Ascii`, `Unicode`, `NoBorder`, `Described of BorderChars`), `Overflow` (`Truncate`, `Wrap`), `Column` `{ Header; Align; MinWidth; MaxWidth; Overflow; Key; Grow; Percent }`, `Table` `{ Columns; Rows; Border; ShowHeader; Values; Title; TitleAlign; Caption; CaptionAlign; Footer; Separators; Padding; Layout }`.
 
 | Function | Returns | Notes |
 |---|---|---|
@@ -378,7 +392,8 @@ See [Tables](../how-to/tables.md). Types: `Border` (`Ascii`, `Unicode`, `NoBorde
 | `Table.wrapCol col` | `Table -> Table` | Wrap the column's cells onto several lines instead of truncating them. Newlines in the cell are honoured |
 | `Table.overflowAs col o` | `Table -> Table` | `Truncate` (the default) or `Wrap` |
 | `Table.row cells` / `Table.rows rows` | `Table -> Table` | Missing cells render empty, extras are dropped |
-| `Table.border b` / `Table.noHeader` | `Table -> Table` | |
+| `Table.border b` / `Table.noHeader` | `Table -> Table` | `b` is `Ascii`, `Unicode`, `NoBorder` or a preset: `Border.rounded`, `heavy`, `double`, `minimal`, `horizontal`, `markdown` |
+| `Table.renderStyled style theme level table width` | `string` | Like `render`, coloured per a `TableStyle` (header, border, title, caption, footer, column, cell); equals `render` at `NoColour` |
 | `Table.renderThemed theme level table width` | `string` | Like `render`, with the header in the theme's `Header` style and the borders in `Muted`; equals `render` at `NoColour` |
 | `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` in `Truncate` columns (newlines become a space) and wrap in `Wrap` columns, which makes the row several lines. Wrap columns shrink first when fitting; see [Tables](../how-to/tables.md#how-width-is-shared) |
 

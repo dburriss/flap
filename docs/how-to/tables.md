@@ -45,8 +45,72 @@ term.Write(Table.render table (term.Width()) + "\n")
 | `Unicode` (default) | `┌─┬─┐` and `│` |
 | `Ascii` | `+-+-+` and `\|`, safe for logs and legacy terminals |
 | `NoBorder` | no lines; columns separated by two spaces |
+| `Border.rounded` | `╭─┬─╮`: rounded corners |
+| `Border.heavy` | `┏━┳━┓` |
+| `Border.double` | `╔═╦═╗` |
+| `Border.minimal` | only a rule under the header |
+| `Border.horizontal` | rules above, below and under the header; no vertical lines |
+| `Border.markdown` | a GitHub-flavoured pipe table, for docs and PR comments |
 
-`Table.noHeader` omits the header row.
+```fsharp
+table |> Table.border Border.rounded
+```
+
+Every preset works with wrapping, truncation and every alignment. `Table.noHeader` omits the header row (a Markdown table always keeps one). To see each preset drawn, and to build a border of your own, see the [Tables reference](../reference/tables.md).
+
+Not every terminal or log can show box-drawing characters. `Border.toAscii` turns any border, presets and your own included, into plain `+`, `-` and `|`:
+
+```fsharp
+let b = if supportsUnicode then Border.rounded else Border.toAscii Border.rounded
+```
+
+## Row separators, footer, title and caption
+
+```fsharp
+table
+|> Table.separators EveryRow           // a rule between every pair of rows
+|> Table.separators (AfterRows [ 1 ])  // or only after chosen rows, to group them
+|> Table.footer [ "Total"; "22" ]      // a row under a rule, for totals
+|> Table.title "Fruit"                 // above the table
+|> Table.caption "three items"         // below the table
+```
+
+```
+     Fruit
+╭───────┬─────╮
+│ Name  │ Qty │
+├───────┼─────┤
+│ apple │   3 │
+│ fig   │  12 │
+│ kiwi  │   7 │
+├───────┼─────┤
+│ Total │  22 │
+╰───────┴─────╯
+  three items
+```
+
+The title and caption are wrapped to the table's width and centred in it; `Table.titleAlign` and `Table.captionAlign` take `Left`, `Right` or `Centre`. Rows are separated by the border's own rule, so `NoBorder` has none to draw (`Border.minimal` and `Border.horizontal` use their header rule). The footer sizes its column like any other row and is not part of [structured output](style-and-export-tables.md). In a Markdown table the title and caption are paragraphs above and below, and a footer is a last row.
+
+## Padding, expanding and column shares
+
+Cells have one space of padding on each side (none for `NoBorder` and `Border.minimal`). `Table.padding left right` changes it, and it counts when the table is fitted to the width.
+
+```fsharp
+table |> Table.padding 2 2
+```
+
+By default a table is only as wide as it needs to be. `Table.expand` makes it as wide as the `width` you render at, sharing the extra space between columns by weight (`Table.grow col weight`, default 1; 0 keeps a column at its width) and never past a column's `maxWidth`. `Table.widthPct col 40` gives a column 40% of the available width instead of its content width.
+
+```fsharp
+table
+|> Table.expand
+|> Table.grow 0 3     // the first column gets three times the extra width of the second
+|> Table.widthPct 2 25
+```
+
+Expanding only adds width. When the table is too wide, the fitting below runs first, so wrap columns still give up width before truncate columns are cut, and `minWidth` and `maxWidth` bound every column.
+
+Colours, per-cell styles, and CSV, TSV, JSON and YAML output are covered in [Style and export tables](style-and-export-tables.md).
 
 ## Fit to the width
 
