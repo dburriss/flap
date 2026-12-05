@@ -1,5 +1,13 @@
 namespace Flap.Console
 
+/// Which characters to draw with: Unicode symbols, or ASCII only for terminals and logs that cannot show
+/// them (the Linux console, a legacy Windows console, a non-UTF-8 locale). Chosen by
+/// `Capability.glyphSet`, or set on a terminal with `Terminal.withGlyphs`.
+[<RequireQualifiedAccess>]
+type GlyphSet =
+    | Unicode
+    | Ascii
+
 /// Pure colour-capability detection; callers supply the inputs.
 module Capability =
 
@@ -165,3 +173,61 @@ module Capability =
                 match env "VTE_VERSION" |> Option.bind leadingInt with
                 | Some v -> v >= 5001
                 | None -> false
+
+    // The charset part of a locale name: `UTF-8` in `en_US.UTF-8@euro`. None when the name has no charset.
+    let private charsetOf (locale: string) : string option =
+        match locale.IndexOf '.' with
+        | -1 -> None
+        | i ->
+            let rest = locale.Substring(i + 1)
+            let cs = (match rest.IndexOf '@' with | -1 -> rest | k -> rest.Substring(0, k)).Trim().ToLowerInvariant()
+            if cs = "" then None else Some cs
+
+    let private isUtf8 (charset: string) = charset = "utf-8" || charset = "utf8"
+
+    // The first of LC_ALL, LC_CTYPE and LANG that is set and not empty.
+    let private locale (env: string -> string option) : string option =
+        [ "LC_ALL"; "LC_CTYPE"; "LANG" ]
+        |> List.tryPick (fun n ->
+            match env n with
+            | Some v when v.Trim() <> "" -> Some(v.Trim())
+            | _ -> None)
+
+    // A Windows terminal that draws Unicode: Windows Terminal, an editor's terminal, ConEmu, a terminal
+    // emulator that sets TERM. The legacy console host sets none of these.
+    let private modernWindows (env: string -> string option) : bool =
+        (env "WT_SESSION").IsSome
+        || (env "TERM_PROGRAM").IsSome
+        || (env "ConEmuTask").IsSome
+        || (env "TERMINUS_SUBLIME").IsSome
+        || (match lower (env "TERM") with
+            | t -> t.StartsWith("xterm", System.StringComparison.Ordinal) || t = "alacritty" || t.StartsWith("rxvt", System.StringComparison.Ordinal))
+
+    /// Which glyphs to draw with, from the environment (`env` looks up a variable) and whether the platform
+    /// is Windows. It does not look at whether output is a terminal, so redirected output keeps its symbols.
+    /// In order:
+    /// 1. `TERM` is `linux` (the Linux console) or `dumb`: ASCII.
+    /// 2. On Windows: Unicode for Windows Terminal (`WT_SESSION`), a `TERM_PROGRAM`, ConEmu, Terminus or a
+    ///    `TERM` of `xterm*`, `alacritty` or `rxvt*`; otherwise (the legacy console) ASCII.
+    /// 3. The locale, the first of `LC_ALL`, `LC_CTYPE` and `LANG` that is set: a UTF-8 charset is Unicode, any
+    ///    other charset (`en_US.ISO-8859-1`, `ANSI_X3.4-1968`) is ASCII. `C`, `POSIX`, a name with no charset
+    ///    and no locale at all are Unicode, so a container with `LANG=C` still shows its symbols.
+    let glyphSet (env: string -> string option) (isWindows: bool) : GlyphSet =
+        let term = lower (env "TERM")
+
+        if term = "linux" || term = "dumb" then
+            GlyphSet.Ascii
+        elif isWindows then
+            if modernWindows env then GlyphSet.Unicode else GlyphSet.Ascii
+        else
+            match locale env with
+            | None -> GlyphSet.Unicode
+            | Some l ->
+                let lowerL = l.ToLowerInvariant()
+
+                if lowerL.Contains "ansi_x3.4" then
+                    GlyphSet.Ascii
+                else
+                    match charsetOf l with
+                    | Some cs when not (isUtf8 cs) -> GlyphSet.Ascii
+                    | _ -> GlyphSet.Unicode

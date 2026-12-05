@@ -40,8 +40,12 @@ type PromptEnv =
         IsCi: bool
     }
 
-/// How a prompt is drawn: the colour level of the terminal and its theme (already converted to that level).
-type Look = { Level: ColourLevel; Theme: Theme }
+/// How a prompt is drawn: the colour level of the terminal, its theme (already converted to that level) and the
+/// glyphs to use (`✔`, `✘`, `›`, `❯`, `◉`, `•` or their ASCII forms).
+type Look =
+    { Level: ColourLevel
+      Theme: Theme
+      Glyphs: GlyphSet }
 
 /// The result of feeding one key to a prompt's state machine.
 [<RequireQualifiedAccess>]
@@ -93,15 +97,17 @@ module Ask =
 
     // ---- styling shared by the prompts -------------------------------------------------------------------
 
-    /// How to draw on `term`: its colour level and its theme converted to that level.
+    /// How to draw on `term`: its colour level, its theme converted to that level and its glyphs.
     let look (term: Terminal) : Look =
         { Level = term.ColourLevel
-          Theme = Theme.downgrade term.ColourLevel term.Theme }
+          Theme = Theme.downgrade term.ColourLevel term.Theme
+          Glyphs = term.Glyphs }
 
-    /// The look of the default theme on a terminal at `level`.
+    /// The look of the default theme with Unicode glyphs on a terminal at `level`.
     let defaultLook (level: ColourLevel) : Look =
         { Level = level
-          Theme = Theme.downgrade level Theme.defaultTheme }
+          Theme = Theme.downgrade level Theme.defaultTheme
+          Glyphs = GlyphSet.Unicode }
 
     let private paint (look: Look) (f: Style -> Style) (text: string) : string =
         Style.renderAt look.Level (f Style.empty) text
@@ -113,9 +119,10 @@ module Ask =
     let private questionMark (look: Look) = themed look ThemeElement.Accent Style.bold "?"
     let private dim (look: Look) text = themed look ThemeElement.Muted id text
     let private accent (look: Look) text = themed look ThemeElement.Accent id text
-    let private tick (look: Look) = themed look ThemeElement.Success id "✔"
-    let private cross (look: Look) = themed look ThemeElement.Failure id "✘"
-    let private arrow look = dim look "›"
+    let private sym (look: Look) (symbol: Symbol) = Symbols.glyph look.Glyphs symbol
+    let private tick (look: Look) = themed look ThemeElement.Success id (sym look Symbol.Success)
+    let private cross (look: Look) = themed look ThemeElement.Failure id (sym look Symbol.Failure)
+    let private arrow (look: Look) = dim look (sym look Symbol.Prompt)
 
     /// The last `room` characters of `text` (the end is where the cursor is).
     let private tail (room: int) (text: string) : string =
@@ -123,16 +130,19 @@ module Ask =
         elif text.Length > room then text.Substring(text.Length - room)
         else text
 
-    let private echoed (echo: EchoMode) (buffer: string) : string =
+    // The default mask `•` is drawn as `*` with ASCII glyphs; a mask you chose is kept.
+    let private echoed (look: Look) (echo: EchoMode) (buffer: string) : string =
         match echo with
         | EchoMode.Plain -> buffer
-        | EchoMode.Masked c -> String.replicate buffer.Length (string c)
+        | EchoMode.Masked c ->
+            let shown = if c = '•' then sym look Symbol.Mask else string c
+            String.replicate buffer.Length shown
         | EchoMode.Silent -> ""
 
     /// The line `? message hint › typed`, shortened from the left so the end of the input stays visible.
     let private inputLine (look: Look) (width: int) (message: string) (hint: string) (shown: string) : string =
         let hintPlain = if hint = "" then "" else " " + hint
-        let room = width - 1 - Width.display ("? " + message + hintPlain + " › ")
+        let room = width - 1 - Width.display ("? " + message + hintPlain + " " + sym look Symbol.Prompt + " ")
 
         questionMark look
         + " "
@@ -148,8 +158,8 @@ module Ask =
 
     /// The line left behind once a prompt is answered: `✔ Name › Devon`.
     let private answeredLine (look: Look) (width: int) (title: string) (answer: string) : string =
-        let room = width - 1 - Width.display ("✔ " + title + " › ")
-        tick look + " " + title + " " + arrow look + " " + accent look (Width.truncate (max 1 room) answer)
+        let room = width - 1 - Width.display (sym look Symbol.Success + " " + title + " " + sym look Symbol.Prompt + " ")
+        tick look + " " + title + " " + arrow look + " " + accent look (Width.truncateWith (sym look Symbol.Ellipsis) (max 1 room) answer)
 
     /// The line left behind when a prompt is cancelled: `✘ Name · cancelled`.
     let private cancelledLine (look: Look) (title: string) : string =
@@ -241,7 +251,7 @@ module Ask =
                 | None -> ""
 
             (state.Error |> Option.map (errorLine look) |> Option.toList)
-            @ [ inputLine look width cfg.Message hint (echoed cfg.Echo state.Buffer) ]
+            @ [ inputLine look width cfg.Message hint (echoed look cfg.Echo state.Buffer) ]
 
         /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config<'T>) (level: ColourLevel) (width: int) (state: State) : string list =
@@ -406,7 +416,7 @@ module Ask =
             let message = if state.First.IsSome then cfg.ConfirmMessage else cfg.Message
 
             (state.Error |> Option.map (errorLine look) |> Option.toList)
-            @ [ inputLine look width message "" (echoed cfg.Echo state.Buffer) ]
+            @ [ inputLine look width message "" (echoed look cfg.Echo state.Buffer) ]
 
         /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config) (level: ColourLevel) (width: int) (state: State) : string list =
@@ -497,10 +507,10 @@ module Ask =
                 |> List.skip start
                 |> List.truncate page
                 |> List.mapi (fun i row ->
-                    let row = Width.truncate room row
+                    let row = Width.truncateWith (sym look Symbol.Ellipsis) room row
 
                     if start + i = cursor then
-                        accent look ("❯ " + row)
+                        accent look (sym look Symbol.Pointer + " " + row)
                     else
                         "  " + row)
 
@@ -718,7 +728,7 @@ module Ask =
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows =
                 visible cfg.Label cfg.Items state.Query
-                |> List.map (fun (i, item) -> (if state.Chosen.Contains i then "◉ " else "◯ ") + cfg.Label item)
+                |> List.map (fun (i, item) -> (if state.Chosen.Contains i then sym look Symbol.Checked else sym look Symbol.Unchecked) + " " + cfg.Label item)
 
             let hint =
                 if state.Query <> "" then ""
@@ -828,7 +838,7 @@ module Ask =
         let width = max 20 (e.Output.Width())
 
         let show (state: 's) =
-            e.Output.Write(String.concat "\n" (m.View { Level = NoColour; Theme = Theme.plain } width state) + "\n> ")
+            e.Output.Write(String.concat "\n" (m.View { Level = NoColour; Theme = Theme.plain; Glyphs = GlyphSet.Unicode } width state) + "\n> ")
 
         let feed (line: string) (state: 's) : PromptStep<'s, 'a> =
             let typed =

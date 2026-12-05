@@ -85,6 +85,16 @@ module Spinner =
     let tryName (name: string) : Spinner option =
         all |> List.tryFind (fun (n, _) -> n = name) |> Option.map snd
 
+    // Printable ASCII only (characters 32 to 126).
+    let private isAscii (text: string) = text |> Seq.forall (fun c -> int c >= 32 && int c < 127)
+
+    /// The spinner for a glyph set: itself for Unicode; for ASCII, itself when every frame is ASCII already,
+    /// otherwise `line` (`-\|/`). A custom spinner with ASCII frames is left alone.
+    let forGlyphs (glyphs: GlyphSet) (spinner: Spinner) : Spinner =
+        match glyphs with
+        | GlyphSet.Unicode -> spinner
+        | GlyphSet.Ascii -> if spinner.Frames |> List.forall isAscii then spinner else line
+
     /// A spinner from your own frames.
     let ofFrames (frames: string list) : Spinner = { Frames = frames }
 

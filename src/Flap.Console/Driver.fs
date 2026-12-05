@@ -21,6 +21,15 @@ module Driver =
         let room = width - 1 - Width.display frame - 1
         clearLine + frame + " " + (if room > 0 then Width.truncate room message else "")
 
+    // Like `frameLine`, with the ellipsis of a glyph set for a message that is shortened.
+    let private frameLineFor (glyphs: GlyphSet) (width: int) (frame: string) (message: string) : string =
+        let room = width - 1 - Width.display frame - 1
+
+        clearLine
+        + frame
+        + " "
+        + (if room > 0 then Width.truncateWith (Symbols.glyph glyphs Symbol.Ellipsis) room message else "")
+
     /// Starts a repeating callback and returns a disposer that stops it. Injected so tests never sleep.
     type Ticker = (unit -> unit) -> IDisposable
 
@@ -51,7 +60,7 @@ module Driver =
     [<Sealed>]
     type Handle internal (term: Terminal, spinner: Spinner, message: string) =
         let sync = obj ()
-        let mutable state = Spinner.start spinner
+        let mutable state = Spinner.start (Spinner.forGlyphs term.Glyphs spinner)
         let mutable text = message
         let mutable finished = false
         let mutable ticker: IDisposable = null
@@ -60,7 +69,7 @@ module Driver =
         let draw () =
             let next, frame = Spinner.tick state
             state <- next
-            term.Write(frameLine (term.Width()) frame text)
+            term.Write(frameLineFor term.Glyphs (term.Width()) frame text)
 
         let tick () =
             lock sync (fun () ->
@@ -98,11 +107,12 @@ module Driver =
 
                     if term.IsTty then
                         let symbol =
-                            Theme.paint
+                            Symbols.paint
                                 term.ColourLevel
                                 term.Theme
-                                (if ok then ThemeElement.Success else ThemeElement.Failure)
-                                (if ok then "✔" else "✘")
+                                term.Glyphs
+                                (if ok then Symbol.Success else Symbol.Failure)
+
                         term.Write(clearLine + symbol + " " + final + "\n" + showCursor)
                     else
                         term.Write((if ok then "done: " else "failed: ") + final + "\n"))
@@ -202,7 +212,7 @@ module Driver =
             lock sync (fun () ->
                 if not finished.Value then
                     let p = Progress.clamp p
-                    let line () = Progress.render bar p (max 1 (term.Width() - 1))
+                    let line () = Progress.renderFor term.Glyphs bar p (max 1 (term.Width() - 1))
 
                     if term.IsTty then
                         let now = clock ()
@@ -278,7 +288,7 @@ module Driver =
                       Finished = t.Outcome.IsSome
                       Tick = tick } })
             |> List.ofSeq
-            |> fun ts -> Multi.renderThemed term.Theme term.ColourLevel ts (max 1 (term.Width() - 1))
+            |> fun ts -> Multi.renderFor term.Glyphs term.Theme term.ColourLevel ts (max 1 (term.Width() - 1))
 
         // Redraw the block. Unless forced, skipped when too soon after the last redraw or when nothing changed.
         let draw (force: bool) =

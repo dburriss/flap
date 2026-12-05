@@ -13,24 +13,34 @@ type TaskLine =
 /// Pure rendering of several progress lines at once, and the escape sequences that redraw them in place.
 module Multi =
 
-    /// `✔ message` or `✘ message` in the theme's `Success` or `Error` style, shortened to `width`.
-    let finishedLineThemed (theme: Theme) (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
+    /// `✔ message` or `✘ message` (`√` and `×` with ASCII glyphs) in the theme's `Success` or `Failure` style,
+    /// shortened to `width` (ending in `...` with ASCII glyphs).
+    let finishedLineFor (glyphs: GlyphSet) (theme: Theme) (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
         let symbol =
-            Theme.paint level theme (if ok then ThemeElement.Success else ThemeElement.Failure) (if ok then "✔" else "✘")
+            Symbols.paint level theme glyphs (if ok then Symbol.Success else Symbol.Failure)
 
-        symbol + " " + Width.truncate (width - 2) message
+        symbol + " " + Width.truncateWith (Symbols.glyph glyphs Symbol.Ellipsis) (width - 1 - Width.display (Symbols.glyph glyphs Symbol.Success)) message
+
+    /// `✔ message` or `✘ message` in the theme's `Success` or `Failure` style, shortened to `width`.
+    let finishedLineThemed (theme: Theme) (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
+        finishedLineFor GlyphSet.Unicode theme level ok message width
 
     /// `✔ message` (green) or `✘ message` (red), shortened to `width`. See `finishedLineThemed`.
     let finishedLine (level: ColourLevel) (ok: bool) (message: string) (width: int) : string =
         finishedLineThemed Theme.defaultTheme level ok message width
 
-    /// Render each task on its own line, each at most `width` columns, finished tasks in `theme`.
-    let renderThemed (theme: Theme) (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =
+    /// Render each task on its own line, each at most `width` columns, finished tasks in `theme`, drawn with
+    /// the glyphs of `glyphs` (see `Line.renderFor`, `finishedLineFor`).
+    let renderFor (glyphs: GlyphSet) (theme: Theme) (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =
         tasks
         |> List.map (fun t ->
             match t.Outcome with
-            | Some(ok, message) -> finishedLineThemed theme level ok message width
-            | None -> Line.render level t.Columns t.View width)
+            | Some(ok, message) -> finishedLineFor glyphs theme level ok message width
+            | None -> Line.renderFor glyphs level t.Columns t.View width)
+
+    /// Render each task on its own line, each at most `width` columns, finished tasks in `theme`.
+    let renderThemed (theme: Theme) (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =
+        renderFor GlyphSet.Unicode theme level tasks width
 
     /// Render each task on its own line, each at most `width` columns. See `renderThemed`.
     let render (level: ColourLevel) (tasks: TaskLine list) (width: int) : string list =

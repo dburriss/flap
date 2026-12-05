@@ -173,32 +173,53 @@ module Width =
             | Glyph(_, w) -> w
             | Escape _ -> 0)
 
-    /// Truncate to at most `maxWidth` columns, ending in `…` when anything was cut. ANSI escapes are
-    /// preserved (including trailing resets), so a styled cell never leaks its style.
-    let truncate (maxWidth: int) (s: string) : string =
+    /// Truncate to at most `maxWidth` columns, ending in `ellipsis` when anything was cut. ANSI escapes
+    /// are preserved (including trailing resets), so a styled cell never leaks its style. When even the
+    /// ellipsis does not fit, the part of it that does is returned.
+    let truncateWith (ellipsis: string) (maxWidth: int) (s: string) : string =
         if maxWidth <= 0 then
             ""
         elif display s <= maxWidth then
             s
         else
-            let budget = maxWidth - 1
-            let mutable used = 0
-            let mutable cut = false
-            let sb = System.Text.StringBuilder()
+            let ellipsisWidth = display ellipsis
 
-            for t in tokenise s do
-                match t with
-                | Escape e -> sb.Append e |> ignore
-                | Glyph(text, w) ->
-                    if not cut then
-                        if used + w <= budget then
+            if ellipsisWidth > maxWidth then
+                let mutable used = 0
+                let sb = System.Text.StringBuilder()
+
+                for t in tokenise ellipsis do
+                    match t with
+                    | Escape _ -> ()
+                    | Glyph(text, w) ->
+                        if used + w <= maxWidth then
                             sb.Append text |> ignore
                             used <- used + w
-                        else
-                            sb.Append "…" |> ignore
-                            cut <- true
 
-            sb.ToString()
+                sb.ToString()
+            else
+                let budget = maxWidth - ellipsisWidth
+                let mutable used = 0
+                let mutable cut = false
+                let sb = System.Text.StringBuilder()
+
+                for t in tokenise s do
+                    match t with
+                    | Escape e -> sb.Append e |> ignore
+                    | Glyph(text, w) ->
+                        if not cut then
+                            if used + w <= budget then
+                                sb.Append text |> ignore
+                                used <- used + w
+                            else
+                                sb.Append ellipsis |> ignore
+                                cut <- true
+
+                sb.ToString()
+
+    /// Truncate to at most `maxWidth` columns, ending in `…` when anything was cut. ANSI escapes are
+    /// preserved (including trailing resets), so a styled cell never leaks its style. See `truncateWith`.
+    let truncate (maxWidth: int) (s: string) : string = truncateWith "…" maxWidth s
 
     /// Pad with spaces to exactly `width` columns using the given alignment. Text already at least
     /// `width` wide is returned unchanged.

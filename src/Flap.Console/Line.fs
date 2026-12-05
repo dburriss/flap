@@ -144,22 +144,22 @@ module Line =
         | As(u2, inner) -> text u2 v inner
         | Fixed(_, inner) -> text u v inner
 
-    let rec private eval (styles: Style list) (u: ProgressUnit) (v: TaskView) (c: LineColumn) : Piece list =
+    let rec private eval (ell: string) (styles: Style list) (u: ProgressUnit) (v: TaskView) (c: LineColumn) : Piece list =
         match c with
-        | Styled(s, inner) -> eval (styles @ [ s ]) u v inner
-        | As(u2, inner) -> eval styles u2 v inner
+        | Styled(s, inner) -> eval ell (styles @ [ s ]) u v inner
+        | As(u2, inner) -> eval ell styles u2 v inner
         | Bar(s, Some w) -> [ Lit(styles, barOf s v w) ]
         | Bar(s, None) -> [ Flex(styles, barOf s v) ]
         | Classic b ->
             let b =
                 if v.Message = "" then b else { b with Label = Some v.Message }
 
-            [ Flex(styles, fun w -> Progress.render b (fraction v) (max 1 w)) ]
+            [ Flex(styles, fun w -> Progress.renderWith ell b (fraction v) (max 1 w)) ]
         | Fixed(n, Bar(s, _)) -> [ Lit(styles, barOf s v n) ]
         | Fixed(n, inner) ->
             let t = defaultArg (text u v inner) ""
             let align = (match inner with Message | Text _ -> Left | _ -> Right)
-            [ Lit(styles, Width.pad align n (Width.truncate n t)) ]
+            [ Lit(styles, Width.pad align n (Width.truncateWith ell n t)) ]
         | Message -> [ Msg(styles, v.Message) ]
         | other -> [ Lit(styles, defaultArg (text u v other) "") ]
 
@@ -169,11 +169,9 @@ module Line =
     // A bar never gets squeezed below this by a long message.
     let private minFlex = 10
 
-    /// Render `columns` for `view` in at most `width` columns. Fixed parts are laid out first; a long message
-    /// is shortened (with `…`) before the bar loses its space, and the bar takes whatever is left. Colours are
-    /// downgraded to `level`, and are plain at `NoColour`.
-    let render (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
-        let pieces = columns |> List.collect (eval [] view.Unit view)
+    // The columns laid out in `width`; `ell` marks a shortened message.
+    let private renderCore (ell: string) (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
+        let pieces = columns |> List.collect (eval ell [] view.Unit view)
 
         let fixedW =
             pieces
@@ -195,7 +193,7 @@ module Line =
             pieces
             |> List.map (function
                 | Msg(st, m) ->
-                    let t = Width.truncate msgBudget m
+                    let t = Width.truncateWith ell msgBudget m
                     msgBudget <- msgBudget - Width.display t
                     left <- left - Width.display t
                     Lit(st, t)
@@ -215,7 +213,36 @@ module Line =
                 | Msg(st, s) -> paint level st s)
 
         let line = String.concat "" parts
-        if Width.display line > width then Width.truncate width line else line
+        if Width.display line > width then Width.truncateWith ell width line else line
+
+    /// Render `columns` for `view` in at most `width` columns. Fixed parts are laid out first; a long message
+    /// is shortened (with `…`) before the bar loses its space, and the bar takes whatever is left. Colours are
+    /// downgraded to `level`, and are plain at `NoColour`.
+    let render (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
+        renderCore "…" level columns view width
+
+    /// The columns for a glyph set: with ASCII, spinners that are not ASCII become `Spinner.line` and bars
+    /// with other glyphs become `Progress.ascii` (see `Spinner.forGlyphs`, `Progress.styleFor`). Text you wrote
+    /// yourself (`Text`) is left alone. With Unicode the columns are unchanged.
+    let forGlyphs (glyphs: GlyphSet) (columns: LineColumn list) : LineColumn list =
+        let rec col (c: LineColumn) : LineColumn =
+            match c with
+            | Spin s -> Spin(Spinner.forGlyphs glyphs s)
+            | Bar(s, w) -> Bar(Progress.styleFor glyphs s, w)
+            | Classic b -> Classic { b with Style = Progress.styleFor glyphs b.Style }
+            | Styled(st, inner) -> Styled(st, col inner)
+            | As(u, inner) -> As(u, col inner)
+            | Fixed(n, inner) -> Fixed(n, col inner)
+            | other -> other
+
+        match glyphs with
+        | GlyphSet.Unicode -> columns
+        | GlyphSet.Ascii -> columns |> List.map col
+
+    /// Like `render` for a glyph set: the columns as `forGlyphs` gives them and `...` for a shortened message.
+    /// With `GlyphSet.Unicode` it is `render`.
+    let renderFor (glyphs: GlyphSet) (level: ColourLevel) (columns: LineColumn list) (view: TaskView) (width: int) : string =
+        renderCore (Symbols.glyph glyphs Symbol.Ellipsis) level (forGlyphs glyphs columns) view width
 
     // ---- templates ----
 

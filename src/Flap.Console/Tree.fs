@@ -91,6 +91,11 @@ module TreeOptions =
     let guides (g: TreeGuides) (o: TreeOptions) : TreeOptions = { o with GuideSet = g }
     /// Draw with ASCII guides only.
     let ascii (o: TreeOptions) : TreeOptions = { o with GuideSet = TreeGuides.toAscii o.GuideSet }
+    /// Draw with a glyph set: `ascii` for `GlyphSet.Ascii`, unchanged for `GlyphSet.Unicode`. Pass `term.Glyphs`.
+    let forGlyphs (glyphs: GlyphSet) (o: TreeOptions) : TreeOptions =
+        match glyphs with
+        | GlyphSet.Unicode -> o
+        | GlyphSet.Ascii -> ascii o
     /// Show expanded / collapsed marks and `(n hidden)` hints.
     let marks (on: bool) (o: TreeOptions) : TreeOptions = { o with ShowMarks = on }
 

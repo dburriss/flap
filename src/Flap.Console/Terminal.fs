@@ -21,6 +21,9 @@ type Terminal =
         /// Whether to write hyperlinks (OSC 8) rather than `text (url)` (see `Capability.supportsLinks`).
         /// `Terminal.print` and `Terminal.link` follow it; see `Terminal.withLinks`.
         Links: bool
+        /// Which characters to draw with (see `Capability.glyphSet`): spinners, outcomes (`✔`, `✘`) and
+        /// prompts follow it. See `Terminal.withGlyphs` and `Terminal.symbol`.
+        Glyphs: GlyphSet
         /// The theme for the styled output drawn to this terminal: spinner and progress outcomes (`✔`, `✘`)
         /// and prompts. `Theme.defaultTheme` by default; see `Terminal.withTheme`.
         Theme: Theme
@@ -37,6 +40,14 @@ module Terminal =
     /// The terminal with hyperlinks forced on or off, whatever was detected: for a `--hyperlinks` option, or a
     /// terminal the detection does not know.
     let withLinks (links: bool) (term: Terminal) : Terminal = { term with Links = links }
+
+    /// The terminal with Unicode or ASCII glyphs forced, whatever was detected: for an `--ascii` option, or a
+    /// terminal the detection does not know.
+    let withGlyphs (glyphs: GlyphSet) (term: Terminal) : Terminal = { term with Glyphs = glyphs }
+
+    /// A symbol in the terminal's glyph set, styled by its theme (see `Symbols.paint`): plain without colour.
+    let symbol (term: Terminal) (symbol: Symbol) : string =
+        Symbols.paint term.ColourLevel term.Theme term.Glyphs symbol
 
     /// Write `text` in `style` with no newline, downgraded to the terminal's `ColourLevel`. Plain text (no
     /// escape codes) when the terminal does not support colour, so callers need no `renderIf`. A style with a
@@ -108,6 +119,9 @@ module Terminal =
         with _ ->
             80
 
+    let private isWindows =
+        System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform System.Runtime.InteropServices.OSPlatform.Windows
+
     // The writer is looked up on every write, so `Console.SetOut`/`SetError` still take effect.
     let private make (writer: unit -> System.IO.TextWriter) (tty: bool) : Terminal =
         let level = Capability.colourLevel env tty
@@ -122,6 +136,7 @@ module Terminal =
           SupportsColour = level <> NoColour
           ColourLevel = level
           Links = Capability.supportsLinks env tty level
+          Glyphs = Capability.glyphSet env isWindows
           Theme = Theme.defaultTheme }
 
     /// The real terminal on stdout, for data such as tables. `IsTty` is true only when stdout is a terminal

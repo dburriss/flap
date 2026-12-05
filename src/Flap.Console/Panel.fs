@@ -97,6 +97,11 @@ module Panel =
     let border (b: Border) (p: Panel) : Panel = { p with Frame = b }
     /// The same border drawn with `+`, `-` and `|`.
     let ascii (p: Panel) : Panel = { p with Frame = Border.toAscii p.Frame }
+    /// Draw with a glyph set: `ascii` for `GlyphSet.Ascii`, unchanged for `GlyphSet.Unicode`. Pass `term.Glyphs`.
+    let forGlyphs (glyphs: GlyphSet) (p: Panel) : Panel =
+        match glyphs with
+        | GlyphSet.Unicode -> p
+        | GlyphSet.Ascii -> ascii p
     /// Spaces inside the border: `vertical` lines above and below, `horizontal` columns each side.
     let padding (vertical: int) (horizontal: int) (p: Panel) : Panel =
         { p with

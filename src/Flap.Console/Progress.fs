@@ -59,10 +59,8 @@ module Progress =
     // The bar is never narrower than this when a label has to be shortened to make room.
     let private minInner = 4
 
-    /// Render a bar for `progress` (clamped to 0.0 to 1.0) in at most `width` columns, e.g.
-    /// `Build [████░░░░░░]  42%`. If space is tight the label is shortened first, then dropped, then
-    /// the percentage, then the brackets, so the bar itself stays visible. A full bar only appears at 1.0.
-    let render (b: ProgressBar) (progress: float) (width: int) : string =
+    /// Like `render`, with `ellipsis` (instead of `…`) marking a label that was shortened.
+    let renderWith (ellipsis: string) (b: ProgressBar) (progress: float) (width: int) : string =
         let p = clamp progress
         let frame = Width.display b.Style.Left + Width.display b.Style.Right
         let pct = (string (percent p)).PadLeft 3 + "%"
@@ -86,7 +84,7 @@ module Progress =
                 let avail = width - fixedW - 1 - minInner
 
                 if avail >= 1 then
-                    let text = Width.truncate avail l
+                    let text = Width.truncateWith ellipsis avail l
                     let inner = width - fixedW - Width.display text - 1
                     Some(text + " " + framed inner + (if b.ShowPercent then suffix else ""))
                 else
@@ -104,6 +102,30 @@ module Progress =
                 framed (width - frame)
             else
                 draw (max 0 width)
+
+    /// Render a bar for `progress` (clamped to 0.0 to 1.0) in at most `width` columns, e.g.
+    /// `Build [████░░░░░░]  42%`. If space is tight the label is shortened first, then dropped, then
+    /// the percentage, then the brackets, so the bar itself stays visible. A full bar only appears at 1.0.
+    let render (b: ProgressBar) (progress: float) (width: int) : string = renderWith "…" b progress width
+
+    // Printable ASCII only (characters 32 to 126).
+    let private isAscii (text: string) = text |> Seq.forall (fun c -> int c >= 32 && int c < 127)
+
+    /// The glyphs for a glyph set: themselves for Unicode; for ASCII, themselves when every glyph is ASCII
+    /// already, otherwise `ascii` (`[####----]`).
+    let styleFor (glyphs: GlyphSet) (style: BarStyle) : BarStyle =
+        match glyphs with
+        | GlyphSet.Unicode -> style
+        | GlyphSet.Ascii ->
+            if isAscii style.Fill && isAscii style.Empty && isAscii style.Left && isAscii style.Right then
+                style
+            else
+                ascii
+
+    /// Like `render` for a glyph set: ASCII glyphs (see `styleFor`) and `...` for a shortened label with
+    /// `GlyphSet.Ascii`. With `GlyphSet.Unicode` it is `render`.
+    let renderFor (glyphs: GlyphSet) (b: ProgressBar) (progress: float) (width: int) : string =
+        renderWith (Symbols.glyph glyphs Symbol.Ellipsis) { b with Style = styleFor glyphs b.Style } progress width
 
     /// Like `render`, with the filled part in the theme's `Accent` style and the empty part and the brackets in
     /// `Muted`, for a terminal at `level` (the theme is converted to it; plain text at `NoColour`, so the result

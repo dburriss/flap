@@ -38,6 +38,7 @@ let ``a Terminal literal still infers next to TerminalInput`` () =
           SupportsColour = false
           ColourLevel = NoColour
           Links = false
+          Glyphs = GlyphSet.Unicode
           Theme = Theme.plain }
 
     let input = { IsInputTty = true; ReadKey = (fun () -> None); ReadLine = (fun () -> None) }

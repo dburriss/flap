@@ -156,7 +156,9 @@ type Table =
       Footer: string list option
       Separators: Separators
       Padding: (int * int) option
-      Layout: Layout }
+      Layout: Layout
+      /// What marks a cell that was cut to its column: `…`, or `...` after `Table.forGlyphs GlyphSet.Ascii`.
+      Ellipsis: string }
 
 /// The border presets and helpers. Every preset is data (`Border.chars`), so a custom border is one record
 /// away: `Described { Border.chars Border.rounded with VSep = "┊" }`.
@@ -393,7 +395,8 @@ module Table =
           Footer = None
           Separators = NoSeparators
           Padding = None
-          Layout = Fit }
+          Layout = Fit
+          Ellipsis = "…" }
 
     /// Append a left-aligned column with the given header.
     let column (header: string) (t: Table) : Table =
@@ -461,6 +464,14 @@ module Table =
 
     /// Choose the border style.
     let border (b: Border) (t: Table) : Table = { t with Border = b }
+
+    /// Draw with a glyph set: with `GlyphSet.Ascii` the border becomes `+`, `-` and `|` (`Border.toAscii`) and
+    /// a cell cut to its column ends in `...`. With `GlyphSet.Unicode` the table is unchanged. Pass
+    /// `term.Glyphs`.
+    let forGlyphs (glyphs: GlyphSet) (t: Table) : Table =
+        match glyphs with
+        | GlyphSet.Unicode -> t
+        | GlyphSet.Ascii -> { t with Border = Border.toAscii t.Border; Ellipsis = Symbols.glyph glyphs Symbol.Ellipsis }
 
     /// Omit the header row.
     let noHeader (t: Table) : Table = { t with ShowHeader = false }
@@ -587,13 +598,13 @@ module Table =
 
     // The lines of one cell at column width `w`. A wrapped cell drops trailing blank lines and is
     // truncated as a last resort, so a character wider than the column can never break the layout.
-    let private cellLines (o: Overflow) (w: int) (s: string) : string list =
+    let private cellLines (ell: string) (o: Overflow) (w: int) (s: string) : string list =
         match o with
-        | Truncate -> [ Width.truncate w s ]
+        | Truncate -> [ Width.truncateWith ell w s ]
         | Wrap ->
             let ls =
                 Width.wrap w s
-                |> List.map (Width.truncate w)
+                |> List.map (Width.truncateWith ell w)
                 |> List.rev
                 |> List.skipWhile (fun l -> l = "")
                 |> List.rev
@@ -746,7 +757,7 @@ module Table =
                 let perCell =
                     r
                     |> List.mapi (fun i c ->
-                        cellLines colArr.[i].Overflow widths.[i] c
+                        cellLines t.Ellipsis colArr.[i].Overflow widths.[i] c
                         |> List.map (fun l -> if l = "" then l else paint i l))
 
                 let height = perCell |> List.map List.length |> List.max

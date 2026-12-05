@@ -86,6 +86,12 @@ module BulletOptions =
         | BulletMarker.Custom f ->
             { o with BulletMarkers = BulletMarker.Custom(fun d i -> asciiText d (f d i)) }
 
+    /// Draw with a glyph set: `ascii` for `GlyphSet.Ascii`, unchanged for `GlyphSet.Unicode`. Pass `term.Glyphs`.
+    let forGlyphs (glyphs: GlyphSet) (o: BulletOptions) : BulletOptions =
+        match glyphs with
+        | GlyphSet.Unicode -> o
+        | GlyphSet.Ascii -> ascii o
+
 module BulletStyle =
 
     let empty : BulletStyle = { MarkerLook = None; TextLook = fun _ _ -> None }

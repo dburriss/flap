@@ -43,6 +43,11 @@ module Divider =
     let border (b: Border) (d: Divider) : Divider = { d with DividerBorder = b; DividerFill = None }
     /// The same line in ASCII: `-`.
     let ascii (d: Divider) : Divider = { d with DividerBorder = Border.toAscii d.DividerBorder; DividerFill = d.DividerFill |> Option.map (fun g -> if Width.display g = 1 && int g.[0] < 128 then g else "-") }
+    /// Draw with a glyph set: `ascii` for `GlyphSet.Ascii`, unchanged for `GlyphSet.Unicode`. Pass `term.Glyphs`.
+    let forGlyphs (glyphs: GlyphSet) (d: Divider) : Divider =
+        match glyphs with
+        | GlyphSet.Unicode -> d
+        | GlyphSet.Ascii -> ascii d
     /// Draw the line with this glyph instead, for example `"·"` or `"="`.
     let glyph (g: string) (d: Divider) : Divider = { d with DividerFill = Some g }
 

@@ -11,4 +11,5 @@ let make (write: string -> unit) (width: int) (isTty: bool) (level: ColourLevel)
       SupportsColour = (level <> NoColour)
       ColourLevel = level
       Links = false
+      Glyphs = GlyphSet.Unicode
       Theme = Theme.defaultTheme }
