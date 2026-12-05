@@ -397,16 +397,17 @@ See [Tables](../how-to/tables.md), [Style and export tables](../how-to/style-and
 | `Table.renderThemed theme level table width` | `string` | Like `render`, with the header in the theme's `Header` style and the borders in `Muted`; equals `render` at `NoColour` |
 | `Table.render table width` | `string` | Lines joined with `\n`, no trailing newline. Overflowing cells truncate with `…` in `Truncate` columns (newlines become a space) and wrap in `Wrap` columns, which makes the row several lines. Wrap columns shrink first when fitting; see [Tables](../how-to/tables.md#how-width-is-shared) |
 
-### `Block`, `Panel`, `Tree`, `Divider`, `Bullets` (layout)
+### `Block`, `Panel`, `Tree`, `Divider`, `Bullets`, `Region` (layout)
 
 Pure renderers that return strings and take the width, all ANSI-aware and wide-character aware. See the [Layout reference](layout.md) for every function with rendered examples, and [Compose layouts](../how-to/compose-layouts.md).
 
 | Module | What it does |
 |---|---|
-| `Block` | `lines`, `width`, `height`, `padTo`, `rectangle`, `indent`, `margin`, `joinH` (`VAlign`: `Top`, `Middle`, `Bottom`), `joinV`, `columns`, `titledRule` |
+| `Block` | `lines`, `width`, `height`, `padTo`, `rectangle`, `indent`, `margin`, `joinH` (`VAlign`: `Top`, `Middle`, `Bottom`), `joinV`, `columns`, `fit`, `fitLines`, `grid`, `gridCells` (`cell`, `span`, `fullRow`), `titledRule`; `GridOptions` (`defaults`, `columns`, `maxColumns`, `equal`, `content`, `fill`, `gap`, `rowGap`, `valign`, `align`, `noWrap`), `GridColumns` (`Auto`, `Count`), `GridSizing` (`Equal`, `Content`), `GridCell` |
 | `Panel` | `create text` / `contentWith (fun innerWidth -> string)`, `title`, `subtitle` (with `titleAlign`, `subtitleAlign`), `border`, `ascii`, `padding`, `margin`, `width`, `fit`, `expand` (`PanelWidth`), `noWrap`, `render`, `renderStyled` (`PanelStyle`), `renderThemed` |
 | `Tree` | `node`, `leaf`, `collapsed`, `withRoot`, `ofRecursive`, `ofFlat id parent label items`, `render`, `renderWith`, `renderAll`, `renderStyled` (`TreeStyle`), `renderThemed`, `size`; `TreeGuides` (`unicode`, `rounded`, `heavy`, `double`, `compact`, `ascii`, `toAscii`), `TreeOptions` (`guides`, `ascii`, `marks`) |
 | `Divider` | `create`, `titled`, `title`, `titleAlign`, `border`, `glyph`, `ascii`, `render`, `renderStyled` (`DividerStyle`), `renderThemed` |
+| `Region` | `leaf name size draw`, `row gap regions`, `column gap regions`, `sized`, `render region width`, `renderIn region width height`, `measure`; `RegionSize` (`Fixed`, `Ratio`, `Fill`; used qualified) |
 | `Bullets` | `item`, `leaf`, `ofStrings`, `render`, `renderWith`, `renderStyled` (`BulletStyle`), `renderThemed`; `BulletOptions` (`symbols`, `numbered`, `numberedBy`, `custom`, `startAt`, `gap`, `ascii`), `NumberStyle` (`Decimal`, `Paren`, `Alpha`, `Roman`, `Dotted`), `BulletMarker` |
 
 ### `Progress`

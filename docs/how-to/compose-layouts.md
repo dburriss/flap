@@ -76,11 +76,72 @@ Block.joinV Left 1
 ╰────────────────────────╯
 ```
 
-For text in columns, `Block.columns [ 14; 16 ] 3 [ a; b ]` wraps each block to its column width first.
+For text in columns, `Block.columns [ 14; 16 ] 3 [ a; b ]` wraps each block to its column width first. To share a width without doing the sums yourself, use a grid or regions (next).
+
+## Flow blocks into a grid
+
+When there are more blocks than fit on a line (status cards, a gallery of panels), let `Block.grid` choose the columns from the width. Draw each cell at the width you want it to have, then pass the strings in:
+
+```fsharp
+let card (title, body) = Panel.create body |> Panel.title title |> Panel.expand |> Panel.border Border.rounded |> fun p -> Panel.render p 13
+
+Block.grid (GridOptions.defaults |> GridOptions.fill) (services |> List.map card) (min 100 (term.Width ()))
+```
+
+With 41 columns that is three columns of 13 and a gap of 1; with 27 it is two, and below 27 it is one. `GridOptions.columns 3` fixes the count instead, `maxColumns` caps it and `content` sizes each column to its own widest block. A cell wider than its column is wrapped (or cut, with `noWrap`), so the grid never overflows.
+
+To put a header across the grid, spans do it. `Block.fullRow` takes a whole row and `Block.span n` covers `n` columns:
+
+```fsharp
+let cells = Block.fullRow header :: (services |> List.map (card >> Block.cell))
+Block.gridCells (GridOptions.defaults |> GridOptions.columns 3 |> GridOptions.fill) cells 29
+```
+
+```
+═════════ Services ══════════
+╭─ api ─╮ ╭─ web ─╮ ╭─ db ──╮
+│ up    │ │ up    │ │ down  │
+╰───────╯ ╰───────╯ ╰───────╯
+╭─ log ─╮
+│ ok    │
+╰───────╯
+```
+
+## Divide the screen into regions
+
+A grid repeats one kind of cell. For a screen with different parts (a header, a sidebar, a main area, a footer), describe the regions and give each a size, then draw them for the width. A region is a name, a size and a function from the width it gets to a string, so a panel, tree or table is drawn to fit:
+
+```fsharp
+let layout =
+    Region.column 0 [
+        Region.leaf "header" (RegionSize.Fixed 3) (fun w -> Panel.create "Flap dashboard" |> Panel.expand |> Panel.border Border.rounded |> fun p -> Panel.render p w)
+        Region.row 1 [
+            Region.leaf "side" (RegionSize.Fixed 14) (fun w -> sidebar w)
+            Region.leaf "main" RegionSize.Fill (fun w -> main w) ]
+        Region.leaf "footer" (RegionSize.Fixed 1) (fun _ -> "v1.4.0  ·  last run 12:04") ]
+
+Region.render layout (term.Width ())
+```
+
+```
+╭──────────────────────────────────────────╮
+│ Flap dashboard                           │
+╰──────────────────────────────────────────╯
+┌─ Menu ─────┐ ┌─ Main ────────────────────┐
+│ Overview   │ │ Build 42 passed           │
+│ Builds     │ │ 3 warnings                │
+│ Tests      │ │ Deployed to staging       │
+└────────────┘ └───────────────────────────┘
+v1.4.0  ·  last run 12:04
+```
+
+`Fixed n` is exactly `n` columns (or lines, in a column), `Ratio w` shares what is left by weight and `Fill` is `Ratio 1`. The shares always add up to the width, so ten columns in three equal parts are 4, 3 and 3. Rows and columns nest to any depth; give a nested one a size with `Region.sized (RegionSize.Ratio 2)`. When the whole thing has a height (a full-screen view), use `Region.renderIn layout width height`: the regions that are not fixed share the height and content is padded or cut to it. `Region.measure` lists each region's width and height without drawing, which is handy in tests.
+
+A grid is a good region: `Region.leaf "main" RegionSize.Fill (fun w -> Block.grid GridOptions.defaults cards w)` lays the cards out for whatever width the main area ends up with.
 
 ## Fit the terminal
 
-Take the width from the terminal and share it out. `term.Width ()` comes from `Terminal.system ()`; in tests pass a number:
+Take the width from the terminal and share it out (by hand as here, or let `Block.grid` and `Region` do it). `term.Width ()` comes from `Terminal.system ()`; in tests pass a number:
 
 ```fsharp
 let width = min 100 (term.Width ())
