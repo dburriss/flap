@@ -106,3 +106,70 @@ module Matches =
 
     /// Raw args passed to an external subcommand.
     let externalArgs (m: Matches) : string list = getMany "" m
+
+/// Create and change a `HandlerError`.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module HandlerError =
+
+    /// An error with a message and exit code 1.
+    let fail (message: string) : HandlerError = { Message = message; Tip = None; Code = 1 }
+
+    /// Add a `tip:` line.
+    let withTip (tip: string) (e: HandlerError) : HandlerError = { e with Tip = Some tip }
+
+    /// Exit with this code instead of 1.
+    let withCode (code: int) (e: HandlerError) : HandlerError = { e with Code = code }
+
+/// Read the values a handler was given. Lookups start at the deepest matched command and go outwards, so the
+/// value of a global arg is found whichever command it was defined on.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module Context =
+
+    // The matches of the nearest command that has a value (or a default) for the arg.
+    let private owner (id: string) (ctx: Context) : Matches option =
+        ctx.Chain |> List.tryFind (Matches.contains id)
+
+    let contains (id: string) (ctx: Context) : bool = (owner id ctx).IsSome
+
+    let tryString (id: string) (ctx: Context) : string option =
+        owner id ctx |> Option.bind (Matches.tryString id)
+
+    let getMany (id: string) (ctx: Context) : string list =
+        owner id ctx |> Option.map (Matches.getMany id) |> Option.defaultValue []
+
+    /// Value of a required or defaulted arg; throws if absent, like `Matches.getString`.
+    let getString (id: string) (ctx: Context) : string =
+        match tryString id ctx with
+        | Some s -> s
+        | None -> failwith ("no value for argument '" + id + "'")
+
+    /// Whether a flag is on, on the nearest command that has it.
+    let flag (id: string) (ctx: Context) : bool =
+        match owner id ctx with
+        | Some m -> Matches.flag id m
+        | None -> false
+
+    /// Occurrences of a `Count` flag.
+    let count (id: string) (ctx: Context) : int =
+        match owner id ctx with
+        | Some m -> Matches.count id m
+        | None -> 0
+
+    /// Typed value of an arg (see `Arg.typed`), or `None` if absent.
+    let tryGet (k: ArgKey<'T>) (ctx: Context) : 'T option =
+        owner k.Arg.Id ctx |> Option.bind (Matches.tryGet k)
+
+    /// Typed value of a required or defaulted arg; throws if absent, like `Matches.get`.
+    let get (k: ArgKey<'T>) (ctx: Context) : 'T =
+        match tryGet k ctx with
+        | Some v -> v
+        | None -> failwith ("no value for argument '" + k.Arg.Id + "'")
+
+    /// All typed values of an arg; empty if absent.
+    let getAll (k: ArgKey<'T>) (ctx: Context) : 'T list =
+        match owner k.Arg.Id ctx with
+        | Some m -> Matches.getAll k m
+        | None -> []
+
+    /// The `Matches` of the deepest command, for anything not covered here.
+    let matches (ctx: Context) : Matches = ctx.Leaf

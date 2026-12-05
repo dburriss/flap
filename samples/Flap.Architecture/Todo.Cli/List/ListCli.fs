@@ -1,38 +1,33 @@
 namespace Todo.Cli
 
-open System
 open Flap
 open Todo.Domain
 
 /// Slice: `todo list [--all] [--priority p]`.
 module ListCli =
 
-    let name = "list"
+    let private all =
+        Arg.create "all" |> Arg.short 'a' |> Arg.long "all" |> Arg.flag |> Arg.help "Include completed todos"
 
-    let command =
-        Command.create name
+    let private priority =
+        Arg.create "priority"
+        |> Arg.short 'p'
+        |> Arg.long "priority"
+        |> Arg.possibleValues Priorities.names
+        |> Arg.help "Only show this priority"
+        |> Arg.typed Priorities.parse
+
+    let map (ctx: Context) : ListTodos.Query =
+        { IncludeDone = Context.flag "all" ctx
+          Priority = Context.tryGet priority ctx }
+
+    let command (store: Store) =
+        Command.create "list"
         |> Command.about "List todos"
         |> Command.alias "ls"
-        |> Command.arg (Arg.create "all" |> Arg.short 'a' |> Arg.long "all" |> Arg.flag |> Arg.help "Include completed todos")
-        |> Command.arg (
-            Arg.create "priority"
-            |> Arg.short 'p'
-            |> Arg.long "priority"
-            |> Arg.possibleValues Priorities.names
-            |> Arg.help "Only show this priority"
-        )
-
-    let map (m: Matches) : Result<ListTodos.Query, string> =
-        Matches.tryGetWith Priorities.parse "priority" m
-        |> Result.map (fun priority ->
-            { IncludeDone = Matches.flag "all" m
-              Priority = priority })
-
-    let (|ListCmd|_|) (m: Matches) : Result<ListTodos.Query, string> option =
-        Matches.trySubcommand name m |> Option.map map
-
-    let run (deps: Deps) (mapped: Result<ListTodos.Query, string>) : int =
-        mapped
-        |> Output.orFail (fun query ->
-            ListTodos.handle deps.Store query |> List.iter (Output.describe >> Console.WriteLine)
+        |> Command.arg all
+        |> Command.argKey priority
+        |> Command.handler (fun ctx ->
+            ListTodos.handle store (map ctx)
+            |> List.iter (fun t -> ctx.Out(Output.describe t + "\n"))
             0)

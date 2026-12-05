@@ -1,13 +1,7 @@
 namespace Todo.Cli
 
-open System
 open Todo.Domain
-
-/// What every slice's `run` receives. Built once in Program.fs.
-type Deps =
-    { Store: Store
-      /// The root command, needed by the `completions` slice to generate scripts.
-      Root: Flap.Command }
+open Flap
 
 /// How a priority is spelled on the command line (shared by `add` and `list`).
 module Priorities =
@@ -17,13 +11,13 @@ module Priorities =
     /// Names offered to Flap for validation and shell completion.
     let names = cases |> List.map fst
 
-    /// Parser for `Matches.getWith` / `Matches.tryGetWith`.
+    /// Parser for `Arg.typed`: the value is checked while parsing and read back as a `Priority`.
     let parse = Flap.Value.oneOf cases
 
     let nameOf (p: Priority) =
         cases |> List.find (fun (_, v) -> v = p) |> fst
 
-/// Console output shared by the slices. Exit codes: 0 ok, 2 bad input or a domain error.
+/// Console output shared by the slices. Exit codes: 0 ok, 2 a domain error (1 for anything unexpected, from Flap).
 module Output =
 
     let describe (t: Todo) =
@@ -36,20 +30,11 @@ module Output =
         | NotFound id -> "no todo with id " + string id
         | AlreadyDone id -> "todo " + string id + " is already done"
 
-    let fail (message: string) : int =
-        Console.Error.WriteLine("error: " + message)
-        2
-
-    /// Run `f` on a successfully mapped command; a mapping failure becomes an error message.
-    let orFail (f: 'a -> int) (mapped: Result<'a, string>) : int =
-        match mapped with
-        | Ok a -> f a
-        | Error message -> fail message
-
-    /// Print a use case result, or its error.
-    let report (render: 'a -> string) (result: Result<'a, DomainError>) : int =
+    /// Print a use case result through the context, or turn its error into a Flap `HandlerError`
+    /// (printed as `error: ...` on stderr, exit code 2).
+    let report (ctx: Context) (render: 'a -> string) (result: Result<'a, DomainError>) : Result<int, HandlerError> =
         match result with
         | Ok a ->
-            Console.WriteLine(render a)
-            0
-        | Error e -> fail (explain e)
+            ctx.Out(render a + "\n")
+            Ok 0
+        | Error e -> Error(HandlerError.fail (explain e) |> HandlerError.withCode 2)

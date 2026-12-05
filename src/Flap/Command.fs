@@ -39,7 +39,8 @@ module Command =
           EnvPrefix = None
           ShowConfigKeys = false
           ConfigUnknown = UnknownConfigKeys.Ignore
-          HelpRenderer = None }
+          HelpRenderer = None
+          Handler = None }
 
     let version (v: string) (c: Command) = { c with VersionText = Some v }
 
@@ -73,6 +74,16 @@ module Command =
     let subcommand (s: Command) (c: Command) = { c with Subcommands = c.Subcommands @ [ s ] }
     let subcommands (xs: Command list) (c: Command) = { c with Subcommands = c.Subcommands @ xs }
     let alias (a: string) (c: Command) = { c with CommandAliases = c.CommandAliases @ [ a ] }
+    /// Run `f` when this is the deepest command matched by `Command.run`; its result is the exit code. Parsing
+    /// ignores handlers, so `Command.tryParse` and `Command.parse` behave as before. With `allowExternalSubcommands`
+    /// the handler also receives the external subcommand (`Context.External`).
+    let handler (f: Context -> int) (c: Command) : Command = { c with Handler = Some(SyncHandler(fun ctx -> Ok(f ctx))) }
+
+    /// Like `handler`, but it can fail: `Error e` prints `error: ...` (and `tip: ...`) to stderr in the theme and
+    /// exits with `e.Code` (1 unless set with `HandlerError.withCode`). No usage is shown: it is not a usage error.
+    let handlerResult (f: Context -> Result<int, HandlerError>) (c: Command) : Command =
+        { c with Handler = Some(SyncHandler f) }
+
     let subcommandRequired (c: Command) = { c with SubcommandRequired = true }
 
     /// When a subcommand is given, don't enforce this command's required args or required groups
@@ -805,6 +816,105 @@ module Command =
         let config, problems = load explicitPath
         parseConfigured outTty errTty env config (problems |> List.map ConfigError.render) out err exit argv cmd
 
+    // ---- Handlers and dispatch: an optional layer on top of parsing ----
+
+    // Follow `Sub` down the definition: the deepest command matched, the matches on the way (deepest first) and,
+    // when the name is not a declared subcommand, the external subcommand taken by `allowExternalSubcommands`.
+    let private resolve (root: Command) (m: Matches) : Invocation =
+        let rec walk (cmd: Command) (m: Matches) (chain: Matches list) (path: string list) =
+            match m.Sub with
+            | None -> cmd, m, chain, path, None
+            | Some(name, sm) ->
+                match cmd.Subcommands |> List.tryFind (fun s -> s.Name = name || List.contains name s.CommandAliases) with
+                | Some sub -> walk (Help.inheritWidth cmd sub) sm (sm :: chain) (path @ [ sub.Name ])
+                | None -> cmd, m, chain, path, Some(name, Matches.externalArgs sm)
+        let cmd, leaf, chain, path, ext = walk root m [ m ] []
+        let ctx: Context =
+            { Leaf = leaf
+              Chain = chain
+              Path = path
+              Command = cmd
+              External = ext
+              Out = ignore
+              Err = ignore }
+        { Context = ctx; Handler = cmd.Handler }
+
+    /// Parse like `tryParseWithTty` and pick the handler of the deepest matched command, without running
+    /// anything. Pure: test dispatch by looking at `Context.Path`, `Context.External` and the values.
+    let tryRunWithTty
+        (outTty: bool)
+        (errTty: bool)
+        (env: string -> string option)
+        (argv: string list)
+        (cmd: Command)
+        : Result<Invocation, ParseError> =
+        tryParseWithTty outTty errTty env argv cmd |> Result.map (resolve cmd)
+
+    /// Parse (ignoring the environment) and pick the handler without running it. See `tryRunWithTty`.
+    let tryRun (argv: string list) (cmd: Command) : Result<Invocation, ParseError> =
+        tryRunWithTty false false (fun _ -> None) argv cmd
+
+    let private handlerErrorText (theme: Flap.Console.Theme) (e: HandlerError) : string =
+        let err =
+            Flap.Console.Style.render (if theme.Failure = Flap.Console.Style.empty then Flap.Console.Style.empty else Flap.Console.Style.bold theme.Failure) "error:"
+        let tip = Flap.Console.Style.render theme.Tip "tip:"
+        err + " " + e.Message + (match e.Tip with Some t -> "\n\n  " + tip + " " + t | None -> "") + "\n"
+
+    /// Parse and run the handler of the deepest matched command, with its I/O in `io`; returns the exit code.
+    /// - help, version, completion and parse errors are printed as `Command.parse` does (code 0 or 2);
+    /// - a command with subcommands but no handler prints its help to stdout (code 0);
+    /// - a command with neither is an error (code 2), as is an external subcommand nobody handles;
+    /// - a handler's `Error` prints `error:` to stderr and returns its code; an exception prints `error:` and returns 1.
+    /// Never exits the process; `Command.run` is this with the process's I/O.
+    let runWith (io: RunIo) (argv: string list) (cmd: Command) : int =
+        let failed: int option ref = ref None
+        let m =
+            parseConfigured
+                io.OutTty
+                io.ErrTty
+                io.Env
+                Config.empty
+                []
+                io.Out
+                io.Err
+                (fun c ->
+                    failed.Value <- Some c
+                    Matches.empty cmd.Name)
+                argv
+                cmd
+        match failed.Value with
+        | Some code -> code
+        | None ->
+            let inv = resolve cmd m
+            let ctx = { inv.Context with Out = io.Out; Err = io.Err }
+            let theme = (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme
+            let fail (message: string) =
+                io.Err(ParseError.renderThemed theme (DefinitionError message) + "\n")
+                ParseError.exitCode (DefinitionError message)
+            match inv.Handler with
+            | Some(SyncHandler h) ->
+                try
+                    match h ctx with
+                    | Ok code -> code
+                    | Error e ->
+                        io.Err(handlerErrorText theme e)
+                        e.Code
+                with ex ->
+                    io.Err(handlerErrorText theme (HandlerError.fail ex.Message))
+                    1
+            | None ->
+                let name = String.concat " " (cmd.Name :: ctx.Path)
+                match ctx.External with
+                | Some(ext, _) -> fail ("no handler for external subcommand '" + ext + "' of '" + name + "'")
+                | None when ctx.Command.Subcommands.IsEmpty -> fail ("no handler for '" + name + "'")
+                | None ->
+                    // A group without a handler of its own shows its help, like `app group --help`.
+                    match tryParseWithTty io.OutTty io.ErrTty io.Env (ctx.Path @ [ "--help" ]) cmd with
+                    | Error(DisplayHelp text) ->
+                        io.Out(if text.EndsWith "\n" then text else text + "\n")
+                        0
+                    | _ -> fail ("no handler for '" + name + "'")
+
 #if !FABLE_COMPILER
     // The process's environment and terminals; help is wrapped to the terminal when stdout is one.
     let private edge (cmd: Command) =
@@ -858,6 +968,20 @@ module Command =
             (fun s -> System.Console.Out.Write s)
             (fun s -> System.Console.Error.Write s)
             (fun c -> exit c)
+            argv
+            cmd
+
+    /// Parse the real process arguments, run the handler of the deepest matched command and return its exit code
+    /// (return it from `main`; nothing here calls `exit`). Help, version and errors are printed as `parse` does.
+    /// Not available under Fable; use `runWith` there.
+    let run (argv: string list) (cmd: Command) : int =
+        let env, outTty, errTty, cmd = edge cmd
+        runWith
+            { Env = env
+              Out = fun s -> System.Console.Out.Write s
+              Err = fun s -> System.Console.Error.Write s
+              OutTty = outTty
+              ErrTty = errTty }
             argv
             cmd
 #endif

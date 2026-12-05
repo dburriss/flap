@@ -14,13 +14,12 @@
   </PropertyGroup>
 
   <!-- Organised by slice: one folder per command. Each slice file holds the Flap definition,
-       the mapper to the domain command and the partial active pattern that ties them together. -->
+       the mapper to the domain command and the command with its handler. -->
   <ItemGroup>
     <Compile Include="Shared.fs" />
     <Compile Include="Add/AddCli.fs" />
     <Compile Include="Complete/CompleteCli.fs" />
     <Compile Include="List/ListCli.fs" />
-    <Compile Include="Completions/CompletionsCli.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="FileStore.fs" />
     <Compile Include="Program.fs" />

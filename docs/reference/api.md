@@ -59,6 +59,20 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `parseWithConfigFiles search argv cmd` | `Matches` | .NET only. Reads the config files of a `ConfigSearch` and `--config FILE`, then parses, prints and exits |
 | `parse argv cmd` | `Matches` | Uses console, prints and exits; detects TTY, `NO_COLOR` and `TERM`. Not available under Fable |
 
+### Handlers and running
+
+See [Handlers and dispatch](../how-to/handlers-and-dispatch.md).
+
+| Function | Returns | Notes |
+|---|---|---|
+| `handler f cmd` | `Command` | `f: Context -> int`, the exit code |
+| `handlerResult f cmd` | `Command` | `f: Context -> Result<int, HandlerError>`; `Error` prints `error:` / `tip:` to stderr and exits with the error's code |
+| `tryRun argv cmd` / `tryRunWithTty outTty errTty env argv cmd` | `Result<Invocation, ParseError>` | Pure: parse and pick the handler of the deepest matched command, without running it |
+| `runWith io argv cmd` | `int` | Parse and run with a `RunIo` (env, stdout, stderr, tty flags); returns the exit code, never exits. Fable-safe |
+| `run argv cmd` | `int` | `runWith` on the process's I/O; returns the exit code for `main`. .NET only |
+
+`Context` has `Leaf`, `Chain`, `Path`, `Command`, `External`, `Out`, `Err`. The `Context` module reads values from the leaf outwards: `get`, `tryGet`, `getAll` (typed keys), `tryString`, `getString`, `getMany`, `flag`, `count`, `contains`. `HandlerError.fail`, `withTip` and `withCode` build errors.
+
 `ParseError.render e` gives plain text; `ParseError.renderWith true e` colours the `error:` and `tip:` prefixes.
 
 ## `Arg`

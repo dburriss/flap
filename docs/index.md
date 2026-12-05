@@ -7,6 +7,8 @@ The docs are split by what you are trying to do.
 | Build my first CLI with Flap | [Getting started](tutorials/getting-started.md) |
 | Publish as Native AOT or run under Fable | [AOT and Fable](how-to/aot-and-fable.md) |
 | Structure a larger application (domain + CLI) | [Structure an application](how-to/structure-an-application.md) |
+| Attach handlers to commands and let Flap dispatch | [Handlers and dispatch](how-to/handlers-and-dispatch.md) |
+| Pass dependencies to handlers without a DI container | [Compose without a DI container](how-to/compose-without-di.md) |
 | Ship shell completions | [Shell completions](how-to/shell-completions.md) |
 | Offer values that are only known at runtime | [Dynamic completions](how-to/dynamic-completions.md) |
 | Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |

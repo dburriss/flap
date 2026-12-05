@@ -6,36 +6,30 @@ open Todo.Domain
 /// Slice: `todo add <title> [--priority p]`.
 module AddCli =
 
-    let name = "add"
+    // 1. The Flap setup: typed keys, so the handler reads values without string ids.
+    let private title =
+        Arg.create "title" |> Arg.positional 1 |> Arg.required |> Arg.help "What needs doing" |> Arg.typed Value.string
 
-    // 1. The Flap setup.
-    let command =
-        Command.create name
+    let private priority =
+        Arg.create "priority"
+        |> Arg.short 'p'
+        |> Arg.long "priority"
+        |> Arg.possibleValues Priorities.names
+        |> Arg.defaultValue "normal"
+        |> Arg.help "How important it is"
+        |> Arg.typed Priorities.parse
+
+    // 2. The mapper: what the handler got -> domain command. Pure, so it can be tested without running anything.
+    let map (ctx: Context) : AddTodo.Command =
+        { Title = Context.get title ctx
+          Priority = Context.get priority ctx }
+
+    // 3. The command with its handler: run the domain use case and render the result. The store is closed over.
+    let command (store: Store) =
+        Command.create "add"
         |> Command.about "Add a todo"
-        |> Command.arg (Arg.create "title" |> Arg.positional 1 |> Arg.required |> Arg.help "What needs doing")
-        |> Command.arg (
-            Arg.create "priority"
-            |> Arg.short 'p'
-            |> Arg.long "priority"
-            |> Arg.possibleValues Priorities.names
-            |> Arg.defaultValue "normal"
-            |> Arg.help "How important it is"
-        )
-
-    // 2. The mapper: Matches -> domain command. Pure; fails with a message on bad values.
-    let map (m: Matches) : Result<AddTodo.Command, string> =
-        Matches.getWith Priorities.parse "priority" m
-        |> Result.map (fun priority ->
-            { Title = Matches.getString "title" m
-              Priority = priority })
-
-    // 3. The partial active pattern: only matches when `add` was the subcommand used.
-    let (|AddCmd|_|) (m: Matches) : Result<AddTodo.Command, string> option =
-        Matches.trySubcommand name m |> Option.map map
-
-    // 4. Run the domain use case and render the result.
-    let run (deps: Deps) (mapped: Result<AddTodo.Command, string>) : int =
-        mapped
-        |> Output.orFail (fun cmd ->
-            AddTodo.handle deps.Store cmd
-            |> Output.report (fun t -> "added " + Output.describe t))
+        |> Command.argKey title
+        |> Command.argKey priority
+        |> Command.handlerResult (fun ctx ->
+            AddTodo.handle store (map ctx)
+            |> Output.report ctx (fun t -> "added " + Output.describe t))

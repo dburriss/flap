@@ -408,6 +408,13 @@ type HelpContext =
 /// Draws a `HelpPage` as text (see `Command.helpRenderer`). Pure: no I/O.
 type HelpRenderer = HelpContext -> HelpPage -> string
 
+/// Why a handler failed (see `Command.handlerResult`). Printed as `error:` (and `tip:`) in the theme, without a
+/// usage block: it is a runtime failure, not a usage error. The process exits with `Code` (default 1).
+type HandlerError =
+    { Message: string
+      Tip: string option
+      Code: int }
+
 /// A command (or subcommand) definition.
 type Command =
     { Name: string
@@ -465,7 +472,49 @@ type Command =
       ThemeEnv: string option
       /// Draws help for `-h`, `--help` and `help <sub>` (read from the root command only; subcommands use it
       /// too). `None` = the built-in layout (`Command.helpRenderer`).
-      HelpRenderer: HelpRenderer option }
+      HelpRenderer: HelpRenderer option
+      /// What runs when this is the deepest command matched (`Command.handler` and friends); only `Command.run`
+      /// and its variants read it, parsing never does.
+      Handler: Handler option }
+
+/// What a handler receives: the matches of the deepest command, its parents, and the I/O of the run.
+and Context =
+    { /// The matches of the deepest matched command.
+      Leaf: Matches
+      /// `Leaf` first, then its parents, the root last. `Context.get` and friends search it in this order, so
+      /// a global arg is found whichever command defines it.
+      Chain: Matches list
+      /// The subcommand names from the root: `["remote"; "add"]`, empty for the root.
+      Path: string list
+      /// The definition of the deepest matched command.
+      Command: Command
+      /// For a command with `allowExternalSubcommands`: the name and tokens of the external subcommand.
+      External: (string * string list) option
+      /// Write to stdout (no newline is added).
+      Out: string -> unit
+      /// Write to stderr (no newline is added).
+      Err: string -> unit }
+
+/// A handler. It can fail with a `HandlerError`.
+and Handler = SyncHandler of (Context -> Result<int, HandlerError>)
+
+/// The handler `Command.tryRun` picked for a command line, not yet run: what a test can look at without any I/O.
+/// `Context.Out` and `Context.Err` do nothing until `Command.runWith` fills them in.
+type Invocation =
+    { Context: Context
+      /// `None` when the deepest matched command has no handler.
+      Handler: Handler option }
+
+/// The edges of a run: where output goes and what the environment says. `Command.run` fills it from the process;
+/// tests build their own.
+type RunIo =
+    { Env: string -> string option
+      /// Write to stdout (no newline is added).
+      Out: string -> unit
+      /// Write to stderr (no newline is added).
+      Err: string -> unit
+      OutTty: bool
+      ErrTty: bool }
 
 /// Why parsing did not produce matches.
 type ParseError =
