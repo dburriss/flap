@@ -19,6 +19,10 @@
     <Compile Include="MarkupTests.fs" />
     <Compile Include="WidthTests.fs" />
     <Compile Include="TableTests.fs" />
+    <Compile Include="TableBorderTests.fs" />
+    <Compile Include="TableStyleTests.fs" />
+    <Compile Include="TableLayoutTests.fs" />
+    <Compile Include="TableStructuredTests.fs" />
     <Compile Include="ProgressTests.fs" />
     <Compile Include="SpinnerTests.fs" />
     <Compile Include="FormatTests.fs" />
