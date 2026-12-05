@@ -68,6 +68,36 @@ module FigletOptions =
     /// ASCII only: a font with non-ASCII glyphs is replaced by `Figlet.standard`.
     let ascii (o: FigletOptions) : FigletOptions = { o with FigletAscii = true }
 
+/// How a banner is coloured by `Figlet.renderStyled`. `None` leaves the text as it is. A `Themed` look uses the
+/// theme's style for the element without its underline (an underline under every line of a banner is not wanted);
+/// a `Fixed` look is used as given.
+type FigletStyle =
+    { /// The look of the letters.
+      FigletText: TableLook option
+      /// A second look the letters fade to from the top line to the bottom one (the look of the first line is
+      /// `FigletText`). Used only when both looks have a foreground colour and the terminal shows more than 16
+      /// colours; otherwise the text is the colour of `FigletText`.
+      FigletGradient: TableLook option }
+
+module FigletStyle =
+
+    /// No styling.
+    let empty : FigletStyle = { FigletText = None; FigletGradient = None }
+
+    /// The letters in the theme's `Header` colour (without its underline).
+    let themed : FigletStyle =
+        { FigletText = Some(TableLook.Themed ThemeElement.Header)
+          FigletGradient = None }
+
+    /// `Header` fading to `Accent` from the top line to the bottom one.
+    let themedGradient : FigletStyle =
+        { themed with FigletGradient = Some(TableLook.Themed ThemeElement.Accent) }
+
+    /// The letters with this look.
+    let look (l: TableLook) (s: FigletStyle) : FigletStyle = { s with FigletText = Some l }
+    /// The letters fade to this look from the top line to the bottom one.
+    let gradient (l: TableLook) (s: FigletStyle) : FigletStyle = { s with FigletGradient = Some l }
+
 /// FIGlet fonts and text drawn from them in large letters. Pure.
 module Figlet =
 
@@ -492,3 +522,170 @@ module Figlet =
 
     /// `renderWith FigletOptions.defaults`: the font's own layout.
     let render (font: FigletFont) (text: string) : string = renderWith FigletOptions.defaults font text
+
+    // ---- width ----------------------------------------------------------------------------------------
+
+    // The banners of a text drawn to a width, each as its rows, before alignment. A line of text becomes one banner
+    // or, when it is too wide, several: words wrap onto lines, a word wider than the width is broken between letters,
+    // and a line with a letter that is wider than the width on its own becomes plain text cut with `…`.
+    let private banners (options: FigletOptions) (font: FigletFont) (width: int) (text: string) : string list list =
+        let font = if options.FigletAscii && not (isAscii font) then standard else font
+        let rowsOfCodes (codes: int list) : string list =
+            layoutRows font (layoutBits font options.FigletMode) codes
+            |> Array.map (fun r -> r.Replace(font.FontHardblank, ' '))
+            |> List.ofArray
+
+        let fits (codes: int list) = (rowsOfCodes codes).Head.Length <= width
+
+        let line (l: string) : string list list =
+            let codes = codesOf l
+            let words = codes |> List.fold (fun (acc: int list list) c ->
+                                    match acc with
+                                    | cur :: rest when c <> 32 -> (cur @ [ c ]) :: rest
+                                    | [] when c <> 32 -> [ [ c ] ]
+                                    | _ when c = 32 -> [] :: acc
+                                    | _ -> acc) []
+                        |> List.rev
+                        |> List.filter (fun w -> not w.IsEmpty)
+
+            if fits codes then
+                [ rowsOfCodes codes ]
+            elif words.IsEmpty then
+                [ List.replicate font.FontHeight "" ]
+            elif codes |> List.exists (fun c -> not (fits [ c ])) then
+                [ [ Width.truncate width (l.Replace('\t', ' ').Trim()) ] ]
+            else
+                let finished = ResizeArray<int list>()
+                let mutable current : int list = []
+
+                let flush () =
+                    if not current.IsEmpty then
+                        finished.Add current
+                        current <- []
+
+                for word in words do
+                    let candidate = if current.IsEmpty then word else current @ [ 32 ] @ word
+
+                    if fits candidate then
+                        current <- candidate
+                    else
+                        flush ()
+
+                        if fits word then
+                            current <- word
+                        else
+                            for c in word do
+                                if fits (current @ [ c ]) then
+                                    current <- current @ [ c ]
+                                else
+                                    flush ()
+                                    current <- [ c ]
+
+                flush ()
+                finished |> Seq.map rowsOfCodes |> List.ofSeq
+
+        if width < 1 || text = "" then [] else textLines text |> List.collect line
+
+    let private alignRows (align: Align) (width: int) (rows: string list) : string list =
+        match align with
+        | Left -> rows
+        | _ -> Block.padTo align width (String.concat "\n" rows) |> Block.lines
+
+    /// Draw `text` in large letters inside `width` columns, with these options. A line of text that is wider
+    /// than the width wraps between words, and between letters when a word alone is too wide; a glyph is never
+    /// split. Each banner is aligned in the width with `Block.padTo` (`FigletOptions.align`; the default `Left`
+    /// leaves lines as they are). When a letter alone is wider than the width the line cannot be drawn: it is
+    /// written as plain text cut with `…` to the width instead (one line, so not `FontHeight` lines). A width
+    /// below 1 or empty text gives the empty string. No line is ever wider than `width`. Pure.
+    let renderInWith (options: FigletOptions) (font: FigletFont) (width: int) (text: string) : string =
+        banners options font width text
+        |> List.collect (alignRows options.FigletAlign width)
+        |> String.concat "\n"
+
+    /// `renderInWith FigletOptions.defaults`.
+    let renderIn (font: FigletFont) (width: int) (text: string) : string =
+        renderInWith FigletOptions.defaults font width text
+
+    // ---- colour ---------------------------------------------------------------------------------------
+
+    let private lookStyle (theme: Theme) (level: ColourLevel) (look: TableLook option) : Style option =
+        match look with
+        | None -> None
+        | Some(TableLook.Fixed s) -> Some s
+        | Some(TableLook.Themed e) ->
+            Some { Theme.styleOf e (Theme.downgrade level theme) with Underline = false }
+
+    // The style of line `row` of a banner `height` lines high.
+    let private lineStyles (style: FigletStyle) (theme: Theme) (level: ColourLevel) (height: int) : Style option list =
+        let solid = lookStyle theme level style.FigletText
+        let colourful = level = TrueColour || level = Colour256
+
+        // The colours of the gradient come from the theme as it is, not as the level shows it.
+        let ends =
+            match lookStyle theme TrueColour style.FigletText, lookStyle theme TrueColour style.FigletGradient with
+            | Some a, Some b when colourful ->
+                match a.Fg, b.Fg with
+                | Some ca, Some cb -> Some(a, Color.toRgb ca, Color.toRgb cb)
+                | _ -> None
+            | _ -> None
+
+        match ends with
+        | None -> List.replicate height solid
+        | Some(a, (r1, g1, b1), (r2, g2, b2)) ->
+            let mix (x: byte) (y: byte) (t: float) = byte (int (float x + (float y - float x) * t + 0.5))
+
+            [ for row in 0 .. height - 1 ->
+                  let t = if height <= 1 then 0.0 else float row / float (height - 1)
+                  Some { a with Fg = Some(Rgb(mix r1 r2 t, mix g1 g2 t, mix b1 b2 t)) } ]
+
+    let private paintRows (style: FigletStyle) (theme: Theme) (level: ColourLevel) (rows: string list) : string list =
+        List.zip rows (lineStyles style theme level rows.Length)
+        |> List.map (fun (row, s) ->
+            match s with
+            | Some s when row <> "" -> Style.renderAt level s row
+            | _ -> row)
+
+    /// `renderInWith`, coloured for a terminal at `level` (themes are converted to it). Layout is decided on
+    /// plain text and alignment padding is not painted, so widths never change with colour and at `NoColour`
+    /// the result equals `renderInWith`. Each line is painted on its own and its style closed at the end.
+    let renderStyledInWith
+        (options: FigletOptions)
+        (style: FigletStyle)
+        (theme: Theme)
+        (level: ColourLevel)
+        (font: FigletFont)
+        (width: int)
+        (text: string)
+        : string =
+        banners options font width text
+        |> List.collect (fun rows ->
+            let painted = paintRows style theme level rows
+
+            match options.FigletAlign with
+            | Left -> painted
+            | a -> painted |> List.map (Width.pad a width))
+        |> String.concat "\n"
+
+    /// `renderStyledInWith FigletOptions.defaults`.
+    let renderStyledIn (style: FigletStyle) (theme: Theme) (level: ColourLevel) (font: FigletFont) (width: int) (text: string) : string =
+        renderStyledInWith FigletOptions.defaults style theme level font width text
+
+    /// `render`, coloured. No wrapping: every line of text is one banner of its natural width.
+    let renderStyled (style: FigletStyle) (theme: Theme) (level: ColourLevel) (font: FigletFont) (text: string) : string =
+        renderStyledInWith FigletOptions.defaults style theme level font System.Int32.MaxValue text
+
+    /// `renderStyled FigletStyle.themed theme level font`: the letters in the theme's `Header` colour.
+    let renderThemedWith (font: FigletFont) (theme: Theme) (level: ColourLevel) (text: string) : string =
+        renderStyled FigletStyle.themed theme level font text
+
+    /// `renderThemedWith (forTheme theme)`: the theme's own font in the theme's own colours.
+    let renderThemed (theme: Theme) (level: ColourLevel) (text: string) : string =
+        renderThemedWith (forTheme theme) theme level text
+
+    /// `renderThemedWith`, wrapped to `width`.
+    let renderThemedInWith (font: FigletFont) (theme: Theme) (level: ColourLevel) (width: int) (text: string) : string =
+        renderStyledIn FigletStyle.themed theme level font width text
+
+    /// `renderThemedInWith (forTheme theme)`.
+    let renderThemedIn (theme: Theme) (level: ColourLevel) (width: int) (text: string) : string =
+        renderThemedInWith (forTheme theme) theme level width text
