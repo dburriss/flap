@@ -242,7 +242,8 @@ let main argv =
         |> Command.configUnknownKeys UnknownConfigKeys.Warn
         |> Command.showConfigKeys
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.help "Who to greet" |> Arg.defaultValue "world")
-        |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.flag |> Arg.help "Shout")
+        // `--shout` and `-L` are other spellings of `--loud` (`-L` is listed in help, `--shout` is not)
+        |> Command.arg (Arg.create "loud" |> Arg.short 'l' |> Arg.long "loud" |> Arg.visibleShortAlias 'L' |> Arg.hiddenAlias "shout" |> Arg.flag |> Arg.help "Shout")
         |> Command.argKey timeout
         |> Command.argKey maxSize
         |> Command.argKey port
@@ -272,6 +273,9 @@ let main argv =
         )
         // `sample completion <shell>` prints a completion script; `--instructions` says how to install it
         |> Command.withCompletionCommand
+        // `sample --max 5MB` for `--max-size`, `sample comp bash` for `completion bash`; `--time` fits two options, so it is an error
+        |> Command.inferLongArgs
+        |> Command.inferSubcommands
 
     // `--theme` wins over `SAMPLE_THEME`, which `Command.themeFromEnv` reads for help and errors.
     let fromArgs = themeFromArgs (List.ofArray argv)
