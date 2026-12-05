@@ -26,3 +26,21 @@ Arg.create "colour" |> Arg.short 'c' |> Arg.long "colour"
 - Completions offer a visible short alias (Bash, Zsh, PowerShell, Elvish, Nushell through the flag list; Fish with another `-s`). Long aliases are offered only by Fish, as before.
 - The JSON spec leaves hidden aliases out and has a `shortAliases` array for args that have visible short aliases (it is absent otherwise, so specs without them are unchanged).
 - `Command.check` reports a duplicate short or long name across all kinds (`duplicate short '-q'`, `duplicate long '--same'`), a duplicate subcommand name or alias, and an alias that hides `-h`, `--help`, `-V` or `--version`.
+
+## Unknown short flags
+
+An unknown short flag now carries advice, like clap's:
+
+```text
+$ app -x
+error: unexpected argument '-x' found
+
+  tip: to pass '-x' as a value, use '-- -x'
+
+Usage: app [OPTIONS] [FILE]
+```
+
+- The `-- -x` tip shows when a positional could still take the value (an unfilled positional of the command being parsed). Commands without positionals, or with every positional taken, get no tip.
+- A token longer than one flag whose rest is close to a long name suggests it: `-verbose` is read as `-v` and then `-e`, so the error names `-e` and adds `tip: a similar argument exists: '--verbose'`. A lone `-z` has nothing to compare, so no suggestion.
+- Unknown *long* arguments are unchanged (a did-you-mean when one is close, no `--` tip).
+- `ParseError.UnknownArgument` has a fourth field, `tip: string option`: `UnknownArgument(arg, suggestion, tip, usage)`.

@@ -330,7 +330,7 @@ module Parser =
                 let p = trailing.Value
                 let n = Map.tryFind p.Id st.Vals |> Option.defaultValue [] |> List.length
                 if n >= p.MaxValues then
-                    Error(UnknownArgument(tok, None, usage))
+                    Error(UnknownArgument(tok, None, None, usage))
                 else
                     match addValue (noteArg st p (argDisplayName p)) p CommandLine tok with
                     | Ok st -> loop st rest
@@ -364,10 +364,10 @@ module Parser =
                             |> List.collect (fun a -> Option.toList a.Long @ a.Aliases)
                             |> List.map (fun l -> "no-" + l)
                         let candidates = ((allArgs @ builtin) |> List.choose (fun a -> a.Long)) @ negated
-                        Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), usage))
+                        Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), None, usage))
                 | Some a -> handleOption (noteArg st a ("--" + name)) a ("--" + name) inline' rest (name = "help")
             | tok :: rest when not st.ForcePositional && looksLikeFlag tok ->
-                handleShort st (tok.Substring 1) rest
+                handleShort st tok (tok.Substring 1) rest
             | tok :: rest -> handlePositional st tok rest
 
         and handleOption st (a: Arg) (used: string) inline' rest isLongHelp =
@@ -385,13 +385,25 @@ module Parser =
                 | Ok(st, rest) -> loop st rest
                 | Error e -> Error e
 
-        and handleShort st (cluster: string) rest =
+        and handleShort st (tok: string) (cluster: string) rest =
             match cluster with
             | "" -> loop st rest
             | _ ->
                 let c = cluster.[0]
                 match findShort c with
-                | None -> Error(UnknownArgument("-" + string c, None, usage))
+                | None ->
+                    // `-verbose` for `--verbose`: a similar long name to suggest when the token is longer than one flag.
+                    let suggestion =
+                        if tok.Length > 2 then
+                            suggest (tok.Substring 1) ((allArgs @ builtin) |> List.collect (fun a -> a.Long :: (a.Aliases |> List.map Some) |> List.choose id))
+                            |> Option.map (fun s -> "--" + s)
+                        else
+                            None
+                    let flag = "-" + string c
+                    // A positional could take it as a value, after `--`.
+                    let tip =
+                        if (nextSlot st).IsSome then Some("to pass '" + flag + "' as a value, use '-- " + flag + "'") else None
+                    Error(UnknownArgument(flag, suggestion, tip, usage))
                 | Some a ->
                     let st = noteArg st a ("-" + string c)
                     let tail = cluster.Substring 1
@@ -400,7 +412,7 @@ module Parser =
                     | Version -> Error(DisplayVersion(Help.versionText path cmd))
                     | SetTrue
                     | SetFalse
-                    | Count -> handleShort (applyFlag (applyOverrides st a) a) tail rest
+                    | Count -> handleShort (applyFlag (applyOverrides st a) a) tok tail rest
                     | _ ->
                         let used = "-" + string c
                         let inline' =
@@ -467,7 +479,7 @@ module Parser =
                     elif not cmd.Subcommands.IsEmpty && positionals.IsEmpty then
                         Error(UnknownSubcommand(tok, suggest tok (cmd.Subcommands |> List.map (fun s -> s.Name)), usage))
                     else
-                        Error(UnknownArgument(tok, None, usage))
+                        Error(UnknownArgument(tok, None, None, usage))
 
         // Lenient parsing (for completions) skips a token that fails and goes on with the state before it.
         and loop (st: State) (tokens: string list) : Result<State, ParseError> =

@@ -60,13 +60,13 @@ let ``negatable: aliases get a no- form`` () =
 let ``non-negatable flag has no --no- form`` () =
     let cmd = withArgs [ Arg.create "color" |> Arg.long "color" |> Arg.flag ]
     match parse [ "--no-color" ] cmd with
-    | Error(UnknownArgument("--no-color", _, _)) -> ()
+    | Error(UnknownArgument("--no-color", _, _, _)) -> ()
     | _ -> failwith "expected UnknownArgument"
 
 [<Fact>]
 let ``negatable: did-you-mean suggests --no-x`` () =
     match parse [ "--no-colr" ] (withArgs [ colour ]) with
-    | Error(UnknownArgument("--no-colr", Some "--no-color", _)) -> ()
+    | Error(UnknownArgument("--no-colr", Some "--no-color", _, _)) -> ()
     | _ -> failwith "expected a --no-color suggestion"
 
 [<Fact>]

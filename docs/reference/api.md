@@ -211,7 +211,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 | `DisplayHelp` / `DisplayVersion` | Help or version requested (exit code 0) |
 | `DisplayCompletion` | The text of a completion script or its install instructions, from the built-in `completion` subcommand (exit code 0) |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
-| `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion |
+| `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion; `UnknownArgument` also has an optional `tip` (see [Parsing options](parsing-options.md#unknown-short-flags)) |
 | `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values. `InvalidValue(arg, value, reason, suggestion, usage)` has an optional did-you-mean for a value outside the possible values |
 | `RequiresEquals` | An option with `requireEquals` was given a separate value; carries the `--opt=value` tip |
 | `ArgumentConflict`, `MissingRequiredBy` | `conflictsWith` / `requires` violations |

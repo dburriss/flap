@@ -80,13 +80,13 @@ let ``invalid possible value`` () =
 [<Fact>]
 let ``unknown arg suggests`` () =
     match err [ "--verbos"; "f" ] with
-    | UnknownArgument(_, Some "--verbose", _) -> ()
+    | UnknownArgument(_, Some "--verbose", _, _) -> ()
     | e -> failwith (ParseError.render e)
 
 [<Fact>]
 let ``too many positionals`` () =
     match err [ "a"; "b" ] with
-    | UnknownArgument("b", _, _) -> ()
+    | UnknownArgument("b", _, _, _) -> ()
     | e -> failwith (ParseError.render e)
 
 [<Fact>]

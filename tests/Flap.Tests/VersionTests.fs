@@ -24,7 +24,7 @@ let private helpOf argv cmd =
 [<Fact>]
 let ``subcommands have no -V unless version propagates`` () =
     match Command.tryParse [ "ls"; "-V" ] app with
-    | Error(UnknownArgument("-V", _, _)) -> ()
+    | Error(UnknownArgument("-V", _, _, _)) -> ()
     | _ -> failwith "expected an unknown argument"
     Assert.DoesNotContain("--version", helpOf [ "ls"; "--help" ] app)
 
@@ -53,7 +53,7 @@ let ``a subcommand's own version wins and is passed on`` () =
 let ``a disabled version flag is not propagated`` () =
     let c = app |> Command.disableVersionFlag |> Command.propagateVersion
     match Command.tryParse [ "ls"; "-V" ] c with
-    | Error(UnknownArgument("-V", _, _)) -> ()
+    | Error(UnknownArgument("-V", _, _, _)) -> ()
     | _ -> failwith "expected an unknown argument"
 
 [<Fact>]
@@ -61,7 +61,7 @@ let ``a subcommand can opt out with disableVersionFlag`` () =
     let ls = Command.create "ls" |> Command.disableVersionFlag
     let c = Command.create "app" |> Command.version "1" |> Command.subcommand ls |> Command.propagateVersion
     match Command.tryParse [ "ls"; "-V" ] c with
-    | Error(UnknownArgument("-V", _, _)) -> ()
+    | Error(UnknownArgument("-V", _, _, _)) -> ()
     | _ -> failwith "expected an unknown argument"
 
 // --- Command.check ---

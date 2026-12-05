@@ -613,7 +613,8 @@ type ParseError =
     /// Like help and version: print it to stdout, exit code 0.
     | DisplayCompletion of text: string
     | MissingRequired of args: string list * usage: string
-    | UnknownArgument of arg: string * suggestion: string option * usage: string
+    /// `tip` is a second line of advice, such as `to pass '-x' as a value, use '-- -x'` for an unknown short flag.
+    | UnknownArgument of arg: string * suggestion: string option * tip: string option * usage: string
     | UnknownSubcommand of name: string * suggestion: string option * usage: string
     | MissingValue of arg: string * usage: string
     | InvalidValue of arg: string * value: string * reason: string * suggestion: string option * usage: string
@@ -651,10 +652,13 @@ module ParseError =
             err + " the following required arguments were not provided:\n"
             + (args |> List.map (fun a -> "  " + a) |> String.concat "\n")
             + "\n\n" + u
-        | UnknownArgument(a, s, u) ->
+        | UnknownArgument(a, s, t, u) ->
             err + " unexpected argument '" + a + "' found"
             + (match s with
                | Some s -> "\n\n  " + tip + " a similar argument exists: '" + s + "'"
+               | None -> "")
+            + (match t with
+               | Some t -> (if s.IsSome then "\n  " else "\n\n  ") + tip + " " + t
                | None -> "")
             + "\n\n" + u
         | UnknownSubcommand(a, s, u) ->

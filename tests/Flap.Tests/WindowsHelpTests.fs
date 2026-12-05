@@ -26,7 +26,7 @@ let private shortHelp cmd =
 [<Fact>]
 let ``-? and /? are not help unless enabled`` () =
     match Command.tryParse [ "-?" ] app with
-    | Error(UnknownArgument("-?", _, _)) -> ()
+    | Error(UnknownArgument("-?", _, _, _)) -> ()
     | _ -> failwith "expected an unknown argument"
     // `/?` is just a positional value
     match Command.tryParse [ "/?" ] app with
@@ -49,7 +49,7 @@ let ``they work after other args and on subcommands`` () =
 [<Fact>]
 let ``only whole words count: a cluster is still an unknown flag`` () =
     match Command.tryParse [ "-v?" ] win with
-    | Error(UnknownArgument("-?", _, _)) -> ()
+    | Error(UnknownArgument("-?", _, _, _)) -> ()
     | _ -> failwith "expected an unknown argument for -?"
     Assert.False(isHelp [ "-v?" ] win)
 

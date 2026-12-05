@@ -69,7 +69,7 @@ let ``help for a hidden subcommand alias works`` () =
 [<Fact>]
 let ``an unknown flag is still unknown`` () =
     match Command.tryParse [ "--nope" ] app with
-    | Error(UnknownArgument("--nope", _, _)) -> ()
+    | Error(UnknownArgument("--nope", _, _, _)) -> ()
     | r -> failwithf "unexpected %s" (match r with Ok _ -> "ok" | Error e -> ParseError.render e)
 
 [<Fact>]

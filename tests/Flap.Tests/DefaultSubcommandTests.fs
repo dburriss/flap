@@ -72,7 +72,7 @@ let ``a word that is no subcommand is an unknown subcommand when the default tak
 [<Fact>]
 let ``an unknown flag the default does not know is the default's error`` () =
     match Command.tryParse [ "--zzz" ] app with
-    | Error(UnknownArgument("--zzz", _, usage)) -> Assert.Contains("app serve", usage)
+    | Error(UnknownArgument("--zzz", _, _, usage)) -> Assert.Contains("app serve", usage)
     | _ -> failwith "expected UnknownArgument from serve"
 
 let withPositional =

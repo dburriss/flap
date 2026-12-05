@@ -163,7 +163,7 @@ let ``errors are plain with no colour`` () =
 
 [<Fact>]
 let ``ParseError.renderThemed with the default theme equals renderWith true`` () =
-    let e = UnknownArgument("--x", Some "--y", "Usage: app")
+    let e = UnknownArgument("--x", Some "--y", None, "Usage: app")
     Assert.Equal(ParseError.renderWith true e, ParseError.renderThemed Theme.defaultTheme e)
     Assert.Equal(ParseError.render e, ParseError.renderThemed Theme.plain e)
 
