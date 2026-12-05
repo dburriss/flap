@@ -40,6 +40,7 @@ module Command =
           WindowsHelp = false
           InferLongArgs = false
           InferSubcommands = false
+          StopAtFirstPositional = false
           Completion = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
@@ -246,6 +247,15 @@ module Command =
     /// `help` subcommand is not abbreviated. A command's own setting, off by default. `Command.check` rejects it
     /// together with `allowExternalSubcommands`.
     let inferSubcommands (c: Command) = { c with InferSubcommands = true }
+
+    /// Read options only up to the first positional: from there on every word is a positional value, even one that
+    /// looks like an option (`--verbose`, `-x`, `--help`, `--`). For wrapper tools such as `time`, `sudo` or `xargs`:
+    /// `wrap --quiet cmd --flag x` has `quiet` and the positionals `cmd`, `--flag`, `x`, where `--flag` belongs to
+    /// the wrapped program (cobra's `SetInterspersed(false)`, getopt's `+`). The command needs a positional that
+    /// takes several values (`Arg.numArgs 1 n` or `trailingVarArg`) for the rest; a subcommand name still selects the
+    /// subcommand, which uses its own setting. Not inherited, off by default; `Command.check` rejects it on a
+    /// command with no positionals and no subcommands.
+    let stopAtFirstPositional (c: Command) = { c with StopAtFirstPositional = true }
 
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values
@@ -660,6 +670,11 @@ module Command =
             |> List.filter (fun a -> a.LongHelp.IsSome && (a.Hidden || a.HideLongHelp))
             |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has longHelp but is hidden from --help, so it is never shown; remove one of them")
         let subNames = c.Subcommands |> List.collect Help.commandNames
+        let stopWithoutPositional =
+            if c.StopAtFirstPositional && positions.IsEmpty && c.Subcommands.IsEmpty && not c.AllowExternalSubcommands then
+                [ c.Name + ": stopAtFirstPositional has no positional to stop at; add a positional that takes several values" ]
+            else
+                []
         let inferExternal =
             if c.InferSubcommands && c.AllowExternalSubcommands then
                 [ c.Name + ": inferSubcommands cannot be combined with allowExternalSubcommands, since an external name would be read as a prefix of a subcommand" ]
@@ -710,7 +725,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
+            @ stopWithoutPositional @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))

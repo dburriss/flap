@@ -18,6 +18,7 @@
     <Compile Include="ParseAllTests.fs" />
     <Compile Include="InferLongTests.fs" />
     <Compile Include="InferSubcommandTests.fs" />
+    <Compile Include="StopAtPositionalTests.fs" />
     <Compile Include="CompletionTests.fs" />
     <Compile Include="CompleteTests.fs" />
     <Compile Include="CompletionCommandTests.fs" />

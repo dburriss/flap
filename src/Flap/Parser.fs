@@ -533,7 +533,8 @@ module Parser =
                 match slot with
                 | Some p ->
                     match addValue (noteArg st p (argDisplayName p)) p CommandLine tok with
-                    | Ok st -> loop st rest
+                    // `Command.stopAtFirstPositional`: from the first positional on, options are values too.
+                    | Ok st -> loop (if cmd.StopAtFirstPositional then { st with ForcePositional = true } else st) rest
                     | Error e -> Error e
                 | None ->
                     if defaultSub.IsSome && st.Sub.IsNone && (defaultSub.Value.Args |> List.exists (fun a -> a.Index.IsSome)) then

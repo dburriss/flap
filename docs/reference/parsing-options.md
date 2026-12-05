@@ -114,3 +114,30 @@ Command.create "app" |> Command.subcommand install |> Command.subcommand init |>
 - Deprecations still apply: a prefix of a deprecated alias that only it reaches warns about the alias.
 - The built-in `help` subcommand is not abbreviated.
 - `Command.check` rejects `inferSubcommands` together with `allowExternalSubcommands`: an external name would be read as a prefix of a subcommand.
+
+## Stop parsing options at the first positional
+
+`Command.stopAtFirstPositional` (cobra's `SetInterspersed(false)`, getopt's leading `+`) reads options only up to the first positional. From there on every word is a positional value, even one that looks like an option. It is for wrapper tools: see [Write a wrapper tool](../how-to/wrapper-tools.md).
+
+```fsharp
+Command.create "wrap"
+|> Command.arg (Arg.create "quiet" |> Arg.long "quiet" |> Arg.flag)
+|> Command.arg (Arg.create "cmd" |> Arg.positional 1 |> Arg.numArgs 1 100 |> Arg.required)
+|> Command.stopAtFirstPositional
+```
+
+| Input | Result |
+|---|---|
+| `wrap --quiet git --verbose log` | `quiet`; `cmd` = `git --verbose log` |
+| `wrap git --quiet` | `cmd` = `git --quiet` (without the setting, `--quiet` would be the wrapper's flag) |
+| `wrap git --help` | `cmd` = `git --help`: `--help` after the first positional is a value |
+| `wrap --help` | help, as before |
+| `wrap -e A=1 git` | `A=1` is the value of `-e`, so `git` is the first positional |
+| `wrap -- --quiet` | `--` still ends the options before the first positional |
+| `wrap git -- x` | `cmd` = `git -- x`: after the first positional `--` is a value too |
+
+- Off by default; the setting belongs to the command it is set on. A subcommand name still selects the subcommand, and the subcommand uses its own setting.
+- Globals are options too: after the first positional they are values. Clusters and attached values work before it (`-qeA=1 prog`).
+- Give the command a positional that takes several values (`Arg.numArgs 1 n`, or a fixed first positional followed by `Arg.numArgs 0 n`); a word with no slot left is an error as usual.
+- Completions stop offering flags after the first positional.
+- `Command.check` rejects it on a command with no positionals, no subcommands and no external subcommands.

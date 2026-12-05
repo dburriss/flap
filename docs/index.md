@@ -13,6 +13,7 @@ The docs are split by what you are trying to do.
 | Pass dependencies to handlers without a DI container | [Compose without a DI container](how-to/compose-without-di.md) |
 | Ship shell completions | [Shell completions](how-to/shell-completions.md) |
 | Offer values that are only known at runtime | [Dynamic completions](how-to/dynamic-completions.md) |
+| Write a wrapper tool that passes options on to another program | [Write a wrapper tool](how-to/wrapper-tools.md) |
 | Add short or hidden aliases, suggestions for unknown flags and other parser settings | [Parsing options](reference/parsing-options.md) |
 | Describe, alias or hide the values an option accepts | [Possible values](how-to/possible-values.md) |
 | Require an arg only for certain values, default it by another arg, or make it exclusive | [Argument relationships](how-to/argument-relationships.md) |

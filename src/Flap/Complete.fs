@@ -95,7 +95,7 @@ module Complete =
             | None ->
                 match (if pos = 0 then findSub ctx w else None) with
                 | Some sub -> descend ctx sub, 0, None, afterDd
-                | None -> ctx, pos + 1, None, afterDd
+                | None -> ctx, pos + 1, None, afterDd || ctx.Cmd.StopAtFirstPositional
         words |> List.fold step (ctx, 0, None, false)
 
     /// Join the `--opt` `=` `value` words bash splits a word into back into `--opt=value` (and `--opt=` when

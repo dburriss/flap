@@ -516,6 +516,9 @@ type Command =
       InferLongArgs: bool
       /// A subcommand may be named by any unambiguous prefix (`Command.inferSubcommands`). This command only.
       InferSubcommands: bool
+      /// Options are read only before the first positional; everything after it is a positional value
+      /// (`Command.stopAtFirstPositional`). This command only.
+      StopAtFirstPositional: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
