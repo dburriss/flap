@@ -111,8 +111,10 @@ let output =
 // later
 let m = cmd |> Command.parse argv
 let term = Terminal.system ()
-term.Write(Output.render (Matches.get output m) (term.Width()) table + "\n")
+term.Write(Output.renderFor term.Glyphs (Matches.get output m) (term.Width()) table + "\n")
 ```
+
+`Output.renderFor term.Glyphs` draws the `table` format with `+`, `-` and `|` and `...` for a cut cell when the terminal cannot show box-drawing characters (see [Links and symbols](links-and-symbols.md)); `Output.render` is the same with Unicode, and the other formats are data and the same either way.
 
 `Output.format` (the parser) is case-insensitive and `md` means `markdown`. `Output.render` uses each cell's raw value (`Output.renderWith DisplayText` uses the display text). Only `OutputFormat.Table` depends on the width; the others are not cut, and none ends with a newline.
 

@@ -92,7 +92,7 @@ Bullets.renderWith (BulletOptions.defaults |> BulletOptions.forGlyphs term.Glyph
 Divider.render (Divider.titled "Section" |> Divider.forGlyphs term.Glyphs) width
 ```
 
-With Unicode glyphs these return the same output as without `forGlyphs`. With ASCII a table is drawn with `+`, `-` and `|` and a cut cell ends in `...`.
+`Output.renderFor term.Glyphs format width table` does the same for the `--output table` format (see [Style and export tables](style-and-export-tables.md#output-format-option)). With Unicode glyphs these return the same output as without `forGlyphs`. With ASCII a table is drawn with `+`, `-` and `|` and a cut cell ends in `...`.
 
 ## Let users ask for ASCII
 

@@ -143,6 +143,7 @@ With `GlyphSet.Unicode` every output is the same as before glyph sets existed.
 | `Progress.styleFor glyphs style`, `Progress.renderFor glyphs bar p width`, `Progress.renderWith ellipsis bar p width` | | ASCII bars and ellipsis |
 | `Line.forGlyphs glyphs columns`, `Line.renderFor glyphs level columns view width` | | Spinners and bars of a progress line (text you wrote is kept) |
 | `Multi.renderFor glyphs theme level tasks width`, `Multi.finishedLineFor glyphs ...` | | Group lines |
+| `Output.renderFor glyphs format width table` (in `Flap`) | `string` | The `table` output format with a glyph set; the other formats are data and unchanged |
 | `Table.forGlyphs`, `Panel.forGlyphs`, `TreeOptions.forGlyphs`, `BulletOptions.forGlyphs`, `Divider.forGlyphs` | same type | ASCII border, guides, bullets or line for `GlyphSet.Ascii` (a cut table cell ends in `...`); unchanged for Unicode |
 
 ## Markup

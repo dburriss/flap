@@ -100,12 +100,13 @@ module Output =
     /// `toYamlWith RawValues`.
     let toYaml (table: Table) : YamlValue = toYamlWith RawValues table
 
-    /// Render a table in the given format. `width` only matters for `OutputFormat.Table`; the other
-    /// formats are not cut to a width. Structured formats use each cell's raw value (see `renderWith`). JSON
-    /// is pretty-printed, and no format ends with a newline.
-    let renderWith (source: ValueSource) (format: OutputFormat) (width: int) (table: Table) : string =
+    /// Like `renderWith`, drawing the terminal table with a glyph set: with `GlyphSet.Ascii` the border is `+`,
+    /// `-` and `|` and a cell cut to its column ends in `...` (see `Table.forGlyphs`). The glyph set only affects
+    /// `OutputFormat.Table`: Markdown is ASCII already and the structured formats are data. With
+    /// `GlyphSet.Unicode` it is `renderWith`. Pass `term.Glyphs`.
+    let renderWithGlyphs (source: ValueSource) (glyphs: GlyphSet) (format: OutputFormat) (width: int) (table: Table) : string =
         match format with
-        | OutputFormat.Table -> Table.render table width
+        | OutputFormat.Table -> Table.render (Table.forGlyphs glyphs table) width
         | OutputFormat.Markdown -> Table.render (table |> Table.border Border.markdown) width
         | OutputFormat.Json -> (toJsonWith source table).ToString(true)
         | OutputFormat.Yaml -> // a bare `ToString()` is the debug display; the emitter needs the options argument
@@ -113,5 +114,16 @@ module Output =
         | OutputFormat.Csv -> Table.toCsv source table
         | OutputFormat.Tsv -> Table.toTsv source table
 
+    /// Render a table in the given format. `width` only matters for `OutputFormat.Table`; the other
+    /// formats are not cut to a width. Structured formats use each cell's raw value (see `renderWith`). JSON
+    /// is pretty-printed, and no format ends with a newline.
+    let renderWith (source: ValueSource) (format: OutputFormat) (width: int) (table: Table) : string =
+        renderWithGlyphs source GlyphSet.Unicode format width table
+
     /// `renderWith RawValues`.
     let render (format: OutputFormat) (width: int) (table: Table) : string = renderWith RawValues format width table
+
+    /// `render` for a glyph set: `renderWithGlyphs RawValues`. `Output.renderFor term.Glyphs format width table`
+    /// draws the `table` format in ASCII on a terminal that cannot show box-drawing characters.
+    let renderFor (glyphs: GlyphSet) (format: OutputFormat) (width: int) (table: Table) : string =
+        renderWithGlyphs RawValues glyphs format width table

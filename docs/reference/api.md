@@ -287,6 +287,7 @@ See the [Config reference](config.md).
 | `Output.parser` | `ValueParser<OutputFormat>` | For `Arg.typedWith`; value name `FORMAT` |
 | `Output.render format width table` | `string` | Raw values; only `Table` uses `width`; no trailing newline |
 | `Output.renderWith source format width table` | `string` | `source` is `RawValues` or `DisplayText` |
+| `Output.renderFor glyphs format width table` / `Output.renderWithGlyphs source glyphs format width table` | `string` | The `table` format with a `GlyphSet` (`term.Glyphs`): ASCII border and `...` for a cut cell with `GlyphSet.Ascii`; the other formats are unchanged |
 | `Output.toJson table` / `Output.toJsonWith source table` | `JsonValue` | An array of objects keyed by `Table.key` or the header |
 | `Output.toYaml table` / `Output.toYamlWith source table` | `YamlValue` | A sequence of mappings |
 

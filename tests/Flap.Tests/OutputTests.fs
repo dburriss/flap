@@ -174,3 +174,49 @@ let ``table is the terminal table and only it depends on the width`` () =
 let ``no format ends with a newline`` () =
     for f in [ OutputFormat.Table; OutputFormat.Json; OutputFormat.Yaml; OutputFormat.Csv; OutputFormat.Tsv; OutputFormat.Markdown ] do
         Assert.False((Output.render f 80 sized).EndsWith "\n", $"{f}")
+
+// ---- glyph sets -------------------------------------------------------------------------------------
+
+let private wide =
+    Table.empty
+    |> Table.column "Name"
+    |> Table.column "Note"
+    |> Table.rowOf [ Cell.text "Ada"; Cell.text "a long note that does not fit in a narrow table" ]
+
+let private sevenBit (s: string) = s |> Seq.forall (fun c -> int c < 128)
+
+[<Fact>]
+let ``renderFor with Unicode glyphs is render for every format`` () =
+    for f in [ OutputFormat.Table; OutputFormat.Json; OutputFormat.Yaml; OutputFormat.Csv; OutputFormat.Tsv; OutputFormat.Markdown ] do
+        Assert.Equal(Output.render f 40 sized, Output.renderFor GlyphSet.Unicode f 40 sized)
+        Assert.Equal(Output.renderWith RawValues f 40 sized, Output.renderWithGlyphs RawValues GlyphSet.Unicode f 40 sized)
+
+[<Fact>]
+let ``renderFor with ASCII glyphs draws the table with plain borders`` () =
+    let out = Output.renderFor GlyphSet.Ascii OutputFormat.Table 80 sized
+    Assert.True(sevenBit out)
+    Assert.StartsWith("+", out)
+    Assert.Contains("| Name", out)
+    Assert.Equal(Output.render OutputFormat.Table 80 (sized |> Table.border Ascii), out)
+
+[<Fact>]
+let ``renderFor with ASCII glyphs ends a cut cell with three dots`` () =
+    let out = Output.renderFor GlyphSet.Ascii OutputFormat.Table 30 wide
+    Assert.True(sevenBit out)
+    Assert.Contains("...", out)
+    Assert.DoesNotContain("…", out)
+
+    for l in out.Split('\n') do
+        Assert.True(Width.display l <= 30)
+
+    Assert.Contains("…", Output.render OutputFormat.Table 30 wide)
+
+[<Fact>]
+let ``the glyph set does not change the other formats`` () =
+    for f in [ OutputFormat.Json; OutputFormat.Yaml; OutputFormat.Csv; OutputFormat.Tsv; OutputFormat.Markdown ] do
+        Assert.Equal(Output.render f 80 sized, Output.renderFor GlyphSet.Ascii f 80 sized)
+
+[<Fact>]
+let ``renderWithGlyphs uses the display text or the raw value as renderWith does`` () =
+    Assert.Contains("1.5 KiB", Output.renderWithGlyphs RawValues GlyphSet.Ascii OutputFormat.Table 80 sized)
+    Assert.Contains("1536", Output.renderWithGlyphs RawValues GlyphSet.Ascii OutputFormat.Csv 80 sized)
