@@ -52,6 +52,74 @@ module PluginOptions =
     /// Keep the plugin's own theme instead of taking the host's.
     let ownTheme (o: PluginOptions) = { o with OwnTheme = true }
 
+/// How a host finds plugins (`Plugins.enable`), the other side of `PluginOptions`: see `PluginHostOptions.create`.
+type PluginHostOptions =
+    { /// The host's name: the app (`app` for `app foo`), also the `<app>` of the managed and cache folders.
+      App: string
+      /// What a plugin's file name starts with (default `app-`).
+      NamePrefix: string
+      /// Also look on the PATH (git and kubectl style).
+      UsePath: bool
+      /// Extra folders to look in, after the managed one, in this order.
+      Folders: string list
+      /// Where managed plugins live instead of `<Dirs.dataDir app>/plugins`.
+      ManagedFolder: string option
+      /// No managed folder at all: only the PATH and the named folders.
+      NoManagedFolder: bool
+      /// `app-remote-sync` is `app remote sync` (dashes separate words, `_` is a literal dash).
+      MultiWord: bool
+      /// On Windows also find `.cmd` and `.bat` files.
+      WindowsScripts: bool
+      /// The name of the management subcommand (default `plugin`); `None` leaves it out.
+      ManageCommand: string option
+      /// An environment variable that turns plugins off for the end user.
+      DisableVar: string option
+      /// The help heading of plugin commands (default `Plugins:`).
+      Heading: string
+      /// How long a plugin gets to answer `--flap-describe`.
+      DescribeTimeout: System.TimeSpan }
+
+module PluginHostOptions =
+    /// The defaults for host `app`: prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH,
+    /// first word only, a management subcommand called `plugin`, heading `Plugins:`, a 2 second describe timeout.
+    let create (app: string) : PluginHostOptions =
+        { App = app
+          NamePrefix = app + "-"
+          UsePath = false
+          Folders = []
+          ManagedFolder = None
+          NoManagedFolder = false
+          MultiWord = false
+          WindowsScripts = false
+          ManageCommand = Some "plugin"
+          DisableVar = None
+          Heading = "Plugins:"
+          DescribeTimeout = System.TimeSpan.FromSeconds 2. }
+    /// What a plugin's file name starts with (default `app-`).
+    let prefix (p: string) (o: PluginHostOptions) = { o with NamePrefix = p }
+    /// Also look on the PATH, after the managed and named folders.
+    let searchPath (o: PluginHostOptions) = { o with UsePath = true }
+    /// Look in this folder too, after the managed one and earlier `directory` calls.
+    let directory (dir: string) (o: PluginHostOptions) = { o with Folders = o.Folders @ [ dir ] }
+    /// Move the managed folder (the one holding `<name>/<prefix><name>` and `index.json`).
+    let managedDirectory (dir: string) (o: PluginHostOptions) = { o with ManagedFolder = Some dir; NoManagedFolder = false }
+    /// No managed folder: the PATH and named folders only.
+    let noManagedDirectory (o: PluginHostOptions) = { o with NoManagedFolder = true; ManagedFolder = None }
+    /// `app-remote-sync` is `app remote sync`; `_` stands for a literal dash (`app-foo_bar` is `app foo-bar`).
+    let multiWord (o: PluginHostOptions) = { o with MultiWord = true }
+    /// On Windows also find `.cmd` and `.bat` files (see the plugins design for the quoting rules).
+    let windowsScripts (o: PluginHostOptions) = { o with WindowsScripts = true }
+    /// Name the management subcommand (default `plugin`).
+    let managementCommand (name: string) (o: PluginHostOptions) = { o with ManageCommand = Some name }
+    /// No management subcommand.
+    let noManagementCommand (o: PluginHostOptions) = { o with ManageCommand = None }
+    /// The end user can turn plugins off by setting this environment variable (to anything but empty, `0` or `false`).
+    let disableEnv (name: string) (o: PluginHostOptions) = { o with DisableVar = Some name }
+    /// The help heading of plugin commands (default `Plugins:`).
+    let heading (h: string) (o: PluginHostOptions) = { o with Heading = h }
+    /// How long a plugin gets to answer `--flap-describe` (default 2 seconds).
+    let describeTimeout (t: System.TimeSpan) (o: PluginHostOptions) = { o with DescribeTimeout = t }
+
 /// What a host tells a plugin about itself through the environment (the plugin contract, version 1): read it with
 /// `PluginHost.tryRead`.
 type PluginHost =
@@ -613,6 +681,8 @@ type Command =
       Completion: CompletionOptions option
       /// Set by `Command.plugin`: the program is a plugin of `ForHost` (root command only).
       Plugin: PluginOptions option
+      /// Set by `Plugins.enable`: this program runs plugins (root command only).
+      HostPlugins: PluginHostOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
       CommandHelpHeading: string option
       /// When help and errors are coloured (read from the root command only).

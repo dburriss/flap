@@ -78,5 +78,6 @@ Fish completions no longer leak the continuation lines of multi-line help text a
     <Compile Include="ConfigFiles.fs" />
     <Compile Include="Command.fs" />
     <Compile Include="Plugin.fs" />
+    <Compile Include="Plugins.fs" />
   </ItemGroup>
 </Project>

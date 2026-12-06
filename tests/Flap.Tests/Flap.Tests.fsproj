@@ -71,6 +71,8 @@
     <Compile Include="PluginHostTests.fs" />
     <Compile Include="PluginTests.fs" />
     <Compile Include="PluginSpecTests.fs" />
+    <Compile Include="FakePluginEnv.fs" />
+    <Compile Include="PluginsScanTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

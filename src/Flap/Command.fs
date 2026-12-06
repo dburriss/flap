@@ -49,6 +49,7 @@ module Command =
           SubcommandPrecedenceOverArg = false
           Completion = None
           Plugin = None
+          HostPlugins = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
           HelpWidth = None
