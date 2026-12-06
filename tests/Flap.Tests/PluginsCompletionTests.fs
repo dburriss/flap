@@ -12,6 +12,7 @@ let private root (o: PluginHostOptions) =
     |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.global')
     |> Command.subcommand (Command.create "build" |> Command.handler (fun _ -> 0))
     |> Command.subcommand (Command.create "remote" |> Command.subcommand (Command.create "add" |> Command.handler (fun _ -> 0)))
+    |> App.ofCommand
     |> Plugins.enable o
 
 // `app <argv>` as a completion request for `shell`: the exit code and what was printed.

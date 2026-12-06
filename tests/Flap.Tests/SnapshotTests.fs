@@ -106,35 +106,35 @@ let ``update mode is read from the value of FLAP_UPDATE_SNAPSHOTS`` () =
 
 [<Fact>]
 let ``help snapshots cover every visible command and both flags`` () =
-    let files = Snapshot.helpFiles Cli.defaults app |> List.map fst
+    let files = Snapshot.helpFiles Cli.defaults (App.ofCommand app) |> List.map fst
     Assert.Equal<string list>(
         [ "help/greet.short.txt"; "help/greet.long.txt"; "help/greet-send.short.txt"; "help/greet-send.long.txt" ],
         files)
 
 [<Fact>]
 let ``help for the tree matches the files on disk`` () =
-    Snapshot.help (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots")) ) Cli.defaults app
+    Snapshot.help (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots")) ) Cli.defaults (App.ofCommand app)
 
 [<Fact>]
 let ``completion scripts for the tree match the files on disk`` () =
-    Snapshot.completions (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) app
+    Snapshot.completions (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) (App.ofCommand app)
 
 [<Fact>]
 let ``error snapshots are re-runnable transcripts`` () =
     let cases = [ "bad-flag", [ "--bogus" ]; "no-name", []; "send-no-to", [ "send" ] ]
-    Snapshot.errors (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) Cli.defaults app cases
+    Snapshot.errors (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) Cli.defaults (App.ofCommand app) cases
 
 [<Fact>]
 let ``a transcript has the command line, exit code and streams`` () =
-    let r = Cli.run Cli.defaults [ "--bogus" ] app
+    let r = Cli.run Cli.defaults [ "--bogus" ] (App.ofCommand app)
     let t = Snapshot.transcript "greet" [ "--bogus"; "a b"; "it's" ] r
     Assert.StartsWith("$ greet --bogus 'a b' 'it'\\''s'\n? 2\n--- stderr\nerror:", t)
     Assert.DoesNotContain("--- stdout", t)
 
 [<Fact>]
 let ``completions and docs are generated for every shell and format`` () =
-    Assert.Equal(6, (Snapshot.completionFiles app).Length)
-    let names = Snapshot.docFiles (ManOptions.create "2026-12-04") app |> List.map fst
+    Assert.Equal(6, (Snapshot.completionFiles (App.ofCommand app)).Length)
+    let names = Snapshot.docFiles (ManOptions.create "2026-12-04") (App.ofCommand app) |> List.map fst
     Assert.Contains("docs/man/greet.1", names)
     Assert.Contains("docs/greet.md", names)
     Assert.Contains("docs/greet.json", names)
@@ -163,8 +163,8 @@ let ``checkAll reports every problem`` () =
 [<Fact>]
 let ``a changed help text fails the help snapshot with the diff`` () =
     withDir (fun dir ->
-        Snapshot.help (update dir) Cli.defaults app
+        Snapshot.help (update dir) Cli.defaults (App.ofCommand app)
         let changed = app |> Command.about "Something else"
-        let ex = Assert.Throws<SnapshotMismatch>(fun () -> Snapshot.help (compare' dir) Cli.defaults changed)
+        let ex = Assert.Throws<SnapshotMismatch>(fun () -> Snapshot.help (compare' dir) Cli.defaults (App.ofCommand changed))
         Assert.Contains("+ Something else", ex.Message)
         Assert.Contains("- Greets people", ex.Message))

@@ -68,7 +68,7 @@ let main argv =
 
 ## Commands that don't reach the domain
 
-Some commands are not about the domain at all. `todo completion <shell>` comes from `Command.withCompletionCommand`, which prints the script for the app; there is no slice for it. A CLI-only command of your own is just a slice whose handler never calls the domain.
+Some commands are not about the domain at all. `todo completion <shell>` comes from `App.withCompletionCommand`, which prints the script for the app; there is no slice for it. A CLI-only command of your own is just a slice whose handler never calls the domain.
 
 ## Try it
 

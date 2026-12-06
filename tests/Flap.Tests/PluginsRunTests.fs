@@ -12,6 +12,7 @@ let private root (o: PluginHostOptions) =
     Command.create "app"
     |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.global')
     |> Command.subcommand (Command.create "build" |> Command.about "Build it" |> Command.handler (fun _ -> 0))
+    |> App.ofCommand
     |> Plugins.enable o
 
 type private Run =
@@ -22,7 +23,7 @@ type private Run =
       Exited: int list ref }
 
 // Run through the fake environment; `during` is called while a plugin runs, with the interrupt handler subscribed.
-let private run (env: PluginEnv) (vars: (string * string) list) (argv: string list) (cmd: Command) : Run =
+let private run (env: PluginEnv) (vars: (string * string) list) (argv: string list) (cmd: App) : Run =
     let out = Text.StringBuilder()
     let err = Text.StringBuilder()
     let subscribed = ref 0
@@ -155,7 +156,7 @@ let ``multi-word runs the longest matching plugin`` () =
 [<Fact>]
 let ``the host's colour override and named theme reach the plugin`` () =
     let f = fake ()
-    let cmd = root opts |> Command.colour ColourChoice.Never |> Command.theme Flap.Console.Theme.winter
+    let cmd = root opts |> App.colour ColourChoice.Never |> App.theme Flap.Console.Theme.winter
     run f.Env [] [ "foo" ] cmd |> ignore
     let (_, _, vars) = f.Executed |> Seq.exactlyOne
     Assert.Contains(("NO_COLOR", "1"), vars)
@@ -165,7 +166,7 @@ let ``the host's colour override and named theme reach the plugin`` () =
 let ``colour Always forces and clears NO_COLOR, a custom theme is not passed`` () =
     let f = fake ()
     let custom = { Flap.Console.Theme.winter with Name = "mine" }
-    let cmd = root opts |> Command.colour ColourChoice.Always |> Command.theme custom
+    let cmd = root opts |> App.colour ColourChoice.Always |> App.theme custom
     run f.Env [ "NO_COLOR", "1" ] [ "foo" ] cmd |> ignore
     let (_, _, vars) = f.Executed |> Seq.exactlyOne
     Assert.Contains(("CLICOLOR_FORCE", "1"), vars)
@@ -175,7 +176,7 @@ let ``colour Always forces and clears NO_COLOR, a custom theme is not passed`` (
 [<Fact>]
 let ``automatic colour sets nothing`` () =
     let f = fake ()
-    run f.Env [] [ "foo" ] (root opts |> Command.theme Flap.Console.Theme.plain) |> ignore
+    run f.Env [] [ "foo" ] (root opts |> App.theme Flap.Console.Theme.plain) |> ignore
     let (_, _, vars) = f.Executed |> Seq.exactlyOne
     Assert.False(vars |> List.exists (fun (k, _) -> k = "NO_COLOR" || k = "CLICOLOR_FORCE"))
 
@@ -247,6 +248,6 @@ let ``runTaskWith falls back to Exec without ExecTask`` () =
 [<Fact>]
 let ``a command without Plugins.enable runs as Command.runWith`` () =
     let f = fake ()
-    let r = run f.Env [] [ "foo" ] (Command.create "app" |> Command.subcommand (Command.create "build" |> Command.handler (fun _ -> 0)))
+    let r = run f.Env [] [ "foo" ] (Command.create "app" |> Command.subcommand (Command.create "build" |> Command.handler (fun _ -> 0)) |> App.ofCommand)
     Assert.Equal(2, r.Code)
     Assert.Empty f.Executed

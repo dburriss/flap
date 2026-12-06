@@ -1,4 +1,4 @@
-/// The root command: composes each slice's `command` and adds the built-in `completion` subcommand.
+/// The root app: composes each slice's `command` and adds the built-in `completion` subcommand.
 module Todo.Cli.Cli
 
 open Flap
@@ -11,4 +11,5 @@ let root (store: Todo.Domain.Store) =
     |> Command.subcommand (AddCli.command store)
     |> Command.subcommand (CompleteCli.command store)
     |> Command.subcommand (ListCli.command store)
-    |> Command.withCompletionCommand
+    |> App.ofCommand
+    |> App.withCompletionCommand

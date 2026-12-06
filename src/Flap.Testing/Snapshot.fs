@@ -214,37 +214,37 @@ module Snapshot =
 
     /// The help snapshots of a tree as `(file name, text)`: `help/<command>.short.txt` (`-h`) and
     /// `help/<command>.long.txt` (`--help`) for every visible command, root first.
-    let helpFiles (cli: CliOptions) (cmd: Command) : (string * string) list =
-        [ for p in paths [] cmd do
+    let helpFiles (cli: CliOptions) (app: App) : (string * string) list =
+        [ for p in paths [] app.Command do
               for flag, kind in [ "-h", "short"; "--help", "long" ] do
-                  let r = Cli.run cli (p @ [ flag ]) cmd
-                  yield "help/" + stem cmd p + "." + kind + ".txt", (if r.ExitCode = 0 then r.Stdout else r.Stdout + r.Stderr) ]
+                  let r = Cli.run cli (p @ [ flag ]) app
+                  yield "help/" + stem app.Command p + "." + kind + ".txt", (if r.ExitCode = 0 then r.Stdout else r.Stdout + r.Stderr) ]
 
     /// Snapshot `-h` and `--help` of every visible command in the tree (see `helpFiles`).
-    let help (o: SnapshotOptions) (cli: CliOptions) (cmd: Command) : unit = verifyAll o "help" (helpFiles cli cmd)
+    let help (o: SnapshotOptions) (cli: CliOptions) (app: App) : unit = verifyAll o "help" (helpFiles cli app)
 
     /// A snapshot per `(name, argv)` case under `subdir`, as `<subdir>/<name>.cli` transcripts.
-    let runFiles (subdir: string) (cli: CliOptions) (cmd: Command) (cases: (string * string list) list) : (string * string) list =
-        cases |> List.map (fun (name, argv) -> subdir + "/" + name + ".cli", transcript cmd.Name argv (Cli.run cli argv cmd))
+    let runFiles (subdir: string) (cli: CliOptions) (app: App) (cases: (string * string list) list) : (string * string) list =
+        cases |> List.map (fun (name, argv) -> subdir + "/" + name + ".cli", transcript app.Command.Name argv (Cli.run cli argv app))
 
     /// Snapshot what the command prints and exits with for each `(name, argv)` case: `errors/<name>.cli`.
-    let errors (o: SnapshotOptions) (cli: CliOptions) (cmd: Command) (cases: (string * string list) list) : unit =
-        verifyAll o "errors" (runFiles "errors" cli cmd cases)
+    let errors (o: SnapshotOptions) (cli: CliOptions) (app: App) (cases: (string * string list) list) : unit =
+        verifyAll o "errors" (runFiles "errors" cli app cases)
 
     /// The completion scripts of every shell as `(file name, text)`: `completions/bash.txt` and so on.
-    let completionFiles (cmd: Command) : (string * string) list =
+    let completionFiles (app: App) : (string * string) list =
         [ Bash, "bash"; Zsh, "zsh"; Fish, "fish"; PowerShell, "powershell"; Nushell, "nushell"; Elvish, "elvish" ]
-        |> List.map (fun (shell, n) -> "completions/" + n + ".txt", Completions.generate shell cmd)
+        |> List.map (fun (shell, n) -> "completions/" + n + ".txt", Completions.generate shell app)
 
     /// Snapshot the completion script of every shell.
-    let completions (o: SnapshotOptions) (cmd: Command) : unit = verifyAll o "completions" (completionFiles cmd)
+    let completions (o: SnapshotOptions) (app: App) : unit = verifyAll o "completions" (completionFiles app)
 
     /// The generated docs as `(file name, text)`: the man pages (`docs/man/<page>`), one Markdown document
     /// (`docs/<name>.md`) and the JSON spec (`docs/<name>.json`). The man date is an input, so it is fixed.
-    let docFiles (man: ManOptions) (cmd: Command) : (string * string) list =
-        (Docs.manPages man cmd |> List.map (fun (f, t) -> "docs/man/" + f, t))
-        @ [ "docs/" + cmd.Name + ".md", Docs.markdown MarkdownOptions.create cmd
-            "docs/" + cmd.Name + ".json", Docs.spec SpecOptions.create cmd ]
+    let docFiles (man: ManOptions) (app: App) : (string * string) list =
+        (Docs.manPages man app |> List.map (fun (f, t) -> "docs/man/" + f, t))
+        @ [ "docs/" + app.Command.Name + ".md", Docs.markdown MarkdownOptions.create app
+            "docs/" + app.Command.Name + ".json", Docs.spec SpecOptions.create app ]
 
     /// Snapshot the generated man pages, Markdown and JSON spec.
-    let docs (o: SnapshotOptions) (man: ManOptions) (cmd: Command) : unit = verifyAll o "docs" (docFiles man cmd)
+    let docs (o: SnapshotOptions) (man: ManOptions) (app: App) : unit = verifyAll o "docs" (docFiles man app)

@@ -5,17 +5,17 @@ open Flap
 open Flap.Tests.DocsFixture
 
 let opts = ManOptions.create "2026-12-04"
-let pages o = Docs.manPages o app |> dict
+let pages o = Docs.manPages o (App.ofCommand app) |> dict
 
 [<Fact>]
 let ``one page per visible command`` () =
-    Assert.Equal<string list>([ "greet.1"; "greet-send.1" ], Docs.manPages opts app |> List.map fst)
+    Assert.Equal<string list>([ "greet.1"; "greet-send.1" ], Docs.manPages opts (App.ofCommand app) |> List.map fst)
 
 [<Fact>]
 let ``hidden commands get a page with includeHidden`` () =
     Assert.Equal<string list>(
         [ "greet.1"; "greet-send.1"; "greet-debug.1" ],
-        Docs.manPages (opts |> ManOptions.includeHidden) app |> List.map fst)
+        Docs.manPages (opts |> ManOptions.includeHidden) (App.ofCommand app) |> List.map fst)
 
 [<Fact>]
 let ``root page snapshot`` () = checkSnapshot "greet.1" (pages opts).["greet.1"]
@@ -28,7 +28,7 @@ let ``root page with hidden items snapshot`` () =
     checkSnapshot "greet-hidden.1" (pages (opts |> ManOptions.includeHidden)).["greet.1"]
 
 [<Fact>]
-let ``single page snapshot`` () = checkSnapshot "greet-all.1" (Docs.man opts app)
+let ``single page snapshot`` () = checkSnapshot "greet-all.1" (Docs.man opts (App.ofCommand app))
 
 [<Fact>]
 let ``hidden args, commands and values are left out by default`` () =
@@ -36,15 +36,15 @@ let ``hidden args, commands and values are left out by default`` () =
     Assert.DoesNotContain("trace", p)
     Assert.DoesNotContain("secret", p)
     Assert.DoesNotContain("greet\\-debug", p)
-    Assert.DoesNotContain("greet-debug", Docs.man opts app)
+    Assert.DoesNotContain("greet-debug", Docs.man opts (App.ofCommand app))
 
 [<Fact>]
 let ``header takes section, date, manual and source from the options`` () =
     let o = ManOptions.create "1999-01-02" |> ManOptions.section 8 |> ManOptions.manual "Admin" |> ManOptions.source "Acme 9"
-    let p = Docs.man o app
+    let p = Docs.man o (App.ofCommand app)
     Assert.StartsWith(".TH \"GREET\" 8 \"1999-01-02\" \"Acme 9\" \"Admin\"\n", p)
-    Assert.Contains("\\fBgreet\\-send\\fR(8)", (Docs.manPages o app |> dict).["greet.8"])
-    Assert.Equal("greet-send.8", Docs.manPages o app |> List.map fst |> List.item 1)
+    Assert.Contains("\\fBgreet\\-send\\fR(8)", (Docs.manPages o (App.ofCommand app) |> dict).["greet.8"])
+    Assert.Equal("greet-send.8", Docs.manPages o (App.ofCommand app) |> List.map fst |> List.item 1)
 
 [<Fact>]
 let ``the synopsis is the usage line, required options included`` () =
@@ -85,7 +85,7 @@ let tricky =
 
 [<Fact>]
 let ``a line that starts with a dot or an apostrophe is guarded`` () =
-    let p = Docs.man opts tricky
+    let p = Docs.man opts (App.ofCommand tricky)
     Assert.Contains("\n\\&.macro\n", p)
     Assert.Contains("\n\\&'starts with a quote\n", p)
     Assert.Contains("\n\\&.dot first\n\\&'tick first\n", p)
@@ -94,21 +94,21 @@ let ``a line that starts with a dot or an apostrophe is guarded`` () =
 
 [<Fact>]
 let ``backslashes are escaped and cannot start an escape sequence`` () =
-    let p = Docs.man opts tricky
+    let p = Docs.man opts (App.ofCommand tricky)
     Assert.Contains("back\\eslash", p)
     Assert.Contains("\\e" + "fBnot bold\\e" + "fR", p)
 
 [<Fact>]
 let ``hyphens in names are minus signs`` () =
-    let p = Docs.man opts tricky
+    let p = Docs.man opts (App.ofCommand tricky)
     Assert.Contains("\\fB\\-\\-dry\\-run\\fR", p)
     Assert.Contains(".SH NAME\nmy\\-tool \\- ", p)
     Assert.StartsWith(".TH \"MY\\-TOOL\" 1", p)
 
 [<Fact>]
 let ``quotes in header values are escaped`` () =
-    let p = Docs.man (ManOptions.create "a \"b\"") tricky
+    let p = Docs.man (ManOptions.create "a \"b\"") (App.ofCommand tricky)
     Assert.Contains("\"a \\(dqb\\(dq\"", p)
 
 [<Fact>]
-let ``output is deterministic`` () = Assert.Equal(Docs.man opts app, Docs.man opts app)
+let ``output is deterministic`` () = Assert.Equal(Docs.man opts (App.ofCommand app), Docs.man opts (App.ofCommand app))

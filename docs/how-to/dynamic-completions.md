@@ -77,7 +77,7 @@ If you call `Command.tryParse` yourself, check for the request first with `Compl
 ```fsharp
 let env name = Option.ofObj (System.Environment.GetEnvironmentVariable name)
 
-match Complete.respond env (List.ofArray argv) cmd with
+match Complete.respond env (List.ofArray argv) app with
 | Some values ->
     System.Console.Write values
     0

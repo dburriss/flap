@@ -132,7 +132,7 @@ let ``apps that use nothing deprecated have no warnings`` () =
 // ---- output: stderr only ----
 
 let capture (argv: string list) (cmd: Command) =
-    let r = parseEdge (fun _ -> None) false false ParseInput.defaults argv cmd
+    let r = parseEdge (fun _ -> None) false false ParseInput.defaults argv (App.ofCommand cmd)
     (match r.Result with Ok m -> m | Error c -> failwithf "exit %d" c), r.Out, r.Err
 
 [<Fact>]
@@ -198,7 +198,7 @@ let ``hidden leaves a deprecated item out of help but it still works`` () =
 
 [<Fact>]
 let ``the help model carries the deprecation`` () =
-    let page = Help.page false "app" app []
+    let page = Help.page Messages.english false "app" app []
     let args = page.Args |> List.collect (fun g -> g.Items)
     Assert.True((args |> List.find (fun a -> a.Arg.Id = "out")).Arg.Deprecated.IsSome)
     let cmds = page.Commands |> List.collect (fun g -> g.Items)

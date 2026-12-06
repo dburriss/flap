@@ -7,12 +7,13 @@ let app =
     Command.create "my-tool"
     |> Command.arg (Arg.create "in" |> Arg.positional 1 |> Arg.required)
     |> Command.subcommand (Command.create "build")
-    |> Command.withCompletionCommand
+    |> App.ofCommand
+    |> App.withCompletionCommand
 
 let shells = [ Bash; Zsh; Fish; PowerShell; Nushell; Elvish ]
 
 let text argv cmd =
-    match Command.tryParse argv cmd with
+    match App.tryParse argv cmd with
     | Error(DisplayOutput t) -> t
     | other -> failwithf "expected DisplayOutput, got %s" (other.GetType().Name)
 
@@ -49,16 +50,16 @@ let ``display completion exits 0`` () =
 
 [<Fact>]
 let ``shell is required and validated`` () =
-    match Command.tryParse [ "completion" ] app with
+    match App.tryParse [ "completion" ] app with
     | Error(MissingRequired _) -> ()
     | _ -> failwith "expected MissingRequired"
-    match Command.tryParse [ "completion"; "tcsh" ] app with
+    match App.tryParse [ "completion"; "tcsh" ] app with
     | Error(InvalidValue _) -> ()
     | _ -> failwith "expected InvalidValue"
 
 [<Fact>]
 let ``help lists the shells with descriptions and the install text`` () =
-    match Command.tryParse [ "completion"; "--help" ] app with
+    match App.tryParse [ "completion"; "--help" ] app with
     | Error(DisplayHelpText t) ->
         Assert.Contains("Usage: my-tool completion", t)
         Assert.Contains("bash", t)
@@ -71,11 +72,11 @@ let ``help lists the shells with descriptions and the install text`` () =
 [<Fact>]
 let ``help of the app lists the subcommand unless hidden`` () =
     let help c =
-        match Command.tryParse [ "--help" ] c with
+        match App.tryParse [ "--help" ] c with
         | Error(DisplayHelpText t) -> t
         | _ -> failwith "expected help"
     Assert.Contains("completion", help app)
-    let hid = Command.create "my-tool" |> Command.withCompletionCommandWith CompletionOptions.hidden
+    let hid = Command.create "my-tool" |> App.ofCommand |> App.withCompletionCommandWith CompletionOptions.hidden
     Assert.DoesNotContain("completion", help hid)
     // hidden still works, and is not offered by completions
     Assert.Contains("my-tool", text [ "completion"; "zsh" ] hid)
@@ -86,9 +87,10 @@ let ``help of the app lists the subcommand unless hidden`` () =
 let ``custom name and shells`` () =
     let c =
         Command.create "t"
-        |> Command.withCompletionCommandWith (CompletionOptions.named "completions" >> CompletionOptions.shells [ Bash; Fish ])
+        |> App.ofCommand
+        |> App.withCompletionCommandWith (CompletionOptions.named "completions" >> CompletionOptions.shells [ Bash; Fish ])
     Assert.Contains("t", text [ "completions"; "fish" ] c)
-    match Command.tryParse [ "completions"; "zsh" ] c with
+    match App.tryParse [ "completions"; "zsh" ] c with
     | Error(InvalidValue _) -> ()
     | _ -> failwith "expected InvalidValue for a shell that is not offered"
     Assert.Contains("t completions bash", text [ "completions"; "bash"; "--instructions" ] c)
@@ -97,36 +99,36 @@ let ``custom name and shells`` () =
 let ``required root args do not block the completion command`` () =
     // `my-tool` has a required positional; `completion` still works
     Assert.Contains("my-tool", text [ "completion"; "bash" ] app)
-    match Command.tryParse [] app with
+    match App.tryParse [] app with
     | Error(MissingRequired _) -> ()
     | _ -> failwith "root still requires its arg"
 
 [<Fact>]
 let ``works with subcommandRequired and argRequiredElseHelp`` () =
-    let c = Command.create "t" |> Command.subcommandRequired |> Command.argRequiredElseHelp |> Command.subcommand (Command.create "go") |> Command.withCompletionCommand
+    let c = Command.create "t" |> Command.subcommandRequired |> Command.argRequiredElseHelp |> Command.subcommand (Command.create "go") |> App.ofCommand |> App.withCompletionCommand
     Assert.Contains("t", text [ "completion"; "bash" ] c)
-    match Command.tryParse [] c with
+    match App.tryParse [] c with
     | Error(DisplayHelp _) -> ()
     | _ -> failwith "empty argv shows help"
 
 [<Fact>]
 let ``external subcommands do not swallow completion`` () =
-    let c = Command.create "t" |> Command.allowExternalSubcommands |> Command.withCompletionCommand
+    let c = Command.create "t" |> Command.allowExternalSubcommands |> App.ofCommand |> App.withCompletionCommand
     Assert.Contains("t", text [ "completion"; "bash" ] c)
-    match Command.tryParse [ "other"; "x" ] c with
+    match App.tryParse [ "other"; "x" ] c with
     | Ok m -> Assert.Equal("other", fst m.Sub.Value)
     | _ -> failwith "unknown names still go external"
 
 [<Fact>]
 let ``calling it twice replaces the subcommand and clashes are checked`` () =
-    let c = app |> Command.withCompletionCommand
-    Assert.Equal(1, c.Subcommands |> List.filter (fun s -> s.Name = "completion") |> List.length)
-    Assert.Empty(Command.check c)
-    let clash = Command.create "t" |> Command.subcommand (Command.create "completion") |> Command.withCompletionCommand
-    Assert.NotEmpty(Command.check clash)
+    let c = app |> App.withCompletionCommand
+    Assert.Equal(1, c.Command.Subcommands |> List.filter (fun s -> s.Name = "completion") |> List.length)
+    Assert.Empty(App.check c)
+    let clash = Command.create "t" |> Command.subcommand (Command.create "completion") |> App.ofCommand |> App.withCompletionCommand
+    Assert.NotEmpty(App.check clash)
 
 [<Fact>]
 let ``other subcommands parse as before`` () =
-    match Command.tryParse [ "x"; "build" ] app with
+    match App.tryParse [ "x"; "build" ] app with
     | Ok m -> Assert.Equal("build", fst m.Sub.Value)
     | _ -> failwith "expected Ok"

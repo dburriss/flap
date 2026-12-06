@@ -2,6 +2,7 @@ module Flap.Tests.CasesTests
 
 open System.IO
 open Xunit
+open Flap
 open Flap.Testing
 open Flap.Tests.DocsFixture
 
@@ -27,15 +28,15 @@ let ``a case file with only the command line is filled in by update`` () =
         let file = Path.Combine(d, "cases", "bad.cli")
         File.WriteAllText(file, "$ greet --bogus\n")
         let upd = Snapshot.options d |> Snapshot.withUpdate true
-        Cases.verify upd Cli.defaults app "cases"
+        Cases.verify upd Cli.defaults (App.ofCommand app) "cases"
         let written = File.ReadAllText file
         Assert.StartsWith("$ greet --bogus\n? 2\n--- stderr\nerror: unexpected argument '--bogus' found", written)
         // now it is a passing case, and a changed command makes it fail
         let cmp = Snapshot.options d |> Snapshot.withUpdate false
-        Cases.verify cmp Cli.defaults app "cases"
+        Cases.verify cmp Cli.defaults (App.ofCommand app) "cases"
         let ex =
             Assert.Throws<SnapshotMismatch>(fun () ->
-                Cases.verify cmp Cli.defaults (app |> Flap.Command.arg (Flap.Arg.create "zzz" |> Flap.Arg.long "zzz" |> Flap.Arg.required)) "cases")
+                Cases.verify cmp Cli.defaults (App.ofCommand app |> App.map (Flap.Command.arg (Flap.Arg.create "zzz" |> Flap.Arg.long "zzz" |> Flap.Arg.required))) "cases")
         Assert.Contains("bad.cli", ex.Message)
     finally
         Directory.Delete(d, true)
@@ -45,9 +46,9 @@ let ``no case files and bad case files are reported`` () =
     let d = dir ()
     try
         let cmp = Snapshot.options d |> Snapshot.withUpdate false
-        Assert.True(Result.isError (Cases.check cmp Cli.defaults app "cases"))
+        Assert.True(Result.isError (Cases.check cmp Cli.defaults (App.ofCommand app) "cases"))
         File.WriteAllText(Path.Combine(d, "cases", "x.cli"), "greet --x\n")
-        match Cases.check cmp Cli.defaults app "cases" with
+        match Cases.check cmp Cli.defaults (App.ofCommand app) "cases" with
         | Error m -> Assert.Contains("must start with '$ '", m)
         | Ok() -> failwith "expected a failure"
     finally
@@ -55,4 +56,4 @@ let ``no case files and bad case files are reported`` () =
 
 [<Fact>]
 let ``hand-written cases of the greet tree pass`` () =
-    Cases.verify (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) Cli.defaults app "cases"
+    Cases.verify (Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "snapshots"))) Cli.defaults (App.ofCommand app) "cases"

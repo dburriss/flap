@@ -74,7 +74,7 @@ let ``a handler gets the words in Context.External`` () =
 
 [<Fact>]
 let ``help for the stub shows its own flags and not the host's globals`` () =
-    let r = Cli.run Cli.defaults [ "help"; "foo" ] host
+    let r = Cli.run Cli.defaults [ "help"; "foo" ] (App.ofCommand host)
     Assert.Equal(0, r.ExitCode)
     Assert.Contains("--verbose-deploy", r.Stdout)
     Assert.Contains("--region", r.Stdout)
@@ -82,7 +82,7 @@ let ``help for the stub shows its own flags and not the host's globals`` () =
 
 [<Fact>]
 let ``the host's help lists the stub with its about`` () =
-    let r = Cli.run Cli.defaults [ "--help" ] host
+    let r = Cli.run Cli.defaults [ "--help" ] (App.ofCommand host)
     Assert.Contains("foo", r.Stdout)
     Assert.Contains("Deploy things", r.Stdout)
 
@@ -92,15 +92,15 @@ let ``help and completions are pinned`` () =
     Snapshot.errors
         snapshots
         Cli.defaults
-        host
+        (App.ofCommand host)
         [ "root-help", [ "--help" ]
           "stub-help", [ "help"; "foo" ]
           "stub-subcommand-help", [ "help"; "foo"; "deploy" ]
           "unknown-subcommand", [ "fo" ] ]
-    Snapshot.completions snapshots host
+    Snapshot.completions snapshots (App.ofCommand host)
 
 [<Fact>]
 let ``the spec describes the stub in full`` () =
-    let spec = Docs.spec SpecOptions.create host
+    let spec = Docs.spec SpecOptions.create (App.ofCommand host)
     Assert.Contains("\"verbose-deploy\"", spec)
     Assert.Contains("\"deploy\"", spec)

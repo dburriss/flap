@@ -105,14 +105,15 @@ let envelope (host: string) (name: string) (about: string) =
         |> Command.about about
         |> Command.version "1.0.0"
         |> Command.subcommand (Command.create "deploy" |> Command.about "Deploy now" |> Command.arg (Arg.create "target" |> Arg.positional 1 |> Arg.required))
-        |> Command.plugin host
-    match Command.tryParse [ "--flap-describe" ] cmd with
+        |> App.ofCommand
+        |> App.plugin host
+    match App.tryParse [ "--flap-describe" ] cmd with
     | Error(DisplayOutput t) -> t
     | _ -> failwith "no envelope"
 
 /// Run `argv` through `Plugins.runWith` with this environment and these variables (`Cli.run` has no `PluginEnv`):
 /// what was printed and the exit code.
-let runPlugins (env: PluginEnv) (vars: (string * string) list) (argv: string list) (cmd: Command) : CliResult =
+let runPlugins (env: PluginEnv) (vars: (string * string) list) (argv: string list) (app: App) : CliResult =
     let out = Text.StringBuilder()
     let err = Text.StringBuilder()
     let io: RunIo =
@@ -123,8 +124,8 @@ let runPlugins (env: PluginEnv) (vars: (string * string) list) (argv: string lis
           ErrTty = false
           OnInterrupt = fun _ -> ignore
           Exit = ignore }
-    let code = Plugins.runWith env io argv cmd
+    let code = Plugins.runWith env io argv app
     { ExitCode = code
       Stdout = out.ToString()
       Stderr = err.ToString()
-      Parsed = Cli.parse Cli.defaults argv cmd }
+      Parsed = Cli.parse Cli.defaults argv app }

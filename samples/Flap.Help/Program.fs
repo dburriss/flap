@@ -62,13 +62,13 @@ let command =
         |> Command.arg (Arg.create "config" |> Arg.short 'c' |> Arg.long "config" |> Arg.env "HELPDEMO_CONFIG" |> Arg.defaultValue "app.toml" |> Arg.help "Config file")
         |> Command.subcommand build
     match System.Environment.GetEnvironmentVariable "HELP_STYLE" with
-    | "markdown" -> app |> Command.helpRenderer markdown
-    | "compact" -> app |> Command.helpRenderer compact
-    | _ -> app
+    | "markdown" -> app |> App.ofCommand |> App.helpRenderer markdown
+    | "compact" -> app |> App.ofCommand |> App.helpRenderer compact
+    | _ -> app |> App.ofCommand
 
 [<EntryPoint>]
 let main argv =
-    let m = Command.parse (List.ofArray argv) command
+    let m = App.parse (List.ofArray argv) command
     match Matches.subcommand m with
     | Some("build", b) -> System.Console.WriteLine("building " + defaultArg (Matches.tryString "target" b) "everything")
     | _ -> System.Console.WriteLine "nothing to do"

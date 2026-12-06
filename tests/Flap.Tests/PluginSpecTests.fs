@@ -4,21 +4,21 @@ open Xunit
 open Flap
 open Flap.Tests.DocsFixture
 
-let private roundTrip (o: SpecOptions) (cmd: Command) =
+let private roundTrip (o: SpecOptions) (cmd: App) =
     let spec = Docs.spec o cmd
     match Plugin.ofSpec spec with
-    | Ok back -> spec, Docs.spec o back
+    | Ok back -> spec, Docs.spec o (App.ofCommand back)
     | Error e -> failwithf "ofSpec failed: %s" e
 
 [<Fact>]
 let ``Docs.spec |> Plugin.ofSpec |> Docs.spec is stable`` () =
-    let before, after = roundTrip SpecOptions.create app
+    let before, after = roundTrip SpecOptions.create (App.ofCommand app)
     Assert.Equal(before, after)
 
 [<Fact>]
 let ``it is stable with hidden items included`` () =
     let o = SpecOptions.create |> SpecOptions.includeHidden
-    let before, after = roundTrip o app
+    let before, after = roundTrip o (App.ofCommand app)
     Assert.Equal(before, after)
     Assert.Contains("\"secret\"", after)
 
@@ -27,16 +27,16 @@ let ``it is stable for a plugin's own tree and its envelope`` () =
     let cmd = PluginTests.foo
     let before, after = roundTrip SpecOptions.create cmd
     Assert.Equal(before, after)
-    match Command.tryParse [ "--flap-describe" ] cmd with
+    match App.tryParse [ "--flap-describe" ] cmd with
     | Error(DisplayOutput envelope) ->
         match Plugin.ofSpec envelope with
-        | Ok back -> Assert.Equal(before, Docs.spec SpecOptions.create back)
+        | Ok back -> Assert.Equal(before, Docs.spec SpecOptions.create (App.ofCommand back))
         | Error e -> failwith e
     | _ -> failwith "expected DisplayOutput"
 
 [<Fact>]
 let ``the rebuilt command parses like the original`` () =
-    match Plugin.ofSpec (Docs.spec SpecOptions.create app) with
+    match Plugin.ofSpec (Docs.spec SpecOptions.create (App.ofCommand app)) with
     | Ok back ->
         match Command.tryParse [ "--name"; "Ada"; "--style"; "fancy"; "a.txt"; "b.txt"; "-v" ] back with
         | Ok m ->
@@ -53,8 +53,8 @@ let ``the rebuilt command parses like the original`` () =
 
 [<Fact>]
 let ``ofEnvelope returns what the plugin says about itself`` () =
-    let cmd = PluginTests.foo |> Command.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 2)
-    match Command.tryParse [ "--flap-describe" ] cmd with
+    let cmd = PluginTests.foo |> App.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 2)
+    match App.tryParse [ "--flap-describe" ] cmd with
     | Error(DisplayOutput envelope) ->
         match Plugin.ofEnvelope envelope with
         | Ok info ->

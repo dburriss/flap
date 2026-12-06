@@ -54,7 +54,7 @@ If you want output and exit handled for you instead of a `Result`, use `Command.
 
 ### Colour under Fable
 
-Help and error colour is plain by default under Fable because there is no TTY information. Pass it yourself when you draw an error, `Command.renderErrorWith env outTty errTty cmd error` (or the `OutTty` and `ErrTty` of the `RunIo` you give `parseIn`), or force it with `Command.colour ColourChoice.Always`. If your `env` function reads `process.env` on Node, remember that an unset variable is `undefined`, not `null`: map it to `None` explicitly, or `NO_COLOR` will look set.
+Help and error colour is plain by default under Fable because there is no TTY information. Pass it yourself when you draw an error, `App.renderErrorWith env outTty errTty cmd error` (or the `OutTty` and `ErrTty` of the `RunIo` you give `parseIn`), or force it with `App.colour ColourChoice.Always`. If your `env` function reads `process.env` on Node, remember that an unset variable is `undefined`, not `null`: map it to `None` explicitly, or `NO_COLOR` will look set.
 
 ### Handlers under Native AOT and Fable
 

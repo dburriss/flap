@@ -270,19 +270,19 @@ let demo (theme: Theme) (format: OutputFormat) (glyphs: GlyphSet option) (links:
         Flap.Console.Driver.run status spinner ("Spinner: " + name) (fun () -> System.Threading.Thread.Sleep 1200)
 
 /// Writes the app's own documentation into `dir`. Flap's generators are pure; writing the files is the app's job.
-let generateDocs (dir: string) (cmd: Command) =
+let generateDocs (dir: string) (app: App) =
     System.IO.Directory.CreateDirectory dir |> ignore
     let write (name: string) (content: string) =
         System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name), content)
     // The date is an input so the same command always gives the same page; here it is today's.
     let date = System.DateTime.UtcNow.ToString "yyyy-MM-dd"
-    for name, page in Docs.manPages (ManOptions.create date) cmd do
+    for name, page in Docs.manPages (ManOptions.create date) app do
         write name page
     // One Markdown reference, and the same as a file per command (for a docs folder).
-    write "sample.md" (Docs.markdown MarkdownOptions.create cmd)
+    write "sample.md" (Docs.markdown MarkdownOptions.create app)
     // The command tree as JSON, for completion engines and AI agents.
-    write "sample.json" (Docs.spec SpecOptions.create cmd)
-    for name, doc in Docs.markdownFiles MarkdownOptions.create cmd do
+    write "sample.json" (Docs.spec SpecOptions.create app)
+    for name, doc in Docs.markdownFiles MarkdownOptions.create app do
         write ("md-" + name) doc
 
 // `--output table|json|yaml|csv|tsv|markdown`: the same rows in the format a script or a person wants.
@@ -308,14 +308,8 @@ let main argv =
 
     let cmd =
         Command.create "sample"
-        // set before `withCompletionCommand`, which words its own help when it is added
-        |> Command.messages messages
         |> Command.version "0.1.0"
         |> Command.about "Flap sample (Native AOT)"
-        // SAMPLE_PORT for --port and so on; settings also come from a config file (`sample.yaml` in the current
-        // directory, ~/.config/sample/config.yaml, or `--config FILE`): command line > env > config > default
-        |> Command.envPrefix "SAMPLE"
-        |> Command.configUnknownKeys UnknownConfigKeys.Warn
         |> Command.showConfigKeys
         |> Command.arg (Arg.create "name" |> Arg.short 'n' |> Arg.long "name" |> Arg.help "Who to greet" |> Arg.defaultValue "world")
         // `--shout` and `-L` are other spellings of `--loud` (`-L` is listed in help, `--shout` is not)
@@ -353,23 +347,35 @@ let main argv =
                  | _ -> [ "main"; "develop" ])
                 |> List.filter (fun b -> b.StartsWith ctx.Word))
         )
-        // `sample completion <shell>` prints a completion script; `--instructions` says how to install it
-        |> Command.withCompletionCommand
         // `sample --max 5MB` for `--max-size`, `sample comp bash` for `completion bash`; `--time` fits two options, so it is an error
         |> Command.inferLongArgs
         |> Command.inferSubcommands
-        // `sample @args.txt`: one argument per line (`@@x` is a literal `@x`)
-        |> Command.responseFiles "@"
         // `hello` is also a program of its own: a symlink called `hello` to this binary runs `sample hello` (busybox style)
         |> Command.subcommand (Command.create "hello" |> Command.about "Say hello (also runs as a program called hello)" |> Command.arg (Arg.create "who" |> Arg.long "who" |> Arg.defaultValue "world" |> Arg.help "Whom to greet"))
-        |> Command.multicall
 
-    // `--theme` wins over `SAMPLE_THEME`, which `Command.themeFromEnv` reads for help and errors.
+    // The settings only the whole program has go on the `App`, once the tree is complete.
+    let app =
+        cmd
+        |> App.ofCommand
+        // set before `withCompletionCommand`, which words its own help when it is added
+        |> App.messages messages
+        // SAMPLE_PORT for --port and so on; settings also come from a config file (`sample.yaml` in the current
+        // directory, ~/.config/sample/config.yaml, or `--config FILE`): command line > env > config > default
+        |> App.envPrefix "SAMPLE"
+        |> App.configUnknownKeys UnknownConfigKeys.Warn
+        // `sample completion <shell>` prints a completion script; `--instructions` says how to install it
+        |> App.withCompletionCommand
+        // `sample @args.txt`: one argument per line (`@@x` is a literal `@x`)
+        |> App.responseFiles "@"
+        // a symlink called `hello` to this binary runs `sample hello`
+        |> App.multicall
+
+    // `--theme` wins over `SAMPLE_THEME`, which `App.themeFromEnv` reads for help and errors.
     let fromArgs = themeFromArgs (List.ofArray argv)
-    let cmd =
+    let app =
         match fromArgs with
-        | Some t -> cmd |> Command.theme t
-        | None -> cmd |> Command.themeFromEnv "SAMPLE_THEME"
+        | Some t -> app |> App.theme t
+        | None -> app |> App.themeFromEnv "SAMPLE_THEME"
     let theme =
         fromArgs
         |> Option.orElse (Option.ofObj (System.Environment.GetEnvironmentVariable "SAMPLE_THEME") |> Option.bind Theme.tryFind)
@@ -377,7 +383,7 @@ let main argv =
 
     // The layers: /etc/sample, ~/.config/sample, then `.sample.yaml` in the current directory; `--config FILE` is read last.
     let search = ConfigSearch.defaultFor "sample" |> ConfigSearch.layer [ "sample.yaml"; "sample.json" ]
-    let m = cmd |> Command.parseWithConfigFiles search (List.ofArray argv)
+    let m = app |> App.parseWithConfigFiles search (List.ofArray argv)
     // Called as `hello` the matches are those of the applet (its own root); `sample hello` has them under `Sub`.
     let hello = if m.CommandName = "hello" then Some m else Matches.trySubcommand "hello" m
     if hello.IsSome then
@@ -396,7 +402,7 @@ let main argv =
         for id in [ "name"; "port"; "timeout"; "times" ] do
             System.Console.WriteLine(id + " = " + (Matches.tryString id m |> Option.defaultValue "-") + "  (" + sourceText id + ")")
     if Matches.tryString "docs" m |> Option.isSome then
-        generateDocs (Matches.getString "docs" m) cmd
+        generateDocs (Matches.getString "docs" m) app
         0
     elif Matches.flag "demo" m then
         let glyphs = if Matches.flag "ascii" m then Some GlyphSet.Ascii else None

@@ -7,7 +7,6 @@ let private envOf (pairs: (string * string) list) (name: string) = pairs |> List
 
 let private app =
     Command.create "app"
-    |> Command.envPrefix "MYAPP"
     |> Command.arg (Arg.create "port" |> Arg.long "port")
     |> Command.arg (Arg.create "dry" |> Arg.long "dry-run" |> Arg.action SetTrue)
     |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.action Count |> Arg.global')
@@ -18,14 +17,16 @@ let private app =
         Command.create "remote"
         |> Command.subcommand (Command.create "add" |> Command.arg (Arg.create "url" |> Arg.long "url" |> Arg.alias "u" |> Arg.help "The url"))
     )
+    |> App.ofCommand
+    |> App.envPrefix "MYAPP"
 
 let private help cmd args =
-    match Command.tryParse args cmd with
+    match App.tryParse args cmd with
     | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 let private ok env argv cmd =
-    match Command.tryParseWith env argv cmd with
+    match App.tryParseWith env argv cmd with
     | Ok m -> m
     | Error e -> failwith (ParseError.render e)
 
@@ -67,8 +68,8 @@ let ``command line beats the generated variable`` () =
 
 [<Fact>]
 let ``an invalid value names the variable`` () =
-    let cmd = Command.create "app" |> Command.envPrefix "MYAPP" |> Command.arg (Arg.create "n" |> Arg.long "n" |> Arg.parser Value.int)
-    match Command.tryParseWith (envOf [ "MYAPP_N", "x" ]) [] cmd with
+    let cmd = Command.create "app" |> Command.arg (Arg.create "n" |> Arg.long "n" |> Arg.parser Value.int) |> App.ofCommand |> App.envPrefix "MYAPP"
+    match App.tryParseWith (envOf [ "MYAPP_N", "x" ]) [] cmd with
     | Error e -> Assert.Contains("environment variable MYAPP_N", ParseError.render e)
     | Ok _ -> failwith "expected error"
 
@@ -80,7 +81,7 @@ let ``help shows the generated variable and hideEnv hides it`` () =
     Assert.Contains("[env: CUSTOM_VAR]", h)
     Assert.DoesNotContain("MYAPP_SKIP", h)
     Assert.DoesNotContain("MYAPP_FILE", h)
-    let hidden = app |> fun c -> { c with Args = c.Args |> List.map (fun a -> if a.Id = "port" then Arg.hideEnv a else a) }
+    let hidden = app |> App.map (fun c -> { c with Args = c.Args |> List.map (fun a -> if a.Id = "port" then Arg.hideEnv a else a) })
     Assert.DoesNotContain("MYAPP_PORT", help hidden [ "--help" ])
 
 [<Fact>]
@@ -94,7 +95,8 @@ let ``the prefix can be set after the subcommands`` () =
     let cmd =
         Command.create "app"
         |> Command.subcommand (Command.create "serve" |> Command.arg (Arg.create "port" |> Arg.long "port"))
-        |> Command.envPrefix "X_"
+        |> App.ofCommand
+        |> App.envPrefix "X_"
     Assert.Contains("[env: X_SERVE_PORT]", help cmd [ "serve"; "--help" ])
 
 [<Fact>]
@@ -105,15 +107,17 @@ let ``man pages and the spec carry the variable`` () =
 [<Fact>]
 let ``check reports two args with the same variable and the completion variable`` () =
     let clash =
-        Command.create "app" |> Command.envPrefix "P"
+        Command.create "app"
         |> Command.arg (Arg.create "a" |> Arg.long "x-y")
         |> Command.arg (Arg.create "b" |> Arg.long "x_y")
-    Assert.Contains(Command.check clash, fun e -> e.Contains "P_X_Y")
-    let complete = Command.create "app" |> Command.envPrefix "APP" |> Command.arg (Arg.create "c" |> Arg.long "complete")
-    Assert.Contains(Command.check complete, fun e -> e.Contains "completion variable")
+        |> App.ofCommand
+        |> App.envPrefix "P"
+    Assert.Contains(App.check clash, fun e -> e.Contains "P_X_Y")
+    let complete = Command.create "app" |> Command.arg (Arg.create "c" |> Arg.long "complete") |> App.ofCommand |> App.envPrefix "APP"
+    Assert.Contains(App.check complete, fun e -> e.Contains "completion variable")
 
 [<Fact>]
 let ``without a prefix nothing changes`` () =
     let plain = Command.create "app" |> Command.arg (Arg.create "port" |> Arg.long "port")
-    Assert.DoesNotContain("[env:", help plain [ "--help" ])
+    Assert.DoesNotContain("[env:", help (App.ofCommand plain) [ "--help" ])
     Assert.True((Command.tryParseWith (envOf [ "PORT", "1" ]) [] plain |> Result.map (fun m -> Matches.contains "port" m)) = Ok false)

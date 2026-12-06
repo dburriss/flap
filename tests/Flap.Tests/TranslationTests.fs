@@ -144,23 +144,25 @@ let private errorCases =
 
 [<Fact>]
 let ``Dutch help and errors`` () =
-    let cmd = app |> Command.messages Messages.dutch
+    let cmd = app |> App.ofCommand |> App.messages Messages.dutch
     Snapshot.help (snap "nl") Cli.defaults cmd
     Snapshot.errors (snap "nl") Cli.defaults cmd errorCases
 
 [<Fact>]
 let ``German help and errors`` () =
-    let cmd = app |> Command.messages Messages.german
+    let cmd = app |> App.ofCommand |> App.messages Messages.german
     Snapshot.help (snap "de") Cli.defaults cmd
     Snapshot.errors (snap "de") Cli.defaults cmd errorCases
 
 [<Fact>]
 let ``a Dutch tip and a German deprecation warning`` () =
-    let nl = app |> Command.messages Messages.dutch
+    let nl = app |> App.ofCommand |> App.messages Messages.dutch
     Assert.Contains("tip: er bestaat een vergelijkbaar argument: '--name'", (Cli.run Cli.defaults [ "--nme"; "Ada" ] nl).Stderr)
     let old =
-        Command.create "old" |> Command.messages Messages.german
+        Command.create "old"
         |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.flag |> Arg.deprecated "nicht mehr nötig")
+        |> App.ofCommand
+        |> App.messages Messages.german
     Assert.StartsWith("Warnung: Argument '--x' ist veraltet", (Cli.run Cli.defaults [ "--x" ] old).Stderr)
     match Cli.parse Cli.defaults [ "--x" ] old with
     | Ok m ->

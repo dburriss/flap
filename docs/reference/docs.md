@@ -3,12 +3,12 @@
 All functions are pure: they return text or `(path, content)` pairs and never touch files, the console or the clock. For a walkthrough see [How to generate documentation](../how-to/generate-docs.md).
 
 ```fsharp
-Docs.manPages : ManOptions -> Command -> (string * string) list   // one page per command
-Docs.man      : ManOptions -> Command -> string                   // the whole tree in one page
+Docs.manPages : ManOptions -> App -> (string * string) list   // one page per command
+Docs.man      : ManOptions -> App -> string                   // the whole tree in one page
 
-Docs.markdown      : MarkdownOptions -> Command -> string                   // one document
-Docs.markdownFiles : MarkdownOptions -> Command -> (string * string) list   // one file per command
-Docs.spec        : SpecOptions -> Command -> string       // JSON
+Docs.markdown      : MarkdownOptions -> App -> string                   // one document
+Docs.markdownFiles : MarkdownOptions -> App -> (string * string) list   // one file per command
+Docs.spec        : SpecOptions -> App -> string       // JSON
 Docs.specVersion : int                                   // 1
 
 Docs.replaceBetween : startMarker: string -> endMarker: string -> replacement: string -> text: string -> Result<string, string>
@@ -71,7 +71,7 @@ type SpecOptions = { IncludeHidden: bool }
 
 SpecOptions.create        : SpecOptions
 SpecOptions.includeHidden : SpecOptions -> SpecOptions
-Docs.spec                 : SpecOptions -> Command -> string
+Docs.spec                 : SpecOptions -> App -> string
 Docs.specVersion          : int    // 1
 ```
 

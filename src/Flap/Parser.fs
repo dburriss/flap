@@ -90,6 +90,7 @@ module Parser =
     let rec parseCommandMode
         (env: string -> string option)
         (config: Config)
+        (opts: AppOptions)
         (section: string list)
         (path: string)
         (cmd: Command)
@@ -106,10 +107,10 @@ module Parser =
         | false ->
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let allArgs = cmd.Args @ inherited
-        let builtin = Help.builtins cmd
+        let msgs = defaultArg opts.Messages Messages.english
+        let builtin = Help.builtins msgs cmd
         // Built only when an error is raised: a successful parse never computes usage.
-        let usage () = Help.errorUsage path cmd inherited
-        let msgs = Help.messagesOf cmd
+        let usage () = Help.errorUsage msgs path cmd inherited
         let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
         // Collecting mode (`tryParseAll`, `tryParsePartial`): errors go here and parsing carries on.
         let record (e: ParseError) =
@@ -347,7 +348,7 @@ module Parser =
             | None -> more st 0 rest
 
         let helpFor long =
-            DisplayHelp(Help.request long path cmd globals)
+            DisplayHelp(Help.request msgs long path cmd globals)
 
         let nextSlot (st: State) =
             positionals
@@ -404,7 +405,7 @@ module Parser =
             // A synthetic leading `--` takes the place of the word before the first real one.
             let subOffset = idxOf tokens - (if st.ForcePositional then 1 else 0)
             let tokens = if st.ForcePositional then "--" :: tokens else tokens
-            match parseCommandMode env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect subOffset tokens with
+            match parseCommandMode env config opts (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritFrom cmd sub) childGlobals lenient collect subOffset tokens with
             | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
             | Error e -> Error e
 
@@ -529,7 +530,7 @@ module Parser =
             match found |> Option.map fst with
             | Some sub ->
                 let st = noteSub st sub (snd found.Value)
-                match parseCommandMode env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect (idxOf rest) rest with
+                match parseCommandMode env config opts (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritFrom cmd sub) childGlobals lenient collect (idxOf rest) rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.DisableHelpSubcommand && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
@@ -537,11 +538,11 @@ module Parser =
                 // global args visible to `c`; a subcommand sees the ones `c` inherits plus `c`'s own globals.
                 let rec descend (c: Command) (p: string) (gl: Arg list) (names: string list) =
                     match names with
-                    | [] -> Error(DisplayHelp(Help.request true p c gl))
+                    | [] -> Error(DisplayHelp(Help.request msgs true p c gl))
                     | name :: more ->
                         match resolveSubIn c name with
                         | Error names ->
-                            Error(AmbiguousSubcommand(name, names, Help.errorUsage p c gl))
+                            Error(AmbiguousSubcommand(name, names, Help.errorUsage msgs p c gl))
                         | Ok(Some(sub, _)) ->
                             let forSub =
                                 if sub.Passthrough then
@@ -549,13 +550,13 @@ module Parser =
                                 else
                                     (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
                                     @ (c.Args |> List.filter (fun a -> a.Global))
-                            descend (Help.inheritWidth c sub) (p + " " + sub.Name) forSub more
+                            descend (Help.inheritFrom c sub) (p + " " + sub.Name) forSub more
                         | Ok None ->
                             Error(
                                 UnknownSubcommand(
                                     name,
                                     suggest name (c.Subcommands |> List.map (fun s -> s.Name)),
-                                    Help.errorUsage p c gl
+                                    Help.errorUsage msgs p c gl
                                 )
                             )
                 match rest with
@@ -614,14 +615,15 @@ module Parser =
             let isPresent = present st
             // a subcommand was given and this command opted out of requiring its own args then
             // (the built-in completion subcommand always does, so `tool completion bash` works with required root args)
-            let describing = cmd.Plugin.IsSome && isPresent PluginHost.describeFlag
+            let describing = section.IsEmpty && opts.Plugin.IsSome && isPresent PluginHost.describeFlag
             let negated =
                 describing
                 || st.Sub.IsSome
                 && (cmd.SubcommandNegatesRequired
-                    || (match cmd.Completion, st.Sub with
-                        | Some o, Some(n, _) -> n = o.Name
-                        | _ -> false))
+                    || (section.IsEmpty
+                        && (match opts.Completion, st.Sub with
+                            | Some o, Some(n, _) -> n = o.Name
+                            | _ -> false)))
             let nameOf id =
                 match allArgs |> List.tryFind (fun a -> a.Id = id) with
                 | Some a -> argDisplayName a
@@ -945,24 +947,26 @@ module Parser =
     /// Parse `argv` for `cmd` (see `parseLenient` for the mode used by completions).
     let parseCommand
         (env: string -> string option)
+        (opts: AppOptions)
         (path: string)
         (cmd: Command)
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode env Config.empty [] path (EnvPrefix.resolve cmd) globals false None 0 argv
+        parseCommandMode env Config.empty opts [] path cmd globals false None 0 argv
 
     /// Like `parseCommand`, with config values layered under the environment (`config`) and `section` the
     /// subcommand names `cmd` sits under (`[]` for the root).
     let parseCommandWithConfig
         (env: string -> string option)
         (config: Config)
+        (opts: AppOptions)
         (path: string)
         (cmd: Command)
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode env config [] path (EnvPrefix.resolve cmd) globals false None 0 argv
+        parseCommandMode env config opts [] path cmd globals false None 0 argv
 
     /// Parse `argv`, carrying on after an error to find the rest: every unknown or invalid word, and every failed
     /// check of a command (missing required args, conflicts, ...), for the command and its subcommands. Help,
@@ -972,33 +976,34 @@ module Parser =
     let parseCommandCollect
         (env: string -> string option)
         (config: Config)
+        (opts: AppOptions)
         (path: string)
         (cmd: Command)
         (globals: Arg list)
         (argv: string list)
         : Result<Matches * ParseError list, ParseError> =
         let sink = ref []
-        match parseCommandMode env config [] path (EnvPrefix.resolve cmd) globals false (Some sink) 0 argv with
+        match parseCommandMode env config opts [] path cmd globals false (Some sink) 0 argv with
         | Ok m -> Ok(m, sink.Value)
         | Error e -> Error e
 
     /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
     /// required args, relationships and validators are not checked. Env values and defaults are applied.
-    let parseLenient (env: string -> string option) (cmd: Command) (argv: string list) : Matches =
-        match parseCommandMode env Config.empty [] cmd.Name (EnvPrefix.resolve cmd) [] true None 0 argv with
+    let parseLenient (env: string -> string option) (opts: AppOptions) (cmd: Command) (argv: string list) : Matches =
+        match parseCommandMode env Config.empty opts [] cmd.Name cmd [] true None 0 argv with
         | Ok m -> m
         | Error _ -> Matches.empty cmd.Name
 
     /// Run the validators of `cmd` and of the subcommands that matched, outermost first. The first failure
     /// is a `Custom` error carrying the usage of the command that owns the validator.
-    let rec runValidators (path: string) (cmd: Command) (globals: Arg list) (m: Matches) : Result<unit, ParseError> =
+    let rec runValidators (opts: AppOptions) (path: string) (cmd: Command) (globals: Arg list) (m: Matches) : Result<unit, ParseError> =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let own =
             if cmd.Validators.IsEmpty then
                 None
             else
                 // Built only when an error is raised: a successful parse never computes usage.
-                let usage () = Help.errorUsage path cmd inherited
+                let usage () = Help.errorUsage (defaultArg opts.Messages Messages.english) path cmd inherited
                 cmd.Validators
                 |> List.tryPick (fun v ->
                     match v m with
@@ -1012,6 +1017,6 @@ module Parser =
                 match cmd.Subcommands |> List.tryFind (fun s -> s.Name = name) with
                 | Some sub ->
                     let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
-                    runValidators (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals sm
+                    runValidators opts (path + " " + sub.Name) (Help.inheritFrom cmd sub) childGlobals sm
                 | None -> Ok()
             | None -> Ok()

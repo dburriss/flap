@@ -34,24 +34,24 @@ let private envOf (pairs: (string * string) list) (name: string) : string option
 
 let private strip (s: string) = Regex.Replace(s, "\u001b\\[[0-9;]*m", "")
 
-let private helpWith (outTty: bool) (env: string -> string option) (cmd: Command) (argv: string list) =
-    match Command.tryParseWith env argv cmd with
-    | Error(DisplayHelp _ as e) -> Command.renderErrorWith env outTty false cmd e
+let private helpWith (outTty: bool) (env: string -> string option) (app: App) (argv: string list) =
+    match App.tryParseWith env argv app with
+    | Error(DisplayHelp _ as e) -> App.renderErrorWith env outTty false app e
     | other -> failwithf "expected help, got %s" (match other with Ok _ -> "Ok" | Error e -> ParseError.render e)
 
-let private helpOf (cmd: Command) = helpWith false noEnv cmd [ "--help" ]
+let private helpOf (app: App) = helpWith false noEnv app [ "--help" ]
 
-let private errorWith (outTty: bool) (errTty: bool) (cmd: Command) (argv: string list) =
-    match Command.tryParse argv cmd with
-    | Error e -> ParseError.renderWith (errTty && cmd.Colour <> ColourChoice.Never) e
+let private errorWith (outTty: bool) (errTty: bool) (app: App) (argv: string list) =
+    match App.tryParse argv app with
+    | Error e -> ParseError.renderWith (errTty && app.Look.Colour <> ColourChoice.Never) e
     | Ok _ -> failwith "expected an error"
 
 // --- colour off is exactly the existing output -------------------------------------------------
 
 [<Fact>]
 let ``auto without a tty is plain and has no escape codes`` () =
-    assertNotContains(esc, helpOf app)
-    Assert.Equal(helpOf app, helpWith false noEnv (app |> Command.colour ColourChoice.Never) [ "--help" ])
+    assertNotContains(esc, helpOf (App.ofCommand app))
+    Assert.Equal(helpOf (App.ofCommand app), helpWith false noEnv (app |> App.ofCommand |> App.colour ColourChoice.Never) [ "--help" ])
 
 [<Fact>]
 let ``tryParse stays plain under auto`` () =
@@ -63,7 +63,7 @@ let ``tryParse stays plain under auto`` () =
 
 [<Fact>]
 let ``always colours headings, names and placeholders`` () =
-    let t = helpOf (app |> Command.colour ColourChoice.Always)
+    let t = helpOf (app |> App.ofCommand |> App.colour ColourChoice.Always)
     assertContains(esc + "1;4mUsage:" + reset, t)
     assertContains(esc + "1;4mOptions:" + reset, t)
     assertContains(esc + "1;4mArguments:" + reset, t)
@@ -74,16 +74,16 @@ let ``always colours headings, names and placeholders`` () =
 
 [<Fact>]
 let ``colour does not change column alignment`` () =
-    let coloured = helpOf (app |> Command.colour ColourChoice.Always)
-    Assert.Equal(helpOf app, strip coloured)
+    let coloured = helpOf (app |> App.ofCommand |> App.colour ColourChoice.Always)
+    Assert.Equal(helpOf (App.ofCommand app), strip coloured)
 
 [<Fact>]
 let ``colour does not change subcommand help or help subcommand`` () =
-    let always = app |> Command.colour ColourChoice.Always
+    let always = app |> App.ofCommand |> App.colour ColourChoice.Always
     for argv in [ [ "build"; "--help" ]; [ "x"; "help"; "build" ]; [ "x"; "help" ] ] do
         let coloured = helpWith false noEnv always argv
         assertContains(esc, coloured)
-        Assert.Equal(helpWith false noEnv app argv, strip coloured)
+        Assert.Equal(helpWith false noEnv (App.ofCommand app) argv, strip coloured)
 
 // --- resolution --------------------------------------------------------------------------------
 
@@ -107,7 +107,7 @@ let ``colour resolution`` (choice: string, outTty: bool, noColor: string, term: 
         envOf
             [ if not (isNull noColor) then "NO_COLOR", noColor
               if not (isNull term) then "TERM", term ]
-    let t = helpWith outTty env (app |> Command.colour choice) [ "--help" ]
+    let t = helpWith outTty env (app |> App.ofCommand |> App.colour choice) [ "--help" ]
     Assert.Equal(expected, t.Contains esc)
 
 [<Theory>]
@@ -118,44 +118,44 @@ let ``colour resolution`` (choice: string, outTty: bool, noColor: string, term: 
 [<InlineData(true, "CLICOLOR", "0", false)>]
 [<InlineData(false, "CLICOLOR", "1", false)>]
 let ``auto colour honours FORCE_COLOR and CLICOLOR`` (outTty: bool, name: string, value: string, expected: bool) =
-    let t = helpWith outTty (envOf [ name, value ]) app [ "--help" ]
+    let t = helpWith outTty (envOf [ name, value ]) (App.ofCommand app) [ "--help" ]
     Assert.Equal(expected, t.Contains esc)
 
 [<Fact>]
 let ``NO_COLOR beats FORCE_COLOR for auto colour`` () =
-    let t = helpWith true (envOf [ "NO_COLOR", "1"; "FORCE_COLOR", "1" ]) app [ "--help" ]
+    let t = helpWith true (envOf [ "NO_COLOR", "1"; "FORCE_COLOR", "1" ]) (App.ofCommand app) [ "--help" ]
     assertNotContains(esc, t)
 
 // --- errors ------------------------------------------------------------------------------------
 
 [<Fact>]
 let ``error prefix and embedded usage are coloured on stderr tty`` () =
-    let t = errorWith false true app [ "--bogus" ]
+    let t = errorWith false true (App.ofCommand app) [ "--bogus" ]
     assertStartsWith(esc + "1;31merror:" + reset + " unexpected argument", t)
     assertContains(esc + "1;4mUsage:" + reset, t)
 
 [<Fact>]
 let ``stderr colour is independent of stdout`` () =
     // stdout is a tty but stderr is redirected: errors stay plain, help is coloured.
-    assertNotContains(esc, errorWith true false app [ "--bogus" ])
-    assertContains(esc, helpWith true noEnv app [ "--help" ])
+    assertNotContains(esc, errorWith true false (App.ofCommand app) [ "--bogus" ])
+    assertContains(esc, helpWith true noEnv (App.ofCommand app) [ "--help" ])
 
 [<Fact>]
 let ``tip is coloured`` () =
-    let t = errorWith false true app [ "--nmae" ]
+    let t = errorWith false true (App.ofCommand app) [ "--nmae" ]
     assertContains(esc + "32mtip:" + reset, t)
 
 [<Fact>]
 let ``error text without colour is unchanged`` () =
-    let t = errorWith false false app [ "--bogus" ]
-    Assert.Equal(strip (errorWith false true app [ "--bogus" ]), t)
+    let t = errorWith false false (App.ofCommand app) [ "--bogus" ]
+    Assert.Equal(strip (errorWith false true (App.ofCommand app) [ "--bogus" ]), t)
     assertStartsWith("error: unexpected argument '--bogus' found", t)
 
 
 [<Fact>]
 let ``parseIn colours help on stdout and errors on stderr separately`` () =
     let run (outTty: bool) (errTty: bool) (argv: string list) =
-        let r = parseEdge noEnv outTty errTty ParseInput.defaults argv app
+        let r = parseEdge noEnv outTty errTty ParseInput.defaults argv (App.ofCommand app)
         r.Out, r.Err
 
     let out, _ = run true false [ "--help" ]
@@ -168,7 +168,7 @@ let ``parseIn colours help on stdout and errors on stderr separately`` () =
 
 [<Fact>]
 let ``parseIn is plain under auto without terminals`` () =
-    let out = (parseEdge noEnv false false ParseInput.defaults [ "--help" ] app).Out
+    let out = (parseEdge noEnv false false ParseInput.defaults [ "--help" ] (App.ofCommand app)).Out
     assertNotContains(esc, out)
     assertContains("Usage: app", out)
 
@@ -176,18 +176,18 @@ let ``parseIn is plain under auto without terminals`` () =
 
 [<Fact>]
 let ``the result of a parse does not depend on colour or terminal`` () =
-    let always = app |> Command.colour ColourChoice.Always
+    let always = app |> App.ofCommand |> App.colour ColourChoice.Always
     for argv in [ [ "--help" ]; [ "-V" ]; [ "--bogus" ]; [ "build"; "--nope" ]; [] ] do
-        let plain = Command.tryParse argv always
-        Assert.True((plain = Command.tryParseWith (envOf [ "FORCE_COLOR", "3" ]) argv always))
-        Assert.True((plain = Command.tryParse argv (app |> Command.colour ColourChoice.Never)))
+        let plain = App.tryParse argv always
+        Assert.True((plain = App.tryParseWith (envOf [ "FORCE_COLOR", "3" ]) argv always))
+        Assert.True((plain = App.tryParse argv (app |> App.ofCommand |> App.colour ColourChoice.Never)))
 
 [<Fact>]
 let ``an error is plain data and draws plain or coloured later`` () =
-    let always = app |> Command.colour ColourChoice.Always
-    match Command.tryParse [ "--bogus" ] always with
+    let always = app |> App.ofCommand |> App.colour ColourChoice.Always
+    match App.tryParse [ "--bogus" ] always with
     | Error e ->
         assertNotContains(esc, ParseError.render e)
         assertContains(esc + "1;4;97mUsage:" + reset, ParseError.renderThemed (Flap.Console.Theme.downgrade Flap.Console.Colour16 Flap.Console.Theme.winter) e)
-        assertContains(esc, Command.renderErrorWith noEnv false true always e)
+        assertContains(esc, App.renderErrorWith noEnv false true always e)
     | Ok _ -> failwith "expected an error"

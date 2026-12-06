@@ -338,7 +338,7 @@ All in `Flap.Console`, pure.
 
 | Where | How |
 |---|---|
-| `Command.theme t` / `Command.themeFromEnv name` | Help, usage and `error:` / `tip:` in `Flap`. Root command only; the environment variable wins. See the [API reference](api.md#command) |
+| `App.theme t` / `App.themeFromEnv name` | Help, usage and `error:` / `tip:` in `Flap`. Root command only; the environment variable wins. See the [API reference](api.md#command) |
 | `Terminal.withTheme t term` / `Terminal.Theme` | The theme prompts and the driver (`✔`, `✘`) use. `Terminal.system ()` and `stderr ()` use `Theme.defaultTheme` |
 | `Table.renderThemed theme level table width` | `Header` for the header row, `Muted` for the borders |
 | `Progress.renderThemed theme level bar progress width` | `Accent` for the filled part, `Muted` for the empty part and the brackets |

@@ -14,15 +14,16 @@ let private app =
     |> Command.arg (Arg.create "verbose" |> Arg.short 'v' |> Arg.long "verbose" |> Arg.flag)
     |> Command.arg (Arg.create "rest" |> Arg.positional 1 |> Arg.numArgs 0 100)
     |> Command.subcommand (Command.create "sub" |> Command.arg (Arg.create "x" |> Arg.long "x"))
-    |> Command.responseFiles "@"
+    |> App.ofCommand
+    |> App.responseFiles "@"
 
 let private expand read argv =
-    match Command.expandResponseFiles read argv app with
+    match App.expandResponseFiles read argv app with
     | Ok a -> a
     | Error e -> failwithf "unexpected: %s" (ParseError.render e)
 
 let private fails read argv =
-    match Command.expandResponseFiles read argv app with
+    match App.expandResponseFiles read argv app with
     | Error(ResponseFileError(p, r, _)) -> p, r
     | other -> failwithf "expected a response file error, got %A" (other |> Result.map List.length)
 
@@ -86,29 +87,29 @@ let ``mutual recursion is an error`` () =
 [<Fact>]
 let ``the depth limit is enforced`` () =
     let read = files [ "a", "@b"; "b", "@c"; "c", "ok" ]
-    let shallow = app |> Command.responseFilesWithDepth "@" 2
-    Assert.True(match Command.expandResponseFiles read [ "@a" ] shallow with Error(ResponseFileError("c", r, _)) -> r.Contains "deep" | _ -> false)
-    let ok = app |> Command.responseFilesWithDepth "@" 3
-    Assert.Equal(Ok [ "ok" ], Command.expandResponseFiles read [ "@a" ] ok)
+    let shallow = app |> App.responseFilesWithDepth "@" 2
+    Assert.True(match App.expandResponseFiles read [ "@a" ] shallow with Error(ResponseFileError("c", r, _)) -> r.Contains "deep" | _ -> false)
+    let ok = app |> App.responseFilesWithDepth "@" 3
+    Assert.Equal(Ok [ "ok" ], App.expandResponseFiles read [ "@a" ] ok)
 
 [<Fact>]
 let ``off by default: words are untouched`` () =
-    let plain = app |> fun c -> { c with ResponseFiles = None }
-    Assert.Equal(Ok [ "@a" ], Command.expandResponseFiles (files [ "a", "1" ]) [ "@a" ] plain)
-    match Command.tryParse [ "@a" ] plain with
+    let plain = { app with Options = { app.Options with ResponseFiles = None } }
+    Assert.Equal(Ok [ "@a" ], App.expandResponseFiles (files [ "a", "1" ]) [ "@a" ] plain)
+    match App.tryParse [ "@a" ] plain with
     | Ok m -> Assert.Equal<string list>([ "@a" ], Matches.getMany "rest" m)
     | Error e -> failwith (ParseError.render e)
 
 [<Fact>]
 let ``tryParse stays pure and leaves the word literal`` () =
-    match Command.tryParse [ "@a" ] app with
+    match App.tryParse [ "@a" ] app with
     | Ok m -> Assert.Equal<string list>([ "@a" ], Matches.getMany "rest" m)
     | Error e -> failwith (ParseError.render e)
 
 [<Fact>]
 let ``expanded words parse: options, clusters and subcommands`` () =
     let read = files [ "a", "-v\n--n=7"; "s", "sub\n--x\n1" ]
-    match Command.expandResponseFiles read [ "@a"; "@s" ] app |> Result.bind (fun a -> Command.tryParse a app) with
+    match App.expandResponseFiles read [ "@a"; "@s" ] app |> Result.bind (fun a -> App.tryParse a app) with
     | Ok m ->
         Assert.True(Matches.flag "verbose" m)
         Assert.Equal(Some "7", Matches.tryString "n" m)
@@ -121,36 +122,37 @@ let ``a global argument given in a file reaches the subcommand`` () =
         Command.create "app"
         |> Command.arg (Arg.create "g" |> Arg.long "g" |> Arg.global')
         |> Command.subcommand (Command.create "sub")
-        |> Command.responseFiles "@"
+        |> App.ofCommand
+        |> App.responseFiles "@"
     let read = files [ "a", "--g\nv" ]
-    match Command.expandResponseFiles read [ "@a"; "sub" ] cmd |> Result.bind (fun a -> Command.tryParse a cmd) with
+    match App.expandResponseFiles read [ "@a"; "sub" ] cmd |> Result.bind (fun a -> App.tryParse a cmd) with
     | Ok m -> Assert.Equal(Some "v", Matches.tryString "g" m)
     | Error e -> failwith (ParseError.render e)
 
 [<Fact>]
 let ``another prefix works`` () =
-    let cmd = app |> Command.responseFiles "+"
-    Assert.Equal(Ok [ "1" ], Command.expandResponseFiles (files [ "a", "1" ]) [ "+a" ] cmd)
-    Assert.Equal(Ok [ "@a" ], Command.expandResponseFiles (files [ "a", "1" ]) [ "@a" ] cmd)
+    let cmd = app |> App.responseFiles "+"
+    Assert.Equal(Ok [ "1" ], App.expandResponseFiles (files [ "a", "1" ]) [ "+a" ] cmd)
+    Assert.Equal(Ok [ "@a" ], App.expandResponseFiles (files [ "a", "1" ]) [ "@a" ] cmd)
 
 [<Fact>]
 let ``check rejects bad prefixes and depths`` () =
-    Assert.NotEmpty(Command.check (app |> Command.responseFiles ""))
-    Assert.NotEmpty(Command.check (app |> Command.responseFiles "-"))
-    Assert.NotEmpty(Command.check (app |> Command.responseFiles "a b"))
-    Assert.NotEmpty(Command.check (app |> Command.responseFilesWithDepth "@" 0))
-    Assert.Empty(Command.check app)
+    Assert.NotEmpty(App.check (app |> App.responseFiles ""))
+    Assert.NotEmpty(App.check (app |> App.responseFiles "-"))
+    Assert.NotEmpty(App.check (app |> App.responseFiles "a b"))
+    Assert.NotEmpty(App.check (app |> App.responseFilesWithDepth "@" 0))
+    Assert.Empty(App.check app)
 
 [<Fact>]
 let ``tryParseIn with a reader expands then parses`` () =
     let input = ParseInput.defaults |> ParseInput.withResponseFiles (files [ "args.txt", "-n\n5" ])
-    let m = Command.tryParseIn input [ "@args.txt"; "-v" ] app |> Result.defaultWith (fun e -> failwith (ParseError.render e))
+    let m = App.tryParseIn input [ "@args.txt"; "-v" ] app |> Result.defaultWith (fun e -> failwith (ParseError.render e))
     Assert.Equal(Some "5", Matches.tryString "n" m)
     Assert.True(Matches.flag "verbose" m)
 
 [<Fact>]
 let ``without a reader @file words are left as they are`` () =
-    match Command.tryParse [ "@args.txt" ] app with
+    match App.tryParse [ "@args.txt" ] app with
     | Error(UnknownArgument _) | Error(UnknownSubcommand _) | Ok _ -> ()
     | Error e -> failwith (ParseError.render e)
 
@@ -163,14 +165,14 @@ let ``parseIn prints a file error and ends with 2`` () =
 [<Fact>]
 let ``runIn uses the handler after expansion`` () =
     let seen = ref ""
-    let cmd = app |> Command.handler (fun ctx -> seen.Value <- Context.getString "n" ctx; 0)
+    let cmd = app |> App.map (Command.handler (fun ctx -> seen.Value <- Context.getString "n" ctx; 0))
     let io: RunIo =
         { Env = (fun _ -> None); Out = ignore; Err = ignore; OutTty = false; ErrTty = false
           OnInterrupt = (fun _ -> ignore); Exit = ignore }
     let input read = ParseInput.defaults |> ParseInput.withResponseFiles read
-    Assert.Equal(0, Command.runIn io (input (files [ "a", "-n\n9" ])) [ "@a" ] cmd)
+    Assert.Equal(0, App.runIn io (input (files [ "a", "-n\n9" ])) [ "@a" ] cmd)
     Assert.Equal("9", seen.Value)
-    Assert.Equal(2, Command.runIn io (input (files [])) [ "@a" ] cmd)
+    Assert.Equal(2, App.runIn io (input (files [])) [ "@a" ] cmd)
 
 [<Fact>]
 let ``completion words are not expanded`` () =

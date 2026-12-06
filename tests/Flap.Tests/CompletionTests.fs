@@ -23,7 +23,7 @@ let compApp =
 let ctxFor (word: string) : CompletionContext =
     { Matches = Matches.empty "app"; Word = word; ArgId = "x"; Path = [] }
 
-let gen sh = Completions.generate sh compApp
+let gen sh = Completions.generate sh (App.ofCommand compApp)
 
 let lines (s: string) = s.Split('\n') |> List.ofArray
 
@@ -143,7 +143,7 @@ let nuApp =
         |> Command.arg (Arg.create "where" |> Arg.positional 1 |> Arg.valueHint DirPath)
     )
 
-let nu = Completions.generate Nushell nuApp
+let nu = Completions.generate Nushell (App.ofCommand nuApp)
 
 [<Fact>]
 let ``nushell option possible values get a completer def and annotated param`` () =
@@ -206,7 +206,7 @@ let private multilineApp =
 
 [<Fact>]
 let ``fish keeps multi-line help on one line`` () =
-    let s = Completions.generate Fish multilineApp
+    let s = Completions.generate Fish (App.ofCommand multilineApp)
     // fish treats every output line as a candidate, so a raw newline inside a description leaks
     // its continuation line as a bogus completion
     let structural (l: string) =

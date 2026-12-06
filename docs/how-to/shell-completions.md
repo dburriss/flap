@@ -44,7 +44,8 @@ One line adds a `completion <shell>` subcommand that prints the script for the c
 let cmd =
     Command.create "convert"
     // ... the arguments from part 1 ...
-    |> Command.withCompletionCommand
+    |> App.ofCommand
+    |> App.withCompletionCommand
 ```
 
 ```text
@@ -56,7 +57,7 @@ $ convert completion --help         # the shells, and setup text for each
 - The shell names are possible values with descriptions, so `convert completion <TAB>` completes them.
 - `convert completion bash` works even when `convert` itself has required args: Flap treats this subcommand like `subcommandNegatesRequired`, but only for it.
 - It works with `subcommandRequired`, `argRequiredElseHelp` and `allowExternalSubcommands` (a known subcommand wins over the external fallback).
-- Rename it, hide it or limit the shells with `Command.withCompletionCommandWith`:
+- Rename it, hide it or limit the shells with `App.withCompletionCommandWith`:
 
 ```fsharp
 |> Command.withCompletionCommandWith (
@@ -77,7 +78,7 @@ match Command.tryParse argv cmd with
 
 ### Write the subcommand yourself
 
-To control the subcommand completely, skip `withCompletionCommand` and call `Completions.generate shell cmd` (and `Completions.install shell cmd` for the setup text) from your own subcommand.
+To control the subcommand completely, skip `App.withCompletionCommand` and call `Completions.generate shell app` (and `Completions.install shell cmd` for the setup text) from your own subcommand.
 
 ## Part 3: load the script in the shell
 

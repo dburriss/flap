@@ -8,7 +8,7 @@ dotnet add package Flap.Testing
 
 ## Run a command in memory
 
-`Cli.run` takes the world the command runs in (environment, width, colour, theme), the arguments and the command, and returns the exit code, stdout, stderr and the parse:
+`Cli.run` takes the world the program runs in (environment, width, colour, theme), the arguments and the program (an `App`: lift a `Command` with `App.ofCommand`), and returns the exit code, stdout, stderr and the parse:
 
 ```fsharp
 open Flap
@@ -20,7 +20,7 @@ let r = Cli.run cli [ "send"; "--to"; "bob" ] app
 // r.ExitCode, r.Stdout, r.Stderr, r.Parsed (Ok matches, or the ParseError)
 ```
 
-Nothing touches the process: the environment is only what you give it, help wraps to the width you choose, and colour is off unless you ask (`Cli.withColour TrueColour`, `Cli.withTheme Theme.winter`). The handler, middleware and exit codes are the ones `Command.run` would use, so the same test works in any terminal and on any machine.
+Nothing touches the process (the colour, theme and width are set on the app's `Look` for the run, never on its definition): the environment is only what you give it, help wraps to the width you choose, and colour is off unless you ask (`Cli.withColour TrueColour`, `Cli.withTheme Theme.winter`). The handler, middleware and exit codes are the ones `App.run` would use, so the same test works in any terminal and on any machine.
 
 ## Snapshot help, errors, completions and docs
 

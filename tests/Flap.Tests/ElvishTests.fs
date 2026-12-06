@@ -24,7 +24,7 @@ let app =
     )
     |> Command.subcommand (Command.create "hidden-cmd" |> Command.hidden)
 
-let script = Completions.generate Elvish app
+let script = Completions.generate Elvish (App.ofCommand app)
 
 [<Fact>]
 let ``registers an arg-completer for the app`` () =
@@ -76,11 +76,11 @@ let ``the callback uses the per-app variable`` () =
 [<Fact>]
 let ``the dynamic call is always present`` () =
     // the callback code is constant: only the tables carry `&dyn=$true`
-    Assert.DoesNotContain("&dyn=$true", Completions.generate Elvish (Command.create "x"))
+    Assert.DoesNotContain("&dyn=$true", Completions.generate Elvish ((App.ofCommand (Command.create "x"))))
 
 [<Fact>]
 let ``empty tables are empty maps`` () =
-    let s = Completions.generate Elvish (Command.create "bare")
+    let s = Completions.generate Elvish ((App.ofCommand (Command.create "bare")))
     Assert.Contains("var trans = [&]", s)
     Assert.Contains("var valopts = [&]", s)
     Assert.Contains("var optspecs = [&]", s)
@@ -90,10 +90,10 @@ let ``runtime protocol accepts elvish with a description column`` () =
     Assert.Equal(Some Elvish, Complete.tryParseShell "elvish")
     Assert.Equal(Some Elvish, Complete.tryParseShell "Elvish")
     Assert.Equal("a\td\nb\t\n", Complete.render Elvish [ { Value = "a"; Help = Some "d" }; { Value = "b"; Help = None } ])
-    let out = Complete.respond (fun k -> if k = "MY_TOOL_COMPLETE" then Some "elvish" else None) [ "--mode"; "f" ] app
+    let out = Complete.respond (fun k -> if k = "MY_TOOL_COMPLETE" then Some "elvish" else None) [ "--mode"; "f" ] (App.ofCommand app)
     Assert.Equal(Some "fast\t\n", out)
 
 [<Fact>]
 let ``other shells are unchanged by the new shell`` () =
-    let before = Completions.generate Bash app
+    let before = Completions.generate Bash (App.ofCommand app)
     Assert.DoesNotContain("elvish", before.ToLowerInvariant())

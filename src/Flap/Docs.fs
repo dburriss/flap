@@ -273,16 +273,16 @@ module Docs =
     /// page has NAME, SYNOPSIS (the usage line), DESCRIPTION, ARGUMENTS, OPTIONS, GLOBAL OPTIONS, SUBCOMMANDS,
     /// EXAMPLES, ENVIRONMENT, EXIT STATUS, VERSION, AUTHOR and SEE ALSO (the parent and the subcommands).
     /// Write them with the file names given and install them under `man1/`.
-    let manPages (o: ManOptions) (cmd: Command) : (string * string) list =
-        let root = DocModel.build o.IncludeHidden cmd
+    let manPages (o: ManOptions) (app: App) : (string * string) list =
+        let root = DocModel.build (Defaults.messagesOf app.Options) o.IncludeHidden app.Command
         let rec go (parent: DocNode option) (n: DocNode) =
             (pageName o n, pageOf o root parent n) :: (n.Subs |> List.collect (go (Some n)))
         go None root
 
     /// The whole command tree in one page: the root command's sections, then a COMMANDS section with a
     /// subsection for every subcommand (usage, description, options, examples), then ENVIRONMENT and EXIT STATUS.
-    let man (o: ManOptions) (cmd: Command) : string =
-        let root = DocModel.build o.IncludeHidden cmd
+    let man (o: ManOptions) (app: App) : string =
+        let root = DocModel.build (Defaults.messagesOf app.Options) o.IncludeHidden app.Command
         let all = flatten root
         let block (n: DocNode) : string list =
             let paras =
@@ -484,8 +484,9 @@ module Docs =
     /// command linking to its section (`## app remote add`, anchor `#app-remote-add`), then a section per
     /// command with its usage, aliases, subcommands, arguments, options (a list: possible values and notes
     /// do not fit a table), inherited options and examples. Renders on GitHub.
-    let markdown (o: MarkdownOptions) (cmd: Command) : string =
-        let root = DocModel.build o.IncludeHidden cmd
+    let markdown (o: MarkdownOptions) (app: App) : string =
+        let cmd = app.Command
+        let root = DocModel.build (Defaults.messagesOf app.Options) o.IncludeHidden app.Command
         let all = flatten root
         let anchor (n: DocNode) = "#" + Md.slug (String.concat " " n.Path)
         let title = defaultArg o.Title (cmd.Name + " reference")
@@ -513,8 +514,8 @@ module Docs =
 
     /// One Markdown file per command, as `(file name, content)`: `app.md`, `app-remote.md`. Each file links to
     /// its parent and to its subcommands' files, so the set works as a folder of docs (`docs/cli/`).
-    let markdownFiles (o: MarkdownOptions) (cmd: Command) : (string * string) list =
-        let root = DocModel.build o.IncludeHidden cmd
+    let markdownFiles (o: MarkdownOptions) (app: App) : (string * string) list =
+        let root = DocModel.build (Defaults.messagesOf app.Options) o.IncludeHidden app.Command
         let file (n: DocNode) = stem n + ".md"
         let rec go (parent: DocNode option) (n: DocNode) : (string * string) list =
             let content =
@@ -684,12 +685,13 @@ module Docs =
     /// schema is documented in the reference and versioned by the root's `specVersion`. Built with `Flexi.Json`: no
     /// `System.Text.Json`, so it is reflection-free and Fable-safe. Inherited global args are listed once, on
     /// the command that declares them (`"global": true`); `-h` / `-V` are listed with `"builtin": true`.
-    let spec (o: SpecOptions) (cmd: Command) : string =
-        (specNode o.IncludeHidden true (DocModel.build o.IncludeHidden cmd)).ToString(true) + "\n"
+    let spec (o: SpecOptions) (app: App) : string =
+        (specNode o.IncludeHidden true (DocModel.build (Defaults.messagesOf app.Options) o.IncludeHidden app.Command)).ToString(true) + "\n"
 
     /// What a plugin prints for `--flap-describe`: `{ "flapPlugin": 1, "host", "name", "version", ["minHostApi"],
     /// "command": <what `spec` prints> }`.
-    let internal pluginEnvelope (host: string) (minHostApi: int option) (cmd: Command) : string =
+    let internal pluginEnvelope (host: string) (minHostApi: int option) (app: App) : string =
+        let cmd = app.Command
         Json.obj(
             [ "flapPlugin", JsonValue.Integer PluginHost.version
               "host", JsonValue.String host
@@ -698,5 +700,5 @@ module Docs =
             @ (match minHostApi with
                | Some n -> [ "minHostApi", JsonValue.Integer n ]
                | None -> [])
-            @ [ "command", specNode false true (DocModel.build false cmd) ]
+            @ [ "command", specNode false true (DocModel.build (Defaults.messagesOf app.Options) false app.Command) ]
         ).ToString(true) + "\n"

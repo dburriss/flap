@@ -31,7 +31,7 @@ module Complete =
     let private descend (ctx: Ctx) (sub: Command) : Ctx =
         let inherited = ctx.Args |> List.filter (fun a -> a.Global)
         let inh = if sub.Passthrough then [] else inherited |> List.filter (fun g -> not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
-        { CtxId = ctx.CtxId + "__" + ident sub.Name; Path = ctx.Path @ [ sub.Name ]; Cmd = sub; Args = sub.Args @ inh }
+        { ctx with CtxId = ctx.CtxId + "__" + ident sub.Name; Path = ctx.Path @ [ sub.Name ]; Cmd = sub; Args = sub.Args @ inh }
 
     /// An option that waits for its value as the next word.
     let private findOption (ctx: Ctx) (word: string) : Arg option =
@@ -116,8 +116,9 @@ module Complete =
     /// Completion candidates for `argv` (the words after the program name), with `env` for the best-effort
     /// parse a completer sees (`Arg.completerWith`). The last element is the word being completed (`""` when
     /// the cursor follows a space). Never fails on partial input.
-    let candidatesWith (env: string -> string option) (argv: string list) (cmd: Command) : Candidate list =
-        let root = List.head (all cmd)
+    let candidatesWith (env: string -> string option) (argv: string list) (app: App) : Candidate list =
+        let cmd = app.Command
+        let root = List.head (all (Defaults.messagesOf app.Options) cmd)
         let prior, cur =
             match List.rev argv with
             | [] -> [], ""
@@ -131,7 +132,7 @@ module Complete =
             | Some _ -> (match List.rev words with _ :: rest -> List.rev rest | [] -> [])
             | None -> words
         let mk (a: Arg) (word: string) : CompletionContext =
-            { Matches = Parser.parseLenient env cmd forParse
+            { Matches = Parser.parseLenient env app.Options cmd forParse
               Word = word
               ArgId = a.Id
               Path = List.tail ctx.Path }
@@ -161,7 +162,7 @@ module Complete =
                 subs @ vals
 
     /// Completion candidates for `argv` (see `candidatesWith`), without environment variables.
-    let candidates (argv: string list) (cmd: Command) : Candidate list = candidatesWith (fun _ -> None) argv cmd
+    let candidates (argv: string list) (app: App) : Candidate list = candidatesWith (fun _ -> None) argv app
 
     let private oneLine (s: string) =
         s.Replace("\r", " ").Replace("\n", " ").Replace("\t", " ").Trim()
@@ -182,9 +183,9 @@ module Complete =
         |> String.concat ""
 
     /// If `env` says this is a completion request (`<NAME>_COMPLETE=<shell>`), the text to print for
-    /// `argv` (the words after the program name). Pure: apps that call `Command.tryParse` directly
-    /// use this before parsing; `Command.parseIn` does it for you.
-    let respond (env: string -> string option) (argv: string list) (cmd: Command) : string option =
-        env (envVarName cmd)
+    /// `argv` (the words after the program name). Pure: apps that call `App.tryParse` directly
+    /// use this before parsing; `App.parseIn` does it for you.
+    let respond (env: string -> string option) (argv: string list) (app: App) : string option =
+        env (envVarName app.Command)
         |> Option.bind tryParseShell
-        |> Option.map (fun shell -> render shell (candidatesWith env argv cmd))
+        |> Option.map (fun shell -> render shell (candidatesWith env argv app))

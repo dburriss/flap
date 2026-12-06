@@ -22,41 +22,31 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `deprecated message` / `deprecatedWith message replacement` / `deprecatedAlias name message` | Still accepted, warns when used; help marks it `[deprecated]` (see [Deprecation reference](deprecation.md)) |
 | `defaultSubcommand name` | Run the subcommand `name` when none is given; the root reads its own options, the rest goes to the default (see [Default subcommand](../how-to/default-subcommand.md)) |
 | `subcommandRequired` | Error when no subcommand given |
-| `withCompletionCommand` | Add a `completion <shell>` subcommand that prints the completion script (`--instructions` prints how to install it). See [Completions reference](completions.md) |
-| `withCompletionCommandWith f` | Like `withCompletionCommand`, with `CompletionOptions.named`, `hidden`, `shells` and `about` |
 | `subcommandNegatesRequired` | When a subcommand is given, don't enforce this command's required args or required groups |
 | `argRequiredElseHelp` | Show help when no args given |
 | `allowExternalSubcommands` | Collect unknown subcommands (see `Matches.externalArgs`) |
 | `passthrough` | Describe this subcommand in full (help, docs, completions) but forward every word after its name untouched to `Matches.externalArgs` / `Context.External`; the parent's globals do not apply inside it. See [Plugins reference](plugins.md#passthrough) |
-| `plugin host` / `pluginWith f` | Make the program a plugin of `host`: a hidden `--flap-describe` prints its command tree as JSON (`DisplayOutput`), and usage says `app foo` when the host started it. `PluginOptions.forHost`, `minHostApi`, `ownTheme`. See [Plugins reference](plugins.md) |
 | `disableHelpFlag` / `disableVersionFlag` | Remove the built-in flags |
 | `hidden` | Hide from help and completions |
-| `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
-| `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Only the root command's setting is used; subcommands inherit it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
-| `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
 | `windowsHelp` | Also show short help for `-?` and `/?` (whole words only). Opt-in; subcommands inherit it. `check` reports an arg whose short flag is `-?` |
 | `stopAtFirstPositional` | Read options only up to the first positional; the rest are values, for wrapper tools. Opt-in, this command only; `check` rejects it with no positional to stop at (see [Parsing options](parsing-options.md#stop-parsing-options-at-the-first-positional)) |
 | `inferSubcommands` | Accept a subcommand named by an unambiguous prefix (`app ins`); ambiguous prefixes are an `AmbiguousSubcommand` error. Opt-in, this command only; `check` rejects it with `allowExternalSubcommands` (see [Parsing options](parsing-options.md#prefix-matched-subcommands)) |
-| `multicall` | Busybox style: the program name picks the subcommand (`ls` runs `app ls`). Opt-in, root command; `check` rejects it without subcommands (see [Parsing options](parsing-options.md#multicall)) |
 | `disableHelpSubcommand` | Leave out the built-in `help` subcommand of this command; `-h` / `--help` stay. Opt-in (see [Parsing options](parsing-options.md#help-subcommand-and-args-versus-subcommands)) |
 | `argsConflictWithSubcommands` | Args of this command cannot be typed together with a subcommand (`ArgumentConflict`). Opt-in; `check` rejects it without subcommands or own args, with a default subcommand, or with required args unless `subcommandNegatesRequired` |
 | `subcommandPrecedenceOverArg` | A subcommand name ends the values of a multi-value option once it has enough. Opt-in; `check` rejects it without subcommands |
-| `responseFiles prefix` / `responseFilesWithDepth prefix depth` | Read `@file` words as response files: one argument per line, nested (8 deep by default), `@@x` is a literal `@x`. Opt-in, root command; `check` rejects an empty or `-`-leading prefix (see [Parsing options](parsing-options.md#response-files)) |
 | `inferLongArgs` | Accept a long option shortened to an unambiguous prefix (`--verb`); ambiguous prefixes are an `AmbiguousArgument` error. Opt-in, this command only (see [Parsing options](parsing-options.md#prefix-matched-long-options)) |
 | `displayOrder n` | Where this subcommand is listed in its parent's help among the commands under its heading: lower first (default 0). Help only |
-| `sortHelp` | List args and subcommands alphabetically within each heading (`displayOrder` still first). Opt-in; root command only. `-h` / `-V` stay last |
-| `helpWidth n` | Wrap help to `n` columns. Only the root command's setting is used. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
-| `helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r: HelpRenderer` (a function from a `HelpPage` to text). Only the root command's renderer is used; subcommands inherit it. See [Draw help yourself](../how-to/custom-help-renderer.md) |
+| `sortHelp` | List args and subcommands alphabetically within each heading (`displayOrder` still first). Opt-in; subcommands inherit it. `-h` / `-V` stay last |
 | `helpHeading h` | List this subcommand under a custom heading in its parent's help (help only) |
 | `validate f` | Add a `Matches -> Result<unit, string>` check across arguments. Runs after a successful parse, outermost command first; a failure is a `Custom` error. See [Custom validation and errors](../how-to/custom-validation-and-errors.md) |
 | `error cmd msg` / `errorAt path root msg` | Build a `Custom` parse error for the app: `error:`, the message and the usage of `cmd` (or of the subcommand at `path`) |
-| `envPrefix p` | Every option reads `P_<PATH>_<LONG>` (`--port` is `MYAPP_PORT`, `remote add --url` is `MYAPP_REMOTE_ADD_URL`); `Arg.env` wins, `Arg.noEnv` opts out. See [Config reference](config.md#environment-prefix) |
-| `configUnknownKeys mode` | What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (default), `Warn` or `Reject` |
 | `showConfigKeys` | Help shows `[config: key]` after `[env: ..]` (opt-in) |
 | `check cmd` | List definition errors (`string list`): duplicate ids, shorts, longs, positional indexes or subcommand names/aliases; unknown `requires`/`conflictsWith`/`requiredUnless`/`requiredIfEq`/`requiredUnlessAll`/`requiresIf`/`defaultValueIf` refs, condition values outside the possible values, invalid `defaultValueIf` defaults, and `exclusive` args that are also required, need another arg or are global; non-contiguous positionals, a misplaced `trailingVarArg` or a positional after an unbounded one; args with no short, long or index; invalid defaults or `required` with a default; args hiding the built-in `-h`/`--help`/`-V`/`--version`; subcommand args reusing an inherited global's flag. Every parse runs it and fails with `DefinitionError` |
 | `debugAssert cmd` | Throw on definition errors (use in tests/startup) |
 
 ### Parsing
+
+These take a `Command` with the default settings; each has the same name on `App` ([below](#app)) for a program with settings.
 
 | Function | Returns | Notes |
 |---|---|---|
@@ -65,10 +55,6 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `tryParseAllIn input argv cmd` / `tryParseAll argv cmd` | `Result<Matches, ParseError list>` | Every error found, not just the first (see [Parsing options](parsing-options.md#reporting-all-errors)) |
 | `tryParsePartialIn input argv cmd` / `tryParsePartial argv cmd` | `Matches * ParseError list` | What parsed plus every error (see [Parsing options](parsing-options.md#partial-parsing)) |
 | `parseIn io input argv cmd` | `Result<Matches, int>` | The edge, testable: answers completion requests, parses with `tryParseIn`, prints help/version/output to `io.Out` and errors to `io.Err` (each drawn for its stream) and prints deprecation warnings. `Error code` means something was printed and the program should end with `code` (0 or 2); nothing exits. The environment is `io.Env` |
-| `renderErrorWith env outTty errTty cmd e` | `string` | Draw a `ParseError` as `parseIn` prints it: theme and colour from `ColourChoice`, the environment and the terminals; the command's messages and help renderer |
-| `explicitConfigPath env explicitArg argv cmd` | `string option` | Pure: the config file named by `--config FILE` (or its env variable), found with a lenient parse |
-| `forProgram argv0 cmd` | `Command` | Pure. With `multicall`: the subcommand named by the program name, promoted to the root; otherwise `cmd`. `parse`, `run`, `runTask` and `parseWithConfigFiles` apply it to the real `argv[0]` |
-| `expandResponseFiles read argv cmd` | `Result<string list, ParseError>` | Pure `@file` expansion with your `string -> string option` reader (see [Parsing options](parsing-options.md#response-files)); `tryParseIn` does this itself when the input has a reader |
 | `parseWithConfigFiles search argv cmd` | `Matches` | .NET only. Reads the config files of a `ConfigSearch` and `--config FILE`, then parses, prints and exits |
 | `parse argv cmd` | `Matches` | Uses console, prints and exits; detects TTY, `NO_COLOR` and `TERM`; expands `@file` words. Not available under Fable |
 
@@ -77,9 +63,9 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | | |
 |---|---|
 | `ParseInput.defaults` | No environment variables, no config, no response files, no config problems |
-| `ParseInput.withEnv env` | Resolve environment variables (`Arg.env`, `Command.envPrefix`) |
+| `ParseInput.withEnv env` | Resolve environment variables (`Arg.env`, `App.envPrefix`) |
 | `ParseInput.withConfig config` | Layer config values under the command line and the environment (see the [Config reference](config.md)) |
-| `ParseInput.withResponseFiles read` | Expand `@file` words (`Command.responseFiles`) by reading files with `read` |
+| `ParseInput.withResponseFiles read` | Expand `@file` words (`App.responseFiles`) by reading files with `read` |
 | `ParseInput.withConfigProblems problems` | Config files that could not be read (rendered), reported as an error unless help or version was asked for |
 
 ```fsharp
@@ -109,6 +95,42 @@ See [Handlers and dispatch](../how-to/handlers-and-dispatch.md).
 `Context` has `Leaf`, `Chain`, `Path`, `Command`, `External`, `Cancel`, `Out`, `Err`; `RunIo` has `Env`, `Out`, `Err`, `OutTty`, `ErrTty`, `OnInterrupt`, `Exit`. The `Context` module reads values from the leaf outwards: `get`, `tryGet`, `getAll` (typed keys), `tryString`, `getString`, `getMany`, `flag`, `count`, `contains`. `HandlerError.fail`, `withTip` and `withCode` build errors.
 
 `ParseError.render e` gives plain text; `ParseError.renderWith true e` colours the `error:` and `tip:` prefixes.
+
+## `App`
+
+A program is a command tree plus the settings only the root has. Build the tree with `Command`, lift it once with `App.ofCommand`, and set the rest with `App`: a subcommand is a plain `Command` that has no field for them, so it cannot carry one by mistake.
+
+```fsharp
+Command.create "app" |> Command.arg ... |> Command.subcommand ...
+|> App.ofCommand |> App.theme Theme.winter |> App.envPrefix "APP" |> App.run argv
+```
+
+`App = { Command; Options: AppOptions; Look: Look }`. `Options` is what the author fixes (`EnvPrefix`, `ConfigUnknown`, `ResponseFiles`, `Multicall`, `Completion`, `Plugin`, `HostPlugins`, `Messages`); `Look` is how it is drawn (`Theme`, `ThemeEnv`, `Colour`, `HelpWidth`, `HelpRenderer`) and can change for a single run (`App.withLook`, as `Flap.Testing` and the terminal's width do). Parsing never reads the look, so `tryParse` gives the same `Matches` and `ParseError` whatever it is.
+
+| Function | Purpose |
+|---|---|
+| `ofCommand cmd` / `command app` | Lift a tree into a program with the default options and look / the tree of a program |
+| `map f app` | Change the tree: `app \|> App.map (Command.arg a)`. Environment variable names of anything new are filled in when `envPrefix` is set |
+| `withOptions f` / `withLook f` | Change the `AppOptions` / `Look` record |
+| `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never` |
+| `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Subcommands show their help in it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
+| `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
+| `helpWidth n` | Wrap help to `n` columns. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
+| `helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r: HelpRenderer` (a function from a `HelpContext` and a `HelpPage` to text). See [Draw help yourself](../how-to/custom-help-renderer.md) |
+| `messages m` / `messagesOf app` | The text Flap writes itself, from a `Messages` record (see [Messages](messages.md)) / the record an app uses |
+| `envPrefix p` | Every option reads `P_<PATH>_<LONG>` (`--port` is `MYAPP_PORT`, `remote add --url` is `MYAPP_REMOTE_ADD_URL`); `Arg.env` wins, `Arg.noEnv` opts out. The names are filled in at once. See [Config reference](config.md#environment-prefix) |
+| `configUnknownKeys mode` | What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (default), `Warn` or `Reject` |
+| `responseFiles prefix` / `responseFilesWithDepth prefix depth` | Read `@file` words as response files: one argument per line, nested (8 deep by default), `@@x` is a literal `@x`. `check` rejects an empty prefix, one that starts with `-` or has whitespace, and a depth below 1 (see [Parsing options](parsing-options.md#response-files)) |
+| `multicall` | Busybox style: the program name picks the subcommand (`ls` runs `app ls`). `check` rejects it without subcommands (see [Parsing options](parsing-options.md#multicall)) |
+| `withCompletionCommand` / `withCompletionCommandWith f` | Add a `completion <shell>` subcommand that prints the completion script (`--instructions` prints how to install it); `f` takes `CompletionOptions.named`, `hidden`, `shells` and `about`. See [Completions reference](completions.md) |
+| `plugin host` / `pluginWith f` | Make the program a plugin of `host`: a hidden `--flap-describe` prints its command tree as JSON (`DisplayOutput`), and usage says `app foo` when the host started it. `PluginOptions.forHost`, `minHostApi`, `ownTheme`. See [Plugins reference](plugins.md) |
+| `check app` / `debugAssert app` | `Command.check` plus the rules about the settings: the response file prefix, `multicall` without subcommands, two args that read one environment variable, `--flap-describe`. `debugAssert` throws |
+| `error app msg` / `errorWith env app msg` / `errorAt path app msg` / `errorAtWith env path app msg` | Like `Command.error` and `errorAt`, with the usage worded by the app's messages; the `With` forms take the environment so a plugin's usage says `app foo` |
+| `forProgram argv0 app` | Pure. With `multicall`: the subcommand named by the program name, promoted to the root with the root's options and look; otherwise `app`. `parse`, `run`, `runTask` and `parseWithConfigFiles` apply it to the real `argv[0]` |
+| `expandResponseFiles read argv app` | Pure `@file` expansion with your `string -> string option` reader; `tryParseIn` does it for you when its `ParseInput` has a reader |
+| `renderErrorWith env outTty errTty app e` | `string`. Draw a `ParseError` as `parseIn` prints it: theme and colour from the look, the environment and the terminals; the app's messages and help renderer |
+| `explicitConfigPath env explicitArg argv app` | `string option`. Pure: the config file named by `--config FILE` (or its env variable), found with a lenient parse |
+| `tryParse`, `tryParseWith`, `tryParseIn`, `tryParseAll(In)`, `tryParsePartial(In)`, `tryRun(In)`, `parseIn`, `run(In/With)`, `runTask(In/With)`, `runAsync(In/With)`, `parse`, `parseWithConfigFiles`, `run`, `runTask`, `runAsync` | The functions of [Parsing](#parsing) and [Handlers and dispatch](../how-to/handlers-and-dispatch.md), taking an `App`. The `Command` versions of the same names take a plain `Command` and stand for `App.ofCommand` followed by the `App` function: use them to parse with the default settings, or when you only want `Matches` |
 
 ## `Arg`
 
@@ -243,7 +265,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 | `DisplayOutput` | Text to print before exiting with code 0: the completion script or install instructions of the built-in `completion` subcommand, a plugin's `--flap-describe` answer |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `AmbiguousSubcommand` | An abbreviated subcommand (`Command.inferSubcommands`) that fits several subcommands, with their names |
-| `ResponseFileError` | A `@file` that cannot be read, includes itself or is nested too deeply (`Command.responseFiles`): path, reason, usage |
+| `ResponseFileError` | A `@file` that cannot be read, includes itself or is nested too deeply (`App.responseFiles`): path, reason, usage |
 | `AmbiguousArgument` | An abbreviated long option (`Command.inferLongArgs`) that fits several options, with the candidates |
 | `UnknownArgument`, `UnknownSubcommand` | Unrecognised input, with an optional suggestion; `UnknownArgument` also has an optional `tip` (see [Parsing options](parsing-options.md#unknown-short-flags)) |
 | `InvalidValue`, `TooManyValues`, `TooFewValues` | Bad values. `InvalidValue(arg, value, reason, suggestion, usage)` has an optional did-you-mean for a value outside the possible values |
@@ -259,10 +281,10 @@ A `ParseError` is data: nothing in it is coloured or themed. Every case that sho
 
 | Function | Notes |
 |---|---|
-| `ParseError.renderUsing renderer messages theme e` | Draw an error, with the usage line and requested help in `theme` (already converted to the terminal's colour level; `Theme.plain` for plain text). `renderer` is the command's `HelpRenderer` (`None` = built-in layout) |
-| `ParseError.renderMessages messages theme e` | `renderUsing None` |
+| `ParseError.renderUsing renderer ctx e` | Draw an error, with the usage line and requested help drawn as the `HelpContext` `ctx` says: its `Theme` (already converted to the terminal's colour level; `Theme.plain` for plain text), `Width` and `Messages`. `renderer` is the app's `HelpRenderer` (`None` = built-in layout) |
+| `ParseError.renderMessages messages theme e` | `renderUsing None` with no width |
 | `ParseError.renderThemed theme e` / `renderWith colour e` / `render e` | The same in English, in a theme / in the default theme or plain / plain. Help uses the built-in layout |
-| `Command.renderErrorWith env outTty errTty cmd e` | What `Command.parse` prints: the theme of the stream (stdout for help and other exit-0 output, stderr for errors) from `ColourChoice`, the environment and the terminals, with the command's messages and help renderer |
+ What `Command.parse` prints: the theme of the stream (stdout for help and other exit-0 output, stderr for errors) from `ColourChoice`, the environment and the terminals, with the command's messages and help renderer |
 | `ParseError.exitCode e` | `0` for help, version and other output, `2` otherwise |
 
 ## `Help`

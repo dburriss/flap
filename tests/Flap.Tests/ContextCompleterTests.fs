@@ -36,7 +36,7 @@ let app =
 
 // the subcommand name `deep` is offered next to the positional's values; these tests are about the values
 let vals argv =
-    Complete.candidates argv app |> List.map (fun c -> c.Value) |> List.filter (fun v -> v <> "deep")
+    Complete.candidates argv (App.ofCommand app) |> List.map (fun c -> c.Value) |> List.filter (fun v -> v <> "deep")
 
 [<Fact>]
 let ``completer sees the value of an option typed earlier`` () =
@@ -95,7 +95,7 @@ let ``flags and clusters before the cursor are parsed`` () =
 
 [<Fact>]
 let ``the context has the arg, word and subcommand path`` () =
-    let cs = Complete.candidates [ "checkout"; "deep"; "ab" ] app
+    let cs = Complete.candidates [ "checkout"; "deep"; "ab" ] (App.ofCommand app)
     Assert.Equal<Candidate list>([ { Value = "checkout/deep"; Help = Some "leaf" } ], cs)
     seen.Clear()
     vals [ "checkout"; "par" ] |> ignore
@@ -107,8 +107,8 @@ let ``the context has the arg, word and subcommand path`` () =
 [<Fact>]
 let ``local is the deepest command and values look outwards`` () =
     seen.Clear()
-    Complete.candidates [ "--remote"; "origin"; "checkout"; "deep"; "x" ] app |> ignore
-    let c = Complete.candidates [ "--remote"; "origin"; "checkout"; "" ] app
+    Complete.candidates [ "--remote"; "origin"; "checkout"; "deep"; "x" ] (App.ofCommand app) |> ignore
+    let c = Complete.candidates [ "--remote"; "origin"; "checkout"; "" ] (App.ofCommand app)
     ignore c
     let ctx = seen |> Seq.last
     Assert.Equal("checkout", (CompletionContext.local ctx).CommandName)
@@ -120,7 +120,7 @@ let ``required args and validators are not enforced for the context`` () =
     // `must` is required and absent; the completer still runs
     Assert.NotEmpty(vals [ "checkout"; "" ])
     let failing = app |> Command.validate (fun _ -> Error "never")
-    Assert.NotEmpty(Complete.candidates [ "checkout"; "" ] failing)
+    Assert.NotEmpty(Complete.candidates [ "checkout"; "" ] (App.ofCommand failing))
 
 [<Fact>]
 let ``env values and defaults are in the context`` () =
@@ -133,10 +133,10 @@ let ``env values and defaults are in the context`` () =
             |> Arg.completerValuesWith (fun ctx -> [ defaultArg (CompletionContext.tryString "remote" ctx) "-" + "," + defaultArg (CompletionContext.tryString "mode" ctx) "-" ])
         )
     let env k = if k = "T_REMOTE" then Some "upstream" else None
-    Assert.Equal<string list>([ "upstream,fast" ], Complete.candidatesWith env [ "" ] c |> List.map (fun c -> c.Value))
-    Assert.Equal<string list>([ "-,fast" ], Complete.candidates [ "" ] c |> List.map (fun c -> c.Value))
+    Assert.Equal<string list>([ "upstream,fast" ], Complete.candidatesWith env [ "" ] (App.ofCommand c) |> List.map (fun c -> c.Value))
+    Assert.Equal<string list>([ "-,fast" ], Complete.candidates [ "" ] (App.ofCommand c) |> List.map (fun c -> c.Value))
     // respond passes the environment on
-    let out = Complete.respond (fun k -> if k = "T_COMPLETE" then Some "bash" elif k = "T_REMOTE" then Some "upstream" else None) [ "" ] c
+    let out = Complete.respond (fun k -> if k = "T_COMPLETE" then Some "bash" elif k = "T_REMOTE" then Some "upstream" else None) [ "" ] (App.ofCommand c)
     Assert.Equal(Some "upstream,fast\n", out)
 
 [<Fact>]
@@ -145,12 +145,12 @@ let ``the partial word completer still works unchanged`` () =
         Command.create "t"
         |> Command.arg (Arg.create "x" |> Arg.positional 1 |> Arg.completerValues (fun w -> [ w + "!" ]))
         |> Command.arg (Arg.create "y" |> Arg.long "y" |> Arg.completer (fun w -> [ { Value = w; Help = Some "h" } ]))
-    Assert.Equal<string list>([ "ab!" ], Complete.candidates [ "ab" ] c |> List.map (fun c -> c.Value))
-    Assert.Equal<Candidate list>([ { Value = "z"; Help = Some "h" } ], Complete.candidates [ "--y=z" ] c)
+    Assert.Equal<string list>([ "ab!" ], Complete.candidates [ "ab" ] (App.ofCommand c) |> List.map (fun c -> c.Value))
+    Assert.Equal<Candidate list>([ { Value = "z"; Help = Some "h" } ], Complete.candidates [ "--y=z" ] (App.ofCommand c))
 
 [<Fact>]
 let ``parseLenient keeps what parses and skips what does not`` () =
-    let m = Parser.parseLenient (fun _ -> None) app [ "--bogus"; "--jobs"; "abc"; "-v"; "--remote"; "origin"; "checkout"; "--onto" ]
+    let m = Parser.parseLenient (fun _ -> None) (App.ofCommand app).Options app [ "--bogus"; "--jobs"; "abc"; "-v"; "--remote"; "origin"; "checkout"; "--onto" ]
     Assert.True(Matches.flag "verbose" m)
     Assert.Equal(Some "origin", Matches.tryString "remote" m)
     Assert.False(Matches.contains "jobs" m)
@@ -158,4 +158,4 @@ let ``parseLenient keeps what parses and skips what does not`` () =
     // the strict parser rejects the same words
     Assert.True(Result.isError (Command.tryParse [ "--bogus"; "-v" ] app))
     // nothing parses: still a Matches
-    Assert.Equal("git", (Parser.parseLenient (fun _ -> None) app [ "-x"; "--" ; "--zzz" ]).CommandName)
+    Assert.Equal("git", (Parser.parseLenient (fun _ -> None) (App.ofCommand app).Options app [ "-x"; "--" ; "--zzz" ]).CommandName)

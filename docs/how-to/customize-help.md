@@ -42,7 +42,7 @@ The fallbacks are:
 - Shell completions always use the short text, so a multi-paragraph long help never ends up in a completion menu (Fish's single-line description included).
 - `Command.check` rejects `longHelp` on an `Arg.hidden` arg, since it would never be shown.
 
-The long layout wraps to `Command.helpWidth` like the rest of the help, and `app help sub` and `app sub --help` both use it.
+The long layout wraps to `App.helpWidth` like the rest of the help, and `app help sub` and `app sub --help` both use it.
 
 ## Add examples or notes around the help
 
@@ -71,7 +71,7 @@ Examples:
 
 - Examples show in `--help` and `myapp help`, not in `-h`, which stays a short summary like `Command.longAbout`.
 - The section goes after the options and before `afterHelp`. Each example belongs to the command that declares it, so `myapp help build` shows the examples on `build`.
-- The description wraps to `Command.helpWidth`; the command line never wraps, so it can be copied as is. An empty description prints just the command line.
+- The description wraps to `App.helpWidth`; the command line never wraps, so it can be copied as is. An empty description prints just the command line.
 
 ## Group options under your own heading
 
@@ -125,16 +125,17 @@ Both show the short help, like `-h`, for the root command and every subcommand. 
 
 Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb` and piped output turn it off, so redirected output stays clean; `FORCE_COLOR` and `CLICOLOR_FORCE` turn it on even when piped (`NO_COLOR` wins).
 
-Override the choice with `Command.colour` (only the root command's setting is used):
+Override the choice with `App.colour` (only the root command's setting is used):
 
 ```fsharp
 Command.create "myapp"
-|> Command.colour ColourChoice.Never   // or Always, or Auto (the default)
+|> App.ofCommand
+|> App.colour ColourChoice.Never   // or Always, or Auto (the default)
 ```
 
-`Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` returns errors as data and never colours them; colour is decided when you draw one. `Command.parse` and `run` do that from the terminal and environment; to draw it yourself, call `Command.renderErrorWith env outTty errTty cmd error`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
+`Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` returns errors as data and never colours them; colour is decided when you draw one. `Command.parse` and `run` do that from the terminal and environment; to draw it yourself, call `App.renderErrorWith env outTty errTty cmd error`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
 
-To change the colours, give the root command a theme: `Command.theme Theme.winter`, or let users choose with `Command.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
+To change the colours, give the root command a theme: `App.theme Theme.winter`, or let users choose with `App.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
 
 ## Version
 
@@ -170,11 +171,12 @@ To take the version from your project file instead of a string, see [Version fro
 - When that column would be narrower than 20 columns, each description moves to the line below its name, indented by 10.
 - A long `Usage:` line continues on the next line, aligned after `Usage: `.
 
-Set a fixed width with `Command.helpWidth` (only the root command's setting is used). It also applies to what `Command.tryParse*` and `Command.parseIn` give, which do not detect the terminal and otherwise do not wrap. That's useful for snapshot tests or generated docs:
+Set a fixed width with `App.helpWidth` (only the root command's setting is used). It also applies to what `Command.tryParse*` and `Command.parseIn` give, which do not detect the terminal and otherwise do not wrap. That's useful for snapshot tests or generated docs:
 
 ```fsharp
 Command.create "myapp"
-|> Command.helpWidth 80
+|> App.ofCommand
+|> App.helpWidth 80
 ```
 
 ## The usage line

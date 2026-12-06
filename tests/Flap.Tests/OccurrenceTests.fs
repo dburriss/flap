@@ -108,10 +108,10 @@ let ``an option without a value is an empty appearance`` () =
 
 [<Fact>]
 let ``occurrences work after response file expansion`` () =
-    let cmd = app |> Command.responseFiles "@"
+    let cmd = app |> App.ofCommand |> App.responseFiles "@"
     let read p = if p = "f" then Some "-x\na" else None
-    let argv = Command.expandResponseFiles read [ "-v"; "@f"; "-x"; "b" ] cmd |> Result.defaultWith (fun _ -> failwith "x")
-    let m = parse argv cmd
+    let argv = App.expandResponseFiles read [ "-v"; "@f"; "-x"; "b" ] cmd |> Result.defaultWith (fun _ -> failwith "x")
+    let m = parse argv cmd.Command
     Assert.Equal<int list>([ 2; 4 ], Matches.indicesOf "x" m)
 
 [<Fact>]

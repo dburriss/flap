@@ -15,7 +15,7 @@ let plain =
     |> Command.arg (Arg.create "mode" |> Arg.long "mode" |> Arg.possibleValues [ "z"; "a" ])
     |> Command.arg (Arg.create "dyn" |> Arg.long "dyn" |> Arg.completerValues (fun _ -> []))
 
-let gen sh = Completions.generate sh app
+let gen sh = Completions.generate sh (App.ofCommand app)
 
 [<Fact>]
 let ``the helpers set and compose directives`` () =
@@ -70,20 +70,20 @@ let ``powershell keeps the generated order and has no directive code`` () =
     Assert.DoesNotContain("compopt", s)
     // the same script as for the app without any directive set
     let stripped = { app with Args = app.Args |> List.map (fun a -> { a with Directive = Directive.none }) }
-    Assert.Equal(Completions.generate PowerShell stripped, s)
+    Assert.Equal(Completions.generate PowerShell (App.ofCommand stripped), s)
 
 [<Fact>]
 let ``keepOrder on a runtime completer reaches nushell`` () =
     let c = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.completerValues (fun _ -> []) |> Arg.keepOrder)
-    Assert.Contains("{ options: { sort: false }, completions: $in }", Completions.generate Nushell c)
-    Assert.Contains("dyn=1; dir=o", Completions.generate Bash c)
+    Assert.Contains("{ options: { sort: false }, completions: $in }", Completions.generate Nushell (App.ofCommand c))
+    Assert.Contains("dyn=1; dir=o", Completions.generate Bash (App.ofCommand c))
 
 [<Fact>]
 let ``scripts without directives are unchanged`` () =
     for sh in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
-        let s = Completions.generate sh plain
+        let s = Completions.generate sh (App.ofCommand plain)
         Assert.DoesNotContain("dir=", s)
         Assert.DoesNotContain("cadd", s)
         Assert.DoesNotContain("compopt -o nospace", s)
         Assert.DoesNotContain("sort: false", s)
-    Assert.DoesNotContain(" -k", Completions.generate Fish plain)
+    Assert.DoesNotContain(" -k", Completions.generate Fish (App.ofCommand plain))

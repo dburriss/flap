@@ -172,12 +172,13 @@ let ``the default search is system, user, then project`` () =
 
 let private cmd =
     Command.create "app"
-    |> Command.envPrefix "APP"
     |> Command.arg Arg.configFile
     |> Command.arg (Arg.create "port" |> Arg.long "port" |> Arg.parser Value.int)
+    |> App.ofCommand
+    |> App.envPrefix "APP"
 
 let private run argv env load =
-    let config, problems = load (Command.explicitConfigPath env (Some "config") argv cmd)
+    let config, problems = load (App.explicitConfigPath env (Some "config") argv cmd)
     let input = ParseInput.defaults |> ParseInput.withConfig config |> ParseInput.withConfigProblems (problems |> List.map ConfigError.render)
     let r = parseEdge env false false input argv cmd
     let m = match r.Result with Ok m -> m | Error _ -> Matches.empty "app"
@@ -221,6 +222,6 @@ let ``a bad config value reports the file and key`` () =
 
 [<Fact>]
 let ``configFile is a valid global arg that is not read from config`` () =
-    Assert.Empty(Command.check cmd)
+    Assert.Empty(App.check cmd)
     let m, _, _, _ = run [] noEnv (fun _ -> Config.ofList "f" [ "config", [ "other.yaml" ] ], [])
     Assert.False(Matches.contains "config" m)

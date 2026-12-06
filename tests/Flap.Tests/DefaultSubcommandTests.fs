@@ -135,7 +135,7 @@ let ``help marks the default and lists its options`` () =
 
 [<Fact>]
 let ``the help model flags the default command`` () =
-    let page = Help.page false "app" app []
+    let page = Help.page Messages.english false "app" app []
     let items = page.Commands |> List.collect (fun g -> g.Items)
     Assert.True((items |> List.find (fun c -> c.Name = "serve")).Default)
     Assert.False((items |> List.find (fun c -> c.Name = "build")).Default)

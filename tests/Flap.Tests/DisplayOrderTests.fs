@@ -7,7 +7,7 @@ let private flag (id: string) = Arg.create id |> Arg.long id |> Arg.flag |> Arg.
 
 let private names (g: HelpGroup<HelpArg>) = g.Items |> List.map (fun a -> a.Id)
 let private optionIds (cmd: Command) =
-    (Help.page false "app" cmd []).Args |> List.find (fun g -> g.Heading = "Options") |> names
+    (Help.page Messages.english false "app" cmd []).Args |> List.find (fun g -> g.Heading = "Options") |> names
 
 let private helpOf argv cmd =
     match Command.tryParse argv cmd with
@@ -48,7 +48,7 @@ let ``ordering is per heading`` () =
         Command.create "app"
         |> Command.args [ flag "b"; flag "x" |> Arg.helpHeading "More"; flag "a"; flag "w" |> Arg.helpHeading "More" ]
         |> Command.sortHelp
-    let p = Help.page false "app" c []
+    let p = Help.page Messages.english false "app" c []
     Assert.Equal<string list>([ "a"; "b"; "help" ], names (p.Args |> List.find (fun g -> g.Heading = "Options")))
     Assert.Equal<string list>([ "w"; "x" ], names (p.Args |> List.find (fun g -> g.Heading = "More")))
 
@@ -80,7 +80,7 @@ let ``positionals are always listed by index`` () =
         Command.create "app"
         |> Command.args [ Arg.create "second" |> Arg.positional 2 |> Arg.displayOrder -5; Arg.create "first" |> Arg.positional 1 ]
         |> Command.sortHelp
-    let p = Help.page false "app" c []
+    let p = Help.page Messages.english false "app" c []
     Assert.Equal<string list>([ "first"; "second" ], names (p.Args |> List.find (fun g -> g.Heading = "Arguments")))
 
 [<Fact>]
@@ -95,7 +95,7 @@ let ``subcommands: displayOrder and sortHelp per heading`` () =
         Command.create "app"
         |> Command.subcommands [ s "zip"; s "build"; s "run" |> Command.displayOrder -1; s "x" |> Command.helpHeading "Extra"; s "a" |> Command.helpHeading "Extra" ]
     let cmds (c: Command) (heading: string) =
-        (Help.page false "app" c []).Commands |> List.find (fun g -> g.Heading = heading) |> fun g -> g.Items |> List.map (fun x -> x.Name)
+        (Help.page Messages.english false "app" c []).Commands |> List.find (fun g -> g.Heading = heading) |> fun g -> g.Items |> List.map (fun x -> x.Name)
     Assert.Equal<string list>([ "run"; "zip"; "build"; "help" ], cmds c "Commands")
     Assert.Equal<string list>([ "x"; "a" ], cmds c "Extra")
     let sorted = c |> Command.sortHelp
@@ -111,5 +111,5 @@ let ``subcommands inherit sortHelp`` () =
 
 [<Fact>]
 let ``generated docs follow the help order`` () =
-    let man = Docs.man (ManOptions.create "2026-12-04") (app |> Command.sortHelp)
+    let man = Docs.man (ManOptions.create "2026-12-04") (app |> Command.sortHelp |> App.ofCommand)
     Assert.True(man.IndexOf "apple" < man.IndexOf "zebra")

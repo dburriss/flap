@@ -26,9 +26,6 @@ module Help =
             | LabelPart.Value t -> placeholder theme t)
         |> String.concat ""
 
-    /// The messages of a command: its own, or the English ones.
-    let internal messagesOf (cmd: Command) : Messages = defaultArg cmd.Messages Messages.english
-
     let private builtinHelp (m: Messages) (long: bool) : Arg =
         { Arg.create "help" with
             Short = Some 'h'
@@ -52,8 +49,7 @@ module Help =
         cmd.VersionFlag && (cmd.VersionText.IsSome || cmd.LongVersion.IsSome)
 
     /// Built-in help/version flags for a command.
-    let builtins (cmd: Command) : Arg list =
-        let m = messagesOf cmd
+    let builtins (m: Messages) (cmd: Command) : Arg list =
         (if cmd.HelpFlag then [ builtinHelp m false ] else [])
         @ (if hasVersion cmd then [ builtinVersion m ] else [])
 
@@ -134,26 +130,18 @@ module Help =
                 | None, false -> [ LabelPart.Text " "; LabelPart.Value v ]
             if Arg.takesValue a then names @ valueSegs else names
 
-    /// `sub` with the settings it takes from its parent `parent`: the help width and help renderer (only the
-    /// root command's are used) and, with `Command.propagateVersion`, the version of a subcommand that has none.
-    let inheritWidth (parent: Command) (sub: Command) : Command =
+    /// `sub` with the settings it takes from its parent `parent`: the settings that apply to a command and its
+    /// subcommands (`sortHelp`, `showConfigKeys`, `windowsHelp`, `propagateVersion`) and, with
+    /// `Command.propagateVersion`, the version of a subcommand that has none.
+    let inheritFrom (parent: Command) (sub: Command) : Command =
         let propagate = parent.PropagateVersion && parent.VersionFlag && sub.VersionText.IsNone && sub.LongVersion.IsNone
         { sub with
-            HelpWidth = parent.HelpWidth
-            HelpRenderer = parent.HelpRenderer
-            Messages = (match parent.Messages with Some _ -> parent.Messages | None -> sub.Messages)
             PropagateVersion = parent.PropagateVersion || sub.PropagateVersion
             SortHelp = parent.SortHelp || sub.SortHelp
             ShowConfigKeys = parent.ShowConfigKeys || sub.ShowConfigKeys
             WindowsHelp = parent.WindowsHelp || sub.WindowsHelp
             VersionText = if propagate then parent.VersionText else sub.VersionText
             LongVersion = if propagate then parent.LongVersion else sub.LongVersion }
-
-    /// Wrap a block of text to the command's help width; unchanged when there is none.
-    let private wrapBlock (cmd: Command) (text: string) : string list =
-        match cmd.HelpWidth with
-        | Some w -> Width.wrap w text
-        | None -> [ text ]
 
     /// How a required option is written in the usage line: `--name <NAME>`, `-n <NAME>` (no long name),
     /// `--name=<NAME>` (requireEquals), `--name <NAME>...` (repeatable).
@@ -177,7 +165,7 @@ module Help =
     /// (and required groups of options, as `<--a|--b>`) are listed by name, including the required global args
     /// in `globals` (the ones the command inherits); `[OPTIONS]` stands for the rest and is left out when there
     /// are none.
-    let usageOf (path: string) (cmd: Command) (globals: Arg list) : HelpUsage =
+    let usageOf (m: Messages) (path: string) (cmd: Command) (globals: Arg list) : HelpUsage =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let args = cmd.Args @ inherited
         // An arg that is required unless another is given is not always required, so it is not spelled out.
@@ -197,7 +185,7 @@ module Help =
                     Some(g, members))
         let listed = requiredIds @ (groups |> List.collect (fun (_, ms) -> ms |> List.map (fun a -> a.Id)))
         let hasOpts =
-            (builtins cmd @ args)
+            (builtins m cmd @ args)
             |> List.exists (fun a -> a.Index.IsNone && not (Arg.hiddenEverywhere a) && not (List.contains a.Id listed))
         let positionals =
             cmd.Args
@@ -207,7 +195,6 @@ module Help =
                 let n = "<" + valueNameOf a + (if a.MaxValues > 1 then ">..." else ">")
                 if a.Required then n else "[" + n.TrimEnd('.') + "]" + (if a.MaxValues > 1 then "..." else ""))
         let sub =
-            let m = messagesOf cmd
             if cmd.Subcommands.IsEmpty then []
             elif cmd.SubcommandRequired then [ "<" + m.PlaceholderCommand + ">" ]
             else [ "[" + m.PlaceholderCommand + "]" ]
@@ -218,7 +205,7 @@ module Help =
         { Command = path
           Parts =
             List.map usageOption required @ groupParts
-            @ (if hasOpts then [ "[" + (messagesOf cmd).PlaceholderOptions + "]" ] else [])
+            @ (if hasOpts then [ "[" + m.PlaceholderOptions + "]" ] else [])
             @ positionals @ sub }
 
     /// `Usage: app ...` drawn in `theme`, wrapped to `width` with continuation lines aligned after `Usage: `.
@@ -230,10 +217,16 @@ module Help =
         | Some w -> Width.wrapIndented "" (String.replicate (Width.display label + 1) " ") w line |> String.concat "\n"
         | None -> line
 
-    /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, drawn in `theme`. See `usageOf`. Wrapped to the
-    /// command's help width.
+    /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, drawn as `ctx` says: its theme, wrapped to its width,
+    /// worded with its messages. See `usageOf`.
+    let usageWithGlobalsIn (ctx: HelpContext) (path: string) (cmd: Command) (globals: Arg list) : string =
+        renderUsage ctx.Messages ctx.Theme ctx.Width (usageOf ctx.Messages path cmd globals)
+
+    let private englishIn (theme: Theme) : HelpContext = { Theme = theme; Width = None; Messages = Messages.english }
+
+    /// `usageWithGlobalsIn` with the English messages and no wrapping, in `theme`.
     let usageWithGlobalsThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) : string =
-        renderUsage (messagesOf cmd) theme cmd.HelpWidth (usageOf path cmd globals)
+        usageWithGlobalsIn (englishIn theme) path cmd globals
 
     /// `Usage: app --name <NAME> [OPTIONS] <ARG> [COMMAND]`, in the default theme when `colour` is true. See
     /// `usageWithGlobalsThemed`.
@@ -404,9 +397,7 @@ module Help =
 
     /// What help shows for `cmd`, as data (see `HelpPage`). `globals` are the global args it inherits. `long`
     /// is the `--help` variant. Hidden args, commands and possible values are left out unless `inc`.
-    let pageWith (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
-        let cmd = EnvPrefix.resolve cmd
-        let m = messagesOf cmd
+    let pageWith (m: Messages) (inc: bool) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
         let shown (a: Arg) = inc || not (Arg.hiddenIn long a)
         // The config key an arg is shown with (`Command.showConfigKeys`): its own key in this command's section,
         // or the root-level key of an inherited global.
@@ -427,7 +418,7 @@ module Help =
              |> List.map (fun a ->
                  let isInherited = List.exists (fun g -> obj.ReferenceEquals(g, a)) inheritedOpts
                  helpArg inc long false isInherited (configKeyOf isInherited a) a))
-            @ (builtins cmd
+            @ (builtins m cmd
                |> List.map (fun a -> helpArg inc long true false None (if a.Id = "help" then builtinHelp m long else a)))
         let plain = options |> List.filter (fun a -> a.Arg.HelpHeading.IsNone)
         let headings = options |> List.choose (fun a -> a.Arg.HelpHeading) |> List.distinct
@@ -465,7 +456,7 @@ module Help =
           Long = long
           Before = cmd.BeforeHelp
           About = (if long then (match cmd.LongAbout with Some _ as l -> l | None -> cmd.About) else cmd.About)
-          Usage = usageOf path cmd globals
+          Usage = usageOf m path cmd globals
           Commands =
             (if subs.IsEmpty then
                  []
@@ -490,8 +481,8 @@ module Help =
 
     /// What `-h` (or, with `long`, `--help`) shows for `cmd`, as data. `globals` are the global args it
     /// inherits.
-    let page (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
-        pageWith false long path cmd globals
+    let page (m: Messages) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpPage =
+        pageWith m false long path cmd globals
 
     /// Draw a page in `theme`, wrapped to `width` columns (`None` = no wrapping). The built-in renderer.
     let renderPage (ctx: HelpContext) (page: HelpPage) : string =
@@ -559,25 +550,27 @@ module Help =
                | None -> []) ]
         (sections |> List.concat |> String.concat "\n").TrimEnd() + "\n"
 
-    /// Full help text for a command, drawn in `theme`. `globals` are inherited global args.
+    /// Full help text for a command, drawn with the built-in layout as `ctx` says (theme, width, messages).
+    /// `globals` are inherited global args.
+    let renderIn (ctx: HelpContext) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
+        renderPage ctx (page ctx.Messages long path cmd globals)
+
+    /// `renderIn` with the English messages and no wrapping, in `theme`.
     let renderThemed (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
-        renderPage { Theme = theme; Width = cmd.HelpWidth; Messages = messagesOf cmd } (page long path cmd globals)
+        renderIn (englishIn theme) path cmd globals long
 
-    /// Help for a command as `-h`, `--help` and `help <sub>` show it: the command's renderer
-    /// (`Command.helpRenderer`) draws its page, or the built-in layout when it has none. `theme` is the theme to
-    /// draw in and the width is the command's help width.
-    let show (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
-        let render = defaultArg cmd.HelpRenderer renderPage
-        render { Theme = theme; Width = cmd.HelpWidth; Messages = messagesOf cmd } (page long path cmd globals)
+    /// Help for a command as `-h`, `--help` and `help <sub>` show it: `renderer` (`App.helpRenderer`) draws its
+    /// page, or the built-in layout when there is none, as `ctx` says.
+    let show (renderer: HelpRenderer option) (ctx: HelpContext) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
+        (defaultArg renderer renderPage) ctx (page ctx.Messages long path cmd globals)
 
-    /// The usage of `cmd` as an error carries it: the usage line and the width to wrap it to. Built only when
-    /// an error is raised.
-    let errorUsage (path: string) (cmd: Command) (globals: Arg list) : ErrorUsage =
-        { Usage = usageOf path cmd globals; Width = cmd.HelpWidth }
+    /// The usage of `cmd` as an error carries it. Built only when an error is raised.
+    let errorUsage (m: Messages) (path: string) (cmd: Command) (globals: Arg list) : ErrorUsage =
+        { Usage = usageOf m path cmd globals }
 
     /// The help `-h` (or, with `long`, `--help`) shows for `cmd`, as a `ParseError.DisplayHelp` carries it.
-    let request (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpRequest =
-        { Page = page long path cmd globals; Width = cmd.HelpWidth }
+    let request (m: Messages) (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpRequest =
+        { Page = page m long path cmd globals }
 
     /// Full help text for a command, in the default theme when `colour` is true. `globals` are inherited global
     /// args. See `renderThemed`.

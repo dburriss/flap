@@ -122,10 +122,10 @@ let ``check rejects it with nothing to stop at`` () =
 
 [<Fact>]
 let ``completion stops offering flags after the first positional`` () =
-    let values argv = Complete.candidates argv stopping |> List.map (fun c -> c.Value)
+    let values argv = Complete.candidates argv (App.ofCommand stopping) |> List.map (fun c -> c.Value)
     Assert.Contains("--quiet", values [ "-" ])
     Assert.DoesNotContain("--quiet", values [ "git"; "-" ])
-    Assert.Contains("--quiet", Complete.candidates [ "git"; "-" ] wrap |> List.map (fun c -> c.Value))
+    Assert.Contains("--quiet", Complete.candidates [ "git"; "-" ] (App.ofCommand wrap) |> List.map (fun c -> c.Value))
 
 [<Fact>]
 let ``tryParseAll reports as usual`` () =

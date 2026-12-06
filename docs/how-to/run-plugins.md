@@ -7,9 +7,10 @@ Make `app foo` run an executable named `app-foo`, show it in help and completion
 ```fsharp
 let root =
     Command.create "app"
-    |> Command.messages myMessages                      // optional; before Plugins.enable
     |> Command.subcommand build
     |> Plugins.enable (PluginHostOptions.create "app")
+    |> App.ofCommand
+    |> App.messages myMessages                      // optional; before Plugins.enable
 
 [<EntryPoint>]
 let main argv = Plugins.run (List.ofArray argv) root    // instead of Command.run
@@ -46,7 +47,7 @@ app plugin describe foo [--refresh]
 app plugin exec foo --some-flag          # run a plugin even if a built-in has its name
 ```
 
-`install` takes a plugin from a local file and describes it. It refuses a name that a built-in command already has, and a name that is already installed unless `--force`. Rename the subcommand with `PluginHostOptions.managementCommand "extension"`, or leave it out with `noManagementCommand` if your app installs plugins some other way. The texts are in [`Messages`](../reference/messages.md), so `Command.messages Messages.dutch` translates them.
+`install` takes a plugin from a local file and describes it. It refuses a name that a built-in command already has, and a name that is already installed unless `--force`. Rename the subcommand with `PluginHostOptions.managementCommand "extension"`, or leave it out with `noManagementCommand` if your app installs plugins some other way. The texts are in [`Messages`](../reference/messages.md), so `App.messages Messages.dutch` translates them.
 
 ## Install from somewhere other than a file
 

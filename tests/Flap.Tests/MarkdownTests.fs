@@ -5,14 +5,14 @@ open Flap
 open Flap.Tests.DocsFixture
 
 let opts = MarkdownOptions.create
-let files o = Docs.markdownFiles o app |> dict
+let files o = Docs.markdownFiles o (App.ofCommand app) |> dict
 
 [<Fact>]
-let ``one document snapshot`` () = checkSnapshot "greet.md" (Docs.markdown opts app)
+let ``one document snapshot`` () = checkSnapshot "greet.md" (Docs.markdown opts (App.ofCommand app))
 
 [<Fact>]
 let ``one document with hidden items snapshot`` () =
-    checkSnapshot "greet-hidden.md" (Docs.markdown (opts |> MarkdownOptions.includeHidden) app)
+    checkSnapshot "greet-hidden.md" (Docs.markdown (opts |> MarkdownOptions.includeHidden) (App.ofCommand app))
 
 [<Fact>]
 let ``files snapshot`` () =
@@ -22,14 +22,14 @@ let ``files snapshot`` () =
 
 [<Fact>]
 let ``one file per visible command`` () =
-    Assert.Equal<string list>([ "greet.md"; "greet-send.md" ], Docs.markdownFiles opts app |> List.map fst)
+    Assert.Equal<string list>([ "greet.md"; "greet-send.md" ], Docs.markdownFiles opts (App.ofCommand app) |> List.map fst)
     Assert.Equal<string list>(
         [ "greet.md"; "greet-send.md"; "greet-debug.md" ],
-        Docs.markdownFiles (opts |> MarkdownOptions.includeHidden) app |> List.map fst)
+        Docs.markdownFiles (opts |> MarkdownOptions.includeHidden) (App.ofCommand app) |> List.map fst)
 
 [<Fact>]
 let ``the index links every command to its heading anchor`` () =
-    let d = Docs.markdown opts app
+    let d = Docs.markdown opts (App.ofCommand app)
     Assert.Contains("| [`greet send`](#greet-send) | Send a greeting |", d)
     Assert.Contains("\n## greet send\n", d)
     // the title must not share the root command's anchor
@@ -37,7 +37,7 @@ let ``the index links every command to its heading anchor`` () =
 
 [<Fact>]
 let ``the title can be set`` () =
-    Assert.StartsWith("# Greet CLI\n", Docs.markdown (opts |> MarkdownOptions.title "Greet CLI") app)
+    Assert.StartsWith("# Greet CLI\n", Docs.markdown (opts |> MarkdownOptions.title "Greet CLI") (App.ofCommand app))
 
 [<Fact>]
 let ``files link to the parent and to the subcommands`` () =
@@ -46,15 +46,15 @@ let ``files link to the parent and to the subcommands`` () =
 
 [<Fact>]
 let ``options are a list with notes and described values nested`` () =
-    let d = Docs.markdown opts app
+    let d = Docs.markdown opts (App.ofCommand app)
     Assert.Contains("- `-n, --name <NAME>` — Who to greet. *Required.* Env: `GREET_NAME`.", d)
     Assert.Contains("- `--style <STYLE>` — Output style. Default: `plain`.\n  - `plain`: Plain text (aliases: `p`)\n  - `fancy`: Boxed output", d)
     Assert.Contains("- `--[no-]colour, --[no-]color` — Colour the output", d)
 
 [<Fact>]
 let ``hidden items are marked when included and absent otherwise`` () =
-    let plain = Docs.markdown opts app
-    let all = Docs.markdown (opts |> MarkdownOptions.includeHidden) app
+    let plain = Docs.markdown opts (App.ofCommand app)
+    let all = Docs.markdown (opts |> MarkdownOptions.includeHidden) (App.ofCommand app)
     Assert.DoesNotContain("--trace", plain)
     Assert.DoesNotContain("greet debug", plain)
     Assert.DoesNotContain("`secret`", plain)
@@ -74,7 +74,7 @@ let tricky =
 
 [<Fact>]
 let ``prose punctuation is escaped`` () =
-    let d = Docs.markdown opts tricky
+    let d = Docs.markdown opts (App.ofCommand tricky)
     Assert.Contains("\n\\- not a list\n", d)
     Assert.Contains("\n\\1. not numbered\n", d)
     Assert.Contains("\n\\+ plus \\<b\\>html\\</b\\> and \\* star and \\_under\\_ and \\[link\\](x) and \\\\ back\n", d)
@@ -82,17 +82,17 @@ let ``prose punctuation is escaped`` () =
 
 [<Fact>]
 let ``a pipe in a table cell is escaped`` () =
-    let d = Docs.markdown opts tricky
+    let d = Docs.markdown opts (App.ofCommand tricky)
     Assert.Contains("| [`t s`](#t-s) | has \\| pipe |", d)
 
 [<Fact>]
 let ``code spans use a longer fence than the backticks inside`` () =
-    let d = Docs.markdown opts tricky
+    let d = Docs.markdown opts (App.ofCommand tricky)
     Assert.Contains("Default: ``has `tick` and | pipe``.", d)
 
 [<Fact>]
 let ``code blocks use a longer fence than the backticks inside`` () =
-    let d = Docs.markdown opts tricky
+    let d = Docs.markdown opts (App.ofCommand tricky)
     Assert.Contains("\n````\n# uses ``` backticks\nt `cmd` ```fence```\n````\n", d)
 
 // ---- replaceBetween

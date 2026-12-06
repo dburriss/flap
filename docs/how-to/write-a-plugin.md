@@ -4,7 +4,7 @@ A plugin is a separate executable named `app-foo` that the host runs for `app fo
 
 ## Make a Flap program a plugin
 
-Name the program after the plugin, give it a description, and call `Command.plugin` with the host's name on the root command:
+Name the program after the plugin, give it a description, and call `App.plugin` with the host's name on the root command:
 
 ```fsharp
 open Flap
@@ -22,11 +22,12 @@ let main argv =
             ctx.Out("deploying " + Context.getString "target" ctx + "\n")
             0)
     )
-    |> Command.plugin "app"                            // the host this is a plugin of
-    |> Command.run (List.ofArray argv)
+    |> App.ofCommand
+    |> App.plugin "app"                            // the host this is a plugin of
+    |> App.run (List.ofArray argv)
 ```
 
-`Command.plugin` adds a hidden `--flap-describe` flag that prints the command tree as JSON, which is how the host shows your plugin in `app --help`, man pages and completions without running it for real. When the host starts the program, usage, help and errors say `app foo` instead of `app-foo`, and the host's colour choice and theme apply. Run on its own, the program behaves as a normal one. It works under Native AOT and Fable.
+`App.plugin` adds a hidden `--flap-describe` flag that prints the command tree as JSON, which is how the host shows your plugin in `app --help`, man pages and completions without running it for real. When the host starts the program, usage, help and errors say `app foo` instead of `app-foo`, and the host's colour choice and theme apply. Run on its own, the program behaves as a normal one. It works under Native AOT and Fable.
 
 Try it before installing anything:
 
@@ -70,7 +71,7 @@ match PluginHost.tryRead "app" "foo" env with
 | None -> None                // started on its own, or by another program
 ```
 
-For errors raised by your own code use `Command.errorWith env cmd message`, which says `app foo` when the host started you.
+For errors raised by your own code use `App.errorWith env cmd message`, which says `app foo` when the host started you.
 
 ## Complete words dynamically
 

@@ -8,7 +8,8 @@ let private app =
     Command.create "app"
     |> Command.arg (Arg.create "n" |> Arg.short 'n' |> Arg.long "n" |> Arg.env "APP_N")
     |> Command.arg (Arg.create "rest" |> Arg.positional 1 |> Arg.numArgs 0 10)
-    |> Command.responseFiles "@"
+    |> App.ofCommand
+    |> App.responseFiles "@"
 
 let private files (xs: (string * string) list) : string -> string option =
     let d = dict xs
@@ -39,8 +40,8 @@ let ``defaults have nothing in them and the setters change one field each`` () =
 [<Fact>]
 let ``tryParse and tryParseWith are tryParseIn with defaults and an environment`` () =
     let env = function "APP_N" -> Some "7" | _ -> None
-    Assert.True((Command.tryParseWith env [] app = Command.tryParseIn (ParseInput.defaults |> ParseInput.withEnv env) [] app))
-    Assert.True((Command.tryParse [ "a" ] app = Command.tryParseIn ParseInput.defaults [ "a" ] app))
+    Assert.True((App.tryParseWith env [] app = App.tryParseIn (ParseInput.defaults |> ParseInput.withEnv env) [] app))
+    Assert.True((App.tryParse [ "a" ] app = App.tryParseIn ParseInput.defaults [ "a" ] app))
 
 [<Fact>]
 let ``one input carries env, config and response files together`` () =
@@ -48,40 +49,40 @@ let ``one input carries env, config and response files together`` () =
         ParseInput.defaults
         |> ParseInput.withEnv (function "APP_N" -> Some "fromenv" | _ -> None)
         |> ParseInput.withResponseFiles (files [ "a", "x\ny" ])
-    let m = Command.tryParseIn input [ "@a" ] app |> ok
+    let m = App.tryParseIn input [ "@a" ] app |> ok
     Assert.Equal(Some "fromenv", Matches.tryString "n" m)
     Assert.Equal<string list>([ "x"; "y" ], Matches.getMany "rest" m)
 
 [<Fact>]
 let ``config problems are an error that names the problem, but never hide help or version`` () =
     let input = ParseInput.defaults |> ParseInput.withConfigProblems [ "cannot read config 'x.json'" ]
-    match Command.tryParseIn input [] app with
+    match App.tryParseIn input [] app with
     | Error(Custom(msg, _, _) as e) ->
         Assert.Equal("cannot read config 'x.json'", msg)
         Assert.Equal(2, ParseError.exitCode e)
     | _ -> failwith "expected the config problem"
-    match Command.tryParseIn input [ "--help" ] app with
+    match App.tryParseIn input [ "--help" ] app with
     | Error(DisplayHelp _) -> ()
     | _ -> failwith "expected help"
 
 [<Fact>]
 let ``the collect-all and partial parses honour the input too`` () =
     let input = ParseInput.defaults |> ParseInput.withResponseFiles (files [ "a", "--bogus" ])
-    match Command.tryParseAllIn input [ "@a" ] app with
+    match App.tryParseAllIn input [ "@a" ] app with
     | Error [ UnknownArgument("--bogus", _, _, _) ] -> ()
     | other -> failwithf "unexpected %A" (other |> Result.map ignore)
-    let m, errs = Command.tryParsePartialIn (input |> ParseInput.withEnv (fun _ -> Some "v")) [ "@a" ] app
+    let m, errs = App.tryParsePartialIn (input |> ParseInput.withEnv (fun _ -> Some "v")) [ "@a" ] app
     Assert.Equal(1, errs.Length)
     Assert.Equal(Some "v", Matches.tryString "n" m)
-    match Command.tryParseAllIn (ParseInput.defaults |> ParseInput.withResponseFiles (files [])) [ "@missing" ] app with
+    match App.tryParseAllIn (ParseInput.defaults |> ParseInput.withResponseFiles (files [])) [ "@missing" ] app with
     | Error [ ResponseFileError("missing", _, _) ] -> ()
     | _ -> failwith "expected a response file error"
 
 [<Fact>]
 let ``tryRunIn picks the handler with the same input`` () =
-    let cmd = app |> Command.handler (fun _ -> 0)
+    let cmd = app |> App.map (Command.handler (fun _ -> 0))
     let input = ParseInput.defaults |> ParseInput.withResponseFiles (files [ "a", "-n\nq" ])
-    match Command.tryRunIn input [ "@a" ] cmd with
+    match App.tryRunIn input [ "@a" ] cmd with
     | Ok inv -> Assert.Equal(Some "q", Matches.tryString "n" inv.Context.Leaf)
     | Error e -> failwith (ParseError.render e)
 
@@ -110,8 +111,9 @@ let ``Plugins.runIn expands response files before choosing the plugin`` () =
     f.Plugin("/data/plugins/foo/app-foo", Ok(envelope "app" "foo" "Do foo"))
     let cmd =
         Command.create "app"
-        |> Command.responseFiles "@"
+        |> App.ofCommand
         |> Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.managedDirectory "/data/plugins")
+        |> App.responseFiles "@"
     let io: RunIo =
         { Env = (fun _ -> None); Out = ignore; Err = ignore; OutTty = false; ErrTty = false
           OnInterrupt = (fun _ -> (fun () -> ())); Exit = ignore }

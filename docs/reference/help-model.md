@@ -6,9 +6,9 @@ The types a [help renderer](../how-to/custom-help-renderer.md) works with. All a
 
 | Function | Purpose |
 |---|---|
-| `Command.helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r`. Root command only; subcommands use it |
-| `Help.page long path cmd globals` | The `HelpPage` of `cmd` (`long` = the `--help` variant). `globals` are the global args it inherits; hidden items are left out |
-| `Help.pageWith includeHidden long path cmd globals` | As `page`; with `includeHidden`, hidden items are listed (`Hidden = true`) |
+| `App.helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r`. Root command only; subcommands use it |
+| `Help.page messages long path cmd globals` | The `HelpPage` of `cmd` (`long` = the `--help` variant). `globals` are the global args it inherits; hidden items are left out |
+| `Help.pageWith messages includeHidden long path cmd globals` | As `page`; with `includeHidden`, hidden items are listed (`Hidden = true`) |
 | `Help.renderPage ctx page` | Flap's own renderer, a `HelpRenderer` |
 | `Help.show theme path cmd globals long` | What the parser prints: the command's renderer, or `renderPage` |
 | `Help.usageOf path cmd globals` | The `HelpUsage` of a command |
@@ -21,7 +21,7 @@ type HelpRenderer = HelpContext -> HelpPage -> string
 type HelpContext = { Theme: Theme; Width: int option }
 ```
 
-`Theme` is converted to the stream's colour level; with colour off every style is empty. `Width` is `Command.helpWidth`, or the terminal width (at most 100) under `Command.parse`; `None` means do not wrap.
+`Theme` is converted to the stream's colour level; with colour off every style is empty. `Width` is `App.helpWidth`, or the terminal width (at most 100) under `Command.parse`; `None` means do not wrap.
 
 ## `HelpPage`
 

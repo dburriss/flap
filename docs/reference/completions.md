@@ -1,7 +1,7 @@
 # Completions reference
 
 ```fsharp
-Completions.generate : Shell -> Command -> string
+Completions.generate : Shell -> App -> string
 ```
 
 `Shell` is one of `Bash`, `Zsh`, `Fish`, `PowerShell`, `Nushell`, `Elvish`. The function is pure and returns the script text.
@@ -9,8 +9,8 @@ Completions.generate : Shell -> Command -> string
 ## The `completion` subcommand
 
 ```fsharp
-Command.withCompletionCommand     : Command -> Command
-Command.withCompletionCommandWith : (CompletionOptions -> CompletionOptions) -> Command -> Command
+App.withCompletionCommand     : App -> App
+App.withCompletionCommandWith : (CompletionOptions -> CompletionOptions) -> App -> App
 
 CompletionOptions.named  : string -> CompletionOptions -> CompletionOptions   // default "completion"
 CompletionOptions.hidden : CompletionOptions -> CompletionOptions
@@ -22,7 +22,7 @@ Completions.installWith : string -> Shell -> Command -> string  // with another 
 Completions.shellName   : Shell -> string
 ```
 
-`tool completion <shell>` prints `Completions.generate shell tool`; `tool completion <shell> --instructions` prints `Completions.install`. The result of `Command.tryParse` is `Error(DisplayCompletion text)` (exit code 0); `Command.parse` prints it. The subcommand has a required positional `shell` whose possible values (with descriptions) are the shell names, a `--instructions` flag, and an `Installing:` section in its help.
+`tool completion <shell>` prints `Completions.generate shell app`; `tool completion <shell> --instructions` prints `Completions.install`. The result of `Command.tryParse` is `Error(DisplayCompletion text)` (exit code 0); `Command.parse` prints it. The subcommand has a required positional `shell` whose possible values (with descriptions) are the shell names, a `--instructions` flag, and an `Installing:` section in its help.
 
 - The subcommand skips its parent's required args, as `subcommandNegatesRequired` does, but only for itself.
 - `Command.check` reports a name clash with a subcommand of your own.

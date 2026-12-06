@@ -58,8 +58,8 @@ let ``renderWith colours error and tip prefixes`` () =
 [<Fact>]
 let ``Command.error usage is coloured when rendered for a stream that colours`` () =
     let draw colour =
-        let cmd = app |> Command.colour colour
-        Command.renderErrorWith (fun _ -> None) false false cmd (Command.error cmd "m")
+        let cmd = app |> App.ofCommand |> App.colour colour
+        App.renderErrorWith (fun _ -> None) false false cmd (App.error cmd "m")
     Assert.False(hasEsc (ParseError.render (Command.error app "m")))
     Assert.False(hasEsc (draw ColourChoice.Never))
     Assert.True(hasEsc (draw ColourChoice.Always))
@@ -186,7 +186,7 @@ let ``validators are skipped for external subcommands`` () =
 
 [<Fact>]
 let ``parseIn prints a validator error to stderr and ends with 2`` () =
-    let r = parseEdge (fun _ -> None) false false ParseInput.defaults [ "--from"; "9"; "--until"; "5" ] app
+    let r = parseEdge (fun _ -> None) false false ParseInput.defaults [ "--from"; "9"; "--until"; "5" ] (App.ofCommand app)
     Assert.Equal(Error 2, r.Result)
     Assert.StartsWith("error: --from must not be after --until", r.Err)
 

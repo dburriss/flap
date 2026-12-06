@@ -66,9 +66,8 @@ module internal DocModel =
 
     /// The tree of `root`. Hidden args (hidden from `--help`), hidden commands and hidden possible values are
     /// left out unless `includeHidden`.
-    let build (includeHidden: bool) (root: Command) : DocNode =
-        let root = EnvPrefix.resolve root
-        let ctxs = CompletionModel.all root
+    let build (m: Messages) (includeHidden: bool) (root: Command) : DocNode =
+        let ctxs = CompletionModel.all m root
         let paras (t: string option) = t |> Option.map Help.paragraphs |> Option.defaultValue []
         let rec node (ctx: Ctx) : DocNode =
             let cmd = ctx.Cmd
@@ -76,7 +75,7 @@ module internal DocModel =
             let inherited = ctx.Args |> List.skip cmd.Args.Length
             let path = String.concat " " ctx.Path
             // The same page `--help` is drawn from, with what is hidden from it left in on request.
-            let page = Help.pageWith includeHidden true path cmd inherited
+            let page = Help.pageWith m includeHidden true path cmd inherited
             // A page lists args by heading; the docs keep one list in help order (own args and the inherited
             // globals ordered together, then `-h` / `-V`), and group by heading themselves.
             let order = Help.orderArgs cmd (cmd.Args @ inherited) |> List.map (fun a -> a.Id)

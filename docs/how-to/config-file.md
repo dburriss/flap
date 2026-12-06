@@ -17,19 +17,20 @@ open Flap
 
 let cmd =
     Command.create "myapp"
-    |> Command.envPrefix "MYAPP"                          // MYAPP_PORT for --port, MYAPP_CONFIG for --config
-    |> Command.configUnknownKeys UnknownConfigKeys.Warn   // a typo in a config file is reported
     |> Command.arg Arg.configFile                         // --config <FILE>
     |> Command.arg (Arg.create "port" |> Arg.long "port" |> Arg.defaultValue "8080" |> Arg.parser (Value.int |> Value.range 1 65535))
     |> Command.arg (Arg.create "tag" |> Arg.long "tag" |> Arg.action Append)
     |> Command.arg (Arg.create "verbose" |> Arg.short 'v' |> Arg.long "verbose" |> Arg.action Count |> Arg.global')
     |> Command.subcommand (
+    |> App.ofCommand
+    |> App.envPrefix "MYAPP"                          // MYAPP_PORT for --port, MYAPP_CONFIG for --config
+    |> App.configUnknownKeys UnknownConfigKeys.Warn   // a typo in a config file is reported
         Command.create "remote"
         |> Command.subcommand (Command.create "add" |> Command.arg (Arg.create "url" |> Arg.long "url"))
     )
 ```
 
-`Command.envPrefix` is optional. Without it, only args with `Arg.env` read the environment.
+`App.envPrefix` is optional. Without it, only args with `Arg.env` read the environment.
 
 ## 2. Write a config file
 

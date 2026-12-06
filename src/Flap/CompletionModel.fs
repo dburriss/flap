@@ -14,18 +14,18 @@ module internal CompletionModel =
     type Slot = { First: int; Last: int option; Spec: ValueSpec }
 
     /// A command in the tree, with the args it accepts (own args + inherited globals, like the parser).
-    type Ctx = { CtxId: string; Path: string list; Cmd: Command; Args: Arg list }
+    type Ctx = { CtxId: string; Path: string list; Cmd: Command; Args: Arg list; Msgs: Messages }
 
     let ident (s: string) = s.Replace('-', '_')
 
-    let rec contexts (id: string) (path: string list) (inherited: Arg list) (cmd: Command) : Ctx list =
+    let rec contexts (m: Messages) (id: string) (path: string list) (inherited: Arg list) (cmd: Command) : Ctx list =
         // A passthrough inherits no globals: the program behind it parses its own command line.
         let inh = if cmd.Passthrough then [] else inherited |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let child = inh @ (cmd.Args |> List.filter (fun a -> a.Global))
-        { CtxId = id; Path = path; Cmd = cmd; Args = cmd.Args @ inh }
-        :: (cmd.Subcommands |> List.collect (fun s -> contexts (id + "__" + ident s.Name) (path @ [ s.Name ]) child (Help.inheritWidth cmd s)))
+        { CtxId = id; Path = path; Cmd = cmd; Args = cmd.Args @ inh; Msgs = m }
+        :: (cmd.Subcommands |> List.collect (fun s -> contexts m (id + "__" + ident s.Name) (path @ [ s.Name ]) child (Help.inheritFrom cmd s)))
 
-    let all (cmd: Command) = contexts (ident cmd.Name) [ cmd.Name ] [] cmd
+    let all (m: Messages) (cmd: Command) = contexts m (ident cmd.Name) [ cmd.Name ] [] cmd
 
     /// (word, child id) pairs for every subcommand name/alias of a context.
     let transitionsOf (ctx: Ctx) : (string * string) list =
@@ -44,7 +44,7 @@ module internal CompletionModel =
             Hidden = Arg.hiddenEverywhere a }
 
     let visibleOptions (ctx: Ctx) : Arg list =
-        (Help.builtins ctx.Cmd @ ctx.Args)
+        (Help.builtins ctx.Msgs ctx.Cmd @ ctx.Args)
         |> List.collect (fun a -> if a.Negatable && a.Long.IsSome then [ a; negation a ] else [ a ])
         |> List.filter (fun a -> a.Index.IsNone && not (Arg.hiddenEverywhere a))
 

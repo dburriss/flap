@@ -10,8 +10,9 @@ Dutch (`Messages.dutch`) and German (`Messages.german`) ship with Flap, next to 
 open Flap
 
 Command.create "app"
-|> Command.messages Messages.dutch
-|> Command.parse (List.ofArray argv)
+|> App.ofCommand
+|> App.messages Messages.dutch
+|> App.parse (List.ofArray argv)
 ```
 
 ```
@@ -22,7 +23,7 @@ fout: onverwacht argument '--nmae' gevonden
 Gebruik: app [OPTIES] [OPDRACHT]
 ```
 
-Set it before `Command.withCompletionCommand`, which words its own help when it is added. The translations are written for Flap and a native speaker's corrections are welcome.
+Set it before `App.withCompletionCommand`, which words its own help when it is added. The translations are written for Flap and a native speaker's corrections are welcome.
 
 ## Let the user choose
 
@@ -40,12 +41,12 @@ let messages =
     |> Option.orElse (env "MYAPP_LANG" |> Option.bind Messages.tryFind)
     |> Option.defaultWith (fun () -> Messages.fromLocale env)
 
-Command.create "app" |> Command.messages messages |> Command.parse argv
+Command.create "app" |> App.ofCommand |> App.messages messages |> App.parse argv
 ```
 
 `Messages.tryFind` takes `nl`, `nl-NL` and `nl_NL.UTF-8`, so on .NET `Messages.tryFind System.Globalization.CultureInfo.CurrentUICulture.Name` follows the culture too. `Messages.names` lists the codes, handy as the possible values of a `--lang` option. `samples/Flap.Sample` does all of this (`--lang nl`, `SAMPLE_LANG`, `LANG`).
 
-If you call `Command.tryParse` yourself, draw the error with the command's record: `ParseError.renderUsing cmd.HelpRenderer (Command.messagesOf cmd) Flap.Console.Theme.plain error`. `Command.parse` and `run` do that for you.
+If you call `Command.tryParse` yourself, draw the error with the command's record: `ParseError.renderUsing cmd.HelpRenderer (App.messagesOf cmd) Flap.Console.Theme.plain error`. `Command.parse` and `run` do that for you.
 
 ## Change a few messages
 
@@ -72,7 +73,7 @@ ErrAmbiguousSubcommand = fun name candidates -> "de subopdracht '" + name + "' i
 - A reason such as `WhyRequiredWhen` is inserted into `ErrRequiredIf`, so write them to fit together in your language.
 - Keep each argument in the sentence: the quotes are yours to place.
 
-Check a translation with the tools in [Snapshot test a CLI](snapshot-test-a-cli.md): `Snapshot.help` and `Snapshot.errors` with `cmd |> Command.messages myLanguage` give files a translator can read. Flap's own tests check that every field of a built-in translation differs from English, keeps its arguments and is not empty.
+Check a translation with the tools in [Snapshot test a CLI](snapshot-test-a-cli.md): `Snapshot.help` and `Snapshot.errors` with `cmd |> App.messages myLanguage` give files a translator can read. Flap's own tests check that every field of a built-in translation differs from English, keeps its arguments and is not empty.
 
 ## Resource files
 

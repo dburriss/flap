@@ -777,7 +777,8 @@ type Command =
       /// Where the command is listed among its parent's commands under its heading: lower first, ties in the
       /// order they were added (`Command.displayOrder`). Default 0.
       DisplayOrder: int
-      /// List args and subcommands alphabetically within each heading (`Command.sortHelp`; root command only).
+      /// List args and subcommands alphabetically within each heading, in this command and its subcommands
+      /// (`Command.sortHelp`).
       SortHelp: bool
       /// `-?` and `/?` also show short help (`Command.windowsHelp`).
       WindowsHelp: bool
@@ -788,45 +789,17 @@ type Command =
       /// Options are read only before the first positional; everything after it is a positional value
       /// (`Command.stopAtFirstPositional`). This command only.
       StopAtFirstPositional: bool
-      /// `@file` response files (`Command.responseFiles`; root command only). `None` = off.
-      ResponseFiles: ResponseFileOptions option
-      /// Busybox style: the program name picks the subcommand (`Command.multicall`; root command only).
-      Multicall: bool
       /// No built-in `help` subcommand on this command (`Command.disableHelpSubcommand`).
       DisableHelpSubcommand: bool
       /// Args of this command cannot be combined with a subcommand (`Command.argsConflictWithSubcommands`).
       ArgsConflictWithSubcommands: bool
       /// A subcommand name ends the values of a multi-value option (`Command.subcommandPrecedenceOverArg`).
       SubcommandPrecedenceOverArg: bool
-      /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
-      Completion: CompletionOptions option
-      /// Set by `Command.plugin`: the program is a plugin of `ForHost` (root command only).
-      Plugin: PluginOptions option
-      /// Set by `Plugins.enable`: this program runs plugins (root command only).
-      HostPlugins: PluginHostOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
       CommandHelpHeading: string option
-      /// When help and errors are coloured (read from the root command only).
-      Colour: ColourChoice
-      /// Every option gets an environment variable named from this prefix (`Command.envPrefix`; root command only).
-      EnvPrefix: string option
-      /// Help shows `[config: key]` for each arg that can be read from config (`Command.showConfigKeys`).
+      /// Help shows `[config: key]` for each arg that can be read from config, in this command and its
+      /// subcommands (`Command.showConfigKeys`).
       ShowConfigKeys: bool
-      /// What to do with config keys that match no arg (read from the root command only).
-      ConfigUnknown: UnknownConfigKeys
-      /// Wrap help to this many columns (read from the root command only; `None` = no wrapping, unless
-      /// `Command.parse` detects a terminal).
-      HelpWidth: int option
-      /// The text of help, errors and warnings (read from the root command only; subcommands use it too).
-      /// `None` = `Messages.english` (`Command.messages`).
-      Messages: Messages option
-      /// The colours of help, usage and errors (read from the root command only; subcommands use it too).
-      Theme: Theme
-      /// The environment variable the end user can name a theme in (`Command.themeFromEnv`); it wins over `Theme`.
-      ThemeEnv: string option
-      /// Draws help for `-h`, `--help` and `help <sub>` (read from the root command only; subcommands use it
-      /// too). `None` = the built-in layout (`Command.helpRenderer`).
-      HelpRenderer: HelpRenderer option
       /// What runs when this is the deepest command matched (`Command.handler` and friends); only `Command.run`
       /// and its variants read it, parsing never does.
       Handler: Handler option
@@ -899,29 +872,26 @@ type RunIo =
       Exit: int -> unit }
 
 /// What usage rendering needs, as data: the usage line (the command path and the pieces after it, with the
-/// inherited global args already in) and the width to wrap it to. Built when an error is raised, never on a
-/// successful parse; `ParseError.renderMessages` draws it in a theme.
-type ErrorUsage =
-    { Usage: HelpUsage
-      Width: int option }
+/// inherited global args already in). Built when an error is raised, never on a successful parse;
+/// `ParseError.renderMessages` draws it in a theme, wrapped to the width of the `HelpContext`.
+type ErrorUsage = { Usage: HelpUsage }
 
-/// Help that was asked for, as data: the page and the width to wrap it to. `ParseError.renderUsing` draws it
-/// (with the command's `HelpRenderer` if there is one, otherwise the built-in layout) in a theme.
+/// Help that was asked for, as data: the page. `ParseError.renderUsing` draws it (with the app's `HelpRenderer` if
+/// there is one, otherwise the built-in layout) in a theme, wrapped to the width of the `HelpContext`.
 ///
 /// A page holds args, which hold functions, so equality is by what was asked for: two requests are equal when they
-/// name the same command path, the same `-h` / `--help` variant and the same width. That keeps `ParseError`
-/// comparable with `=` (it has no ordering).
+/// name the same command path and the same `-h` / `--help` variant. That keeps `ParseError` comparable with `=`
+/// (it has no ordering).
 [<CustomEquality; NoComparison>]
 type HelpRequest =
-    { Page: HelpPage
-      Width: int option }
+    { Page: HelpPage }
 
     override a.Equals(other: obj) =
         match other with
-        | :? HelpRequest as b -> a.Page.Path = b.Page.Path && a.Page.Long = b.Page.Long && a.Width = b.Width
+        | :? HelpRequest as b -> a.Page.Path = b.Page.Path && a.Page.Long = b.Page.Long
         | _ -> false
 
-    override a.GetHashCode() = hash (a.Page.Path, a.Page.Long, a.Width)
+    override a.GetHashCode() = hash (a.Page.Path, a.Page.Long)
 
 /// Why parsing did not produce matches. It is data: nothing in it is coloured or themed. Draw it with
 /// `ParseError.render*` (or `Command.parse`, which also picks the theme from the terminal and environment).
@@ -963,6 +933,51 @@ type ParseError =
     /// An error raised by the app (`Command.error`) or by a `Command.validate` validator.
     | Custom of message: string * tip: string option * usage: ErrorUsage
 
+/// How the program as a whole behaves: settings only the root has, fixed by the author. Part of an `App`; a
+/// subcommand cannot carry them. Set them with the `App` functions (`App.envPrefix`, `App.responseFiles`, ...).
+type AppOptions =
+    { /// Every option gets an environment variable named from this prefix (`App.envPrefix`).
+      EnvPrefix: string option
+      /// What to do with config keys that match no arg (`App.configUnknownKeys`).
+      ConfigUnknown: UnknownConfigKeys
+      /// `@file` response files (`App.responseFiles`). `None` = off.
+      ResponseFiles: ResponseFileOptions option
+      /// Busybox style: the program name picks the subcommand (`App.multicall`).
+      Multicall: bool
+      /// The built-in completion subcommand, if `App.withCompletionCommand` added one.
+      Completion: CompletionOptions option
+      /// Set by `App.plugin`: the program is a plugin of `ForHost`.
+      Plugin: PluginOptions option
+      /// Set by `Plugins.enable`: this program runs plugins.
+      HostPlugins: PluginHostOptions option
+      /// The text of help, errors and warnings. `None` = `Messages.english` (`App.messages`). It is an option
+      /// of the app, not of its look, because the parser words some of its errors with it.
+      Messages: Messages option }
+
+/// How the program is drawn: colour, theme, width and the help layout. Part of an `App`. Unlike `AppOptions` it
+/// can be changed for a single run, as a test or the terminal's width does (`App.withLook`); parsing never reads
+/// it, so `tryParse` gives the same `Matches` and `ParseError` whatever the look.
+type Look =
+    { /// The colours of help, usage and errors (`App.theme`).
+      Theme: Theme
+      /// The environment variable the end user can name a theme in (`App.themeFromEnv`); it wins over `Theme`.
+      ThemeEnv: string option
+      /// When help and errors are coloured (`App.colour`).
+      Colour: ColourChoice
+      /// Wrap help to this many columns (`App.helpWidth`; `None` = no wrapping, unless `App.parse` detects a
+      /// terminal).
+      HelpWidth: int option
+      /// Draws help for `-h`, `--help` and `help <sub>`. `None` = the built-in layout (`App.helpRenderer`).
+      HelpRenderer: HelpRenderer option }
+
+/// A program: its command tree and the settings only the root has. `App.ofCommand` lifts a `Command`; the `App`
+/// functions set `Options` and `Look`, and parse and run it. Settings that make no sense on a subcommand live
+/// here, so a subcommand cannot carry them.
+type App =
+    { Command: Command
+      Options: AppOptions
+      Look: Look }
+
 module ArgGroup =
     /// All groups of a command, including those implied by `Arg.group`.
     let all (c: Command) : ArgGroup list =
@@ -998,3 +1013,70 @@ module CompletionContext =
 
     /// Whether a flag was given (see `values`).
     let flag (id: string) (ctx: CompletionContext) : bool = tryString id ctx = Some "true"
+
+/// The record literals behind `Command.create` and `App.ofCommand`, shared by the files that build commands before
+/// `Command` is defined.
+module internal Defaults =
+    let command (name: string) : Command =
+        { Name = name
+          VersionText = None
+          LongVersion = None
+          PropagateVersion = false
+          About = None
+          LongAbout = None
+          BeforeHelp = None
+          AfterHelp = None
+          Examples = []
+          Validators = []
+          Author = None
+          Args = []
+          Subcommands = []
+          Groups = []
+          CommandAliases = []
+          HiddenCommandAliases = []
+          SubcommandRequired = false
+          SubcommandNegatesRequired = false
+          ArgRequiredElseHelp = false
+          AllowExternalSubcommands = false
+          Passthrough = false
+          DefaultSubcommand = None
+          Deprecated = None
+          DeprecatedAliases = []
+          HelpFlag = true
+          VersionFlag = true
+          HiddenCommand = false
+          DisplayOrder = 0
+          SortHelp = false
+          WindowsHelp = false
+          InferLongArgs = false
+          InferSubcommands = false
+          StopAtFirstPositional = false
+          DisableHelpSubcommand = false
+          ArgsConflictWithSubcommands = false
+          SubcommandPrecedenceOverArg = false
+          CommandHelpHeading = None
+          ShowConfigKeys = false
+          Handler = None
+          Middleware = [] }
+
+    let options: AppOptions =
+        { EnvPrefix = None
+          ConfigUnknown = UnknownConfigKeys.Ignore
+          ResponseFiles = None
+          Multicall = false
+          Completion = None
+          Plugin = None
+          HostPlugins = None
+          Messages = None }
+
+    let look: Look =
+        { Theme = Flap.Console.Theme.defaultTheme
+          ThemeEnv = None
+          Colour = ColourChoice.Auto
+          HelpWidth = None
+          HelpRenderer = None }
+
+    let app (cmd: Command) : App = { Command = cmd; Options = options; Look = look }
+
+    /// The messages an app words its output with: its own, or the English ones.
+    let messagesOf (o: AppOptions) : Messages = defaultArg o.Messages Messages.english

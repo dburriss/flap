@@ -63,7 +63,7 @@ match ConfigBuilder.build builder with
     | Error e -> eprintfn "%s" (ParseError.render e); ParseError.exitCode e
 ```
 
-The precedence is unchanged: command line, then Flap's env vars (`Arg.env`, `Command.envPrefix`), then everything
+The precedence is unchanged: command line, then Flap's env vars (`Arg.env`, `App.envPrefix`), then everything
 Foncig layered, then the defaults. For an `--config FILE` option, add the file to the builder before building:
 `ConfigBuilder.add (HostSources.file Defaults.formats true path) builder`.
 

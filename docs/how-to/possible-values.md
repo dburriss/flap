@@ -33,7 +33,7 @@ let key = mode |> Arg.typed (Value.oneOf [ "turbo", Turbo; "safe", Safe; "debug"
 Without descriptions, help is unchanged: `[possible values: turbo, safe]`. With a description on any value:
 
 - `-h` keeps the compact `[possible values: turbo, safe]`.
-- `--help` lists them, one per line, wrapped to `Command.helpWidth` with the description hanging under the name:
+- `--help` lists them, one per line, wrapped to `App.helpWidth` with the description hanging under the name:
 
 ```text
       --mode <MODE>

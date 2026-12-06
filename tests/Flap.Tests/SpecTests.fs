@@ -13,36 +13,36 @@ let argOf (id: string) (cmd: JsonElement) =
     [ for a in (prop "args" cmd).EnumerateArray() -> a ] |> List.find (fun a -> (prop "id" a).GetString() = id)
 
 [<Fact>]
-let ``snapshot`` () = checkSnapshot "greet.json" (Docs.spec opts app)
+let ``snapshot`` () = checkSnapshot "greet.json" (Docs.spec opts (App.ofCommand app))
 
 [<Fact>]
-let ``snapshot with hidden items`` () = checkSnapshot "greet-hidden.json" (Docs.spec (opts |> SpecOptions.includeHidden) app)
+let ``snapshot with hidden items`` () = checkSnapshot "greet-hidden.json" (Docs.spec (opts |> SpecOptions.includeHidden) (App.ofCommand app))
 
 [<Fact>]
 let ``it is valid JSON that ends with a newline`` () =
-    let json = Docs.spec opts app
+    let json = Docs.spec opts (App.ofCommand app)
     Assert.EndsWith("\n", json)
     Assert.Equal(JsonValueKind.Object, (parse json).ValueKind)
 
 [<Fact>]
 let ``the root carries the spec version`` () =
-    let root = parse (Docs.spec opts app)
+    let root = parse (Docs.spec opts (App.ofCommand app))
     Assert.Equal(Docs.specVersion, (prop "specVersion" root).GetInt32())
     Assert.Equal(1, Docs.specVersion)
     Assert.False((prop "commands" root).EnumerateArray() |> Seq.exists (fun c -> c.TryGetProperty "specVersion" |> fst))
 
 [<Fact>]
 let ``commands nest, with aliases and without hidden ones`` () =
-    let root = parse (Docs.spec opts app)
+    let root = parse (Docs.spec opts (App.ofCommand app))
     Assert.Equal<string list>([ "send" ], names (prop "commands" root))
     let send = (prop "commands" root).[0]
     Assert.Equal<string list>([ "s" ], [ for a in (prop "aliases" send).EnumerateArray() -> a.GetString() ])
     Assert.Equal("greet send --to <ADDR> <--by-post|--by-mail> [OPTIONS]", (prop "usage" send).GetString())
-    Assert.Equal<string list>([ "send"; "debug" ], names (prop "commands" (parse (Docs.spec (opts |> SpecOptions.includeHidden) app))))
+    Assert.Equal<string list>([ "send"; "debug" ], names (prop "commands" (parse (Docs.spec (opts |> SpecOptions.includeHidden) (App.ofCommand app)))))
 
 [<Fact>]
 let ``args describe kind, names, value, env, default and values`` () =
-    let root = parse (Docs.spec opts app)
+    let root = parse (Docs.spec opts (App.ofCommand app))
     let name = argOf "name" root
     Assert.Equal("option", (prop "kind" name).GetString())
     Assert.Equal("n", (prop "short" name).GetString())
@@ -63,16 +63,16 @@ let ``args describe kind, names, value, env, default and values`` () =
 
 [<Fact>]
 let ``absent values are null and unbounded values have no maximum`` () =
-    let root = parse (Docs.spec opts app)
+    let root = parse (Docs.spec opts (App.ofCommand app))
     Assert.Equal(JsonValueKind.Null, (prop "env" (argOf "style" root)).ValueKind)
     Assert.Equal(JsonValueKind.Null, (prop "short" (argOf "style" root)).ValueKind)
     Assert.Equal(JsonValueKind.Null, (prop "version" (prop "commands" root).[0]).ValueKind)
     let unbounded = Command.create "u" |> Command.arg (Arg.create "f" |> Arg.positional 1 |> Arg.numArgs 1 100000)
-    Assert.Equal(JsonValueKind.Null, (prop "maxValues" (argOf "f" (parse (Docs.spec opts unbounded)))).ValueKind)
+    Assert.Equal(JsonValueKind.Null, (prop "maxValues" (argOf "f" (parse (Docs.spec opts (App.ofCommand unbounded))))).ValueKind)
 
 [<Fact>]
 let ``help, version, groups and examples are included`` () =
-    let root = parse (Docs.spec opts app)
+    let root = parse (Docs.spec opts (App.ofCommand app))
     let help = argOf "help" root
     Assert.True((prop "builtin" help).GetBoolean())
     Assert.Equal("help", (prop "action" help).GetString())
@@ -85,8 +85,8 @@ let ``help, version, groups and examples are included`` () =
 
 [<Fact>]
 let ``hidden args and values are marked when included and absent otherwise`` () =
-    let plain = parse (Docs.spec opts app)
-    let all = parse (Docs.spec (opts |> SpecOptions.includeHidden) app)
+    let plain = parse (Docs.spec opts (App.ofCommand app))
+    let all = parse (Docs.spec (opts |> SpecOptions.includeHidden) (App.ofCommand app))
     Assert.False([ for a in (prop "args" plain).EnumerateArray() -> (prop "id" a).GetString() ] |> List.contains "trace")
     Assert.True((prop "hidden" (argOf "trace" all)).GetBoolean())
     Assert.Equal<string list>([ "plain"; "fancy" ], names (prop "possibleValues" (argOf "style" plain)))
@@ -100,7 +100,7 @@ let ``strings survive a round trip through a JSON parser`` () =
         |> Command.about nasty
         |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.defaultValue nasty |> Arg.help nasty)
         |> Command.example nasty nasty
-    let json = Docs.spec opts cmd
+    let json = Docs.spec opts (App.ofCommand cmd)
     let root = parse json
     Assert.Equal(nasty, (prop "about" root).GetString())
     Assert.Equal(nasty, (prop "default" (argOf "x" root)).GetString())
@@ -113,5 +113,5 @@ let ``strings survive a round trip through a JSON parser`` () =
 
 [<Fact>]
 let ``a command name with a quote and a backslash is still valid JSON`` () =
-    let root = parse (Docs.spec opts (Command.create "we\"ird\\name"))
+    let root = parse (Docs.spec opts (App.ofCommand (Command.create "we\"ird\\name")))
     Assert.Equal("we\"ird\\name", (prop "name" root).GetString())

@@ -134,15 +134,15 @@ let ``negatable: help shows --[no-]x`` () =
 let ``negatable: hidden arg hides its negation in completions`` () =
     let cmd = withArgs [ colour |> Arg.hidden ]
     for sh in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
-        Assert.DoesNotContain("no-color", Completions.generate sh cmd)
+        Assert.DoesNotContain("no-color", Completions.generate sh (App.ofCommand cmd))
 
 [<Fact>]
 let ``negatable: every shell completes --no-x`` () =
     let cmd = withArgs [ colour ]
     for sh in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
-        let script = Completions.generate sh cmd
+        let script = Completions.generate sh (App.ofCommand cmd)
         Assert.True(script.Contains "no-color", sprintf "%A lacks no-color" sh)
-    let cs = Complete.candidates [ "--no-" ] cmd |> List.map (fun c -> c.Value)
+    let cs = Complete.candidates [ "--no-" ] (App.ofCommand cmd) |> List.map (fun c -> c.Value)
     Assert.Equal<string list>([ "--no-color" ], cs)
 
 [<Fact>]
@@ -292,7 +292,7 @@ let ``defaultMissingValue: the missing value is checked like a default`` () =
     let bad = colourOpt |> Arg.defaultMissingValue "sometimes"
     Assert.True(Command.check (withArgs [ bad ]) |> hasProblem "default missing value 'sometimes'")
     // the parser path (not via check) also rejects it
-    let r = Parser.parseCommand (fun _ -> None) "app" (withArgs [ bad ]) [] [ "--color" ]
+    let r = Parser.parseCommand (fun _ -> None) App.defaultOptions "app" (withArgs [ bad ]) [] [ "--color" ]
     match r with
     | Error(InvalidValue(_, "sometimes", reason, _, _)) -> Assert.Contains("default missing value", reason)
     | _ -> failwith "expected InvalidValue"
@@ -382,8 +382,8 @@ let ``requireEquals: help and completions`` () =
     Assert.Contains("--out=<OUT>", helpOf (withArgs [ plain ]))
     // `--color` does not swallow the next word, so a following word completes as a positional
     let cmd = withArgs [ reqEq; file |> Arg.possibleValues [ "alpha" ] ]
-    let words = Complete.candidates [ "--color"; "" ] cmd |> List.map (fun c -> c.Value)
+    let words = Complete.candidates [ "--color"; "" ] (App.ofCommand cmd) |> List.map (fun c -> c.Value)
     Assert.Equal<string list>([ "alpha" ], words)
     // the value after `=` still completes
-    let after = Complete.candidates [ "--color=n" ] cmd |> List.map (fun c -> c.Value)
+    let after = Complete.candidates [ "--color=n" ] (App.ofCommand cmd) |> List.map (fun c -> c.Value)
     Assert.Equal<string list>([ "never" ], after)

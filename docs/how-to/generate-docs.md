@@ -22,11 +22,11 @@ Everything the help shows is in the docs: the usage line (with required options)
 let o = ManOptions.create "2026-12-04"    // the date is an input: Flap never reads the clock
 
 // one page per command: ("greet.1", ...), ("greet-send.1", ...)
-for name, page in Docs.manPages o greet do
+for name, page in Docs.manPages o (App.ofCommand greet) do
     File.WriteAllText(Path.Combine("man", name), page)
 
 // or the whole tree in one page
-File.WriteAllText("man/greet.1", Docs.man o greet)
+File.WriteAllText("man/greet.1", Docs.man o (App.ofCommand greet))
 ```
 
 - **One page per command** is what `git` and `cargo` ship. Each page has NAME, SYNOPSIS (the usage line), DESCRIPTION, ARGUMENTS, OPTIONS, GLOBAL OPTIONS, SUBCOMMANDS, EXAMPLES, ENVIRONMENT, EXIT STATUS (0 and 2), VERSION, AUTHOR and SEE ALSO (the parent and the subcommands).
@@ -43,10 +43,10 @@ A complete example is in `samples/Flap.Sample`: `sample --generate-docs docs/` w
 let md = MarkdownOptions.create
 
 // one document: a title, an index of every command with anchors, then a section per command
-File.WriteAllText("docs/cli.md", Docs.markdown md greet)
+File.WriteAllText("docs/cli.md", Docs.markdown md (App.ofCommand greet))
 
 // or one file per command, linked to each other: ("greet.md", ...), ("greet-send.md", ...)
-for name, doc in Docs.markdownFiles md greet do
+for name, doc in Docs.markdownFiles md (App.ofCommand greet) do
     File.WriteAllText(Path.Combine("docs/cli", name), doc)
 ```
 
@@ -63,7 +63,7 @@ Put two marker comments in the README and let `Docs.replaceBetween` refresh what
 
 ```fsharp
 let readme = File.ReadAllText "README.md"
-match Docs.replaceBetween "<!-- cli-docs:start -->" "<!-- cli-docs:end -->" (Docs.markdown md greet) readme with
+match Docs.replaceBetween "<!-- cli-docs:start -->" "<!-- cli-docs:end -->" (Docs.markdown md (App.ofCommand greet)) readme with
 | Ok updated -> File.WriteAllText("README.md", updated)
 | Error msg -> failwith msg      // a marker is missing or duplicated
 ```
@@ -73,7 +73,7 @@ The markers stay, running it twice changes nothing, and a missing, misordered or
 ## A JSON spec for tools and agents
 
 ```fsharp
-File.WriteAllText("greet.spec.json", Docs.spec SpecOptions.create greet)
+File.WriteAllText("greet.spec.json", Docs.spec SpecOptions.create (App.ofCommand greet))
 ```
 
 The whole command tree as JSON: names, aliases, usage, every arg (kind, short and long names, value name, required, default, env, possible values with descriptions, relationships), groups, examples and subcommands. Use it to feed an external completion engine (carapace, Fig, usage), to give an AI agent a precise description of your CLI, or to diff the command surface between releases. The format is versioned (`specVersion`, currently `1`) and documented in the [reference](../reference/docs.md#json-spec); it is built with `Flexi.Json`, so there is no `System.Text.Json` and no reflection.

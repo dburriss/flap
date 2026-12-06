@@ -1,6 +1,6 @@
 # Plugins: `app foo` runs `app-foo`
 
-*This page explains how the plugin system works and why it is built this way. All of it is built: the pure core (`DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`), the host's discovery, running, completions and Windows scripts (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `attach`, `run`), and the `plugin` management subcommand with installers. The one thing left is an installer that downloads (GitHub releases, see [Managing plugins](#managing-plugins)). For the API see the [plugins reference](../reference/plugins.md); for tasks see [write a plugin](../how-to/write-a-plugin.md) and [let your app run plugins](../how-to/run-plugins.md).* Flap lets `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and shows those plugins in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
+*This page explains how the plugin system works and why it is built this way. All of it is built: the pure core (`DisplayOutput`, `App.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`), the host's discovery, running, completions and Windows scripts (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `attach`, `run`), and the `plugin` management subcommand with installers. The one thing left is an installer that downloads (GitHub releases, see [Managing plugins](#managing-plugins)). For the API see the [plugins reference](../reference/plugins.md); for tasks see [write a plugin](../how-to/write-a-plugin.md) and [let your app run plugins](../how-to/run-plugins.md).* Flap lets `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and shows those plugins in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
 
 ## Decisions
 
@@ -22,11 +22,12 @@ let cmd =
     |> Command.about "Deploy things"
     |> Command.version "0.3.1"
     |> Command.subcommand deploy
-    |> Command.plugin "app"
+    |> App.ofCommand
+    |> App.plugin "app"
     // or: Command.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
 ```
 
-`Command.plugin "app"` is pure and works under Fable, so a plugin can be a .NET, Native AOT, Node or Python program. It does three things:
+`App.plugin "app"` is pure and works under Fable, so a plugin can be a .NET, Native AOT, Node or Python program. It does three things:
 
 1. **Adds a hidden root flag `--flap-describe`.** Like the built-in completion command, it skips the root's required args and returns the text from `tryParse` as `Error(DisplayOutput text)` (exit code 0) for `parse` to print. `DisplayOutput` is a new, general `ParseError` case for "print this text and exit 0"; the completion command moves to it too (it replaces `DisplayCompletion`), so later built-ins that print text need no case of their own. The text is the plugin's envelope:
 
@@ -44,7 +45,7 @@ let cmd =
 
 2. **Uses the host's name when the host started it.** When `FLAP_PLUGIN_HOST=app` and `FLAP_PLUGIN_NAME=foo` are set (see [who the variables are for](#who-the-variables-are-for)), usage, help and errors say `app foo` instead of `app-foo`. The environment is already an input to parsing, so this stays pure. Without the variables the plugin works as a normal program.
 
-3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's. `PluginOptions.ownTheme` keeps the plugin's own theme instead. A theme variable the end user set with `Command.themeFromEnv` still wins over the host's.
+3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's. `PluginOptions.ownTheme` keeps the plugin's own theme instead. A theme variable the end user set with `App.themeFromEnv` still wins over the host's.
 
 A handler that needs to call back into the host reads the contract with:
 
@@ -52,7 +53,7 @@ A handler that needs to call back into the host reads the contract with:
 PluginHost.tryRead : string -> string -> (string -> string option) -> PluginHost option   // host, name, env -> { Host; Name; HostBin; Api }
 ```
 
-It takes the host and the plugin name it expects and applies the same check as `Command.plugin`, so it returns `None` when the variables were meant for another program.
+It takes the host and the plugin name it expects and applies the same check as `App.plugin`, so it returns `None` when the variables were meant for another program.
 
 ### Why a flag, and not a hidden subcommand or an environment variable
 
@@ -81,8 +82,8 @@ A custom theme that is not one of the named themes cannot be passed by name; the
 
 A child process inherits its parent's environment, so the variables reach more than the plugin they were set for: a program the plugin starts, the host itself when the plugin calls back through `FLAP_PLUGIN_HOST_BIN`, and the plugins of a plugin that is a host too. To keep a stray variable from changing a program it was not meant for:
 
-- `Command.plugin "app"` applies the contract only when `FLAP_PLUGIN_HOST` equals the host it declares (`app`) **and** `FLAP_PLUGIN_NAME` equals its own name. Otherwise it behaves as a standalone program.
-- A CLI that never calls `Command.plugin` ignores the variables completely. That covers the host started again by its own plugin and any unrelated Flap tool further down.
+- `App.plugin "app"` applies the contract only when `FLAP_PLUGIN_HOST` equals the host it declares (`app`) **and** `FLAP_PLUGIN_NAME` equals its own name. Otherwise it behaves as a standalone program.
+- A CLI that never calls `App.plugin` ignores the variables completely. That covers the host started again by its own plugin and any unrelated Flap tool further down.
 - A plugin that is also a host (it enables plugins of its own) sets the variables again for its children, so each level sees only its direct parent.
 
 Prefixing the variables with the host's name (`APP_PLUGIN_HOST`, as git does with `GIT_*`) was considered. It avoids collisions between different hosts, but not a plugin calling back into its host or a plugin that is a host, and a plugin not written with Flap would have to build the names from the host's name. Fixed names with this check do both.
@@ -222,7 +223,7 @@ app plugin remove <name>
   - `upgrade <name>` and `upgrade --all` fetch again from the source and the pin recorded in the index, describe again and update the entry. `--all` goes on after a failure and reports it.
   - `remove` deletes the plugin's folder and its index entry. A plugin that was not installed this way (found on the PATH or in a named folder) is never touched: the error says so. Names are checked against `[a-z0-9][a-z0-9_-]*` before any path is built, so `remove ../x` cannot leave the managed folder.
 - Plugin names are completed for the commands that take one (`describe` and `exec` any plugin; `upgrade` and `remove` the installed ones).
-- Every text goes through [`Messages`](../reference/messages.md) (English, Dutch, German). Set `Command.messages` before `Plugins.enable`, which words the help when it is added.
+- Every text goes through [`Messages`](../reference/messages.md) (English, Dutch, German). Set `App.messages` before `Plugins.enable`, which words the help when it is added.
 
 ### Installers
 

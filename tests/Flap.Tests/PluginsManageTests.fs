@@ -15,6 +15,7 @@ let private root (o: PluginHostOptions) =
     Command.create "app"
     |> Command.version "1.0.0"
     |> Command.subcommand (Command.create "build" |> Command.about "Build it" |> Command.handler (fun _ -> 0))
+    |> App.ofCommand
     |> Plugins.enable o
 
 let private run = runPlugins
@@ -37,19 +38,19 @@ let private index (f: Fake) (o: PluginHostOptions) = Plugins.readIndex f.Env o
 let ``the plugin command is documented like any other`` () =
     let cmd = root opts
     Snapshot.help snapshots Cli.defaults cmd
-    Assert.True(Command.check cmd |> List.isEmpty)
+    Assert.True(App.check cmd |> List.isEmpty)
 
 [<Fact>]
 let ``managementCommand renames it and noManagementCommand leaves it out`` () =
     let renamed = root (opts |> PluginHostOptions.managementCommand "extension")
-    Assert.Equal<string list>([ "build"; "extension" ], renamed.Subcommands |> List.map (fun s -> s.Name))
+    Assert.Equal<string list>([ "build"; "extension" ], renamed.Command.Subcommands |> List.map (fun s -> s.Name))
     let none = root (opts |> PluginHostOptions.noManagementCommand)
-    Assert.Equal<string list>([ "build" ], none.Subcommands |> List.map (fun s -> s.Name))
+    Assert.Equal<string list>([ "build" ], none.Command.Subcommands |> List.map (fun s -> s.Name))
 
 [<Fact>]
 let ``enabling twice does not add a second plugin command`` () =
     let cmd = root opts |> Plugins.enable (opts |> PluginHostOptions.managementCommand "extension")
-    Assert.Equal<string list>([ "build"; "extension" ], cmd.Subcommands |> List.map (fun s -> s.Name))
+    Assert.Equal<string list>([ "build"; "extension" ], cmd.Command.Subcommands |> List.map (fun s -> s.Name))
 
 [<Fact>]
 let ``a plugin never takes the management command's name`` () =
@@ -60,8 +61,8 @@ let ``a plugin never takes the management command's name`` () =
     Assert.Empty f.Executed
 
 [<Fact>]
-let ``the texts follow Command.messages`` () =
-    let cmd = Command.create "app" |> Command.messages Messages.dutch |> Plugins.enable opts
+let ``the texts follow App.messages`` () =
+    let cmd = Command.create "app" |> App.ofCommand |> App.messages Messages.dutch |> Plugins.enable opts
     let r = Cli.run Cli.defaults [ "plugin"; "--help" ] cmd
     Assert.Contains("Beheer plug-ins", r.Stdout)
 
@@ -281,7 +282,7 @@ let ``with multiWord a plugin may extend a built-in group but not replace its su
     f.File("/src/app-build", "x")
     f.Answer("/data/plugins/build-extra/app-build-extra", Error "no answer")
     let o = opts |> PluginHostOptions.multiWord
-    let group = Command.create "app" |> Command.subcommand (Command.create "build" |> Command.subcommand (Command.create "all") |> Command.handler (fun _ -> 0)) |> Plugins.enable o
+    let group = Command.create "app" |> Command.subcommand (Command.create "build" |> Command.subcommand (Command.create "all") |> Command.handler (fun _ -> 0)) |> App.ofCommand |> Plugins.enable o
     Assert.Equal(0, (run f.Env [] [ "plugin"; "install"; "/src/app-build-extra" ] group).ExitCode)
     Assert.Equal(1, (run f.Env [] [ "plugin"; "install"; "/src/app-build" ] group).ExitCode)
 

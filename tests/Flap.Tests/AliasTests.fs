@@ -74,33 +74,33 @@ let ``an unknown flag is still unknown`` () =
 
 [<Fact>]
 let ``completions offer visible names only, but hidden ones still take a value`` () =
-    let flags = Complete.candidates [ "-" ] app |> List.map (fun c -> c.Value)
+    let flags = Complete.candidates [ "-" ] (App.ofCommand app) |> List.map (fun c -> c.Value)
     Assert.Contains("-C", flags)
     Assert.DoesNotContain("-k", flags)
     Assert.DoesNotContain("--kolor", flags)
-    let subs = Complete.candidates [ "" ] app |> List.map (fun c -> c.Value)
+    let subs = Complete.candidates [ "" ] (App.ofCommand app) |> List.map (fun c -> c.Value)
     Assert.Contains("add", subs)
     Assert.DoesNotContain("inst", subs)
     // completing the value of a hidden alias works
     let c = Command.create "t" |> Command.arg (Arg.create "m" |> Arg.long "mode" |> Arg.hiddenAlias "md" |> Arg.possibleValues [ "fast"; "slow" ])
-    Assert.Equal<string list>([ "fast"; "slow" ], Complete.candidates [ "--md"; "" ] c |> List.map (fun c -> c.Value))
+    Assert.Equal<string list>([ "fast"; "slow" ], Complete.candidates [ "--md"; "" ] (App.ofCommand c) |> List.map (fun c -> c.Value))
 
 [<Fact>]
 let ``the completion after a hidden subcommand alias is the subcommand's`` () =
     let c =
         Command.create "t"
         |> Command.subcommand (Command.create "install" |> Command.hiddenAlias "inst" |> Command.arg (Arg.create "f" |> Arg.long "force" |> Arg.flag))
-    Assert.Contains("--force", Complete.candidates [ "inst"; "--" ] c |> List.map (fun c -> c.Value))
+    Assert.Contains("--force", Complete.candidates [ "inst"; "--" ] (App.ofCommand c) |> List.map (fun c -> c.Value))
 
 [<Fact>]
 let ``shell scripts list visible aliases only`` () =
-    let fish = Completions.generate Fish app
+    let fish = Completions.generate Fish (App.ofCommand app)
     Assert.Contains("-s C", fish)
     Assert.Contains("-l color", fish)
     Assert.DoesNotContain("-l kolor", fish)
     Assert.DoesNotContain("-s k", fish)
     // the Bash list of offered flags and subcommands
-    let bash = Completions.generate Bash app
+    let bash = Completions.generate Bash (App.ofCommand app)
     let offered = bash.Split('\n') |> Array.filter (fun l -> l.Contains "opts=(" || l.Contains "subs=(")
     Assert.NotEmpty offered
     Assert.All(offered, fun l -> Assert.DoesNotContain("kolor", l); Assert.DoesNotContain("'inst'", l))
@@ -108,7 +108,7 @@ let ``shell scripts list visible aliases only`` () =
 
 [<Fact>]
 let ``spec and markdown leave hidden aliases out`` () =
-    let spec = Docs.spec SpecOptions.create app
+    let spec = Docs.spec SpecOptions.create (App.ofCommand app)
     Assert.DoesNotContain("kolor", spec)
     Assert.DoesNotContain("chatty", spec)
     Assert.Contains("\"color\"", spec)

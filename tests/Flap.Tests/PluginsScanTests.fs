@@ -147,5 +147,5 @@ let ``scanning runs nothing`` () =
 
 [<Fact>]
 let ``enable records the options on the command`` () =
-    let c = Command.create "app" |> Plugins.enable opts
-    Assert.Equal(Some opts, c.HostPlugins)
+    let c = Command.create "app" |> App.ofCommand |> Plugins.enable opts
+    Assert.Equal(Some opts, c.Options.HostPlugins)

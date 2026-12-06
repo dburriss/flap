@@ -22,7 +22,8 @@ let markdown : HelpRenderer =
 
 Command.create "myapp"
 |> Command.about "Does things"
-|> Command.helpRenderer markdown
+|> App.ofCommand
+|> App.helpRenderer markdown
 ```
 
 `ctx` is a `HelpContext`: the `Theme` to draw in (already converted to what the terminal can show, and plain when colour is off) and the `Width` to wrap to (`None` = do not wrap). Style with `Style.render ctx.Theme.Header "Options:"` and wrap with `Width.wrap`.
@@ -46,7 +47,7 @@ See the [help model reference](../reference/help-model.md) for every field.
 
 ## Wrapping
 
-The model has no line breaks of its own: wrapping is the renderer's job. `ctx.Width` carries `Command.helpWidth` (or the terminal width under `Command.parse`). Flap's own layout is available as `Help.renderPage`, so a renderer can fall back to it:
+The model has no line breaks of its own: wrapping is the renderer's job. `ctx.Width` carries `App.helpWidth` (or the terminal width under `Command.parse`). Flap's own layout is available as `Help.renderPage`, so a renderer can fall back to it:
 
 ```fsharp
 let r : HelpRenderer =
@@ -56,10 +57,10 @@ let r : HelpRenderer =
 
 ## Build a page without a command line
 
-`Help.page long path cmd globals` builds the page for any command, for example to put help in a web page or a test:
+`Help.page messages long path cmd globals` builds the page for any command, for example to put help in a web page or a test:
 
 ```fsharp
-let page = Help.page true "myapp" cmd []
+let page = Help.page Messages.english true "myapp" cmd []
 ```
 
 `Help.pageWith true ...` also includes hidden items (they have `Hidden = true`).

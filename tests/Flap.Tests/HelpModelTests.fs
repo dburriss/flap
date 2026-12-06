@@ -42,7 +42,7 @@ let private ids (g: HelpGroup<HelpArg>) = g.Items |> List.map (fun a -> a.Id)
 
 [<Fact>]
 let ``short page: texts, usage and groups`` () =
-    let p = Help.page false "app" tree []
+    let p = Help.page Messages.english false "app" tree []
     Assert.Equal("app", p.Path)
     Assert.False p.Long
     Assert.Equal(Some "Short about", p.About)
@@ -55,35 +55,35 @@ let ``short page: texts, usage and groups`` () =
 
 [<Fact>]
 let ``options: own args, then globals, then built-ins; hidden items left out`` () =
-    let p = Help.page true "app" tree []
+    let p = Help.page Messages.english true "app" tree []
     // `secret` is hidden; `quiet` is hidden from -h only, so it is in --help.
     Assert.Equal<string list>([ "name"; "quiet"; "verbose"; "help"; "version" ], ids (groupOf "Options" p.Args))
-    let s = Help.page false "app" tree []
+    let s = Help.page Messages.english false "app" tree []
     Assert.Equal<string list>([ "name"; "verbose"; "help"; "version" ], ids (groupOf "Options" s.Args))
 
 [<Fact>]
 let ``globals the command inherits are marked`` () =
     let verbose = tree.Args |> List.find (fun a -> a.Id = "verbose")
     let sub = tree.Subcommands.Head
-    let p = Help.page false "app remote" sub [ verbose ]
+    let p = Help.page Messages.english false "app remote" sub [ verbose ]
     let v = (groupOf "Options" p.Args).Items |> List.find (fun a -> a.Id = "verbose")
     Assert.True v.Inherited
     Assert.False v.Builtin
 
 [<Fact>]
 let ``long page: long about, examples, long text paragraphs`` () =
-    let p = Help.page true "app" tree []
+    let p = Help.page Messages.english true "app" tree []
     Assert.True p.Long
     Assert.Equal(Some "Long about", p.About)
     Assert.Equal<(string * string) list>([ "app -n x", "Run it" ], p.Examples)
     let mode = (groupOf "Tuning" p.Args).Items.Head
     Assert.Equal<string list>([ "Speed."; "Slow is thorough." ], mode.Paragraphs)
-    let short = (groupOf "Tuning" (Help.page false "app" tree []).Args).Items.Head
+    let short = (groupOf "Tuning" (Help.page Messages.english false "app" tree []).Args).Items.Head
     Assert.Equal<string list>([ "Speed" ], short.Paragraphs)
 
 [<Fact>]
 let ``args carry labels, defaults, env, possible values and the built-ins`` () =
-    let p = Help.page false "app" tree []
+    let p = Help.page Messages.english false "app" tree []
     let opts = groupOf "Options" p.Args
     let name = opts.Items |> List.find (fun a -> a.Id = "name")
     Assert.Equal("-n, --name <NAME>", LabelPart.plain name.Label)
@@ -98,23 +98,23 @@ let ``args carry labels, defaults, env, possible values and the built-ins`` () =
 
 [<Fact>]
 let ``commands: the default group ends with help, headings and hidden commands`` () =
-    let p = Help.page false "app remote" (tree.Subcommands.Head) []
+    let p = Help.page Messages.english false "app remote" (tree.Subcommands.Head) []
     Assert.Equal<string list>([ "Commands"; "Dangerous" ], p.Commands |> List.map (fun g -> g.Heading))
     Assert.Equal<string list>([ "add"; "help" ], (groupOf "Commands" p.Commands).Items |> List.map (fun c -> c.Name))
     Assert.True (groupOf "Commands" p.Commands).Items.[1].Builtin
     Assert.Equal<string list>([ "rm" ], (groupOf "Dangerous" p.Commands).Items |> List.map (fun c -> c.Name))
-    let all = Help.pageWith true false "app remote" (tree.Subcommands.Head) []
+    let all = Help.pageWith Messages.english true false "app remote" (tree.Subcommands.Head) []
     Assert.Contains("old", (groupOf "Commands" all.Commands).Items |> List.map (fun c -> c.Name))
 
 [<Fact>]
 let ``IncludeHidden lists hidden args and flags them`` () =
-    let p = Help.pageWith true true "app" tree []
+    let p = Help.pageWith Messages.english true true "app" tree []
     let secret = (groupOf "Options" p.Args).Items |> List.find (fun a -> a.Id = "secret")
     Assert.True secret.Hidden
 
 [<Fact>]
 let ``a command without subcommands has no Commands groups`` () =
-    Assert.Empty (Help.page false "x" (Command.create "x") []).Commands
+    Assert.Empty (Help.page Messages.english false "x" (Command.create "x") []).Commands
 
 // --- the renderer hook ---
 
@@ -130,11 +130,11 @@ let private markdown : HelpRenderer =
 
 // `help <sub>` is only a subcommand lookup when the root has no unfilled positional.
 let private noInput = { tree with Args = tree.Args |> List.filter (fun a -> a.Id <> "input") }
-let private custom = noInput |> Command.helpRenderer markdown
+let private custom = noInput |> App.ofCommand |> App.helpRenderer markdown
 
 let private helpOf argv cmd =
-    match Command.tryParse argv cmd with
-    | Error(DisplayHelp _ as e) -> Command.renderErrorWith (fun _ -> None) false false cmd e
+    match App.tryParse argv cmd with
+    | Error(DisplayHelp _ as e) -> App.renderErrorWith (fun _ -> None) false false cmd e
     | _ -> failwith "expected help"
 
 [<Fact>]
@@ -153,25 +153,25 @@ let ``renderer is inherited by subcommands: sub --help and help sub`` () =
 let ``renderer receives the theme and width`` () =
     let seen = ref None
     let spy : HelpRenderer = fun ctx _ -> seen.Value <- Some ctx; "x"
-    let c = tree |> Command.helpRenderer spy |> Command.helpWidth 70 |> Command.theme Theme.winter
+    let c = tree |> App.ofCommand |> App.helpRenderer spy |> App.helpWidth 70 |> App.theme Theme.winter
     // Parsing only records what was asked for; the renderer is called when the error is drawn, in the theme given
     // (plain here, as for a stream that does not colour).
-    match Command.tryParse [ "-h" ] c with
+    match App.tryParse [ "-h" ] c with
     | Error(DisplayHelp _ as e) ->
         Assert.True(seen.Value.IsNone)
-        Assert.Equal("x", ParseError.renderUsing c.HelpRenderer Messages.english Theme.plain e)
+        Assert.Equal("x", ParseError.renderUsing c.Look.HelpRenderer { Theme = Theme.plain; Width = c.Look.HelpWidth; Messages = Messages.english } e)
     | _ -> failwith "expected help"
     Assert.Equal(Some 70, seen.Value.Value.Width)
     Assert.Equal("x", Style.render seen.Value.Value.Theme.Header "x")
 
 [<Fact>]
 let ``the built-in renderer is the default and can be called by a custom one`` () =
-    let viaHook = tree |> Command.helpRenderer Help.renderPage
-    Assert.Equal(helpOf [ "--help" ] tree, helpOf [ "--help" ] viaHook)
-    Assert.Equal(helpOf [ "-h" ] tree, helpOf [ "-h" ] viaHook)
+    let viaHook = tree |> App.ofCommand |> App.helpRenderer Help.renderPage
+    Assert.Equal(helpOf [ "--help" ] (App.ofCommand tree), helpOf [ "--help" ] viaHook)
+    Assert.Equal(helpOf [ "-h" ] (App.ofCommand tree), helpOf [ "-h" ] viaHook)
 
 [<Fact>]
 let ``errors still use the built-in usage line`` () =
-    match Command.tryParse [ "--nope" ] custom with
+    match App.tryParse [ "--nope" ] custom with
     | Error e -> Assert.Contains("Usage: app --name <NAME>", ParseError.render e)
     | Ok _ -> failwith "expected an error"

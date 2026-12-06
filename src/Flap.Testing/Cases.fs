@@ -71,7 +71,7 @@ module Cases =
 
     /// Run every `*.cli` file under `dir` (a folder inside the snapshot folder) and compare what it prints with
     /// what the file says. Every failing case is reported.
-    let check (o: SnapshotOptions) (cli: CliOptions) (cmd: Command) (dir: string) : Result<unit, string> =
+    let check (o: SnapshotOptions) (cli: CliOptions) (app: App) (dir: string) : Result<unit, string> =
         let full = Path.Combine(o.Dir, dir)
         let files =
             if Directory.Exists full then
@@ -86,10 +86,10 @@ module Cases =
                 files
                 |> List.choose (fun f ->
                     let name = Path.GetFullPath(f).Substring(root.Length).TrimStart('/', '\\').Replace('\\', '/')
-                    match tryArgs cmd.Name (File.ReadAllText f) with
+                    match tryArgs app.Command.Name (File.ReadAllText f) with
                     | None -> Some("case '" + name + "' must start with '$ ' and the command line")
                     | Some argv ->
-                        match Snapshot.check o name (Snapshot.transcript cmd.Name argv (Cli.run cli argv cmd)) with
+                        match Snapshot.check o name (Snapshot.transcript app.Command.Name argv (Cli.run cli argv app)) with
                         | Ok() -> None
                         | Error m -> Some m)
             match errors with
@@ -97,7 +97,7 @@ module Cases =
             | errs -> Error(String.concat "\n\n" errs)
 
     /// `check`, raising `SnapshotMismatch` on a failure.
-    let verify (o: SnapshotOptions) (cli: CliOptions) (cmd: Command) (dir: string) : unit =
-        match check o cli cmd dir with
+    let verify (o: SnapshotOptions) (cli: CliOptions) (app: App) (dir: string) : unit =
+        match check o cli app dir with
         | Ok() -> ()
         | Error m -> raise (SnapshotMismatch m)

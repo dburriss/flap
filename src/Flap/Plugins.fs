@@ -233,18 +233,18 @@ module Plugins =
     /// Record that this program runs plugins found by `options` (pure). `Plugins.scan`, `describe` and `attach`
     /// read the same options. It also adds the management subcommand (`plugin` by default, see
     /// `PluginHostOptions.managementCommand`): `list`, `describe`, `exec`, `install`, `upgrade` and `remove`,
-    /// documented, completed and checked like any other subcommand. Its texts come from `Command.messages`, so set
+    /// documented, completed and checked like any other subcommand. Its texts come from `App.messages`, so set
     /// that first. The subcommand does its work when the program runs through `Plugins.run` or its variants, which
     /// give it a `PluginEnv`. A second call replaces what the first added.
-    let enable (options: PluginHostOptions) (c: Command) : Command =
-        let previous = c.HostPlugins |> Option.bind (fun o -> o.ManageCommand)
-        let kept = c.Subcommands |> List.filter (fun s -> Some s.Name <> previous)
-        let c = { c with HostPlugins = Some options; Subcommands = kept }
+    let enable (options: PluginHostOptions) (app: App) : App =
+        let previous = app.Options.HostPlugins |> Option.bind (fun o -> o.ManageCommand)
+        let kept = app.Command.Subcommands |> List.filter (fun s -> Some s.Name <> previous)
+        let app = { app with Options = { app.Options with HostPlugins = Some options } }
         match options.ManageCommand with
-        | None -> c
+        | None -> app |> App.map (fun c -> { c with Subcommands = kept })
         | Some name ->
-            let others = c.Subcommands |> List.filter (fun s -> s.Name <> name)
-            { c with Subcommands = others @ [ manageCommand (Command.messagesOf c) name ] }
+            let others = kept |> List.filter (fun s -> s.Name <> name)
+            app |> App.map (fun c -> { c with Subcommands = others @ [ manageCommand (App.messagesOf app) name ] })
 
     let private sep (os: Os) = if os = Os.Windows then "\\" else "/"
 
@@ -612,17 +612,19 @@ module Plugins =
                 let group = { Command.create w with SubcommandRequired = true; CommandHelpHeading = Some(heading.TrimEnd ':') }
                 { cmd with Subcommands = cmd.Subcommands @ [ insert heading rest stub group ] }
 
-    let private attachWith (handlerFor: DiscoveredPlugin -> Handler option) (plugins: DiscoveredPlugin list) (c: Command) : Command =
-        let options = c.HostPlugins
+    let private attachWith (handlerFor: DiscoveredPlugin -> Handler option) (plugins: DiscoveredPlugin list) (app: App) : App =
+        let options = app.Options.HostPlugins
         let heading = options |> Option.map (fun o -> o.Heading) |> Option.defaultValue "Plugins:"
         let reserved = "help" :: (options |> Option.bind (fun o -> o.ManageCommand) |> Option.toList)
-        plugins
-        |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name))
-        |> List.fold
-            (fun (acc: Command) p ->
-                if p.Words.Length = 1 && List.contains p.Words.Head reserved then acc
-                else insert heading p.Words (stubOf heading (handlerFor p) p) acc)
-            c
+        app
+        |> App.map (fun c ->
+            plugins
+            |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name))
+            |> List.fold
+                (fun (acc: Command) p ->
+                    if p.Words.Length = 1 && List.contains p.Words.Head reserved then acc
+                    else insert heading p.Words (stubOf heading (handlerFor p) p) acc)
+                c)
 
     /// Add the plugins to the command as subcommands (pure). Each becomes a `Command.passthrough` stub carrying what
     /// it described (or just its name), listed under the heading of `PluginHostOptions.heading` (`Plugins:`), so help,
@@ -636,17 +638,17 @@ module Plugins =
     /// - With `PluginHostOptions.multiWord`, `app-remote-sync` becomes `sync` under `remote`: under the built-in
     ///   `remote` if there is one, else under a new group of that name. A plugin named `remote` takes every word
     ///   after it, so the parser sends `app remote sync` to `app-remote` while both exist.
-    let attach (plugins: DiscoveredPlugin list) (c: Command) : Command = attachWith (fun _ -> None) plugins c
+    let attach (plugins: DiscoveredPlugin list) (app: App) : App = attachWith (fun _ -> None) plugins app
 
     // ---------------------------------------------------------------- running a plugin
 
     // The environment contract for one run (`FLAP_PLUGIN_API/HOST/NAME/HOST_BIN`, the theme and the colour choice).
-    let private contract (env: PluginEnv) (io: RunIo) (o: PluginHostOptions) (root: Command) (p: DiscoveredPlugin) : (string * string) list =
+    let private contract (env: PluginEnv) (io: RunIo) (o: PluginHostOptions) (root: App) (p: DiscoveredPlugin) : (string * string) list =
         [ "FLAP_PLUGIN_API", string PluginHost.version
           "FLAP_PLUGIN_HOST", o.App
           "FLAP_PLUGIN_NAME", p.Name ]
         @ (env.HostBin |> Option.map (fun b -> "FLAP_PLUGIN_HOST_BIN", b) |> Option.toList)
-        @ Command.pluginDisplayVars io.Env root
+        @ App.pluginDisplayVars io.Env root
 
     let private failure (code: int) (message: string) : HandlerError = { Message = message; Tip = None; Code = code }
 
@@ -686,7 +688,7 @@ module Plugins =
         (env: PluginEnv)
         (io: RunIo)
         (o: PluginHostOptions)
-        (root: Command)
+        (root: App)
         (plugins: unit -> DiscoveredPlugin list)
         (isTask: bool)
         (running: bool ref)
@@ -867,7 +869,7 @@ module Plugins =
     let private install
         (env: PluginEnv)
         (o: PluginHostOptions)
-        (root: Command)
+        (root: App)
         (m: Messages)
         (source: string)
         (pin: string option)
@@ -878,7 +880,7 @@ module Plugins =
             let! installer = installerFor o source |> orFail (failure 1 (m.PluginErrNoInstaller source))
             do! guard (pin.IsNone || installer.SupportsPin) (failure 2 (m.PluginErrNoPin installer.Name))
             let! name = nameFromSource o source |> orFail (failure 2 (m.PluginErrName source))
-            do! guard (not (builtinNamed root o (defaultArg (wordsOf o name) [ name ]))) (failure 1 (m.PluginErrBuiltin name))
+            do! guard (not (builtinNamed root.Command o (defaultArg (wordsOf o name) [ name ]))) (failure 1 (m.PluginErrBuiltin name))
             let installed =
                 readIndex env o |> List.exists (fun e -> e.Name = name)
                 || scan env o |> List.exists (fun p -> p.Source = Managed && isNamed p name)
@@ -1047,7 +1049,7 @@ module Plugins =
             ctx.Out(Output.render format width (listTable m plugins) + "\n")
         Ok 0
 
-    let private installCommand (env: PluginEnv) (o: PluginHostOptions) (root: Command) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
+    let private installCommand (env: PluginEnv) (o: PluginHostOptions) (root: App) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
         match install env o root m (Context.getString "source" ctx) (Context.tryString "pin" ctx) (Context.flag "force" ctx) with
         | Error e -> Error e
         | Ok(entry, described) ->
@@ -1099,11 +1101,11 @@ module Plugins =
             Ok 0
 
     // Give the management subcommand its handlers and the completion of plugin names (both need the `PluginEnv`).
-    let private attachManagement (env: PluginEnv) (io: RunIo) (isTask: bool) (running: bool ref) (root: Command) (cmd: Command) : Command =
-        match cmd.HostPlugins with
+    let private attachManagement (env: PluginEnv) (io: RunIo) (isTask: bool) (running: bool ref) (root: App) (app: App) : App =
+        match app.Options.HostPlugins with
         | Some o when o.ManageCommand.IsSome ->
-            let m = Command.messagesOf cmd
-            let width = defaultArg cmd.HelpWidth 1000
+            let m = App.messagesOf app
+            let width = defaultArg app.Look.HelpWidth 1000
             let sync f = Some(SyncHandler f)
             let names (managedOnly: bool) (word: string) : string list =
                 let found =
@@ -1134,11 +1136,13 @@ module Plugins =
                 | "remove" -> { completing true sub with Handler = sync (removeCommand env o m) }
                 | _ -> sub
             let manage = o.ManageCommand.Value
-            { cmd with
-                Subcommands =
-                    cmd.Subcommands
-                    |> List.map (fun s -> if s.Name = manage then { s with Subcommands = s.Subcommands |> List.map wire } else s) }
-        | _ -> cmd
+            app
+            |> App.map (fun cmd ->
+                { cmd with
+                    Subcommands =
+                        cmd.Subcommands
+                        |> List.map (fun s -> if s.Name = manage then { s with Subcommands = s.Subcommands |> List.map wire } else s) })
+        | _ -> app
 
     // What the host's own look-ahead parses with: the environment of the run, nothing else.
     let private parseInputOf (io: RunIo) : ParseInput = ParseInput.defaults |> ParseInput.withEnv io.Env
@@ -1146,12 +1150,12 @@ module Plugins =
     // The command to run: the root as it is when the first word is a built-in command (nothing is scanned), else
     // with a stub per plugin found. Only help and completion output, which show the listing, ask the plugins to
     // describe themselves; running a plugin, and every error, need names alone.
-    let private build (env: PluginEnv) (io: RunIo) (isTask: bool) (running: bool ref) (argv: string list) (root: Command) : Command =
-        match root.HostPlugins with
+    let private build (env: PluginEnv) (io: RunIo) (isTask: bool) (running: bool ref) (argv: string list) (root: App) : App =
+        match root.Options.HostPlugins with
         | None -> root
         | Some o when disabled env o -> root
         | Some o ->
-            match Command.tryRunIn (parseInputOf io) argv root with
+            match App.tryRunIn (parseInputOf io) argv root with
             | Ok inv when inv.Context.External.IsNone -> root
             | Error(DisplayVersion _) -> root
             | _ ->
@@ -1164,12 +1168,12 @@ module Plugins =
                     // Completing the first word lists the plugins with what they say about themselves, and completing
                     // inside a plugin falls back on its tree; completing inside a built-in command needs neither.
                     let completing =
-                        (io.Env (Complete.envVarName root) |> Option.bind Complete.tryParseShell).IsSome
+                        (io.Env (Complete.envVarName root.Command) |> Option.bind Complete.tryParseShell).IsSome
                         && (argv.Length <= 1
-                            || (match Command.tryRunIn (parseInputOf io) (List.take (argv.Length - 1) argv) light with
+                            || (match App.tryRunIn (parseInputOf io) (List.take (argv.Length - 1) argv) light with
                                 | Ok inv -> inv.Context.External.IsSome
                                 | _ -> false))
-                    match Command.tryRunIn (parseInputOf io) argv light with
+                    match App.tryRunIn (parseInputOf io) argv light with
                     | Error(DisplayHelp _ | DisplayOutput _) -> attachWith handlerFor (describe env o scanned) root
                     | _ when completing -> attachWith handlerFor (describe env o scanned) root
                     | _ -> light
@@ -1179,10 +1183,10 @@ module Plugins =
     // completions) when it is not a completion request, the words are not inside a plugin, the plugin did not
     // describe itself (only a plugin that speaks the protocol is asked: any other would just run), a script plugin
     // cannot be given the words safely, or it exits non-zero, prints nothing or is too slow.
-    let private delegated (env: PluginEnv) (io: RunIo) (argv: string list) (root: Command) : string option =
-        match root.HostPlugins with
-        | Some o when not (disabled env o) && not argv.IsEmpty && (io.Env (Complete.envVarName root) |> Option.bind Complete.tryParseShell).IsSome ->
-            let shell = (io.Env (Complete.envVarName root)).Value
+    let private delegated (env: PluginEnv) (io: RunIo) (argv: string list) (root: App) : string option =
+        match root.Options.HostPlugins with
+        | Some o when not (disabled env o) && not argv.IsEmpty && (io.Env (Complete.envVarName root.Command) |> Option.bind Complete.tryParseShell).IsSome ->
+            let shell = (io.Env (Complete.envVarName root.Command)).Value
             let prior = List.take (argv.Length - 1) argv
             let current = List.last argv
             match scan env o with
@@ -1190,7 +1194,7 @@ module Plugins =
             | scanned ->
                 let noop = Some(SyncHandler(fun _ -> Ok 0))
                 let light = attachWith (fun _ -> noop) scanned root
-                match Command.tryRunIn (parseInputOf io) prior light with
+                match App.tryRunIn (parseInputOf io) prior light with
                 | Ok inv when inv.Context.External.IsSome ->
                     match target scanned inv.Context with
                     | None -> None
@@ -1214,74 +1218,74 @@ module Plugins =
 
     // `@file` words of the input are expanded before the host decides which plugin to run (a plugin gets the
     // expanded words, as it would from a shell), unless a completion request is being answered.
-    let private withExpandedWords (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) (k: ParseInput -> string list -> 'r) (failed: int -> 'r) : 'r =
+    let private withExpandedWords (io: RunIo) (input: ParseInput) (argv: string list) (app: App) (k: ParseInput -> string list -> 'r) (failed: int -> 'r) : 'r =
         match input.ReadFile with
         | None -> k input argv
         | Some read ->
-            match Command.expandEdge read io argv cmd with
+            match App.expandEdge read io argv app with
             | Ok words -> k { input with ReadFile = None } words
             | Error text ->
                 io.Err text
                 failed 2
 
-    /// `Command.runIn` for a program that runs plugins (`Plugins.enable`): finds the plugins through `env`,
+    /// `App.runIn` for a program that runs plugins (`Plugins.enable`): finds the plugins through `env`,
     /// attaches them and runs. A built-in first word reads nothing; an unknown one scans the folders. A plugin runs
     /// with its stdio inherited and the [environment contract](../explanation/plugins.md) set; its exit code is
     /// returned (126 when it cannot be started, 127 when it has gone, `128 + n` when signal `n` ended it). The host
-    /// ignores Ctrl+C while a plugin runs. A command without `Plugins.enable` runs as `Command.runIn` would. The
+    /// ignores Ctrl+C while a plugin runs. A program without `Plugins.enable` runs as `App.runIn` would. The
     /// `ParseInput` is the host's own: config values, a reader for `@file` words and config problems.
-    let runIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : int =
-        withExpandedWords io input argv cmd (fun input argv ->
-            match delegated env io argv cmd with
+    let runIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : int =
+        withExpandedWords io input argv app (fun input argv ->
+            match delegated env io argv app with
             | Some text ->
                 io.Out text
                 0
             | None ->
             let running = ref false
             let io = guardExit running io
-            Command.runIn io input argv (build env io false running argv cmd |> attachManagement env io false running cmd)) id
+            App.runIn io input argv (build env io false running argv app |> attachManagement env io false running app)) id
 
     /// `runIn` that waits for the plugin with `PluginEnv.ExecTask` instead of blocking (`Exec` when there is none),
     /// so a plugin is just another task handler. The host does not exit on Ctrl+C while the plugin runs.
-    let runTaskIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Task<int> =
-        withExpandedWords io input argv cmd (fun input argv ->
-            match delegated env io argv cmd with
+    let runTaskIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Task<int> =
+        withExpandedWords io input argv app (fun input argv ->
+            match delegated env io argv app with
             | Some text ->
                 io.Out text
                 Task.FromResult 0
             | None ->
             let running = ref false
             let io = guardExit running io
-            Command.runTaskIn io input argv (build env io true running argv cmd |> attachManagement env io true running cmd)) Task.FromResult
+            App.runTaskIn io input argv (build env io true running argv app |> attachManagement env io true running app)) Task.FromResult
 
     /// `runTaskIn` as an `Async`.
-    let runAsyncIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Async<int> =
-        async { return! runTaskIn env io input argv cmd |> Async.AwaitTask }
+    let runAsyncIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Async<int> =
+        async { return! runTaskIn env io input argv app |> Async.AwaitTask }
 
     /// `runIn` with `ParseInput.defaults`.
-    let runWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : int = runIn env io ParseInput.defaults argv cmd
+    let runWith (env: PluginEnv) (io: RunIo) (argv: string list) (app: App) : int = runIn env io ParseInput.defaults argv app
 
     /// `runTaskIn` with `ParseInput.defaults`.
-    let runTaskWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Task<int> = runTaskIn env io ParseInput.defaults argv cmd
+    let runTaskWith (env: PluginEnv) (io: RunIo) (argv: string list) (app: App) : Task<int> = runTaskIn env io ParseInput.defaults argv app
 
     /// `runAsyncIn` with `ParseInput.defaults`.
-    let runAsyncWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Async<int> = runAsyncIn env io ParseInput.defaults argv cmd
+    let runAsyncWith (env: PluginEnv) (io: RunIo) (argv: string list) (app: App) : Async<int> = runAsyncIn env io ParseInput.defaults argv app
 
 #if !FABLE_COMPILER
-    /// `Command.run` for a program that runs plugins: the process's arguments, files, terminals and processes
+    /// `App.run` for a program that runs plugins: the process's arguments, files, terminals and processes
     /// (`PluginEnv.system ()`); return the exit code from `main`. .NET only.
-    let run (argv: string list) (cmd: Command) : int =
-        let hostEnv, outTty, errTty, cmd = Command.edge cmd
+    let run (argv: string list) (app: App) : int =
+        let hostEnv, outTty, errTty, app = App.edge app
         let penv = PluginEnv.system ()
-        runIn penv (Command.processIo hostEnv outTty errTty) (ParseInput.defaults |> ParseInput.withResponseFiles penv.ReadFile) argv cmd
+        runIn penv (App.processIo hostEnv outTty errTty) (ParseInput.defaults |> ParseInput.withResponseFiles penv.ReadFile) argv app
 
-    /// `Command.runTask` for a program that runs plugins (see `run` and `runTaskIn`). .NET only.
-    let runTask (argv: string list) (cmd: Command) : Task<int> =
-        let hostEnv, outTty, errTty, cmd = Command.edge cmd
+    /// `App.runTask` for a program that runs plugins (see `run` and `runTaskIn`). .NET only.
+    let runTask (argv: string list) (app: App) : Task<int> =
+        let hostEnv, outTty, errTty, app = App.edge app
         let penv = PluginEnv.system ()
-        runTaskIn penv (Command.processIo hostEnv outTty errTty) (ParseInput.defaults |> ParseInput.withResponseFiles penv.ReadFile) argv cmd
+        runTaskIn penv (App.processIo hostEnv outTty errTty) (ParseInput.defaults |> ParseInput.withResponseFiles penv.ReadFile) argv app
 
     /// `runTask` as an `Async`. .NET only.
-    let runAsync (argv: string list) (cmd: Command) : Async<int> =
-        async { return! runTask argv cmd |> Async.AwaitTask }
+    let runAsync (argv: string list) (app: App) : Async<int> =
+        async { return! runTask argv app |> Async.AwaitTask }
 #endif

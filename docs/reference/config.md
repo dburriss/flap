@@ -8,7 +8,7 @@ Config values sit between the environment and the defaults. For how to set it up
 | Rank | Source | `Matches.valueSource` |
 |---|---|---|
 | 1 | The command line | `CommandLine` |
-| 2 | An environment variable (`Arg.env`, or `Command.envPrefix`) | `EnvVar` |
+| 2 | An environment variable (`Arg.env`, or `App.envPrefix`) | `EnvVar` |
 | 3 | Config | `Config origin` |
 | 4 | The default (`defaultValue`, `defaultWith`, `defaultValueIf`) | `DefaultValue` |
 
@@ -74,7 +74,7 @@ error: invalid value 'abc' for '--port <PORT>': from config /home/d/.config/myap
 
 ## Unknown keys
 
-`Command.configUnknownKeys` (root command only):
+`App.configUnknownKeys` (root command only):
 
 | Mode | `tryParseIn` with a config | `parseIn` / `parseWithConfigFiles` |
 |---|---|---|
@@ -151,7 +151,7 @@ parsed is an error (exit 2) unless help or version was asked for.
 
 ## Environment prefix
 
-`Command.envPrefix "MYAPP"` (root command; subcommands inherit it):
+`App.envPrefix "MYAPP"` (root command; subcommands inherit it):
 
 | Arg | Variable |
 |---|---|
@@ -191,5 +191,5 @@ The `...With` functions are pure: `env` is a lookup and `os` is `Os.Linux`, `Os.
 
 No reflection and no `sprintf`. `Flexi.Yaml` needs `<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>` in a Native AOT app
 that loads YAML (the same line `Output` needs). Under Fable, `ConfigFiles.parse*`, `Config`, `tryParseIn`
-and `Command.envPrefix` work; `loadFile`, `ConfigSearch.defaultFor` / `load`, `parseWithConfigFiles` and the `Dirs`
+and `App.envPrefix` work; `loadFile`, `ConfigSearch.defaultFor` / `load`, `parseWithConfigFiles` and the `Dirs`
 readers are .NET only, so read the text yourself and pass it to `parseYaml` or `parseJson`.

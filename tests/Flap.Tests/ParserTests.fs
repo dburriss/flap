@@ -107,7 +107,7 @@ let ``help and version`` () =
     match err [ "-V" ] with
     | DisplayVersion "app 1.2.3\n" -> ()
     | _ -> failwith "expected version"
-    Assert.Equal(0, ParseError.exitCode (DisplayHelp(Help.request false "app" app [])))
+    Assert.Equal(0, ParseError.exitCode (DisplayHelp(Help.request Messages.english false "app" app [])))
     Assert.Equal(2, ParseError.exitCode (MissingSubcommand(errorUsageOf "app")))
 
 [<Fact>]
@@ -194,7 +194,7 @@ let ``missing subcommand error has no stray quotes`` () =
 [<Fact>]
 let ``completions generate for all shells`` () =
     for sh in [ Bash; Zsh; Fish; PowerShell ] do
-        let s = Completions.generate sh app
+        let s = Completions.generate sh (App.ofCommand app)
         Assert.Contains((if sh = Fish then "-l verbose" else "--verbose"), s)
         Assert.Contains("build", s)
 
@@ -494,8 +494,8 @@ let ``trailingVarArg rejected on single-value positional`` () =
 // ---- help customization ----
 
 let private helpText argv cmd =
-    match Command.tryParse argv cmd with
-    | Error(DisplayHelpText t) -> t
+    match App.tryParse argv cmd with
+    | Error(DisplayHelp _ as e) -> renderHelpFor cmd e
     | _ -> failwith "expected help"
 
 let private baseHelpCmd =
@@ -507,8 +507,8 @@ let private baseHelpCmd =
 [<Fact>]
 let ``longAbout shown only for --help`` () =
     let c = baseHelpCmd |> Command.longAbout "much longer about"
-    let l = helpText [ "--help" ] c
-    let s = helpText [ "-h" ] c
+    let l = helpText [ "--help" ] (App.ofCommand c)
+    let s = helpText [ "-h" ] (App.ofCommand c)
     Assert.Contains("much longer about", l)
     Assert.DoesNotContain("short about", l)
     Assert.Contains("short about", s)
@@ -516,12 +516,12 @@ let ``longAbout shown only for --help`` () =
 
 [<Fact>]
 let ``longAbout falls back to about`` () =
-    Assert.Contains("short about", helpText [ "--help" ] baseHelpCmd)
+    Assert.Contains("short about", helpText [ "--help" ] (App.ofCommand baseHelpCmd))
 
 [<Fact>]
 let ``beforeHelp above and afterHelp below`` () =
     let c = baseHelpCmd |> Command.beforeHelp "BEFORE" |> Command.afterHelp "AFTER"
-    let t = helpText [ "-h" ] c
+    let t = helpText [ "-h" ] (App.ofCommand c)
     Assert.StartsWith("BEFORE\n", t)
     Assert.True(t.IndexOf "BEFORE" < t.IndexOf "Usage:")
     Assert.EndsWith("\n\nAFTER\n", t)
@@ -534,7 +534,7 @@ let ``helpHeading creates custom section`` () =
         |> Command.arg (Arg.create "host" |> Arg.long "host" |> Arg.help "Host" |> Arg.helpHeading "Network")
         |> Command.arg (Arg.create "port" |> Arg.long "port" |> Arg.helpHeading "Network")
         |> Command.arg (Arg.create "secret" |> Arg.long "secret" |> Arg.helpHeading "Network" |> Arg.hidden)
-    let t = helpText [ "-h" ] c
+    let t = helpText [ "-h" ] (App.ofCommand c)
     let net = t.IndexOf "Network:"
     let opts = t.IndexOf "Options:"
     Assert.True(net >= 0 && opts >= 0)
@@ -551,8 +551,8 @@ let ``helpHeading creates custom section`` () =
 
 [<Fact>]
 let ``unchanged help without new fields`` () =
-    let plain = helpText [ "--help" ] baseHelpCmd
-    let withNone = helpText [ "--help" ] (baseHelpCmd |> fun c -> { c with LongAbout = None; BeforeHelp = None; AfterHelp = None })
+    let plain = helpText [ "--help" ] (App.ofCommand baseHelpCmd)
+    let withNone = helpText [ "--help" ] (baseHelpCmd |> fun c -> { c with LongAbout = None; BeforeHelp = None; AfterHelp = None } |> App.ofCommand)
     Assert.Equal(plain, withNone)
     Assert.Equal(
         "short about\n\nUsage: h [OPTIONS]\n\nOptions:\n      --plain <PLAIN>  Plain opt\n      --net <NET>      Net opt\n  -h, --help           Print help (see a summary with '-h')\n",
@@ -578,7 +578,7 @@ let private groupedCmd =
 
 [<Fact>]
 let ``subcommand helpHeading groups subcommands under their heading`` () =
-    let t = helpText [ "-h" ] groupedCmd
+    let t = helpText [ "-h" ] (App.ofCommand groupedCmd)
     let explore = sectionLines "Explore:" t |> String.concat "\n"
     let generate = sectionLines "Generate:" t |> String.concat "\n"
     Assert.Contains("list", explore)
@@ -589,7 +589,7 @@ let ``subcommand helpHeading groups subcommands under their heading`` () =
 
 [<Fact>]
 let ``ungrouped subcommands and help stay under Commands`` () =
-    let t = helpText [ "-h" ] groupedCmd
+    let t = helpText [ "-h" ] (App.ofCommand groupedCmd)
     let commands = sectionLines "Commands:" t |> String.concat "\n"
     Assert.Contains("completions", commands)
     Assert.Contains("help", commands)
@@ -598,7 +598,7 @@ let ``ungrouped subcommands and help stay under Commands`` () =
 
 [<Fact>]
 let ``subcommand headings follow Commands in first-seen order`` () =
-    let t = helpText [ "-h" ] groupedCmd
+    let t = helpText [ "-h" ] (App.ofCommand groupedCmd)
     Assert.True(t.IndexOf "Commands:" < t.IndexOf "Explore:")
     Assert.True(t.IndexOf "Explore:" < t.IndexOf "Generate:")
 
@@ -608,7 +608,7 @@ let ``hidden headed subcommand is omitted and empty heading does not print`` () 
         groupedCmd
         |> Command.subcommand (sub "secret" "Hidden" |> Command.helpHeading "Internal" |> Command.hidden)
         |> Command.subcommand (sub "debug" "Debug" |> Command.helpHeading "Explore" |> Command.hidden)
-    let t = helpText [ "-h" ] c
+    let t = helpText [ "-h" ] (App.ofCommand c)
     Assert.DoesNotContain("Internal:", t)
     Assert.DoesNotContain("secret", t)
     Assert.DoesNotContain("debug", t)
@@ -617,7 +617,7 @@ let ``hidden headed subcommand is omitted and empty heading does not print`` () 
 [<Fact>]
 let ``all subcommands headed leaves only help under Commands`` () =
     let c = Command.create "tool" |> Command.subcommand (sub "list" "List" |> Command.helpHeading "Explore")
-    let t = helpText [ "-h" ] c
+    let t = helpText [ "-h" ] (App.ofCommand c)
     Assert.Equal<string list>([ "Commands:"; "  help  Print this message or the help of the given subcommand(s)" ], sectionLines "Commands:" t)
 
 [<Fact>]
@@ -629,11 +629,11 @@ let ``helpHeading groups nested subcommands independently`` () =
         |> Command.subcommand (sub "project" "A project" |> Command.helpHeading "Explore")
         |> Command.subcommand (sub "module" "A module" |> Command.helpHeading "Scaffolds")
     let root = Command.create "tool" |> Command.subcommand child
-    let rootHelp = helpText [ "-h" ] root
+    let rootHelp = helpText [ "-h" ] (App.ofCommand root)
     Assert.Contains("new", sectionLines "Generate:" rootHelp |> String.concat "\n")
     Assert.DoesNotContain("project", rootHelp)
     for argv in [ [ "new"; "-h" ]; [ "help"; "new" ] ] do
-        let t = helpText argv root
+        let t = helpText argv (App.ofCommand root)
         Assert.Contains("project", sectionLines "Explore:" t |> String.concat "\n")
         Assert.Contains("module", sectionLines "Scaffolds:" t |> String.concat "\n")
         Assert.DoesNotContain("Generate:", t)
@@ -790,14 +790,14 @@ let ``Command.check allows a subcommand to redefine a global by id`` () =
 [<Fact>]
 let ``the parser rejects an invalid default and says it is the default`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
-    match Parser.parseCommand (fun _ -> None) "c" c [] [] with
+    match Parser.parseCommand (fun _ -> None) App.defaultOptions "c" c [] [] with
     | Error(InvalidValue(_, "yaml", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 
 [<Fact>]
 let ``an invalid default is not reported when the user supplies a value`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
-    match Parser.parseCommand (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
+    match Parser.parseCommand (fun _ -> None) App.defaultOptions "c" c [] [ "--fmt"; "json" ] with
     | Ok m -> Assert.Equal("json", Matches.getString "fmt" m)
     | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
 
@@ -899,7 +899,7 @@ let ``Arg.parser checks env values`` () =
 let ``Arg.parser checks defaults at parse time and in Command.check`` () =
     let c = portCmd (Arg.parser Value.int >> Arg.defaultValue "abc")
     Assert.Contains("not a valid integer", String.concat ";" (Command.check c))
-    match Parser.parseCommand (fun _ -> None) "c" c [] [] with
+    match Parser.parseCommand (fun _ -> None) App.defaultOptions "c" c [] [] with
     | Error(InvalidValue(_, "abc", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 
@@ -995,16 +995,17 @@ let private longText =
 let private wrapApp (width: int) =
     Command.create "app"
     |> Command.about longText
-    |> Command.helpWidth width
     |> Command.arg (Arg.create "env" |> Arg.short 'e' |> Arg.long "env" |> Arg.help longText)
     |> Command.arg (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text"; "table"; "yaml" ] |> Arg.help "Output format")
     |> Command.subcommand (Command.create "deploy" |> Command.about longText |> Command.arg (Arg.create "target" |> Arg.long "target" |> Arg.help longText))
+    |> App.ofCommand
+    |> App.helpWidth width
 
 let private linesOf (t: string) = t.TrimEnd('\n').Split('\n') |> List.ofArray
 
 [<Fact>]
 let ``help is not wrapped without a width`` () =
-    let t = helpText [ "--help" ] (Command.create "app" |> Command.about longText)
+    let t = helpText [ "--help" ] (Command.create "app" |> Command.about longText |> App.ofCommand)
     Assert.Contains(longText, t)
 
 [<Fact>]
@@ -1034,10 +1035,11 @@ let ``descriptions move below the label when the column would be too narrow`` ()
 let ``the usage line wraps with continuation aligned after Usage`` () =
     let c =
         Command.create "a-rather-long-program-name"
-        |> Command.helpWidth 40
         |> Command.arg (Arg.create "source" |> Arg.positional 1 |> Arg.required)
         |> Command.arg (Arg.create "destination" |> Arg.positional 2 |> Arg.required)
-    let lines = linesOf (Help.usage "a-rather-long-program-name" c)
+        |> App.ofCommand
+        |> App.helpWidth 40
+    let lines = linesOf (Help.usageWithGlobalsIn { Theme = Flap.Console.Theme.plain; Width = c.Look.HelpWidth; Messages = Messages.english } "a-rather-long-program-name" c.Command [])
     Assert.True(lines.Length > 1)
     Assert.StartsWith("Usage: ", lines.Head)
     Assert.All(lines.Tail, fun l -> Assert.StartsWith("       ", l))
@@ -1051,7 +1053,7 @@ let ``subcommands use the root's help width`` () =
 
 [<Fact>]
 let ``coloured help wraps on visible width`` () =
-    let c = wrapApp 50 |> Command.colour ColourChoice.Always
+    let c = wrapApp 50 |> App.colour ColourChoice.Always
     let t = helpText [ "--help" ] c
     Assert.Contains("\u001b[", t)
     Assert.All(linesOf t, fun l -> Assert.True(Flap.Console.Width.display l <= 50, "too wide: '" + Flap.Console.Width.stripAnsi l + "'"))

@@ -89,7 +89,7 @@ module Config =
         |> List.filter (fun (k, _) -> not (known.Contains k))
         |> List.map (fun (k, e) -> k, e.Origin)
 
-/// The automatic environment variable names of `Command.envPrefix`.
+/// The automatic environment variable names of `App.envPrefix`.
 module EnvPrefix =
 
     let private part (s: string) : string = s.ToUpperInvariant().Replace('-', '_').Replace('.', '_').Replace(' ', '_')
@@ -102,20 +102,16 @@ module EnvPrefix =
     let name (prefix: string) (path: string list) (a: Arg) : string =
         (part (prefix.TrimEnd '_') :: (path @ [ defaultArg a.Long a.Id ] |> List.map part)) |> String.concat "_"
 
-    /// The command tree with `Arg.Env` filled in from the root's prefix; the result has no prefix left, so
-    /// resolving it again changes nothing. A command without a prefix is returned as it is.
-    let resolve (root: Command) : Command =
-        match root.EnvPrefix with
-        | None -> root
-        | Some prefix ->
-            let rec go (path: string list) (c: Command) : Command =
-                { c with
-                    EnvPrefix = None
-                    Args =
-                        c.Args
-                        |> List.map (fun a -> if eligible a then { a with Env = Some(name prefix path a) } else a)
-                    Subcommands = c.Subcommands |> List.map (fun s -> go (path @ [ s.Name ]) s) }
-            go [] root
+    /// The command tree with `Arg.Env` filled in from `prefix`. An arg that already has a variable keeps it, so
+    /// resolving a resolved tree again changes nothing.
+    let resolve (prefix: string) (root: Command) : Command =
+        let rec go (path: string list) (c: Command) : Command =
+            { c with
+                Args =
+                    c.Args
+                    |> List.map (fun a -> if eligible a then { a with Env = Some(name prefix path a) } else a)
+                Subcommands = c.Subcommands |> List.map (fun s -> go (path @ [ s.Name ]) s) }
+        go [] root
 
     /// Every `(arg id, variable)` of a resolved tree, for checks.
     let all (resolved: Command) : (string * string) list =

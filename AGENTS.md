@@ -3,7 +3,7 @@
 Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflection; must stay Native AOT and Fable compatible.
 
 ## Layout
-- `src/Flap` — library (targets `net10.0` and `netstandard2.1`). F# compile order matters: `Types → Arg → Value → Config → Matches → Help → Parser → CompletionModel → Complete → Completions → DocModel → Docs → Output → Dirs → ConfigFiles → Command → Plugin → Plugins` (see `Flap.fsproj`). `Output` and `ConfigFiles` are where `Flexi.Json` and `Flexi.Yaml` (the only package dependencies) are used.
+- `src/Flap` — library (targets `net10.0` and `netstandard2.1`). F# compile order matters: `Messages → Types → Arg → Value → Config → ParseInput → Matches → Help → ParseError → Parser → CompletionModel → Complete → Completions → DocModel → Docs → Output → Dirs → ConfigFiles → App → Command → Plugin → Plugins` (see `Flap.fsproj`). `Output` and `ConfigFiles` are where `Flexi.Json` and `Flexi.Yaml` (the only package dependencies) are used.
 - `src/Flap.Console` — ANSI colour package (no dependency on `Flap`; `Flap` depends on it).
 - `src/Flap.Testing` — test helpers (`Cli.run`, `Snapshot`, `Cases`); framework-free, .NET only (it reads and writes files), depends on `Flap`. Released as its own package.
 - `tests/Flap.Tests`, `tests/Flap.Console.Tests` — xUnit v3 tests (Microsoft.Testing.Platform). `Flap.Tests` uses `Flap.Testing` (see Rules).
@@ -18,7 +18,8 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 
 ## Rules
 - Library is built with `--reflectionfree` and `TreatWarningsAsErrors`; don't use `%A`/`sprintf "%A"`, reflection, or APIs unavailable in Fable/netstandard2.1.
-- Keep the parsing core pure (`Command.tryParse*` returns `Result`); console I/O belongs only in `Command.parse`.
+- Keep the parsing core pure (`App.tryParse*` and `Command.tryParse*` return `Result`); console I/O belongs only in `App.parse` / `Command.parse` and the `run` edge.
+- Settings only the root has belong on `App` (`AppOptions` for what the author fixes, `Look` for how it is drawn), never on `Command`: a subcommand must not be able to carry them. A new root-only setting is an `App` field and an `App` function, and `App.check` validates it.
 - Dogfood `Flap.Testing` when testing Flap itself: run commands with `Cli.run` (fixed env, width, colour, theme; never read the process environment) and pin help, errors, completions and generated docs with `Snapshot.help` / `errors` / `completions` / `docs` or `*.cli` case files (`Cases`) in `tests/Flap.Tests/snapshots/`, instead of hand-written string assertions, wherever that reads more clearly. Keep small targeted assertions for a specific rule. To accept new output run `FLAP_UPDATE_SNAPSHOTS=1 dotnet test tests/Flap.Tests`, then review the `git diff` of the snapshot files before committing; never leave the variable set when checking that tests pass. Keep `Flap.Testing`'s surface small: add a helper only when several use cases need it, and check any addition with the user first. If the helpers can't express a test, say so and ask before adding anything; meanwhile write the test with a local helper in the test project. When an addition is agreed, update its docs and changelog. Tests run in parallel: don't mutate process-wide state such as environment variables.
 - Add tests for behaviour changes; update `README.md` and the matching page in `docs/` (Diataxis layout, see `docs/index.md`) when the public API changes.
 

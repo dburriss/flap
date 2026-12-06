@@ -14,7 +14,7 @@ let plain =
     |> Command.arg (Arg.create "any" |> Arg.long "any" |> Arg.valueHint FilePath)
     |> Command.arg (Arg.create "dir" |> Arg.long "dir" |> Arg.valueHint DirPath)
 
-let gen sh = Completions.generate sh app
+let gen sh = Completions.generate sh (App.ofCommand app)
 
 [<Fact>]
 let ``bash filters by extension and keeps directories`` () =
@@ -53,14 +53,14 @@ let ``nushell falls back to plain path completion`` () =
 [<Fact>]
 let ``scripts of commands without FileWithExt are unchanged`` () =
     for sh in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
-        let s = Completions.generate sh plain
+        let s = Completions.generate sh (App.ofCommand plain)
         Assert.DoesNotContain("exts", s)
         Assert.DoesNotContain("_flap_ext", s)
     // FilePath on the same command as FileWithExt still completes every file
-    Assert.Contains("f) _files ;;", Completions.generate Zsh plain)
+    Assert.Contains("f) _files ;;", Completions.generate Zsh (App.ofCommand plain))
 
 [<Fact>]
 let ``an empty extension list completes every file`` () =
     let c = Command.create "app" |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.valueHint (FileWithExt []))
-    Assert.DoesNotContain("exts=(", Completions.generate Bash c)
-    Assert.Contains("-r -F", Completions.generate Fish c)
+    Assert.DoesNotContain("exts=(", Completions.generate Bash (App.ofCommand c))
+    Assert.Contains("-r -F", Completions.generate Fish (App.ofCommand c))

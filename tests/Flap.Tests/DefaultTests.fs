@@ -88,8 +88,8 @@ let ``help shows the computed default and hideDefaultValue hides it`` () =
 let ``docs and the spec show the computed default`` () =
     let a = Arg.create "dir" |> Arg.long "dir" |> Arg.defaultWith (fun () -> "/here")
     let cmd = Command.create "app" |> Command.arg a
-    Assert.Contains("\"default\":\"/here\"", (Docs.spec (SpecOptions.create) cmd).Replace(" ", ""))
-    Assert.Contains("/here", Docs.markdown (MarkdownOptions.create) cmd)
+    Assert.Contains("\"default\":\"/here\"", (Docs.spec (SpecOptions.create) (App.ofCommand cmd)).Replace(" ", ""))
+    Assert.Contains("/here", Docs.markdown (MarkdownOptions.create) (App.ofCommand cmd))
 
 [<Fact>]
 let ``a computed default goes through possible values and the parser`` () =

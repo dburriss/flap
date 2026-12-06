@@ -7,10 +7,13 @@ open Flap.Console
 /// Matches a help request and gives its text, drawn plain with the built-in layout (what `ParseError.render`
 /// gives). Help is data in the error; tests that look at colour or a custom renderer draw it themselves.
 /// The usage of an error, drawn plain: `Usage: app [OPTIONS]`.
-let usageText (u: ErrorUsage) : string = Help.renderUsage Messages.english Theme.plain u.Width u.Usage
+let usageText (u: ErrorUsage) : string = Help.renderUsage Messages.english Theme.plain None u.Usage
 
 /// An `ErrorUsage` whose usage line is `Usage: <command>` (no pieces after the name).
-let errorUsageOf (command: string) : ErrorUsage = { Usage = { Command = command; Parts = [] }; Width = None }
+let errorUsageOf (command: string) : ErrorUsage = { Usage = { Command = command; Parts = [] } }
+
+/// A parse error drawn as the app would draw it on a plain stream: its width, colour choice and help renderer apply.
+let renderHelpFor (app: App) (e: ParseError) : string = App.renderErrorWith (fun _ -> None) false false app e
 
 let (|DisplayHelpText|_|) (e: ParseError) : string option =
     match e with
@@ -35,9 +38,9 @@ let edgeIo (env: string -> string option) (outTty: bool) (errTty: bool) (out: Sy
       Exit = ignore }
 
 /// Run `Command.parseIn` in memory and capture its output.
-let parseEdge (env: string -> string option) (outTty: bool) (errTty: bool) (input: ParseInput) (argv: string list) (cmd: Command) : EdgeRun =
+let parseEdge (env: string -> string option) (outTty: bool) (errTty: bool) (input: ParseInput) (argv: string list) (app: App) : EdgeRun =
     let out, err = System.Text.StringBuilder(), System.Text.StringBuilder()
-    let r = Command.parseIn (edgeIo env outTty errTty out err) input argv cmd
+    let r = App.parseIn (edgeIo env outTty errTty out err) input argv app
     { Result = r; Out = out.ToString(); Err = err.ToString() }
 
 /// The input of a pure parse with this environment and config.

@@ -15,13 +15,14 @@ open Flap
 open Flap.Console
 
 Command.create "app"
-|> Command.theme Theme.winter
-|> Command.parse (List.ofArray argv)
+|> App.ofCommand
+|> App.theme Theme.winter
+|> App.parse (List.ofArray argv)
 ```
 
-The theme styles headings (`Usage:`, `Options:`), flags and commands, `<PLACEHOLDERS>`, the `error:` prefix and `tip:`. Without `Command.theme`, output is exactly what it has always been (`Theme.defaultTheme`).
+The theme styles headings (`Usage:`, `Options:`), flags and commands, `<PLACEHOLDERS>`, the `error:` prefix and `tip:`. Without `App.theme`, output is exactly what it has always been (`Theme.defaultTheme`).
 
-A theme only takes effect where colour does: it is off for pipes, `NO_COLOR` and `TERM=dumb`, and `Command.colour ColourChoice.Never` turns it off (see [Customize help](customize-help.md#colour)). On a terminal with fewer colours the theme is converted for you: 256 colours, or the theme's own 16-colour variant.
+A theme only takes effect where colour does: it is off for pipes, `NO_COLOR` and `TERM=dumb`, and `App.colour ColourChoice.Never` turns it off (see [Customize help](customize-help.md#colour)). On a terminal with fewer colours the theme is converted for you: 256 colours, or the theme's own 16-colour variant.
 
 ## Pick a theme by name
 
@@ -29,7 +30,7 @@ Named themes are `cyberpunk`, `winter` and `vampire` for dark terminals, `coffee
 
 ```fsharp
 match Theme.tryFind "Winter" with
-| Some theme -> cmd |> Command.theme theme
+| Some theme -> cmd |> App.ofCommand |> App.theme theme
 | None -> cmd
 ```
 
@@ -39,19 +40,20 @@ Choose for a light or dark terminal with the `Background` of each theme:
 let darkOnes = Theme.all |> List.filter (fun t -> t.Background = Background.Dark)
 ```
 
-Flap does not detect whether the terminal is light or dark (`COLORFGBG` and the OSC 11 query are out of scope). If you detect it yourself, choose between two themes before calling `Command.theme`, for example `Theme.coffee` on a light background and `Theme.cyberpunk` on a dark one.
+Flap does not detect whether the terminal is light or dark (`COLORFGBG` and the OSC 11 query are out of scope). If you detect it yourself, choose between two themes before calling `App.theme`, for example `Theme.coffee` on a light background and `Theme.cyberpunk` on a dark one.
 
 ## Let your users choose
 
-Name an environment variable with `Command.themeFromEnv`:
+Name an environment variable with `App.themeFromEnv`:
 
 ```fsharp
 cmd
-|> Command.theme Theme.defaultTheme      // used when the variable is not set
-|> Command.themeFromEnv "MYAPP_THEME"    // MYAPP_THEME=winter
+|> App.ofCommand
+|> App.theme Theme.defaultTheme      // used when the variable is not set
+|> App.themeFromEnv "MYAPP_THEME"    // MYAPP_THEME=winter
 ```
 
-The variable wins over `Command.theme`; a name that is not a theme is ignored.
+The variable wins over `App.theme`; a name that is not a theme is ignored.
 
 A `--theme` option cannot style the help or errors of the same run, because help is drawn while the command line is parsed. Look for it in `argv` before building the command, and offer `Theme.names` as its possible values. `samples/Flap.Sample` does both:
 
@@ -70,8 +72,8 @@ let cmd =
 
 let cmd' =
     match themeFromArgs argv with
-    | Some t -> cmd |> Command.theme t
-    | None -> cmd |> Command.themeFromEnv "MYAPP_THEME"
+    | Some t -> cmd |> App.ofCommand |> App.theme t
+    | None -> cmd |> App.ofCommand |> App.themeFromEnv "MYAPP_THEME"
 ```
 
 ## Make your own theme

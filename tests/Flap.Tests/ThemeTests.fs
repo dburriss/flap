@@ -37,14 +37,14 @@ let private trueColour = envOf [ "FORCE_COLOR", "3" ]
 let private colour256 = envOf [ "FORCE_COLOR", "2" ]
 let private colour16 = envOf [ "FORCE_COLOR", "1" ]
 
-let private helpWith (env: string -> string option) (cmd: Command) (argv: string list) : string =
-    match Command.tryParseWith env argv cmd with
-    | Error(DisplayHelp _ as e) -> Command.renderErrorWith env true true cmd e
+let private helpWith (env: string -> string option) (app: App) (argv: string list) : string =
+    match App.tryParseWith env argv app with
+    | Error(DisplayHelp _ as e) -> App.renderErrorWith env true true app e
     | _ -> failwith "expected help"
 
 /// What `parseIn` writes to stderr for an error.
-let private errorText (env: string -> string option) (cmd: Command) (argv: string list) : string =
-    (parseEdge env true true ParseInput.defaults argv cmd).Err
+let private errorText (env: string -> string option) (app: App) (argv: string list) : string =
+    (parseEdge env true true ParseInput.defaults argv app).Err
 
 // Winter's colours as 24-bit foreground codes: header ECEFF4, literal 88C0D0, placeholder 8FB4DA,
 // failure E08A93, tip A3D3C2.
@@ -58,16 +58,16 @@ let private tip = "38;2;163;211;194m"
 
 [<Fact>]
 let ``the default theme gives the help output has always had`` () =
-    let always = app |> Command.colour ColourChoice.Always
+    let always = app |> App.ofCommand |> App.colour ColourChoice.Always
     let h = helpWith (envOf []) always [ "--help" ]
-    Assert.Equal(h, helpWith (envOf []) (always |> Command.theme Theme.defaultTheme) [ "--help" ])
+    Assert.Equal(h, helpWith (envOf []) (always |> App.theme Theme.defaultTheme) [ "--help" ])
     assertContains(esc + "1;4mUsage:" + reset, h)
     assertContains(esc + "32m--name" + reset, h)
     assertContains(esc + "36m<FILE>" + reset, h)
 
 [<Fact>]
 let ``a theme colours the headings, names and placeholders of help`` () =
-    let h = helpWith trueColour (app |> Command.theme Theme.winter) [ "--help" ]
+    let h = helpWith trueColour (app |> App.ofCommand |> App.theme Theme.winter) [ "--help" ]
     assertContains(esc + header + "Usage:" + reset, h)
     assertContains(esc + header + "Options:" + reset, h)
     assertContains(esc + literal + "--name" + reset, h)
@@ -77,41 +77,41 @@ let ``a theme colours the headings, names and placeholders of help`` () =
 
 [<Fact>]
 let ``a themed help is the same text as the plain one without the escape codes`` () =
-    let plain = helpWith (envOf []) (app |> Command.colour ColourChoice.Never) [ "--help" ]
-    Assert.Equal(plain, strip (helpWith trueColour (app |> Command.theme Theme.coffee) [ "--help" ]))
+    let plain = helpWith (envOf []) (app |> App.ofCommand |> App.colour ColourChoice.Never) [ "--help" ]
+    Assert.Equal(plain, strip (helpWith trueColour (app |> App.ofCommand |> App.theme Theme.coffee) [ "--help" ]))
 
 [<Fact>]
 let ``subcommands show their help in the root's theme`` () =
-    let h = helpWith trueColour (app |> Command.theme Theme.winter) [ "build"; "--help" ]
+    let h = helpWith trueColour (app |> App.ofCommand |> App.theme Theme.winter) [ "build"; "--help" ]
     assertContains(esc + header + "Usage:" + reset, h)
     assertContains(esc + literal + "--out" + reset, h)
 
 [<Fact>]
 let ``a theme set on a subcommand is ignored, as colour and width are`` () =
-    let sub = Command.create "build" |> Command.theme Theme.coffee |> Command.arg (Arg.create "out" |> Arg.long "out")
-    let cmd = Command.create "app" |> Command.theme Theme.winter |> Command.subcommand sub
+    let sub = Command.create "build" |> Command.arg (Arg.create "out" |> Arg.long "out")
+    let cmd = Command.create "app" |> Command.subcommand sub |> App.ofCommand |> App.theme Theme.winter
     assertContains(esc + literal + "--out" + reset, helpWith trueColour cmd [ "build"; "--help" ])
 
 [<Fact>]
 let ``no colour is no theme`` () =
-    let h = helpWith trueColour (app |> Command.theme Theme.winter |> Command.colour ColourChoice.Never) [ "--help" ]
+    let h = helpWith trueColour (app |> App.ofCommand |> App.theme Theme.winter |> App.colour ColourChoice.Never) [ "--help" ]
     assertNotContains(esc, h)
 
 [<Fact>]
 let ``without a terminal a theme gives plain help`` () =
-    match Command.tryParse [ "--help" ] (app |> Command.theme Theme.winter) with
+    match App.tryParse [ "--help" ] (app |> App.ofCommand |> App.theme Theme.winter) with
     | Error(DisplayHelpText t) -> assertNotContains(esc, t)
     | _ -> failwith "expected help"
 
 [<Fact>]
 let ``at 256 colours a theme is converted to palette colours`` () =
-    let h = helpWith colour256 (app |> Command.theme Theme.winter) [ "--help" ]
+    let h = helpWith colour256 (app |> App.ofCommand |> App.theme Theme.winter) [ "--help" ]
     assertNotContains("38;2;", h)
     assertContains("38;5;", h)
 
 [<Fact>]
 let ``at 16 colours a theme uses its basic variant`` () =
-    let h = helpWith colour16 (app |> Command.theme Theme.winter) [ "--help" ]
+    let h = helpWith colour16 (app |> App.ofCommand |> App.theme Theme.winter) [ "--help" ]
     assertNotContains("38;2;", h)
     assertNotContains("38;5;", h)
     // winter is dark, so bright colours: bold underline bright white heading, bright blue name, bright magenta placeholder
@@ -121,7 +121,7 @@ let ``at 16 colours a theme uses its basic variant`` () =
 
 [<Fact>]
 let ``always colours with a theme at the level the environment advertises`` () =
-    let always = app |> Command.theme Theme.winter |> Command.colour ColourChoice.Always
+    let always = app |> App.ofCommand |> App.theme Theme.winter |> App.colour ColourChoice.Always
     assertContains("38;2;", helpWith (envOf [ "FORCE_COLOR", "3" ]) always [ "--help" ])
     // NO_COLOR is overridden by Always, at 16 colours
     let h = helpWith (envOf [ "NO_COLOR", "1" ]) always [ "--help" ]
@@ -137,20 +137,20 @@ let ``Help.renderThemed with the plain theme equals Help.render`` () =
 
 [<Fact>]
 let ``errors show error: and the usage in the theme`` () =
-    let e = errorText trueColour (app |> Command.theme Theme.winter) [ "--nam"; "x"; "f" ]
+    let e = errorText trueColour (app |> App.ofCommand |> App.theme Theme.winter) [ "--nam"; "x"; "f" ]
     assertContains(esc + failure + "error:" + reset, e)
     assertContains(esc + tip + "tip:" + reset, e)
     assertContains(esc + header + "Usage:" + reset, e)
 
 [<Fact>]
 let ``the default theme leaves errors as they were`` () =
-    let e = errorText (envOf [ "FORCE_COLOR", "1" ]) app [ "--nam"; "x"; "f" ]
+    let e = errorText (envOf [ "FORCE_COLOR", "1" ]) (App.ofCommand app) [ "--nam"; "x"; "f" ]
     assertContains(esc + "1;31merror:" + reset, e)
     assertContains(esc + "32mtip:" + reset, e)
 
 [<Fact>]
 let ``errors are plain with no colour`` () =
-    let e = errorText trueColour (app |> Command.theme Theme.winter |> Command.colour ColourChoice.Never) [ "--nam"; "x"; "f" ]
+    let e = errorText trueColour (app |> App.ofCommand |> App.theme Theme.winter |> App.colour ColourChoice.Never) [ "--nam"; "x"; "f" ]
     assertNotContains(esc, e)
     assertContains("error: unexpected argument", e)
 
@@ -162,8 +162,8 @@ let ``ParseError.renderThemed with the default theme equals renderWith true`` ()
 
 [<Fact>]
 let ``Command.error usage is drawn in the theme it is rendered with, not the command's colour choice`` () =
-    let themed = app |> Command.theme Theme.winter |> Command.colour ColourChoice.Always
-    let e = Command.error themed "bad"
+    let themed = app |> App.ofCommand |> App.theme Theme.winter |> App.colour ColourChoice.Always
+    let e = App.error themed "bad"
     // The error holds no colour: the same value draws plain or themed.
     assertNotContains(esc, ParseError.render e)
     // 16 colours: winter's basic variant
@@ -173,25 +173,25 @@ let ``Command.error usage is drawn in the theme it is rendered with, not the com
 
 [<Fact>]
 let ``themeFromEnv takes the theme named in the environment, ignoring case`` () =
-    let cmd = app |> Command.themeFromEnv "APP_THEME"
+    let cmd = app |> App.ofCommand |> App.themeFromEnv "APP_THEME"
     let env = envOf [ "FORCE_COLOR", "3"; "APP_THEME", "WINTER" ]
     assertContains(esc + literal + "--name" + reset, helpWith env cmd [ "--help" ])
 
 [<Fact>]
 let ``the environment's theme wins over the one set with Command.theme`` () =
-    let cmd = app |> Command.theme Theme.coffee |> Command.themeFromEnv "APP_THEME"
+    let cmd = app |> App.ofCommand |> App.theme Theme.coffee |> App.themeFromEnv "APP_THEME"
     let env = envOf [ "FORCE_COLOR", "3"; "APP_THEME", "winter" ]
     assertContains(esc + literal + "--name" + reset, helpWith env cmd [ "--help" ])
 
 [<Fact>]
 let ``a name that is not a theme is ignored`` () =
-    let cmd = app |> Command.theme Theme.winter |> Command.themeFromEnv "APP_THEME"
+    let cmd = app |> App.ofCommand |> App.theme Theme.winter |> App.themeFromEnv "APP_THEME"
     let env = envOf [ "FORCE_COLOR", "3"; "APP_THEME", "nonsense" ]
     assertContains(esc + literal + "--name" + reset, helpWith env cmd [ "--help" ])
 
 [<Fact>]
 let ``themeFromEnv without the variable set uses the command's theme`` () =
-    let cmd = app |> Command.theme Theme.winter |> Command.themeFromEnv "APP_THEME"
+    let cmd = app |> App.ofCommand |> App.theme Theme.winter |> App.themeFromEnv "APP_THEME"
     assertContains(esc + literal + "--name" + reset, helpWith trueColour cmd [ "--help" ])
 
 // ---- a custom theme ---------------------------------------------------------------------------------
@@ -202,7 +202,7 @@ let ``a custom theme built from scratch colours help`` () =
         Theme.create "mine" Background.Dark
         |> Theme.withStyle ThemeElement.Literal (Style.empty |> Style.fg (Rgb(1uy, 2uy, 3uy)))
 
-    let h = helpWith trueColour (app |> Command.theme mine) [ "--help" ]
+    let h = helpWith trueColour (app |> App.ofCommand |> App.theme mine) [ "--help" ]
     assertContains(esc + "38;2;1;2;3m--name" + reset, h)
     // elements it leaves empty are plain
     assertContains("Usage:", h)
@@ -211,6 +211,6 @@ let ``a custom theme built from scratch colours help`` () =
 [<Fact>]
 let ``a named theme with an override colours help with the override`` () =
     let mine = { Theme.winter with Literal = Style.empty |> Style.fg (Rgb(9uy, 8uy, 7uy)) }
-    let h = helpWith trueColour (app |> Command.theme mine) [ "--help" ]
+    let h = helpWith trueColour (app |> App.ofCommand |> App.theme mine) [ "--help" ]
     assertContains(esc + "38;2;9;8;7m--name" + reset, h)
     assertContains(esc + header + "Usage:" + reset, h)

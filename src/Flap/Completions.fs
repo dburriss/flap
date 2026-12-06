@@ -43,17 +43,17 @@ module Completions =
 
     /// Whether any value in the tree has a description: only then do the scripts carry description code, so
     /// a command without descriptions generates the same script as before.
-    let private anyDescribed (cmd: Command) =
-        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> described (specOf a |> Option.map (fun s -> s.Values) |> Option.defaultValue [])))
+    let private anyDescribed (m: Messages) (cmd: Command) =
+        all m cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> described (specOf a |> Option.map (fun s -> s.Values) |> Option.defaultValue [])))
 
     /// Whether any arg in the tree filters paths by extension: only then do the scripts carry extension code,
     /// so a command without `FileWithExt` generates the same script as before.
-    let private anyExts (cmd: Command) =
-        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> not (extsOf a).IsEmpty))
+    let private anyExts (m: Messages) (cmd: Command) =
+        all m cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> not (extsOf a).IsEmpty))
 
     /// Whether any arg in the tree has a directive: only then do the scripts carry directive code.
-    let private anyDir (cmd: Command) =
-        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> a.Directive <> Directive.none))
+    let private anyDir (m: Messages) (cmd: Command) =
+        all m cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> a.Directive <> Directive.none))
 
     /// `zsh` also sets `vdesc`, the display strings (`value -- description`) for `compadd -d`.
     let private shSpec (zsh: bool) (s: ValueSpec) =
@@ -76,8 +76,8 @@ module Completions =
         |> String.concat "; "
 
     /// True when any arg in the tree has a runtime completer (otherwise scripts stay fully static).
-    let private hasDynamic (cmd: Command) =
-        all cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> a.Completer.IsSome))
+    let private hasDynamic (m: Messages) (cmd: Command) =
+        all m cmd |> List.exists (fun c -> c.Args |> List.exists (fun a -> a.Completer.IsSome))
 
     let private casePat (id: string) (names: string list) =
         names |> List.map (fun n -> sq (id + "," + n)) |> String.concat "|"
@@ -130,19 +130,19 @@ module Completions =
         @ cases
         @ [ i + "        esac"; i + "    fi" ]
 
-    let private bash (cmd: Command) =
+    let private bash (m: Messages) (cmd: Command) =
         let f = "_" + ident cmd.Name
         String.concat
             "\n"
             ([ f + "() {"
                "    local cur=\"${COMP_WORDS[COMP_CWORD]}\" cmd=" + sq (ident cmd.Name) + " w i pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
-               "    local -a opts=() subs=() vals=()" + (if anyExts cmd then " exts=()" else "")
+               "    local -a opts=() subs=() vals=()" + (if anyExts m cmd then " exts=()" else "")
                "    COMPREPLY=()" ]
-             @ (if anyDir cmd then [ "    local dir=\"\"" ] else [])
-             @ shBody false "" (all cmd) "    for ((i=1; i<COMP_CWORD; i++)); do\n        w=\"${COMP_WORDS[i]}\""
+             @ (if anyDir m cmd then [ "    local dir=\"\"" ] else [])
+             @ shBody false "" (all m cmd) "    for ((i=1; i<COMP_CWORD; i++)); do\n        w=\"${COMP_WORDS[i]}\""
              @ [ "    # `--opt=` is split into `--opt` `=` by COMP_WORDBREAKS"
                  "    if (( skip )) && [[ \"$cur\" == \"=\" ]]; then cur=\"\"; fi" ]
-             @ (if anyDir cmd then
+             @ (if anyDir m cmd then
                     [ "    if (( dyn || skip || ${#vals[@]} )) || [[ -n \"$hint\" ]]; then"
                       "      if [[ \"$dir\" == *n* ]]; then compopt -o nospace 2>/dev/null; fi"
                       "      if [[ \"$dir\" == *f* ]]; then compopt +o default +o bashdefault 2>/dev/null; fi"
@@ -150,7 +150,7 @@ module Completions =
                       "    fi" ]
                 else
                     [])
-             @ (if hasDynamic cmd then
+             @ (if hasDynamic m cmd then
                     [
                  "    if (( dyn )); then"
                  "        # runtime completer: ask the program (it re-walks the words itself)"
@@ -173,7 +173,7 @@ module Completions =
                  "        fi"
                  "        local IFS=$'\\n'"
                  "        case \"$hint\" in"
-                 if anyExts cmd then
+                 if anyExts m cmd then
                      "            f) compopt -o filenames 2>/dev/null\n               if (( ${#exts[@]} )); then\n                   local f e\n                   for f in $(compgen -f -- \"$cur\"); do\n                       if [[ -d \"$f\" ]]; then COMPREPLY+=( \"$f\" ); else for e in \"${exts[@]}\"; do [[ \"$f\" == *.\"$e\" ]] && { COMPREPLY+=( \"$f\" ); break; }; done; fi\n                   done\n               else COMPREPLY+=( $(compgen -f -- \"$cur\") ); fi ;;"
                  else
                      "            f) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -f -- \"$cur\") ) ;;"
@@ -186,31 +186,31 @@ module Completions =
                  "complete -F " + f + " -o bashdefault -o default " + cmd.Name
                  "" ])
 
-    let private zsh (cmd: Command) =
+    let private zsh (m: Messages) (cmd: Command) =
         let f = "_" + ident cmd.Name
         String.concat
             "\n"
             ([ "#compdef " + cmd.Name
                f + "() {"
                "    local cur=\"${words[CURRENT]}\" cmd=" + sq (ident cmd.Name) + " w pos=0 skip=0 dyn=0 lastopt=\"\" hint=\"\""
-               "    local -a opts subs vals" + (if anyDescribed cmd then " vdesc" else "") + (if anyExts cmd then " exts" else "") + (if anyDir cmd then " cadd" else "") ]
-             @ (if anyDir cmd then [ "    local dir=\"\"" ] else [])
-             @ shBody true "" (all cmd) "    for w in \"${(@)words[2,CURRENT-1]}\"; do"
+               "    local -a opts subs vals" + (if anyDescribed m cmd then " vdesc" else "") + (if anyExts m cmd then " exts" else "") + (if anyDir m cmd then " cadd" else "") ]
+             @ (if anyDir m cmd then [ "    local dir=\"\"" ] else [])
+             @ shBody true "" (all m cmd) "    for w in \"${(@)words[2,CURRENT-1]}\"; do"
              @ [ "    if (( ! skip )) && [[ \"$cur\" == --*=* ]]; then"
-                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed cmd then "vdesc=(); " else "") + (if anyExts cmd then "exts=(); " else "") + (if anyDir cmd then "dir=\"\"; " else "") + "hint=\"\"; dyn=0"
+                 "        lastopt=\"${cur%%=*}\"; skip=1; vals=(); " + (if anyDescribed m cmd then "vdesc=(); " else "") + (if anyExts m cmd then "exts=(); " else "") + (if anyDir m cmd then "dir=\"\"; " else "") + "hint=\"\"; dyn=0"
                  "        compset -P '*='"
                  "        case \"$cmd,$lastopt\" in" ]
-             @ (all cmd
+             @ (all m cmd
                 |> List.collect (fun c ->
                     optionSpecs c |> List.map (fun (ns, s) -> "            " + casePat c.CtxId ns + ") " + shSpec true s + " ;;")))
              @ [ "        esac"
                  "    fi" ]
-             @ (if anyDir cmd then
+             @ (if anyDir m cmd then
                     [ "    if [[ \"$dir\" == *n* ]]; then cadd+=( -S '' ); fi"
                       "    if [[ \"$dir\" == *o* ]]; then cadd+=( -V values ); fi" ]
                 else
                     [])
-             @ (if hasDynamic cmd then
+             @ (if hasDynamic m cmd then
                     [
                  "    if (( dyn )); then"
                  "        # runtime completer: ask the program (it re-walks the words itself)"
@@ -220,23 +220,23 @@ module Completions =
                  "            dv+=( \"${l%%$'\\t'*}\" )"
                  "            dd+=( \"${l%%$'\\t'*}${${l#*$'\\t'}:+ -- ${l#*$'\\t'}}\" )"
                  "        done"
-                 (if anyDir cmd then "        (( ${#dv} )) && compadd \"${cadd[@]}\" -d dd -- \"${dv[@]}\"" else "        (( ${#dv} )) && compadd -d dd -- \"${dv[@]}\"")
+                 (if anyDir m cmd then "        (( ${#dv} )) && compadd \"${cadd[@]}\" -d dd -- \"${dv[@]}\"" else "        (( ${#dv} )) && compadd -d dd -- \"${dv[@]}\"")
                  "        return 0"
                  "    fi"
                     ]
                 else
                     [])
              @ [ "    if (( skip || ${#vals} )) || [[ -n \"$hint\" ]]; then"
-                 (if anyDescribed cmd then
-                      (if anyDir cmd then
+                 (if anyDescribed m cmd then
+                      (if anyDir m cmd then
                            "        if (( ${#vdesc} )); then compadd \"${cadd[@]}\" -d vdesc -- \"${vals[@]}\"; elif (( ${#vals} )); then compadd \"${cadd[@]}\" -- \"${vals[@]}\"; fi"
                        else
                            "        if (( ${#vdesc} )); then compadd -d vdesc -- \"${vals[@]}\"; elif (( ${#vals} )); then compadd -- \"${vals[@]}\"; fi")
                   else
-                      (if anyDir cmd then "        (( ${#vals} )) && compadd \"${cadd[@]}\" -- \"${vals[@]}\"" else "        (( ${#vals} )) && compadd -- \"${vals[@]}\""))
+                      (if anyDir m cmd then "        (( ${#vals} )) && compadd \"${cadd[@]}\" -- \"${vals[@]}\"" else "        (( ${#vals} )) && compadd -- \"${vals[@]}\""))
                  "        (( skip || ! ${#subs} )) || compadd -- \"${subs[@]}\""
                  "        case \"$hint\" in"
-                 (if anyExts cmd then
+                 (if anyExts m cmd then
                       "            f) if (( ${#exts} )); then _files -g \"*.(${(j:|:)exts})\"; else _files; fi ;;"
                   else
                       "            f) _files ;;")
@@ -253,8 +253,8 @@ module Completions =
     // fish
     // ---------------------------------------------------------------------------------------------
 
-    let private fish (cmd: Command) =
-        let ctxs = all cmd
+    let private fish (m: Messages) (cmd: Command) =
+        let ctxs = all m cmd
         let fn = "__" + ident cmd.Name + "_flap_ctx"
         let complete = "complete -c " + cmd.Name
         let cond (args: string) = " -n " + fsq (fn + " " + args)
@@ -280,7 +280,7 @@ module Completions =
             | Some h when oneLine h <> "" -> " -d " + fsq (oneLine h)
             | _ -> ""
         let dynHelper =
-            if hasDynamic cmd then
+            if hasDynamic m cmd then
                 [ "function " + dynFn
                   "    set -l toks (commandline -opc)"
                   "    set -l prog $toks[1]"
@@ -290,7 +290,7 @@ module Completions =
             else
                 []
         let extHelper =
-            if anyExts cmd then
+            if anyExts m cmd then
                 [ "function " + extFn
                   "    set -l re (string join '|' (string escape --style=regex -- $argv))"
                   "    set -l tok (string replace -r -- '^--[^=]*=' '' (commandline -ct))"
@@ -386,8 +386,8 @@ module Completions =
     // PowerShell
     // ---------------------------------------------------------------------------------------------
 
-    let private powershell (cmd: Command) =
-        let ctxs = all cmd
+    let private powershell (m: Messages) (cmd: Command) =
+        let ctxs = all m cmd
         let psArr (xs: string list) = "@(" + (xs |> List.map psq |> String.concat ", ") + ")"
         let psSpec (s: ValueSpec) =
             if s.Dynamic then "$dyn = $true" else
@@ -467,7 +467,7 @@ module Completions =
                  "        $i = $cur.IndexOf('=')"
                  "        $lastopt = $cur.Substring(0, $i); $prefix = $cur.Substring(0, $i + 1); $cur = $cur.Substring($i + 1); $skip = $true"
                  "    }"
-                 "    $vals = @(); " + (if anyDescribed cmd then "$vdesc = @(); " else "") + "$hint = ''; " + (if anyExts cmd then "$exts = @(); " else "") + "$opts = @(); $subs = @(); $dyn = $false"
+                 "    $vals = @(); " + (if anyDescribed m cmd then "$vdesc = @(); " else "") + "$hint = ''; " + (if anyExts m cmd then "$exts = @(); " else "") + "$opts = @(); $subs = @(); $dyn = $false"
                  "    if ($skip) {"
                  "        switch -casesensitive (\"$cmd,$lastopt\") {" ]
              @ values
@@ -477,7 +477,7 @@ module Completions =
                  "        }"
                  "    }"
                  ]
-             @ (if hasDynamic cmd then
+             @ (if hasDynamic m cmd then
                     [
                  "    if ($dyn) {"
                  "        # runtime completer: ask the program (it re-walks the words itself)"
@@ -499,7 +499,7 @@ module Completions =
                     [])
              @ [
                  "    if ($skip -or $vals.Count -gt 0 -or $hint) {"
-                 yield! (if anyDescribed cmd then
+                 yield! (if anyDescribed m cmd then
                              [ "        for ($i = 0; $i -lt $vals.Count; $i++) {"
                                "            $v = $vals[$i]"
                                "            $d = if ($i -lt $vdesc.Count -and $vdesc[$i]) { $vdesc[$i] } else { $v }"
@@ -516,7 +516,7 @@ module Completions =
                  "        }"
                  "        if ($hint) {"
                  "            $items = if ($hint -eq 'd') { Get-ChildItem -Path ($cur + '*') -Directory -ErrorAction SilentlyContinue } else { Get-ChildItem -Path ($cur + '*') -ErrorAction SilentlyContinue }"
-                 yield! (if anyExts cmd then
+                 yield! (if anyExts m cmd then
                              [ "            if ($exts.Count -gt 0) { $items = @($items | Where-Object { $_.PSIsContainer -or ($exts -contains $_.Extension.TrimStart('.')) }) }" ]
                          else
                              [])
@@ -545,8 +545,8 @@ module Completions =
         + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n")
         + "\""
 
-    let private nushell (cmd: Command) =
-        let ctxs = all cmd
+    let private nushell (m: Messages) (cmd: Command) =
+        let ctxs = all m cmd
         let completerName (c: Ctx) (a: Arg) = "nu-complete " + String.concat " " c.Path + " " + a.Id
         let typeOf (c: Ctx) (a: Arg) =
             if a.Completer.IsSome || not (Arg.visibleValues a).IsEmpty then "string@" + nq (completerName c a)
@@ -646,8 +646,8 @@ module Completions =
 
     let private elist (xs: string list) = "[" + (xs |> List.map esq |> String.concat " ") + "]"
 
-    let private elvish (cmd: Command) =
-        let ctxs = all cmd
+    let private elvish (m: Messages) (cmd: Command) =
+        let ctxs = all m cmd
         let spec (s: ValueSpec) =
             "[&vals=" + elist (s.Values |> List.map (fun c -> c.Value))
             + " &descs=" + elist (s.Values |> List.map (fun c -> defaultArg (descOf c) ""))
@@ -817,14 +817,15 @@ module Completions =
               "" ]
 
     /// Generate a completion script for the given shell.
-    let generate (shell: Shell) (cmd: Command) : string =
+    let generate (shell: Shell) (app: App) : string =
+        let m, cmd = Defaults.messagesOf app.Options, app.Command
         match shell with
-        | Bash -> bash cmd
-        | Zsh -> zsh cmd
-        | Fish -> fish cmd
-        | PowerShell -> powershell cmd
-        | Nushell -> nushell cmd
-        | Elvish -> elvish cmd
+        | Bash -> bash m cmd
+        | Zsh -> zsh m cmd
+        | Fish -> fish m cmd
+        | PowerShell -> powershell m cmd
+        | Nushell -> nushell m cmd
+        | Elvish -> elvish m cmd
 
     /// The name a shell goes by on the command line (`bash`, `zsh`, `fish`, `powershell`, `nushell`).
     let shellName (shell: Shell) : string =

@@ -5,18 +5,19 @@ open Flap.Console
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module ParseError =
     /// The message to show the user, with the error label (`error:`, the theme's `Failure` style, bold) and the
-    /// tip label (`tip:`, `Tip`) from `m`, in `theme`. The theme should already be converted to the terminal's
-    /// colour level (see `Theme.downgrade`); `Theme.plain` gives plain text. The usage line and requested help
-    /// are drawn here, in `theme`: help with `renderer` (`Command.helpRenderer`; `None` = the built-in layout),
-    /// usage with the labels of `m`. Version and other output text is returned as built. Any reasons inside the
-    /// error were built when it was raised, with the command's own messages.
-    let renderUsing (renderer: HelpRenderer option) (m: Messages) (theme: Theme) (e: ParseError) : string =
+    /// tip label (`tip:`, `Tip`) from the messages of `ctx`, in its theme, wrapped to its width. The theme should
+    /// already be converted to the terminal's colour level (see `Theme.downgrade`); `Theme.plain` gives plain
+    /// text. The usage line and requested help are drawn here: help with `renderer` (`App.helpRenderer`; `None` =
+    /// the built-in layout), usage with the labels of the messages. Version and other output text is returned as
+    /// built. Any reasons inside the error were built when it was raised, with the app's own messages.
+    let renderUsing (renderer: HelpRenderer option) (ctx: HelpContext) (e: ParseError) : string =
+        let m, theme = ctx.Messages, ctx.Theme
         // Bold on top of the theme's style; nothing at all for a theme that styles nothing (colour off).
         let err = Style.render (if theme.Failure = Style.empty then Style.empty else Style.bold theme.Failure) m.LabelError
         let tip = Style.render theme.Tip m.LabelTip
-        let usage (u: ErrorUsage) = Help.renderUsage m theme u.Width u.Usage
+        let usage (u: ErrorUsage) = Help.renderUsage m theme ctx.Width u.Usage
         match e with
-        | DisplayHelp r -> (defaultArg renderer Help.renderPage) { Theme = theme; Width = r.Width; Messages = m } r.Page
+        | DisplayHelp r -> (defaultArg renderer Help.renderPage) ctx r.Page
         | DisplayVersion t -> t
         | DisplayOutput t -> t
         | DefinitionError d -> err + " " + m.ErrInvalidDefinition d
@@ -67,7 +68,8 @@ module ParseError =
             + "\n\n" + usage u
 
     /// `renderUsing` with the built-in help layout.
-    let renderMessages (m: Messages) (theme: Theme) (e: ParseError) : string = renderUsing None m theme e
+    let renderMessages (m: Messages) (theme: Theme) (e: ParseError) : string =
+        renderUsing None { Theme = theme; Width = None; Messages = m } e
 
     /// `renderMessages` with the English messages: `error:` (the theme's `Failure` style, bold) and `tip:`
     /// (`Tip`) prefixes in `theme`.

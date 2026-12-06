@@ -24,7 +24,7 @@ let app =
     |> Command.subcommand (Command.create "internal" |> Command.hidden)
 
 let private values (argv: string list) =
-    Complete.candidates argv app |> List.map (fun c -> c.Value)
+    Complete.candidates argv (App.ofCommand app) |> List.map (fun c -> c.Value)
 
 [<Fact>]
 let ``envVarName is per app, upper-cased, non-alphanumerics become underscores`` () =
@@ -67,7 +67,7 @@ let ``option=value completes the value part`` () =
 
 [<Fact>]
 let ``completer receives the partial word and keeps its help text`` () =
-    let cs = Complete.candidates [ "deploy"; "--project"; "al" ] app
+    let cs = Complete.candidates [ "deploy"; "--project"; "al" ] (App.ofCommand app)
     Assert.Equal<Candidate list>(
         [ { Value = "alpha"; Help = Some "project alpha" }; { Value = "alpine"; Help = Some "project alpine" } ],
         cs
@@ -128,7 +128,7 @@ let ``render collapses tabs and newlines so each candidate stays on one line`` (
 
 let private runParse (env: (string * string) list) (argv: string list) =
     let lookup n = env |> List.tryFind (fun (k, _) -> k = n) |> Option.map snd
-    let r = parseEdge lookup false false ParseInput.defaults argv app
+    let r = parseEdge lookup false false ParseInput.defaults argv (App.ofCommand app)
     r.Out, (match r.Result with Error code -> code | Ok _ -> -1)
 
 [<Fact>]
@@ -171,10 +171,10 @@ let ``bash-style split option = value is treated like option=value`` () =
 [<Fact>]
 let ``respond is pure: Some only when the app's variable names a known shell`` () =
     let env (k, v) = fun n -> if n = k then Some v else None
-    Assert.Equal(Some "beta\n", Complete.respond (env ("MY_TOOL_COMPLETE", "bash")) [ "deploy"; "--project"; "be" ] app)
-    Assert.Equal(None, Complete.respond (env ("OTHER_COMPLETE", "bash")) [ "status" ] app)
-    Assert.Equal(None, Complete.respond (env ("MY_TOOL_COMPLETE", "tcsh")) [ "status" ] app)
-    Assert.Equal(None, Complete.respond (fun _ -> None) [ "status" ] app)
+    Assert.Equal(Some "beta\n", Complete.respond (env ("MY_TOOL_COMPLETE", "bash")) [ "deploy"; "--project"; "be" ] (App.ofCommand app))
+    Assert.Equal(None, Complete.respond (env ("OTHER_COMPLETE", "bash")) [ "status" ] (App.ofCommand app))
+    Assert.Equal(None, Complete.respond (env ("MY_TOOL_COMPLETE", "tcsh")) [ "status" ] (App.ofCommand app))
+    Assert.Equal(None, Complete.respond (fun _ -> None) [ "status" ] (App.ofCommand app))
 
 // ---- generated scripts: hybrid call-back -----------------------------------------------------
 
@@ -185,19 +185,19 @@ let private staticOnly =
 [<Fact>]
 let ``scripts only call back into the program when an arg has a completer`` () =
     for sh, name in [ Bash, "bash"; Zsh, "zsh"; Fish, "fish"; PowerShell, "powershell"; Nushell, "nushell" ] do
-        Assert.DoesNotContain("_COMPLETE", Completions.generate sh staticOnly)
-        Assert.Contains("MY_TOOL_COMPLETE", Completions.generate sh app)
-        Assert.Contains(name, Completions.generate sh app)
+        Assert.DoesNotContain("_COMPLETE", Completions.generate sh (App.ofCommand staticOnly))
+        Assert.Contains("MY_TOOL_COMPLETE", Completions.generate sh (App.ofCommand app))
+        Assert.Contains(name, Completions.generate sh (App.ofCommand app))
 
 [<Fact>]
 let ``static values and flags are still emitted next to dynamic ones`` () =
     for sh in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
-        let s = Completions.generate sh app
+        let s = Completions.generate sh (App.ofCommand app)
         Assert.Contains("fast", s)   // --mode keeps its static list
         Assert.Contains("deploy", s) // subcommands are still static
 
 [<Fact>]
 let ``nushell dynamic completer keeps values as strings`` () =
-    let s = Completions.generate Nushell app
+    let s = Completions.generate Nushell (App.ofCommand app)
     Assert.Contains("[context: string]", s)
     Assert.Contains("from tsv --noheaders --no-infer", s)

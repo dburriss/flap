@@ -164,12 +164,13 @@ Command.create "wrap"
 
 ## Response files
 
-`Command.responseFiles "@"` lets a long command line live in a file (javac, MSBuild, System.CommandLine). Off by default.
+`App.responseFiles "@"` lets a long command line live in a file (javac, MSBuild, System.CommandLine). Off by default.
 
 ```fsharp
 Command.create "app"
 |> Command.arg (Arg.create "n" |> Arg.long "n")
-|> Command.responseFiles "@"            // or Command.responseFilesWithDepth "@" 3
+|> App.ofCommand
+|> App.responseFiles "@"            // or Command.responseFilesWithDepth "@" 3
 ```
 
 | Input | Result |
@@ -186,7 +187,7 @@ Command.create "app"
 - Files can name files. A path is read as written (relative to the working directory, not to the including file). A file that names itself, directly or through others, is an error; the depth limit catches the rest.
 - A `--` inside a file ends expansion for everything after it, in that file and after it on the command line.
 - Expansion happens before parsing, so the words of a file can be options, values, subcommand names or globals. `stopAtFirstPositional` applies to the expanded words.
-- The core is pure. `Command.tryParse` and `tryParseWith` leave `@file` literal. To use the setting, give the parse a reader, a `string -> string option` (`None` = cannot be read): `Command.tryParseIn (ParseInput.defaults |> ParseInput.withResponseFiles read) argv cmd` (also `tryParseAllIn`, `tryParsePartialIn`, `tryRunIn`, `parseIn` and `runIn`), or call `Command.expandResponseFiles read argv cmd` yourself and parse the result. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) read the real files. Your own reader is for tests and Fable.
+- The core is pure. `Command.tryParse` and `tryParseWith` leave `@file` literal. To use the setting, give the parse a reader, a `string -> string option` (`None` = cannot be read): `Command.tryParseIn (ParseInput.defaults |> ParseInput.withResponseFiles read) argv cmd` (also `tryParseAllIn`, `tryParsePartialIn`, `tryRunIn`, `parseIn` and `runIn`), or call `App.expandResponseFiles read argv cmd` yourself and parse the result. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) read the real files. Your own reader is for tests and Fable.
 - A completion request (`<NAME>_COMPLETE`) is never expanded: the words being completed are not files.
 - The setting is read from the root command. `Command.check` rejects an empty prefix, one starting with `-` or containing whitespace, and a depth below 1.
 - New `ParseError.ResponseFileError(path, reason, usage)`.
@@ -210,7 +211,7 @@ Matches.occurrenceList "x" m   // Occurrence list: { Position; Values; Indices }
 | not typed (env, config or default only) | `[]` | `[]` |
 
 - Occurrences describe what was *typed*: values from the environment, config files and defaults are not occurrences, and with a plain (non-append) option `--mode a --mode b` has `getMany` = `[b]` but occurrences `[[a];[b]]`.
-- An index is a position in the argument list that was parsed, so with `Command.responseFiles` it counts the expanded words. A subcommand's indices count from the start of the whole list (`--g 1 run --y a` gives `y` index 4), and so do the globals recorded on it.
+- An index is a position in the argument list that was parsed, so with `App.responseFiles` it counts the expanded words. A subcommand's indices count from the start of the whole list (`--g 1 run --y a` gives `y` index 4), and so do the globals recorded on it.
 - A value split by `Arg.delimiter` shares the index of its word, an attached value (`-xa`, `--x=a`) has the index of that word, and everything after `--` has an index too.
 - All the values of a positional form one occurrence; `Position` is the index of its first value (for an option, of the option word).
 - Flags and counters have no values, so they have no occurrences (`Matches.count` has the number).
@@ -218,14 +219,15 @@ Matches.occurrenceList "x" m   // Occurrence list: { Position; Values; Indices }
 
 ## Multicall
 
-`Command.multicall` (clap's `multicall`, busybox) lets one binary act as several programs: the name it is called by picks the subcommand. Link `ls` and `cp` to `app` and `ls -l` runs `app ls -l`. Off by default.
+`App.multicall` (clap's `multicall`, busybox) lets one binary act as several programs: the name it is called by picks the subcommand. Link `ls` and `cp` to `app` and `ls -l` runs `app ls -l`. Off by default.
 
 ```fsharp
 Command.create "app"
 |> Command.arg (Arg.create "verbose" |> Arg.long "verbose" |> Arg.flag |> Arg.global')
 |> Command.subcommand (Command.create "ls" |> Command.arg (Arg.create "all" |> Arg.short 'a' |> Arg.flag))
 |> Command.subcommand (Command.create "cp" |> Command.arg (Arg.create "src" |> Arg.positional 1 |> Arg.required))
-|> Command.multicall
+|> App.ofCommand
+|> App.multicall
 ```
 
 ```text
@@ -242,10 +244,10 @@ $ ./app --help         # the whole tree, as before
 | an alias or hidden alias of `ls` (`dir`) | the same, shown as `ls` |
 | `app` (the root's own name) or a name that matches nothing | the root, as usual: `app ls -a` |
 
-- `Command.forProgram argv0 cmd` is the pure step: it returns the subcommand promoted to the root, or `cmd` when nothing matches. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) call it with the real `argv[0]`. Everywhere else, pass its result to the function you use: `Command.tryParse argv (Command.forProgram "ls" cmd)`, `Command.runWith io argv (Command.forProgram "ls" cmd)`.
+- `App.forProgram argv0 cmd` is the pure step: it returns the subcommand promoted to the root, or `cmd` when nothing matches. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) call it with the real `argv[0]`. Everywhere else, pass its result to the function you use: `Command.tryParse argv (App.forProgram "ls" cmd)`, `Command.runWith io argv (App.forProgram "ls" cmd)`.
 - The applet is a program of its own: usage, errors and help say `ls`, `Matches.CommandName` is `ls` and values are on the matches themselves, not under `Sub` as with `app ls`. Its handler runs under `run`, and its own subcommands work (`ls deep`).
-- It takes what the root shares: global args, theme and colour, help width and renderer, the version when the applet has none, response files, and environment variables under the same names (`MYAPP_LS_ALL`, with `Command.envPrefix "MYAPP"`). The root's other args do not exist for an applet (`ls --root-only` is unknown).
-- Help, completion scripts, man pages, Markdown and the JSON spec of an applet are the usual functions on `Command.forProgram "ls" cmd`, so they are consistent by construction: `Completions.generate Shell.Bash (Command.forProgram "ls" cmd)` completes the `ls` program, and the script of `app` completes `app ls`. Install a script per link you want completed.
+- It takes what the root shares: global args, theme and colour, help width and renderer, the version when the applet has none, response files, and environment variables under the same names (`MYAPP_LS_ALL`, with `App.envPrefix "MYAPP"`). The root's other args do not exist for an applet (`ls --root-only` is unknown).
+- Help, completion scripts, man pages, Markdown and the JSON spec of an applet are the usual functions on `App.forProgram "ls" cmd`, so they are consistent by construction: `Completions.generate Shell.Bash (App.forProgram "ls" cmd)` completes the `ls` program, and the script of `app` completes `app ls`. Install a script per link you want completed.
 - Config file keys are the applet's own (`all`, not `ls.all`): sections are not nested under the applet name.
 - Root command only. `Command.check` rejects `multicall` on a command without subcommands.
 

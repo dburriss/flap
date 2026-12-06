@@ -35,6 +35,11 @@ let private helpOf (cmd: Command) argv =
     | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
+let private helpOfApp (app: App) argv =
+    match App.tryParse argv app with
+    | Error(DisplayHelp _ as e) -> renderHelpFor app e
+    | _ -> failwith "expected help"
+
 let private errorOf (cmd: Command) argv =
     match Command.tryParse argv cmd with
     | Error e -> ParseError.render e
@@ -233,7 +238,7 @@ let ``--help with descriptions lists the possible values in the long layout`` ()
 
 [<Fact>]
 let ``--help possible values wrap to helpWidth with a hanging indent`` () =
-    let h = helpOf (describedApp |> Command.helpWidth 40) [ "--help" ]
+    let h = helpOfApp (describedApp |> App.ofCommand |> App.helpWidth 40) [ "--help" ]
     let expected =
         [ "          Possible values:"
           "          - turbo: Skip safety checks,"
@@ -244,7 +249,7 @@ let ``--help possible values wrap to helpWidth with a hanging indent`` () =
 
 [<Fact>]
 let ``-h with descriptions and a width keeps the compact form`` () =
-    let h = helpOf (describedApp |> Command.helpWidth 100) [ "-h" ]
+    let h = helpOfApp (describedApp |> App.ofCommand |> App.helpWidth 100) [ "-h" ]
     Assert.Contains("[possible values: turbo, safe, plain]", h)
     Assert.DoesNotContain("Possible values:", h)
 
@@ -287,7 +292,7 @@ let ``hidePossibleValues still accepts and completes the values`` () =
     let a = Arg.create "mode" |> Arg.long "mode" |> Arg.possibleValues [ "fast" ] |> Arg.hidePossibleValues
     Assert.True((parse a [ "--mode"; "fast" ]).IsOk)
     let cmd = Command.create "app" |> Command.arg a
-    Assert.Equal<string list>([ "fast" ], Complete.candidates [ "--mode"; "" ] cmd |> List.map (fun c -> c.Value))
+    Assert.Equal<string list>([ "fast" ], Complete.candidates [ "--mode"; "" ] (App.ofCommand cmd) |> List.map (fun c -> c.Value))
 
 // --- did-you-mean ---
 
@@ -407,30 +412,30 @@ let private plainCompCmd =
 
 [<Fact>]
 let ``dynamic candidates carry the description and leave out hidden values and aliases`` () =
-    let cs = Complete.candidates [ "--mode"; "" ] compCmd
+    let cs = Complete.candidates [ "--mode"; "" ] (App.ofCommand compCmd)
     Assert.Equal<Candidate list>([ { Value = "turbo"; Help = Some "Skip it" }; { Value = "safe"; Help = None } ], cs)
 
 [<Fact>]
 let ``dynamic candidates filter by prefix, ignoring case with ignoreCase`` () =
-    Assert.Empty(Complete.candidates [ "--mode"; "TU" ] compCmd)
+    Assert.Empty(Complete.candidates [ "--mode"; "TU" ] (App.ofCommand compCmd))
     let ic = Command.create "app" |> Command.arg (modeArg |> Arg.ignoreCase)
-    Assert.Equal<string list>([ "turbo" ], Complete.candidates [ "--mode"; "TU" ] ic |> List.map (fun c -> c.Value))
+    Assert.Equal<string list>([ "turbo" ], Complete.candidates [ "--mode"; "TU" ] (App.ofCommand ic) |> List.map (fun c -> c.Value))
 
 [<Fact>]
 let ``dynamic candidates also work for --opt=value and positionals`` () =
-    Assert.Equal(Some "Skip it", (Complete.candidates [ "--mode=tu" ] compCmd).Head.Help)
+    Assert.Equal(Some "Skip it", (Complete.candidates [ "--mode=tu" ] (App.ofCommand compCmd)).Head.Help)
     let pos = Command.create "app" |> Command.arg (Arg.create "p" |> Arg.positional 1 |> Arg.possibleValue (turbo |> PossibleValue.help "Skip it"))
-    Assert.Equal(Some "Skip it", (Complete.candidates [ "tu" ] pos).Head.Help)
+    Assert.Equal(Some "Skip it", (Complete.candidates [ "tu" ] (App.ofCommand pos)).Head.Help)
 
 [<Fact>]
 let ``rendered protocol has the description column`` () =
-    let cs = Complete.candidates [ "--mode"; "" ] compCmd
+    let cs = Complete.candidates [ "--mode"; "" ] (App.ofCommand compCmd)
     Assert.Equal("turbo\tSkip it\nsafe\t\n", Complete.render Nushell cs)
     Assert.Equal("turbo\tSkip it\nsafe\t\n", Complete.render Zsh cs)
     Assert.Equal("turbo\nsafe\n", Complete.render Bash cs)
     Assert.DoesNotContain("debug", Complete.render Fish cs)
 
-let private script shell = Completions.generate shell compCmd
+let private script shell = Completions.generate shell (App.ofCommand compCmd)
 
 [<Fact>]
 let ``zsh shows descriptions with compadd -d`` () =
@@ -470,23 +475,23 @@ let ``descriptions are collapsed to one line`` () =
     let cmd =
         Command.create "app"
         |> Command.arg (Arg.create "mode" |> Arg.long "mode" |> Arg.possibleValue (PossibleValue.create "a" |> PossibleValue.help "one\ntwo"))
-    Assert.Contains("'a -- one two'", Completions.generate Zsh cmd)
-    Assert.Contains("\"a\" \"one two\"", Completions.generate Fish cmd)
-    Assert.Equal("a\tone two\n", Complete.render Zsh (Complete.candidates [ "--mode"; "" ] cmd))
+    Assert.Contains("'a -- one two'", Completions.generate Zsh (App.ofCommand cmd))
+    Assert.Contains("\"a\" \"one two\"", Completions.generate Fish (App.ofCommand cmd))
+    Assert.Equal("a\tone two\n", Complete.render Zsh (Complete.candidates [ "--mode"; "" ] (App.ofCommand cmd)))
 
 [<Fact>]
 let ``scripts without descriptions are unchanged`` () =
-    let z = Completions.generate Zsh plainCompCmd
+    let z = Completions.generate Zsh (App.ofCommand plainCompCmd)
     Assert.DoesNotContain("vdesc", z)
     Assert.Contains("vals=('turbo' 'safe')", z)
-    Assert.DoesNotContain("vdesc", Completions.generate PowerShell plainCompCmd)
-    Assert.Contains("""printf "%s\\n" "turbo" "safe" """.Trim(), Completions.generate Fish plainCompCmd)
-    Assert.Contains("[ \"turbo\" \"safe\" ]", Completions.generate Nushell plainCompCmd)
+    Assert.DoesNotContain("vdesc", Completions.generate PowerShell (App.ofCommand plainCompCmd))
+    Assert.Contains("""printf "%s\\n" "turbo" "safe" """.Trim(), Completions.generate Fish (App.ofCommand plainCompCmd))
+    Assert.Contains("[ \"turbo\" \"safe\" ]", Completions.generate Nushell (App.ofCommand plainCompCmd))
 
 [<Fact>]
 let ``a value-less hidden-only arg gets no completion spec`` () =
     let cmd =
         Command.create "app"
         |> Command.arg (Arg.create "mode" |> Arg.long "mode" |> Arg.possibleValue debug)
-    Assert.Empty(Complete.candidates [ "--mode"; "" ] cmd)
-    Assert.DoesNotContain("nu-complete", Completions.generate Nushell cmd)
+    Assert.Empty(Complete.candidates [ "--mode"; "" ] (App.ofCommand cmd))
+    Assert.DoesNotContain("nu-complete", Completions.generate Nushell (App.ofCommand cmd))

@@ -72,6 +72,7 @@ let private opts = PluginHostOptions.create "app" |> PluginHostOptions.managedDi
 let private root (o: PluginHostOptions) =
     Command.create "app"
     |> Command.subcommand (Command.create "build" |> Command.handler (fun _ -> 0))
+    |> App.ofCommand
     |> Plugins.enable o
 
 let private run (env: PluginEnv) (vars: (string * string) list) (argv: string list) (o: PluginHostOptions) =

@@ -48,13 +48,13 @@ let ``a subcommand arg shows its section key and an inherited global the root ke
 [<Fact>]
 let ``the help model, man pages, markdown and spec carry the key`` () =
     let cmd = app |> Command.showConfigKeys
-    let page = Help.page true "app" cmd []
+    let page = Help.page Messages.english true "app" cmd []
     let port = page.Args |> List.collect (fun g -> g.Items) |> List.find (fun a -> a.Id = "port")
     Assert.Equal(Some "server.port", port.Config)
-    Assert.Contains("server.port", Docs.man (ManOptions.create "2026-12-04") cmd)
-    Assert.Contains("server.port", Docs.markdown MarkdownOptions.create cmd)
-    Assert.Contains("\"config\":\"server.port\"", (Docs.spec (SpecOptions.create) cmd).Replace(" ", ""))
-    Assert.DoesNotContain("\"config\"", (Docs.spec (SpecOptions.create) app).Replace(" ", ""))
+    Assert.Contains("server.port", Docs.man (ManOptions.create "2026-12-04") (App.ofCommand cmd))
+    Assert.Contains("server.port", Docs.markdown MarkdownOptions.create (App.ofCommand cmd))
+    Assert.Contains("\"config\":\"server.port\"", (Docs.spec (SpecOptions.create) (App.ofCommand cmd)).Replace(" ", ""))
+    Assert.DoesNotContain("\"config\"", (Docs.spec (SpecOptions.create) (App.ofCommand app)).Replace(" ", ""))
 
 [<Fact>]
 let ``the key shown is the key that is read`` () =

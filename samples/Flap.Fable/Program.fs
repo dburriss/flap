@@ -51,10 +51,11 @@ show "uri" (Value.uri "/not/a/uri")
 // Command line > env > config > default, and `Matches.valueSource` says where a value came from.
 let configCmd =
     Command.create "config-sample"
-    |> Command.envPrefix "CFG"
     |> Command.arg (Arg.create "port" |> Arg.long "port" |> Arg.defaultValue "80" |> Arg.parser (Value.int |> Value.range 1 65535))
     |> Command.arg (Arg.create "tag" |> Arg.long "tag" |> Arg.action Append)
     |> Command.arg (Arg.create "debug" |> Arg.long "debug" |> Arg.flag)
+    |> App.ofCommand
+    |> App.envPrefix "CFG"
 
 let layers =
     [ ConfigFiles.parseYaml "app.yaml" "port: 8080\ntag: [a, b]\ndebug: true\n"
@@ -64,7 +65,7 @@ let config = Config.layer layers
 let cfgEnv (name: string) : string option = if name = "CFG_DEBUG" then Some "false" else None
 let cfgInput = ParseInput.defaults |> ParseInput.withEnv cfgEnv |> ParseInput.withConfig config
 for argv in [ []; [ "--port"; "1" ] ] do
-    match Command.tryParseIn cfgInput argv configCmd with
+    match App.tryParseIn cfgInput argv configCmd with
     | Ok m ->
         let src =
             match Matches.valueSource "port" m with
@@ -78,7 +79,7 @@ for argv in [ []; [ "--port"; "1" ] ] do
 match ConfigFiles.parseYaml "bad.yaml" "a: 1\n  b: 2\n" with
 | Error e -> System.Console.WriteLine(ConfigError.render e)
 | Ok _ -> ()
-match Command.tryParseIn (cfgInput |> ParseInput.withConfig (Config.ofList "c.yaml" [ "port", [ "abc" ] ])) [] configCmd with
+match App.tryParseIn (cfgInput |> ParseInput.withConfig (Config.ofList "c.yaml" [ "port", [ "abc" ] ])) [] configCmd with
 | Error e -> System.Console.WriteLine((ParseError.render e).Split('\n').[0])
 | Ok _ -> ()
 
@@ -228,15 +229,16 @@ System.Console.WriteLine("resized " + seen.Value + " " + string (resizable.Width
 // Translated help and errors: the messages are a plain record, so they compile under Fable too.
 let localised =
     Flap.Command.create "app"
-    |> Flap.Command.messages Flap.Messages.dutch
     |> Flap.Command.arg (Flap.Arg.create "name" |> Flap.Arg.long "name" |> Flap.Arg.required)
+    |> Flap.App.ofCommand
+    |> Flap.App.messages Flap.Messages.dutch
 
-match Flap.Command.tryParse [ "--nmae"; "x" ] localised with
-| Error e -> System.Console.WriteLine("nl " + Flap.ParseError.renderMessages (Flap.Command.messagesOf localised) Flap.Console.Theme.plain e)
+match Flap.App.tryParse [ "--nmae"; "x" ] localised with
+| Error e -> System.Console.WriteLine("nl " + Flap.ParseError.renderMessages (Flap.App.messagesOf localised) Flap.Console.Theme.plain e)
 | Ok _ -> ()
 
-match Flap.Command.tryParse [] localised with
-| Error e -> System.Console.WriteLine("nl " + Flap.ParseError.renderMessages (Flap.Command.messagesOf localised) Flap.Console.Theme.plain e)
+match Flap.App.tryParse [] localised with
+| Error e -> System.Console.WriteLine("nl " + Flap.ParseError.renderMessages (Flap.App.messagesOf localised) Flap.Console.Theme.plain e)
 | Ok _ -> ()
 
 System.Console.WriteLine("locale " + (Flap.Messages.fromLocale (fun n -> if n = "LANG" then Some "de_DE.UTF-8" else None)).LabelError)

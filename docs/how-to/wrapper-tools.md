@@ -50,14 +50,15 @@ See the [reference](../reference/parsing-options.md#partial-parsing).
 
 ## One binary, several programs
 
-A toolbox such as busybox ships one executable that behaves as `ls`, `cp` and `cat` depending on the name it is called by. Mark the root with `Command.multicall` and give each program a subcommand:
+A toolbox such as busybox ships one executable that behaves as `ls`, `cp` and `cat` depending on the name it is called by. Mark the root with `App.multicall` and give each program a subcommand:
 
 ```fsharp
 let app =
     Command.create "toolbox"
     |> Command.subcommand (Command.create "ls" |> Command.arg (Arg.create "all" |> Arg.short 'a' |> Arg.flag))
     |> Command.subcommand (Command.create "cat" |> Command.arg (Arg.create "file" |> Arg.positional 1 |> Arg.numArgs 1 10))
-    |> Command.multicall
+    |> App.ofCommand
+    |> App.multicall
 
 [<EntryPoint>]
 let main argv = Command.run argv app     // reads argv[0] for you
@@ -72,7 +73,7 @@ let cmd = Command.forProgram "ls" app           // the ls subcommand as the root
 Command.tryParse [ "-a" ] cmd                   // Matches with CommandName = "ls"
 ```
 
-To generate completions or man pages for a link, apply the generator to the same command: `Completions.generate Shell.Bash (Command.forProgram "ls" app)`.
+To generate completions or man pages for a link, apply the generator to the same command: `Completions.generate Shell.Bash (App.forProgram "ls" app)`.
 
 See the [reference](../reference/parsing-options.md#multicall).
 
