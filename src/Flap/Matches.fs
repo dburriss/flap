@@ -6,7 +6,7 @@ open System
 module Matches =
 
     let empty (name: string) =
-        { CommandName = name; Values = Map.empty; Occurrences = Map.empty; Sources = Map.empty; Sub = None; Warnings = [] }
+        { CommandName = name; Values = Map.empty; Occurrences = Map.empty; Sources = Map.empty; Sub = None; External = []; Warnings = [] }
 
     /// True when the arg has a value / was supplied (including defaults).
     let contains (id: string) (m: Matches) = m.Values.ContainsKey id
@@ -67,7 +67,9 @@ module Matches =
     let getBool id m = getWith Value.bool id m
     let getFloat id m = getWith Value.float id m
 
-    /// Value of a required/defaulted arg; throws if absent (like clap's `get_one().unwrap()`).
+    /// Value of a required/defaulted arg, by string id. Throws `Failure` if the arg has no value, which is a mistake in
+    /// the app (the id is not one it defined, or the arg is optional and has no default): use `tryString` when the
+    /// value may be absent. (Like clap's `get_one().unwrap()`.)
     let getString (id: string) (m: Matches) : string =
         match tryString id m with
         | Some s -> s
@@ -90,6 +92,7 @@ module Matches =
 
     // Values of a typed arg were checked by its parser during parsing, so a failure here means the
     // arg was added without its key (or the key reads another command's matches): a bug in the app.
+    // That is why the `ArgKey` getters throw instead of returning a `Result`.
     let private parseKey (k: ArgKey<'T>) (s: string) : 'T =
         match k.Parse s with
         | Ok v -> v
@@ -99,16 +102,19 @@ module Matches =
                 + " (was the arg added with Command.argKey?)"
             )
 
-    /// Typed value of an arg, or `None` if absent. Its value was checked during parsing.
+    /// Typed value of an arg, or `None` if absent. Its value was checked during parsing, so this throws `Failure` only
+    /// for a mistake in the app: the arg was not added with `Command.argKey`, or `k` reads another command's matches.
     let tryGet (k: ArgKey<'T>) (m: Matches) : 'T option = tryString k.Arg.Id m |> Option.map (parseKey k)
 
-    /// Typed value of a required/defaulted arg; throws if absent (like `getString`).
+    /// Typed value of a required/defaulted arg. Throws `Failure` if it has no value (an optional arg without a default:
+    /// use `tryGet`) or, as for `tryGet`, when the key does not belong to these matches.
     let get (k: ArgKey<'T>) (m: Matches) : 'T =
         match tryGet k m with
         | Some v -> v
         | None -> failwith ("no value for argument '" + k.Arg.Id + "'")
 
-    /// All typed values of an arg (`append`, `manyValues`, `numArgs`); empty if absent.
+    /// All typed values of an arg (`append`, `manyValues`, `numArgs`); empty if absent. Throws `Failure` only for the
+    /// mistake in the app described at `tryGet`.
     let getAll (k: ArgKey<'T>) (m: Matches) : 'T list = getMany k.Arg.Id m |> List.map (parseKey k)
 
     let valueSource (id: string) (m: Matches) : ValueSource option = Map.tryFind id m.Sources
@@ -125,8 +131,8 @@ module Matches =
         | Some(n, sm) when n = name -> Some sm
         | _ -> None
 
-    /// Raw args passed to an external subcommand.
-    let externalArgs (m: Matches) : string list = getMany "" m
+    /// Raw words passed to an external subcommand or a passthrough (`Matches.External`); empty for any other command.
+    let externalArgs (m: Matches) : string list = m.External
 
 /// Create and change a `HandlerError`.
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
@@ -158,7 +164,8 @@ module Context =
     let getMany (id: string) (ctx: Context) : string list =
         owner id ctx |> Option.map (Matches.getMany id) |> Option.defaultValue []
 
-    /// Value of a required or defaulted arg; throws if absent, like `Matches.getString`.
+    /// Value of a required or defaulted arg, by string id. Throws `Failure` if no command in the chain has a value, a
+    /// mistake in the app like the one at `Matches.getString`; use `tryString` when it may be absent.
     let getString (id: string) (ctx: Context) : string =
         match tryString id ctx with
         | Some s -> s
@@ -176,17 +183,19 @@ module Context =
         | Some m -> Matches.count id m
         | None -> 0
 
-    /// Typed value of an arg (see `Arg.typed`), or `None` if absent.
+    /// Typed value of an arg (see `Arg.typed`), or `None` if absent. Throws `Failure` only for a mistake in the app
+    /// (see `Matches.tryGet`).
     let tryGet (k: ArgKey<'T>) (ctx: Context) : 'T option =
         owner k.Arg.Id ctx |> Option.bind (Matches.tryGet k)
 
-    /// Typed value of a required or defaulted arg; throws if absent, like `Matches.get`.
+    /// Typed value of a required or defaulted arg. Throws `Failure` if it has no value or the key does not belong to
+    /// the app's args, like `Matches.get`; use `tryGet` when it may be absent.
     let get (k: ArgKey<'T>) (ctx: Context) : 'T =
         match tryGet k ctx with
         | Some v -> v
         | None -> failwith ("no value for argument '" + k.Arg.Id + "'")
 
-    /// All typed values of an arg; empty if absent.
+    /// All typed values of an arg; empty if absent. Throws `Failure` only for a mistake in the app (see `Matches.tryGet`).
     let getAll (k: ArgKey<'T>) (ctx: Context) : 'T list =
         match owner k.Arg.Id ctx with
         | Some m -> Matches.getAll k m

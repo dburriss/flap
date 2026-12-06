@@ -21,7 +21,7 @@ Everything a parse reads besides the command line (the environment, config value
 ## Why `Matches` and explicit parsers
 
 A parse result stores strings. You convert with explicit parsers (`Value.int`, `Value.oneOf`, ...) rather than a generic `get<'T>`, because generic conversion needs reflection or statically resolved type machinery that does not survive AOT/Fable.
-Typed getters return `Result` so a bad value is a value you handle, not an exception.
+Getters that parse a value by its string id (`Matches.getInt`, `getWith`, `tryGetWith`, ...) return `Result`, so a bad value is a value you handle, not an exception. The getters that take an `ArgKey` (`Matches.get`, `tryGet`, `getAll`) and `getString` throw instead, but only for a mistake in the app, never for anything the user typed: the parser already checked the value when it parsed the command line, so a failure means the arg was not added with `Command.argKey`, the key reads another command's matches, or a required arg was never defined. Use `tryString` or `tryGet` for an arg that may be absent.
 
 ## Why follow clap
 

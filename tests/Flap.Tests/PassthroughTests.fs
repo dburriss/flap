@@ -104,3 +104,34 @@ let ``the spec describes the stub in full`` () =
     let spec = Docs.spec SpecOptions.create (App.ofCommand host)
     Assert.Contains("\"verbose-deploy\"", spec)
     Assert.Contains("\"deploy\"", spec)
+
+[<Fact>]
+let ``forwarded words are in External, not in Values`` () =
+    match Command.tryParse [ "foo"; "deploy"; "prod" ] host with
+    | Ok m ->
+        let sm = snd m.Sub.Value
+        Assert.Equal<string list>([ "deploy"; "prod" ], sm.External)
+        Assert.True(sm.Values.IsEmpty)
+        Assert.False(Matches.contains "" sm)
+        // the root has declared args and no external words
+        Assert.True(m.External.IsEmpty)
+        Assert.False(m.Values.ContainsKey "")
+    | Error e -> failwith (ParseError.render e)
+
+[<Fact>]
+let ``an external subcommand's words are in External, not in Values`` () =
+    let cmd = Command.create "app" |> Command.arg (Arg.create "v" |> Arg.short 'v' |> Arg.flag) |> Command.allowExternalSubcommands
+    match Command.tryParse [ "-v"; "ext"; "a"; "--b" ] cmd with
+    | Ok m ->
+        let name, sm = m.Sub.Value
+        Assert.Equal("ext", name)
+        Assert.Equal<string list>([ "a"; "--b" ], sm.External)
+        Assert.Equal<string list>([ "a"; "--b" ], Matches.externalArgs sm)
+        Assert.True(sm.Values.IsEmpty)
+        Assert.False(m.Values.ContainsKey "")
+    | Error e -> failwith (ParseError.render e)
+
+[<Fact>]
+let ``an arg with an empty id is a definition error`` () =
+    let cmd = Command.create "app" |> Command.arg (Arg.create "" |> Arg.long "x")
+    Assert.Contains(Command.check cmd, fun e -> e.Contains "empty id")

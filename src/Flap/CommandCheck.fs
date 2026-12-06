@@ -353,7 +353,8 @@ module internal CommandCheck =
                |> List.filter (fun a -> match a.ConfigKey with Some k -> (Config.normalize k) = "" | None -> false)
                |> List.map (fun a -> c.Name + ": arg '" + a.Id + "' has an empty config key"))
         let mine =
-            (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
+            (c.Args |> List.filter (fun a -> a.Id = "") |> List.map (fun _ -> c.Name + ": an arg has an empty id"))
+            @ (dups ids |> List.map (fun d -> c.Name + ": duplicate arg id '" + d + "'"))
             @ (dups shorts |> List.map (fun d -> c.Name + ": duplicate short '-" + string d + "'"))
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))

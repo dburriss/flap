@@ -383,6 +383,10 @@ type Matches =
       Occurrences: Map<string, Occurrence list>
       Sources: Map<string, ValueSource>
       Sub: (string * Matches) option
+      /// The words of an external subcommand (`Command.allowExternalSubcommands`) or a passthrough
+      /// (`Command.passthrough`), untouched, in order; empty for any other command (see `Matches.externalArgs`).
+      /// Kept apart from `Values`, which only ever holds the values of declared args.
+      External: string list
       /// Deprecated items the command line (or the environment) used, in the order they appeared, for this
       /// command and everything below it (see `Matches.warnings`).
       Warnings: Warning list }

@@ -778,7 +778,7 @@ module Parser =
         : Result<Matches * ParseError list, ParseError> =
         // A passthrough (`Command.passthrough`) reads nothing: every word after its name is kept as it was typed.
         if cmd.Passthrough then
-            Ok({ Matches.empty cmd.Name with Values = Map.ofList [ "", argv ] }, [])
+            Ok({ Matches.empty cmd.Name with External = argv }, [])
         else
             let ctx = contextOf env config opts section path cmd globals mode offset argv
             if cmd.ArgRequiredElseHelp && argv.IsEmpty && mode <> Lenient then
@@ -810,6 +810,7 @@ module Parser =
                               Occurrences = st.Occ
                               Sources = st.Src
                               Sub = st.Sub
+                              External = []
                               Warnings = st.Warnings @ (match st.Sub with Some(_, sm) -> sm.Warnings | None -> []) },
                             st.Errors
                         )
@@ -984,7 +985,7 @@ module Parser =
                     // A positional nobody here takes belongs to the default subcommand, when it takes positionals.
                     intoDefault ctx st ctx.DefaultSub.Value (tok :: rest)
                 elif ctx.Cmd.AllowExternalSubcommands then
-                    let m = { Matches.empty tok with Values = Map.ofList [ "", rest ] }
+                    let m = { Matches.empty tok with External = rest }
                     Ok { st with Sub = Some(tok, m) }
                 elif not ctx.Cmd.Subcommands.IsEmpty && ctx.Positionals.IsEmpty then
                     Error(UnknownSubcommand(tok, suggest tok (ctx.Cmd.Subcommands |> List.map (fun s -> s.Name)), (ctx.Usage())))
