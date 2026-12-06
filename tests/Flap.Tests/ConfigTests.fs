@@ -10,12 +10,12 @@ let private file = "/home/d/.config/app/config.yaml"
 let private cfg (pairs: (string * string list) list) = Config.ofList file pairs
 
 let private parse (config: Config) argv cmd =
-    match Command.tryParseWithConfig noEnv config argv cmd with
+    match Command.tryParseIn (inputOf noEnv config) argv cmd with
     | Ok m -> m
     | Error e -> failwith (ParseError.render e)
 
 let private fail (config: Config) argv cmd =
-    match Command.tryParseWithConfig noEnv config argv cmd with
+    match Command.tryParseIn (inputOf noEnv config) argv cmd with
     | Ok _ -> failwith "expected an error"
     | Error e -> ParseError.render e
 
@@ -28,7 +28,7 @@ let private app = Command.create "app" |> Command.arg port
 let ``command line beats env beats config beats default`` () =
     let c = cfg [ "port", [ "3" ] ]
     let run env argv =
-        match Command.tryParseWithConfig env c argv app with
+        match Command.tryParseIn (inputOf env c) argv app with
         | Ok m -> Matches.tryString "port" m, Matches.valueSource "port" m
         | Error e -> failwith (ParseError.render e)
     Assert.Equal((Some "9", Some CommandLine), run (envOf [ "APP_PORT", "2" ]) [ "--port"; "9" ])
@@ -40,7 +40,7 @@ let ``command line beats env beats config beats default`` () =
 [<Fact>]
 let ``without config the parse is unchanged`` () =
     let a = Command.tryParseWith noEnv [] app
-    let b = Command.tryParseWithConfig noEnv Config.empty [] app
+    let b = Command.tryParseIn (inputOf noEnv Config.empty) [] app
     Assert.Equal(a, b)
 
 [<Fact>]
@@ -187,7 +187,7 @@ let ``positionals need an explicit key and noConfig is respected`` () =
 [<Fact>]
 let ``help and version are never read from config`` () =
     let c = cfg [ "help", [ "true" ]; "version", [ "true" ] ]
-    Assert.True((Command.tryParseWithConfig noEnv c [] tree).IsOk)
+    Assert.True((Command.tryParseIn (inputOf noEnv c) [] tree).IsOk)
 
 // --- unknown keys ---
 
@@ -199,7 +199,7 @@ let ``unknownKeys lists keys matching no arg`` () =
 
 [<Fact>]
 let ``unknown keys are ignored by default`` () =
-    Assert.True((Command.tryParseWithConfig noEnv withKeys [] tree).IsOk)
+    Assert.True((Command.tryParseIn (inputOf noEnv withKeys) [] tree).IsOk)
 
 [<Fact>]
 let ``Reject mode errors with the key, origin and a tip`` () =
@@ -207,25 +207,24 @@ let ``Reject mode errors with the key, origin and a tip`` () =
     let msg = fail withKeys [] cmd
     Assert.Contains("unknown key 'server.prot' in config " + file, msg)
     Assert.Contains("a similar key exists: 'server.port'", msg)
-    Assert.Equal(2, (match Command.tryParseWithConfig noEnv withKeys [] cmd with Error e -> ParseError.exitCode e | Ok _ -> 0))
+    Assert.Equal(2, (match Command.tryParseIn (inputOf noEnv withKeys) [] cmd with Error e -> ParseError.exitCode e | Ok _ -> 0))
 
 [<Fact>]
 let ``Reject mode does not hide help and accepts a clean config`` () =
     let cmd = tree |> Command.configUnknownKeys UnknownConfigKeys.Reject
-    match Command.tryParseWithConfig noEnv withKeys [ "--help" ] cmd with
+    match Command.tryParseIn (inputOf noEnv withKeys) [ "--help" ] cmd with
     | Error(DisplayHelp _) -> ()
     | _ -> failwith "expected help"
-    Assert.True((Command.tryParseWithConfig noEnv (cfg [ "verbose", [ "1" ]; "remote.add.url", [ "u" ] ]) [] cmd).IsOk)
+    Assert.True((Command.tryParseIn (inputOf noEnv (cfg [ "verbose", [ "1" ]; "remote.add.url", [ "u" ] ])) [] cmd).IsOk)
 
 [<Fact>]
 let ``Warn mode parses and prints a warning at the edge`` () =
     let cmd = tree |> Command.configUnknownKeys UnknownConfigKeys.Warn
-    let errs = System.Collections.Generic.List<string>()
-    let m = Command.parseWithConfig noEnv withKeys ignore errs.Add (fun c -> failwith (string c)) [] cmd
-    Assert.Equal(Some "1", Matches.tryString "verbose" m)
-    Assert.Equal<string list>([ "warning: unknown key 'server.prot' in config " + file + "\n" ], List.ofSeq errs)
+    let r = parseEdge noEnv false false (ParseInput.defaults |> ParseInput.withConfig withKeys) [] cmd
+    Assert.Equal(Some "1", Matches.tryString "verbose" (match r.Result with Ok m -> m | Error c -> failwith (string c)))
+    Assert.Equal("warning: unknown key 'server.prot' in config " + file + "\n", r.Err)
     // the pure parse does not print
-    Assert.True((Command.tryParseWithConfig noEnv withKeys [] cmd).IsOk)
+    Assert.True((Command.tryParseIn (inputOf noEnv withKeys) [] cmd).IsOk)
 
 // --- layering ---
 

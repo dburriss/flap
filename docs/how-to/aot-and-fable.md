@@ -50,11 +50,11 @@ The same two codes appear for an app that loads YAML config (`ConfigFiles.parseY
 
 The `Flap` and `Flap.Console` NuGet packages ship their F# sources under `fable/`, which is where Fable looks, so a plain `PackageReference` to `Flap` is enough. `Flap` depends on `Flexi.Json` and `Flexi.Yaml` for `Output` and config files, and both compile under Fable the same way.
 
-If you want callbacks for output and exit instead of a `Result`, use `Command.parseWith`.
+If you want output and exit handled for you instead of a `Result`, use `Command.parseIn io input argv cmd` with a `RunIo` that writes where you like: it prints help and errors and returns `Ok matches` or `Error exitCode`.
 
 ### Colour under Fable
 
-Help and error colour is plain by default under Fable because there is no TTY information. Pass it yourself when you draw an error, `Command.renderErrorWith env outTty errTty cmd error` (or `parseWithTty`), or force it with `Command.colour ColourChoice.Always`. If your `env` function reads `process.env` on Node, remember that an unset variable is `undefined`, not `null`: map it to `None` explicitly, or `NO_COLOR` will look set.
+Help and error colour is plain by default under Fable because there is no TTY information. Pass it yourself when you draw an error, `Command.renderErrorWith env outTty errTty cmd error` (or the `OutTty` and `ErrTty` of the `RunIo` you give `parseIn`), or force it with `Command.colour ColourChoice.Always`. If your `env` function reads `process.env` on Node, remember that an unset variable is `undefined`, not `null`: map it to `None` explicitly, or `NO_COLOR` will look set.
 
 ### Handlers under Native AOT and Fable
 

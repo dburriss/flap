@@ -35,14 +35,14 @@ let private envOf (pairs: (string * string) list) (name: string) : string option
 let private strip (s: string) = Regex.Replace(s, "\u001b\\[[0-9;]*m", "")
 
 let private helpWith (outTty: bool) (env: string -> string option) (cmd: Command) (argv: string list) =
-    match Command.tryParseWithTty outTty false env argv cmd with
+    match Command.tryParseWith env argv cmd with
     | Error(DisplayHelp _ as e) -> Command.renderErrorWith env outTty false cmd e
     | other -> failwithf "expected help, got %s" (match other with Ok _ -> "Ok" | Error e -> ParseError.render e)
 
 let private helpOf (cmd: Command) = helpWith false noEnv cmd [ "--help" ]
 
 let private errorWith (outTty: bool) (errTty: bool) (cmd: Command) (argv: string list) =
-    match Command.tryParseWithTty outTty errTty noEnv argv cmd with
+    match Command.tryParse argv cmd with
     | Error e -> ParseError.renderWith (errTty && cmd.Colour <> ColourChoice.Never) e
     | Ok _ -> failwith "expected an error"
 
@@ -151,18 +151,12 @@ let ``error text without colour is unchanged`` () =
     Assert.Equal(strip (errorWith false true app [ "--bogus" ]), t)
     assertStartsWith("error: unexpected argument '--bogus' found", t)
 
-exception private ExitWith of int
 
 [<Fact>]
-let ``parseWithTty colours help on stdout and errors on stderr separately`` () =
+let ``parseIn colours help on stdout and errors on stderr separately`` () =
     let run (outTty: bool) (errTty: bool) (argv: string list) =
-        let mutable out = ""
-        let mutable err = ""
-        try
-            Command.parseWithTty outTty errTty noEnv (fun s -> out <- s) (fun s -> err <- s) (fun c -> raise (ExitWith c)) argv app
-            |> ignore
-        with ExitWith _ -> ()
-        out, err
+        let r = parseEdge noEnv outTty errTty ParseInput.defaults argv app
+        r.Out, r.Err
 
     let out, _ = run true false [ "--help" ]
     assertContains(esc, out)
@@ -173,11 +167,8 @@ let ``parseWithTty colours help on stdout and errors on stderr separately`` () =
     assertNotContains(esc, err2)
 
 [<Fact>]
-let ``parseWith keeps working and is plain under auto`` () =
-    let mutable out = ""
-    try
-        Command.parseWith noEnv (fun s -> out <- s) ignore (fun c -> raise (ExitWith c)) [ "--help" ] app |> ignore
-    with ExitWith _ -> ()
+let ``parseIn is plain under auto without terminals`` () =
+    let out = (parseEdge noEnv false false ParseInput.defaults [ "--help" ] app).Out
     assertNotContains(esc, out)
     assertContains("Usage: app", out)
 
@@ -188,8 +179,8 @@ let ``the result of a parse does not depend on colour or terminal`` () =
     let always = app |> Command.colour ColourChoice.Always
     for argv in [ [ "--help" ]; [ "-V" ]; [ "--bogus" ]; [ "build"; "--nope" ]; [] ] do
         let plain = Command.tryParse argv always
-        Assert.True((plain = Command.tryParseWithTty true true (envOf [ "FORCE_COLOR", "3" ]) argv always))
-        Assert.True((plain = Command.tryParseWithTty false false noEnv argv (app |> Command.colour ColourChoice.Never)))
+        Assert.True((plain = Command.tryParseWith (envOf [ "FORCE_COLOR", "3" ]) argv always))
+        Assert.True((plain = Command.tryParse argv (app |> Command.colour ColourChoice.Never)))
 
 [<Fact>]
 let ``an error is plain data and draws plain or coloured later`` () =

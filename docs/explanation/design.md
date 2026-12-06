@@ -11,8 +11,12 @@ This also explains the `--reflectionfree` requirement: F# generates reflection-b
 
 ## Why a pure core
 
-`Command.tryParse` and `tryParseWith` return `Result<Matches, ParseError>` and never touch the console, the environment or the process. Console I/O lives only in `Command.parse`.
-This keeps the core testable, makes it work under Fable (where there is no portable console or environment), and lets you decide how to present errors. `parseWith` sits in between, taking output and exit callbacks.
+`Command.tryParseIn` (and its short forms `tryParse` and `tryParseWith`) returns `Result<Matches, ParseError>` and never touch the console, the environment or the process. Console I/O lives only in `Command.parse`.
+This keeps the core testable, makes it work under Fable (where there is no portable console or environment), and lets you decide how to present errors. `Command.parseIn` sits in between: it takes a `RunIo` for output and a `ParseInput` for everything else, prints, and returns `Error exitCode` instead of exiting, so only `Command.parse` and `parseWithConfigFiles` call `exit`.
+
+## Why one input record
+
+Everything a parse reads besides the command line (the environment, config values, a reader for `@file` words, config files that could not be read) is one `ParseInput` record, the way the edges of a run are one `RunIo`. Each family of functions has one core taking it (`tryParseIn`, `tryParseAllIn`, `tryParsePartialIn`, `tryRunIn`, `parseIn`, `runIn`), plus short forms for the common case (`tryParse`, `tryParseWith env`, `parse`, `run`). Before this, each new concern (terminals, config, response files) doubled the functions: `tryParseWithConfigTty`, `parseWithConfigLoaderTty` and so on. A new input is now one field and one `ParseInput.withX` setter, and every function that takes the record gets it. Terminal information is not in the record because it is not an input to parsing: a `ParseError` is data, and the stream's colour only matters when it is drawn (see [Why colour is a separate package](#why-colour-is-a-separate-package-resolved-per-stream)).
 
 ## Why `Matches` and explicit parsers
 
@@ -48,7 +52,7 @@ Help goes to stdout and errors to stderr, and one can be a terminal while the ot
 ## Why config is data, and flat
 
 The parser reads the environment through a lookup you pass in; config works the same way, as a `Config` value you
-pass to `Command.tryParseWithConfig`. Reading files, finding directories and printing happen in a few functions at
+pass to `Command.tryParseIn` (`ParseInput.withConfig`). Reading files, finding directories and printing happen in a few functions at
 the edge (`parseWithConfigFiles`, `ConfigFiles.loadFile`, `Dirs.configDir`), so the core stays pure, testable
 without a disk and usable under Fable.
 

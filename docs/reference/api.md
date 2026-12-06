@@ -60,22 +60,32 @@ All builders take the thing being built as their last argument, so they pipe: `A
 
 | Function | Returns | Notes |
 |---|---|---|
-| `tryParse argv cmd` | `Result<Matches, ParseError>` | Pure; ignores environment variables |
-| `tryParseAll argv cmd` / `tryParseAllWith env argv cmd` | `Result<Matches, ParseError list>` | Every error found, not just the first (see [Parsing options](parsing-options.md#reporting-all-errors)) |
-| `tryParsePartial argv cmd` / `tryParsePartialWith env argv cmd` | `Matches * ParseError list` | What parsed plus every error (see [Parsing options](parsing-options.md#partial-parsing)) |
-| `tryParseWith env argv cmd` | `Result<Matches, ParseError>` | Pure; `env` resolves `Arg.env`. Coloured only for `ColourChoice.Always` |
-| `tryParseWithTty outTty errTty env argv cmd` | `Result<Matches, ParseError>` | Pure; also says whether stdout/stderr are terminals, for `ColourChoice.Auto` |
-| `parseWith env out err exit argv cmd` | `Matches` | Callbacks for output and exit. Coloured only for `Always` |
-| `parseWithTty outTty errTty env out err exit argv cmd` | `Matches` | As `parseWith`, with TTY information for `Auto` |
-| `tryParseWithConfig env config argv cmd` | `Result<Matches, ParseError>` | Pure; config values under the command line and env, over the defaults (see [Config reference](config.md)) |
-| `tryParseWithConfigTty outTty errTty env config argv cmd` | `Result<Matches, ParseError>` | As above, with TTY information |
-| `parseWithConfig env config out err exit argv cmd` / `parseWithConfigTty ...` | `Matches` | Callbacks; `Warn` warnings go to `err` |
+| `tryParseIn input argv cmd` | `Result<Matches, ParseError>` | The pure core. Everything but `argv` is in a `ParseInput` (below). No console, process or terminal; the result is data, drawn later |
+| `tryParse argv cmd` / `tryParseWith env argv cmd` | `Result<Matches, ParseError>` | `tryParseIn` with `ParseInput.defaults` / with an environment lookup for `Arg.env` |
+| `tryParseAllIn input argv cmd` / `tryParseAll argv cmd` | `Result<Matches, ParseError list>` | Every error found, not just the first (see [Parsing options](parsing-options.md#reporting-all-errors)) |
+| `tryParsePartialIn input argv cmd` / `tryParsePartial argv cmd` | `Matches * ParseError list` | What parsed plus every error (see [Parsing options](parsing-options.md#partial-parsing)) |
+| `parseIn io input argv cmd` | `Result<Matches, int>` | The edge, testable: answers completion requests, parses with `tryParseIn`, prints help/version/output to `io.Out` and errors to `io.Err` (each drawn for its stream) and prints deprecation warnings. `Error code` means something was printed and the program should end with `code` (0 or 2); nothing exits. The environment is `io.Env` |
+| `renderErrorWith env outTty errTty cmd e` | `string` | Draw a `ParseError` as `parseIn` prints it: theme and colour from `ColourChoice`, the environment and the terminals; the command's messages and help renderer |
+| `explicitConfigPath env explicitArg argv cmd` | `string option` | Pure: the config file named by `--config FILE` (or its env variable), found with a lenient parse |
 | `forProgram argv0 cmd` | `Command` | Pure. With `multicall`: the subcommand named by the program name, promoted to the root; otherwise `cmd`. `parse`, `run`, `runTask` and `parseWithConfigFiles` apply it to the real `argv[0]` |
-| `expandResponseFiles read argv cmd` | `Result<string list, ParseError>` | Pure `@file` expansion with your `string -> string option` reader (see [Parsing options](parsing-options.md#response-files)) |
-| `parseWithResponseFiles read outTty errTty env out err exit argv cmd` | `Matches` | `parseWithTty` after expanding `@file` words with `read` |
-| `runWithResponseFiles read io argv cmd` | `int` | `runWith` after expanding `@file` words with `read` |
+| `expandResponseFiles read argv cmd` | `Result<string list, ParseError>` | Pure `@file` expansion with your `string -> string option` reader (see [Parsing options](parsing-options.md#response-files)); `tryParseIn` does this itself when the input has a reader |
 | `parseWithConfigFiles search argv cmd` | `Matches` | .NET only. Reads the config files of a `ConfigSearch` and `--config FILE`, then parses, prints and exits |
-| `parse argv cmd` | `Matches` | Uses console, prints and exits; detects TTY, `NO_COLOR` and `TERM`. Not available under Fable |
+| `parse argv cmd` | `Matches` | Uses console, prints and exits; detects TTY, `NO_COLOR` and `TERM`; expands `@file` words. Not available under Fable |
+
+`ParseInput` is plain data, like `RunIo`: `{ Env; Config; ReadFile; ConfigProblems }`, built from `ParseInput.defaults` with pipe-friendly setters.
+
+| | |
+|---|---|
+| `ParseInput.defaults` | No environment variables, no config, no response files, no config problems |
+| `ParseInput.withEnv env` | Resolve environment variables (`Arg.env`, `Command.envPrefix`) |
+| `ParseInput.withConfig config` | Layer config values under the command line and the environment (see the [Config reference](config.md)) |
+| `ParseInput.withResponseFiles read` | Expand `@file` words (`Command.responseFiles`) by reading files with `read` |
+| `ParseInput.withConfigProblems problems` | Config files that could not be read (rendered), reported as an error unless help or version was asked for |
+
+```fsharp
+let input = ParseInput.defaults |> ParseInput.withEnv env |> ParseInput.withConfig config
+Command.tryParseIn input argv cmd
+```
 
 ### Handlers and running
 
@@ -88,11 +98,13 @@ See [Handlers and dispatch](../how-to/handlers-and-dispatch.md).
 | `handlerTask` / `handlerTaskResult` / `handlerAsync` / `handlerAsyncResult` | `Command` | A `Task` or `Async` handler; `ctx.Cancel` is cancelled by the first Ctrl+C, a cancelled handler exits 130 |
 | `middleware f` / `middlewareHere f` | `Command` | Wrap this command's handler and its subcommands' / only its own: `f: Context -> (Context -> int) -> int`. `middlewareTask`, `middlewareTaskHere`, `middlewareAsync`, `middlewareAsyncHere` take `Task` / `Async`. See [Hooks reference](hooks.md) |
 | `before f` / `after f` | `Command` | Persistent hooks: `before: Context -> Result<unit, HandlerError>` (an `Error` stops the run), `after: Context -> int -> int` (changes the exit code) |
-| `tryRun argv cmd` / `tryRunWithTty outTty errTty env argv cmd` | `Result<Invocation, ParseError>` | Pure: parse and pick the handler of the deepest matched command, without running it |
-| `runWith io argv cmd` | `int` | Parse and run with a `RunIo` (env, stdout, stderr, tty flags); returns the exit code, never exits. Fable-safe |
-| `runTaskWith io argv cmd` / `runAsyncWith io argv cmd` | `Task<int>` / `Async<int>` | Awaits `Task` and `Async` handlers; subscribes to `io.OnInterrupt` while they run (first press cancels `ctx.Cancel`, second calls `io.Exit 130`). Fable-safe |
-| `run argv cmd` | `int` | `runWith` on the process's I/O; returns the exit code for `main`; waits for a `Task` handler. .NET only |
-| `runTask argv cmd` / `runAsync argv cmd` | `Task<int>` / `Async<int>` | `runTaskWith` on the process's I/O (Ctrl+C is `Console.CancelKeyPress`). .NET only |
+| `tryRunIn input argv cmd` / `tryRun argv cmd` | `Result<Invocation, ParseError>` | Pure: parse and pick the handler of the deepest matched command, without running it |
+| `runIn io input argv cmd` | `int` | Parse (with `parseIn`) and run with a `RunIo` (env, stdout, stderr, tty flags) and a `ParseInput` (config, `@file` reader); returns the exit code, never exits. Fable-safe |
+| `runWith io argv cmd` | `int` | `runIn` with `ParseInput.defaults` |
+| `runTaskIn io input argv cmd` / `runAsyncIn io input argv cmd` | `Task<int>` / `Async<int>` | Awaits `Task` and `Async` handlers; subscribes to `io.OnInterrupt` while they run (first press cancels `ctx.Cancel`, second calls `io.Exit 130`). Fable-safe |
+| `runTaskWith io argv cmd` / `runAsyncWith io argv cmd` | `Task<int>` / `Async<int>` | The same with `ParseInput.defaults` |
+| `run argv cmd` | `int` | `runIn` on the process's I/O and files (`@file` words are expanded); returns the exit code for `main`; waits for a `Task` handler. .NET only |
+| `runTask argv cmd` / `runAsync argv cmd` | `Task<int>` / `Async<int>` | `runTaskIn` on the process's I/O (Ctrl+C is `Console.CancelKeyPress`). .NET only |
 
 `Context` has `Leaf`, `Chain`, `Path`, `Command`, `External`, `Cancel`, `Out`, `Err`; `RunIo` has `Env`, `Out`, `Err`, `OutTty`, `ErrTty`, `OnInterrupt`, `Exit`. The `Context` module reads values from the leaf outwards: `get`, `tryGet`, `getAll` (typed keys), `tryString`, `getString`, `getMany`, `flag`, `count`, `contains`. `HandlerError.fail`, `withTip` and `withCode` build errors.
 

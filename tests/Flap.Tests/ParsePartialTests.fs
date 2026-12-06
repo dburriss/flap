@@ -86,8 +86,8 @@ let ``the errors equal tryParseAll's`` () =
     Assert.Equal(Command.tryParseAll argv app, Error errs)
 
 [<Fact>]
-let ``env values apply in the With variant`` () =
+let ``env values apply through the input`` () =
     let c = Command.create "c" |> Command.arg (Arg.create "k" |> Arg.long "k" |> Arg.env "K")
-    let m, errs = Command.tryParsePartialWith (function "K" -> Some "v" | _ -> None) [] c
+    let m, errs = Command.tryParsePartialIn (ParseInput.defaults |> ParseInput.withEnv (function "K" -> Some "v" | _ -> None)) [] c
     Assert.Empty errs
     Assert.Equal(Some "v", Matches.tryString "k" m)

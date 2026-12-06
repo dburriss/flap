@@ -183,7 +183,7 @@ module Complete =
 
     /// If `env` says this is a completion request (`<NAME>_COMPLETE=<shell>`), the text to print for
     /// `argv` (the words after the program name). Pure: apps that call `Command.tryParse` directly
-    /// use this before parsing; `Command.parseWith` does it for you.
+    /// use this before parsing; `Command.parseIn` does it for you.
     let respond (env: string -> string option) (argv: string list) (cmd: Command) : string option =
         env (envVarName cmd)
         |> Option.bind tryParseShell

@@ -213,7 +213,8 @@ let private corpus () : string list =
             | Ok _ -> failwith "expected a config error")
     let warnLines =
         let out = System.Text.StringBuilder()
-        Command.parseWithConfigTty false false (fun _ -> None) warnCfg (fun s -> out.Append s |> ignore) (fun s -> out.Append s |> ignore) (fun c -> Matches.empty "ck") [] warnCmd |> ignore
+        let io = edgeIo (fun _ -> None) false false out out
+        Command.parseIn io (ParseInput.defaults |> ParseInput.withConfig warnCfg) [] warnCmd |> ignore
         out.ToString()
     [ // help, both forms, and version
       run [ "-h" ] big

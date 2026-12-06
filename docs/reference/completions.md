@@ -155,7 +155,7 @@ A generated script calls the program with:
 
 `<NAME>` is the command name upper-cased with every non-alphanumeric character replaced by `_` (`my-tool` becomes `MY_TOOL_COMPLETE`). Names that differ only in such characters (`my-tool`, `my_tool`) share a variable.
 
-`Command.parse` and `Command.parseWith` print the candidates and exit with code 0 when the variable names a known shell. `Command.tryParse` is unaffected; use `Complete.respond` before it.
+`Command.parse` and `Command.parseIn` print the candidates and exit with code 0 when the variable names a known shell. `Command.tryParse` is unaffected; use `Complete.respond` before it.
 
 The shell name is matched case-insensitively. `pwsh` and `nu` are accepted as aliases. An unrecognised value is ignored and normal parsing continues.
 

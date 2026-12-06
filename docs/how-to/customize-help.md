@@ -170,7 +170,7 @@ To take the version from your project file instead of a string, see [Version fro
 - When that column would be narrower than 20 columns, each description moves to the line below its name, indented by 10.
 - A long `Usage:` line continues on the next line, aligned after `Usage: `.
 
-Set a fixed width with `Command.helpWidth` (only the root command's setting is used). It also applies to `Command.tryParse*` and `Command.parseWith`, which do not detect the terminal and otherwise do not wrap. That's useful for snapshot tests or generated docs:
+Set a fixed width with `Command.helpWidth` (only the root command's setting is used). It also applies to what `Command.tryParse*` and `Command.parseIn` give, which do not detect the terminal and otherwise do not wrap. That's useful for snapshot tests or generated docs:
 
 ```fsharp
 Command.create "myapp"

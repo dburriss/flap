@@ -106,7 +106,7 @@ The parser takes the config as data, like it takes the environment:
 
 ```fsharp
 let config = Config.ofList "test" [ "port", [ "9000" ]; "tag", [ "a"; "b" ] ]
-let result = Command.tryParseWithConfig (fun _ -> None) config [] cmd
+let result = Command.tryParseIn (ParseInput.defaults |> ParseInput.withConfig config) [] cmd
 ```
 
 `ConfigFiles.parseYaml "name.yaml" text` and `parseJson` build a `Config` from text, so you can test loaders

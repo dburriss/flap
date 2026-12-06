@@ -82,11 +82,11 @@ module Cli =
 
     /// Parse without running anything, in the same world as `run`: the `Matches`, or the `ParseError`.
     let parse (o: CliOptions) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
-        Command.tryParseWithTty o.OutTty o.ErrTty (envOf o) argv (prepare o cmd)
+        Command.tryParseIn (ParseInput.defaults |> ParseInput.withEnv (envOf o)) argv (prepare o cmd)
 
     /// `parse` with config values layered under the command line and the environment.
     let parseWith (config: Config) (o: CliOptions) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
-        Command.tryParseWithConfigTty o.OutTty o.ErrTty (envOf o) config argv (prepare o cmd)
+        Command.tryParseIn (ParseInput.defaults |> ParseInput.withEnv (envOf o) |> ParseInput.withConfig config) argv (prepare o cmd)
 
     /// Run the command like `Command.run` would, with the world `o` describes: help, version and errors are
     /// printed to the captured streams, the handler runs (middleware, async handlers and exit codes as in
@@ -112,4 +112,4 @@ module Cli =
         { ExitCode = code
           Stdout = out.ToString()
           Stderr = err.ToString()
-          Parsed = Command.tryParseWithTty o.OutTty o.ErrTty env argv cmd }
+          Parsed = Command.tryParseIn (ParseInput.defaults |> ParseInput.withEnv env) argv cmd }

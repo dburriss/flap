@@ -446,8 +446,8 @@ module Command =
     let showConfigKeys (c: Command) = { c with ShowConfigKeys = true }
 
     /// What to do with config keys that match no arg: `UnknownConfigKeys.Ignore` (the default), `Warn` (the parse
-    /// works; `parseWithConfig` and `parseWithConfigFiles` print a warning per key) or `Reject`
-    /// (`tryParseWithConfig` fails and names the key and its origin). Only the root command's setting is used.
+    /// works; `parseIn` and `parseWithConfigFiles` print a warning per key) or `Reject`
+    /// (`tryParseIn` with a config fails and names the key and its origin). Only the root command's setting is used.
     let configUnknownKeys (mode: UnknownConfigKeys) (c: Command) = { c with ConfigUnknown = mode }
 
     /// Wrap help text to `width` columns. Only the root command's setting is used. Without it, `parse`
@@ -1013,108 +1013,6 @@ module Command =
             | _ -> parsed
         | errs -> Error(DefinitionError(String.concat "; " errs))
 
-    /// Parse without side effects. `outTty`/`errTty` say whether stdout/stderr are terminals, which
-    /// `ColourChoice.Auto` uses to decide whether the help/error text in the result is coloured.
-    let tryParseWithTty
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (argv: string list)
-        (cmd: Command)
-        : Result<Matches, ParseError> =
-        tryParseCore env Config.empty argv cmd
-
-    /// Like `tryParseWithTty`, with config values layered under the command line and the environment and over
-    /// the defaults: command line > env > config > default. `Matches.valueSource` says `Config origin` for a value
-    /// that came from `config`.
-    let tryParseWithConfigTty
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (config: Config)
-        (argv: string list)
-        (cmd: Command)
-        : Result<Matches, ParseError> =
-        tryParseCore env config argv cmd
-
-    /// Parse without side effects, with config values layered under the command line and the environment
-    /// (see `tryParseWithConfigTty`). `Config` is plain data: build it with `Config.ofList`, or load files with
-    /// `ConfigFiles`. With `Command.configUnknownKeys Reject`, a key that matches no arg is an error.
-    let tryParseWithConfig
-        (env: string -> string option)
-        (config: Config)
-        (argv: string list)
-        (cmd: Command)
-        : Result<Matches, ParseError> =
-        tryParseCore env config argv cmd
-
-    /// Parse without side effects. `env` resolves environment variables for `Arg.env`. Output is
-    /// coloured only for `ColourChoice.Always` (no TTY information is available here).
-    let tryParseWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
-        tryParseWithTty false false env argv cmd
-
-    /// Parse without side effects, ignoring environment variables.
-    let tryParse (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
-        tryParseWith (fun _ -> None) argv cmd
-
-    /// Like `tryParseWith`, but reports every problem it can find instead of the first: each unknown or invalid
-    /// word, and every failed check (missing required args, conflicts, a missing subcommand, ...) of the command
-    /// and the subcommands it reached, in the order found. A word that fails is skipped (with the value of an
-    /// option whose value was invalid), so one mistake does not cascade into others. Help, version and
-    /// completion requests still stop at once and come back as the only error. Validators added with
-    /// `Command.validate` run only when nothing else failed. `tryParse` and `Command.parse` are unchanged and
-    /// report the first error only, like clap; the first error of this list is the one they report, except where
-    /// a later help or version request wins.
-    let tryParseAllWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
-        match check cmd with
-        | [] ->
-            match Parser.parseCommandCollect env Config.empty (programOf env cmd) cmd [] argv with
-            | Error e -> Error [ e ]
-            | Ok(_, (_ :: _ as errors)) -> Error errors
-            | Ok(_, []) -> tryParseWith env argv cmd |> Result.mapError (fun e -> [ e ])
-        | errs -> Error [ DefinitionError(String.concat "; " errs) ]
-
-    /// `tryParseAllWith`, ignoring environment variables.
-    let tryParseAll (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
-        tryParseAllWith (fun _ -> None) argv cmd
-
-    // The program name from `argv[0]`: no directory, no `.exe`.
-    let private programName (argv0: string) : string =
-        let n = argv0.Substring(max (argv0.LastIndexOf '/') (argv0.LastIndexOf '\\') + 1)
-        if n.ToLowerInvariant().EndsWith ".exe" then n.Substring(0, n.Length - 4) else n
-
-    /// The command to parse when the program is called `argv0` (see `Command.multicall`): the subcommand named by
-    /// the program (a name or alias, hidden ones too) becomes the root, as a program of its own, with the root's
-    /// globals, theme, colour, help width and renderer, version (when it has none), env prefix (so variables keep
-    /// their names, `MYAPP_LS_ALL` for `ls --all`) and response files. Matches, help, usage, completions and
-    /// docs then name it (`ls`), and a handler on it runs. `cmd` itself when `multicall` is off or the program name
-    /// is not a subcommand. Pure.
-    let forProgram (argv0: string) (cmd: Command) : Command =
-        if not cmd.Multicall then
-            cmd
-        else
-            let resolved = EnvPrefix.resolve cmd
-            let name = programName argv0
-            match resolved.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
-            | None -> cmd
-            | Some sub ->
-                let sub = Help.inheritWidth resolved sub
-                let globals =
-                    resolved.Args
-                    |> List.filter (fun g -> g.Global && not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
-                { sub with
-                    Args = sub.Args @ globals
-                    Colour = resolved.Colour
-                    Theme = resolved.Theme
-                    Messages = resolved.Messages
-                    ThemeEnv = resolved.ThemeEnv
-                    ConfigUnknown = resolved.ConfigUnknown
-                    ResponseFiles = resolved.ResponseFiles
-                    EnvPrefix = None
-                    Multicall = false
-                    VersionText = (if sub.VersionText.IsNone && sub.LongVersion.IsNone then resolved.VersionText else sub.VersionText)
-                    LongVersion = (if sub.VersionText.IsNone && sub.LongVersion.IsNone then resolved.LongVersion else sub.LongVersion) }
-
     /// Expand the `@file` words of `argv` (see `Command.responseFiles`), reading each file with `read` (`None`: it
     /// cannot be read). Pure: the file system is only touched by the `read` you pass. A command without
     /// `responseFiles` gets `argv` back unchanged. The first problem is a `ResponseFileError`.
@@ -1156,148 +1054,163 @@ module Command =
                         go stack false rest |> Result.map (fun (r, d) -> w :: r, d)
             go [] false argv |> Result.map fst
 
+    // The words to parse: `@file` words expanded when the input has a reader (`ParseInput.withResponseFiles`).
+    let private expandWords (input: ParseInput) (argv: string list) (cmd: Command) : Result<string list, ParseError> =
+        match input.ReadFile with
+        | Some read -> expandResponseFiles read argv cmd
+        | None -> Ok argv
+
+    /// Parse without side effects: no console, no process, no terminal. Everything outside `argv` comes from
+    /// `input` (see `ParseInput`): the environment for `Arg.env`, config values (command line > env > config >
+    /// default; `Matches.valueSource` says `Config origin` for a value that came from config), a reader for
+    /// `@file` words, and config files that could not be read (an error, never over help or version). With
+    /// `Command.configUnknownKeys Reject`, a config key that matches no arg is an error.
+    ///
+    /// The result is data, so it holds no colour, theme or width: draw an error with `ParseError.render*` or
+    /// `Command.renderErrorWith`.
+    let tryParseIn (input: ParseInput) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
+        match expandWords input argv cmd with
+        | Error e -> Error e
+        | Ok argv ->
+            match tryParseCore input.Env input.Config argv cmd, input.ConfigProblems with
+            | (Error(DisplayHelp _ | DisplayVersion _ | DisplayOutput _ | DefinitionError _) as r), _ -> r
+            | _, problem :: _ -> Error(Custom(problem, None, Help.errorUsage (programOf input.Env cmd) cmd []))
+            | r, [] -> r
+
+    /// `tryParseIn` with an environment lookup for `Arg.env` and nothing else.
+    let tryParseWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
+        tryParseIn (ParseInput.defaults |> ParseInput.withEnv env) argv cmd
+
+    /// `tryParseIn` ignoring environment variables.
+    let tryParse (argv: string list) (cmd: Command) : Result<Matches, ParseError> =
+        tryParseIn ParseInput.defaults argv cmd
+
+    /// Like `tryParseIn`, but reports every problem it can find instead of the first: each unknown or invalid
+    /// word, and every failed check (missing required args, conflicts, a missing subcommand, ...) of the command
+    /// and the subcommands it reached, in the order found. A word that fails is skipped (with the value of an
+    /// option whose value was invalid), so one mistake does not cascade into others. Help, version and
+    /// completion requests still stop at once and come back as the only error. Validators added with
+    /// `Command.validate` run only when nothing else failed. `tryParseIn` and `Command.parse` are unchanged and
+    /// report the first error only, like clap; the first error of this list is the one they report, except where
+    /// a later help or version request wins.
+    let tryParseAllIn (input: ParseInput) (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
+        match expandWords input argv cmd with
+        | Error e -> Error [ e ]
+        | Ok argv ->
+            match check cmd with
+            | [] ->
+                match Parser.parseCommandCollect input.Env input.Config (programOf input.Env cmd) cmd [] argv with
+                | Error e -> Error [ e ]
+                | Ok(_, (_ :: _ as errors)) -> Error errors
+                | Ok(_, []) -> tryParseIn { input with ReadFile = None } argv cmd |> Result.mapError (fun e -> [ e ])
+            | errs -> Error [ DefinitionError(String.concat "; " errs) ]
+
+    /// `tryParseAllIn` ignoring environment variables.
+    let tryParseAll (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
+        tryParseAllIn ParseInput.defaults argv cmd
+
+    // The program name from `argv[0]`: no directory, no `.exe`.
+    let private programName (argv0: string) : string =
+        let n = argv0.Substring(max (argv0.LastIndexOf '/') (argv0.LastIndexOf '\\') + 1)
+        if n.ToLowerInvariant().EndsWith ".exe" then n.Substring(0, n.Length - 4) else n
+
+    /// The command to parse when the program is called `argv0` (see `Command.multicall`): the subcommand named by
+    /// the program (a name or alias, hidden ones too) becomes the root, as a program of its own, with the root's
+    /// globals, theme, colour, help width and renderer, version (when it has none), env prefix (so variables keep
+    /// their names, `MYAPP_LS_ALL` for `ls --all`) and response files. Matches, help, usage, completions and
+    /// docs then name it (`ls`), and a handler on it runs. `cmd` itself when `multicall` is off or the program name
+    /// is not a subcommand. Pure.
+    let forProgram (argv0: string) (cmd: Command) : Command =
+        if not cmd.Multicall then
+            cmd
+        else
+            let resolved = EnvPrefix.resolve cmd
+            let name = programName argv0
+            match resolved.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
+            | None -> cmd
+            | Some sub ->
+                let sub = Help.inheritWidth resolved sub
+                let globals =
+                    resolved.Args
+                    |> List.filter (fun g -> g.Global && not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
+                { sub with
+                    Args = sub.Args @ globals
+                    Colour = resolved.Colour
+                    Theme = resolved.Theme
+                    Messages = resolved.Messages
+                    ThemeEnv = resolved.ThemeEnv
+                    ConfigUnknown = resolved.ConfigUnknown
+                    ResponseFiles = resolved.ResponseFiles
+                    EnvPrefix = None
+                    Multicall = false
+                    VersionText = (if sub.VersionText.IsNone && sub.LongVersion.IsNone then resolved.VersionText else sub.VersionText)
+                    LongVersion = (if sub.VersionText.IsNone && sub.LongVersion.IsNone then resolved.LongVersion else sub.LongVersion) }
+
     /// Best-effort parse that keeps what it could read. Returns the `Matches` built from every word that parsed,
-    /// plus the errors `tryParseAll` would report (in the order found; none: a normal success, and the matches
+    /// plus the errors `tryParseAllIn` would report (in the order found; none: a normal success, and the matches
     /// are then those of `tryParse`). A word that fails is left out, with the value of an option whose value was
     /// invalid. Help, version and completion requests, and a definition error, are not partial results: they
     /// come back as the only error with empty matches. `Command.validate` validators run only when nothing else
     /// failed, as in `tryParseAll`.
-    let tryParsePartialWith (env: string -> string option) (argv: string list) (cmd: Command) : Matches * ParseError list =
-        match check cmd with
-        | [] ->
-            match Parser.parseCommandCollect env Config.empty (programOf env cmd) cmd [] argv with
-            | Error e -> Matches.empty cmd.Name, [ e ]
-            | Ok(m, (_ :: _ as errors)) -> m, errors
-            | Ok(m, []) ->
-                match tryParseWith env argv cmd with
-                | Ok m2 -> m2, []
-                | Error e -> m, [ e ]
-        | errs -> Matches.empty cmd.Name, [ DefinitionError(String.concat "; " errs) ]
+    let tryParsePartialIn (input: ParseInput) (argv: string list) (cmd: Command) : Matches * ParseError list =
+        match expandWords input argv cmd with
+        | Error e -> Matches.empty cmd.Name, [ e ]
+        | Ok argv ->
+            match check cmd with
+            | [] ->
+                match Parser.parseCommandCollect input.Env input.Config (programOf input.Env cmd) cmd [] argv with
+                | Error e -> Matches.empty cmd.Name, [ e ]
+                | Ok(m, (_ :: _ as errors)) -> m, errors
+                | Ok(m, []) ->
+                    match tryParseIn { input with ReadFile = None } argv cmd with
+                    | Ok m2 -> m2, []
+                    | Error e -> m, [ e ]
+            | errs -> Matches.empty cmd.Name, [ DefinitionError(String.concat "; " errs) ]
 
-    /// `tryParsePartialWith`, ignoring environment variables.
+    /// `tryParsePartialIn` ignoring environment variables.
     let tryParsePartial (argv: string list) (cmd: Command) : Matches * ParseError list =
-        tryParsePartialWith (fun _ -> None) argv cmd
+        tryParsePartialIn ParseInput.defaults argv cmd
 
-    // The edge: completion requests, config problems, printing and exiting. `configProblems` are config files that
-    // could not be read; they are reported unless help or version was asked for (those must keep working).
-    let private parseConfigured
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (config: Config)
-        (configProblems: string list)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
+    /// The edge of parsing: answers completion requests, then parses with `tryParseIn` and prints what is not
+    /// a successful parse. `Ok matches` after printing any deprecation warnings to `io.Err` (and, with
+    /// `UnknownConfigKeys.Warn`, a warning per unknown config key). `Error code`: something was printed (help,
+    /// version, output, an error or completion candidates) and the program should end with `code` (0 or 2);
+    /// nothing here exits the process. Help and other exit-0 text goes to `io.Out`, errors to `io.Err`, each drawn
+    /// in the theme of its stream (see `renderErrorWith`). The environment is `io.Env` (`input.Env` is ignored here).
+    let parseIn (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Result<Matches, int> =
+        let input = { input with Env = io.Env }
         // Completion mode: a generated script calls the program with `<NAME>_COMPLETE=<shell>`
-        // and the words typed so far. Print candidates and exit instead of parsing.
-        match Complete.respond env argv cmd with
+        // and the words typed so far. Print candidates and stop instead of parsing.
+        match Complete.respond io.Env argv cmd with
         | Some text ->
-            out text
-            exit 0
+            io.Out text
+            Error 0
         | None ->
-        let result =
-            match tryParseWithConfigTty outTty errTty env config argv cmd, configProblems with
-            | (Error(DisplayHelp _ | DisplayVersion _ | DisplayOutput _ | DefinitionError _) as r), _ -> r
-            | _, problem :: _ ->
-                Error(Custom(problem, None, Help.errorUsage (programOf env cmd) cmd []))
-            | r, [] -> r
-        match result with
+        match tryParseIn input argv cmd with
         | Ok m ->
             // Deprecations go to stderr only, so nothing the program prints to stdout is changed.
-            let theme = (coloursFor env outTty errTty cmd).ErrTheme
-            m.Warnings |> List.iter (fun w -> err (Warning.renderMessages (Help.messagesOf cmd) theme w + "\n"))
+            let theme = (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme
+            m.Warnings |> List.iter (fun w -> io.Err(Warning.renderMessages (Help.messagesOf cmd) theme w + "\n"))
             if cmd.ConfigUnknown = UnknownConfigKeys.Warn then
-                Config.unknownKeys cmd config
-                |> List.iter (fun (key, origin) -> err ((Help.messagesOf cmd).LabelWarning + " " + (Help.messagesOf cmd).ErrUnknownConfigKey key origin + "\n"))
-            m
+                Config.unknownKeys cmd input.Config
+                |> List.iter (fun (key, origin) -> io.Err((Help.messagesOf cmd).LabelWarning + " " + (Help.messagesOf cmd).ErrUnknownConfigKey key origin + "\n"))
+            Ok m
         | Error e ->
-            let rendered = renderErrorWith env outTty errTty cmd e
+            let rendered = renderErrorWith io.Env io.OutTty io.ErrTty cmd e
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
-            if ParseError.exitCode e = 0 then out text else err text
-            exit (ParseError.exitCode e)
+            if ParseError.exitCode e = 0 then io.Out text else io.Err text
+            Error(ParseError.exitCode e)
 
-    /// Parse and handle help/version/errors through callbacks (testable edge), with config values (see
-    /// `tryParseWithConfigTty`). In `UnknownConfigKeys.Warn` mode a warning for each unknown key goes to `err`.
-    let parseWithConfigTty
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (config: Config)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
-        parseConfigured outTty errTty env config [] out err exit argv cmd
-
-    /// Parse and handle help/version/errors through callbacks (testable edge). `outTty`/`errTty` say whether
-    /// stdout/stderr are terminals, for `ColourChoice.Auto`.
-    let parseWithTty
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
-        parseWithConfigTty outTty errTty env Config.empty out err exit argv cmd
-
-    /// Like `parseWithTty` with config values and no TTY information: coloured only for `ColourChoice.Always`.
-    let parseWithConfig
-        (env: string -> string option)
-        (config: Config)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
-        parseWithConfigTty false false env config out err exit argv cmd
-
-    /// Parse and handle help/version/errors through callbacks (testable edge). No TTY information is
-    /// available, so output is coloured only for `ColourChoice.Always`; use `parseWithTty` for `Auto`.
-    let parseWith
-        (env: string -> string option)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
-        parseWithTty false false env out err exit argv cmd
-
-    /// The testable form of `parseWithConfigFiles`: `load` is given the explicit file path (from `explicitArg`, found
-    /// with a lenient parse of the command line and the environment, so `--config FILE` and `MYAPP_CONFIG` both
-    /// work) and returns the merged `Config` and the files that could not be read. Those are reported as an
-    /// error (exit 2) unless help or version was asked for.
-    let parseWithConfigLoaderTty
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (explicitArg: string option)
-        (load: string option -> Config * ConfigError list)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
-        let explicitPath =
-            explicitArg
-            |> Option.bind (fun id ->
-                let rec chain (m: Matches) = m :: (match m.Sub with Some(_, s) -> chain s | None -> [])
-                chain (Parser.parseLenient env cmd argv)
-                |> List.rev
-                |> List.tryPick (fun m -> Map.tryFind id m.Values |> Option.bind List.tryLast))
-        let config, problems = load explicitPath
-        parseConfigured outTty errTty env config (problems |> List.map ConfigError.render) out err exit argv cmd
+    /// The path of the config file the end user named: the value of the arg `explicitArg` (`--config FILE`, see
+    /// `Arg.configFile`; its id is `ConfigSearch.ExplicitArg`), found with a lenient parse of the command line and
+    /// the environment, so `--config FILE` and `MYAPP_CONFIG` both work. Pure.
+    let explicitConfigPath (env: string -> string option) (explicitArg: string option) (argv: string list) (cmd: Command) : string option =
+        explicitArg
+        |> Option.bind (fun id ->
+            let rec chain (m: Matches) = m :: (match m.Sub with Some(_, s) -> chain s | None -> [])
+            chain (Parser.parseLenient env cmd argv)
+            |> List.rev
+            |> List.tryPick (fun m -> Map.tryFind id m.Values |> Option.bind List.tryLast))
 
     // ---- Handlers and dispatch: an optional layer on top of parsing ----
 
@@ -1328,20 +1241,14 @@ module Command =
               Err = ignore }
         { Context = ctx; Handler = cmd.Handler; Middleware = wraps }
 
-    /// Parse like `tryParseWithTty` and pick the handler of the deepest matched command, without running
+    /// Parse like `tryParseIn` and pick the handler of the deepest matched command, without running
     /// anything. Pure: test dispatch by looking at `Context.Path`, `Context.External` and the values.
-    let tryRunWithTty
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (argv: string list)
-        (cmd: Command)
-        : Result<Invocation, ParseError> =
-        tryParseWithTty outTty errTty env argv cmd |> Result.map (resolve cmd)
+    let tryRunIn (input: ParseInput) (argv: string list) (cmd: Command) : Result<Invocation, ParseError> =
+        tryParseIn input argv cmd |> Result.map (resolve cmd)
 
-    /// Parse (ignoring the environment) and pick the handler without running it. See `tryRunWithTty`.
+    /// `tryRunIn` ignoring the environment.
     let tryRun (argv: string list) (cmd: Command) : Result<Invocation, ParseError> =
-        tryRunWithTty false false (fun _ -> None) argv cmd
+        tryRunIn ParseInput.defaults argv cmd
 
     // What the run writes to stderr is drawn with: the error theme at the stream's colour level, and the messages.
     type private Look = { LookTheme: Flap.Console.Theme; LookMessages: Messages }
@@ -1357,25 +1264,10 @@ module Command =
 
     // Parse and pick the handler. `Error code`: help, version, a parse error or a completion request was printed
     // and the run is over.
-    let private prepare (io: RunIo) (argv: string list) (cmd: Command) : Result<Context * Handler option * Middleware list * Look, int> =
-        let failed: int option ref = ref None
-        let m =
-            parseConfigured
-                io.OutTty
-                io.ErrTty
-                io.Env
-                Config.empty
-                []
-                io.Out
-                io.Err
-                (fun c ->
-                    failed.Value <- Some c
-                    Matches.empty cmd.Name)
-                argv
-                cmd
-        match failed.Value with
-        | Some code -> Error code
-        | None ->
+    let private prepare (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Result<Context * Handler option * Middleware list * Look, int> =
+        match parseIn io input argv cmd with
+        | Error code -> Error code
+        | Ok m ->
             let inv = resolve cmd m
             let ctx = { inv.Context with Out = io.Out; Err = io.Err }
             Ok(ctx, inv.Handler, inv.Middleware, { LookTheme = (coloursFor io.Env io.OutTty io.ErrTty cmd).ErrTheme; LookMessages = Help.messagesOf cmd })
@@ -1392,7 +1284,7 @@ module Command =
         | None when ctx.Command.Subcommands.IsEmpty -> definitionError io theme ("no handler for '" + name + "'")
         | None ->
             // A group without a handler of its own shows its help, like `app group --help`.
-            match tryParseWithTty io.OutTty io.ErrTty io.Env (ctx.Path @ [ "--help" ]) cmd with
+            match tryParseIn (ParseInput.defaults |> ParseInput.withEnv io.Env) (ctx.Path @ [ "--help" ]) cmd with
             | Error(DisplayHelp _ as help) ->
                 let text = renderErrorWith io.Env io.OutTty io.ErrTty cmd help
                 io.Out(if text.EndsWith "\n" then text else text + "\n")
@@ -1508,12 +1400,12 @@ module Command =
                 unsubscribe ()
         }
 
-    /// Like `runWith`, returning a `Task` so a `Task` or `Async` handler is awaited instead of blocked on. While
+    /// Like `runIn`, returning a `Task` so a `Task` or `Async` handler is awaited instead of blocked on. While
     /// such a handler (or `Task` middleware) runs, `io.OnInterrupt` is subscribed: the first Ctrl+C cancels
     /// `Context.Cancel`, the second calls `io.Exit 130`; a handler that ends with `OperationCanceledException`
     /// gives exit code 130.
-    let runTaskWith (io: RunIo) (argv: string list) (cmd: Command) : Task<int> =
-        match prepare io argv cmd with
+    let runTaskIn (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Task<int> =
+        match prepare io input argv cmd with
         | Error code -> Task.FromResult code
         | Ok(ctx, handler, wraps, theme) ->
             match handler with
@@ -1527,9 +1419,15 @@ module Command =
                 )
             | Some h -> execTask io theme ctx (taskPipeline io theme h wraps)
 
-    /// `runTaskWith` as an `Async`.
-    let runAsyncWith (io: RunIo) (argv: string list) (cmd: Command) : Async<int> =
-        async { return! runTaskWith io argv cmd |> Async.AwaitTask }
+    /// `runTaskIn` as an `Async`.
+    let runAsyncIn (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Async<int> =
+        async { return! runTaskIn io input argv cmd |> Async.AwaitTask }
+
+    /// `runTaskIn` with no config, response files or config problems (`ParseInput.defaults`).
+    let runTaskWith (io: RunIo) (argv: string list) (cmd: Command) : Task<int> = runTaskIn io ParseInput.defaults argv cmd
+
+    /// `runAsyncIn` with `ParseInput.defaults`.
+    let runAsyncWith (io: RunIo) (argv: string list) (cmd: Command) : Async<int> = runAsyncIn io ParseInput.defaults argv cmd
 
     /// Parse and run the handler of the deepest matched command, with its I/O in `io`; returns the exit code.
     /// - help, version, completion and parse errors are printed as `Command.parse` does (code 0 or 2);
@@ -1538,9 +1436,10 @@ module Command =
     /// - a handler's `Error` prints `error:` to stderr and returns its code; an exception prints `error:` and returns 1;
     /// - a `Task` or `Async` handler is waited for on .NET (Ctrl+C cancels it, see `runTaskWith`); under Fable that
     ///   is a definition error, use `runTaskWith` or `runAsyncWith`.
-    /// Never exits the process; `Command.run` is this with the process's I/O.
-    let runWith (io: RunIo) (argv: string list) (cmd: Command) : int =
-        match prepare io argv cmd with
+    /// The input (`ParseInput`) adds config values, a reader for `@file` words and config problems; the environment is
+    /// `io.Env`. Never exits the process; `Command.run` is this with the process's I/O.
+    let runIn (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : int =
+        match prepare io input argv cmd with
         | Error code -> code
         | Ok(ctx, handler, wraps, theme) ->
             match handler with
@@ -1557,45 +1456,21 @@ module Command =
                 (execTask io theme ctx (taskPipeline io theme h wraps)).GetAwaiter().GetResult()
 #endif
 
-    // The words to parse: `@file` words expanded with `read` (see `responseFiles`), unless a completion request is
-    // being answered (its words are not files). `Error text` is the rendered message to print.
-    let internal expandEdge (read: string -> string option) (env: string -> string option) (argv: string list) (cmd: Command) : Result<string list, string> =
-        if cmd.ResponseFiles.IsNone || (Complete.respond env argv cmd).IsSome then
+    /// `runIn` with no config, response files or config problems (`ParseInput.defaults`).
+    let runWith (io: RunIo) (argv: string list) (cmd: Command) : int = runIn io ParseInput.defaults argv cmd
+
+    // The words to parse for a program that runs plugins: `@file` words expanded with `read` (see `responseFiles`)
+    // before the host decides which plugin to run, unless a completion request is being answered (its words are not
+    // files). `Error text` is the rendered message to print.
+    let internal expandEdge (read: string -> string option) (io: RunIo) (argv: string list) (cmd: Command) : Result<string list, string> =
+        if cmd.ResponseFiles.IsNone || (Complete.respond io.Env argv cmd).IsSome then
             Ok argv
         else
             match expandResponseFiles read argv cmd with
             | Ok a -> Ok a
             | Error e ->
-                let text = renderErrorWith env false false cmd e
+                let text = renderErrorWith io.Env io.OutTty io.ErrTty cmd e
                 Error(if text.EndsWith "\n" then text else text + "\n")
-
-    /// `parseWithTty` that first expands `@file` words (see `Command.responseFiles`) with `read`. A file problem is
-    /// printed to `err` and exits with 2, like any parse error. `Command.parse` is this with the real files.
-    let parseWithResponseFiles
-        (read: string -> string option)
-        (outTty: bool)
-        (errTty: bool)
-        (env: string -> string option)
-        (out: string -> unit)
-        (err: string -> unit)
-        (exit: int -> Matches)
-        (argv: string list)
-        (cmd: Command)
-        : Matches =
-        match expandEdge read env argv cmd with
-        | Ok a -> parseWithTty outTty errTty env out err exit a cmd
-        | Error text ->
-            err text
-            exit 2
-
-    /// `runWith` that first expands `@file` words with `read` (see `parseWithResponseFiles`); returns 2 for a
-    /// file problem. `Command.run` is this with the real files.
-    let runWithResponseFiles (read: string -> string option) (io: RunIo) (argv: string list) (cmd: Command) : int =
-        match expandEdge read io.Env argv cmd with
-        | Ok a -> runWith io a cmd
-        | Error text ->
-            io.Err text
-            2
 
 #if !FABLE_COMPILER
     // The real files for response files: `None` when a file is missing or cannot be read.
@@ -1641,71 +1516,46 @@ module Command =
                 fun () -> System.Console.CancelKeyPress.RemoveHandler h
           Exit = fun code -> exit code }
 
+    // The input of the real process: `@file` words are real files.
+    let private processInput : ParseInput = ParseInput.defaults |> ParseInput.withResponseFiles readFile
+
     /// Parse real process arguments with config files: reads the layers of `search` (a missing file is skipped),
     /// then the file named by the explicit arg (`--config FILE`, see `Arg.configFile`; it must exist), merges
-    /// them (the explicit file wins) and parses with `tryParseWithConfig`'s precedence: command line > env >
-    /// config > default. A file that cannot be read or parsed is an error (exit 2) that names it and the line;
+    /// them (the explicit file wins) and parses with `tryParseIn`'s precedence: command line > env > config >
+    /// default. A file that cannot be read or parsed is an error (exit 2) that names it and the line;
     /// help and version still work. `Command.configUnknownKeys Warn` prints unknown keys to stderr. .NET only.
+    /// To do the same with your own files, build a `ParseInput` (`withConfig`, `withConfigProblems`) and call `parseIn`.
     let parseWithConfigFiles (search: ConfigSearch) (argv: string list) (cmd: Command) : Matches =
         let env, outTty, errTty, cmd = edge cmd
-        match expandEdge readFile env argv cmd with
-        | Error text ->
-            System.Console.Error.Write text
-            exit 2
-        | Ok argv ->
-        parseWithConfigLoaderTty
-            outTty
-            errTty
-            env
-            search.ExplicitArg
-            (fun explicitPath -> ConfigSearch.load explicitPath search)
-            (fun s -> System.Console.Out.Write s)
-            (fun s -> System.Console.Error.Write s)
-            (fun c -> exit c)
-            argv
-            cmd
+        let config, problems = ConfigSearch.load (explicitConfigPath env search.ExplicitArg argv cmd) search
+        let input =
+            processInput
+            |> ParseInput.withConfig config
+            |> ParseInput.withConfigProblems (problems |> List.map ConfigError.render)
+        match parseIn (processIo env outTty errTty) input argv cmd with
+        | Ok m -> m
+        | Error code -> exit code
 
-    /// Parse real process arguments: prints help/version/errors and exits like clap.
-    /// Not available under Fable; use `parseWith` or `tryParse` there.
+    /// Parse real process arguments: prints help/version/errors and exits like clap. `@file` words are expanded
+    /// when the command uses `Command.responseFiles`. Not available under Fable; use `parseIn` or `tryParse` there.
     let parse (argv: string list) (cmd: Command) : Matches =
-        let env (name: string) : string option =
-            match System.Environment.GetEnvironmentVariable name with
-            | null -> None
-            | v -> Some v
-        let outTty = Flap.Console.Terminal.isOutputTty ()
-        let cmd = forProgram (argv0 ()) cmd
-        // Help goes to stdout: wrap it to the terminal, capped so lines stay readable on wide screens.
-        let cmd =
-            match cmd.HelpWidth with
-            | None when outTty -> { cmd with HelpWidth = Some(min 100 ((Flap.Console.Terminal.system ()).Width())) }
-            | _ -> cmd
-        parseWithResponseFiles
-            readFile
-            outTty
-            (Flap.Console.Terminal.isErrorTty ())
-            env
-            (fun s -> System.Console.Out.Write s)
-            (fun s -> System.Console.Error.Write s)
-            (fun c -> exit c)
-            argv
-            cmd
+        let env, outTty, errTty, cmd = edge cmd
+        match parseIn (processIo env outTty errTty) processInput argv cmd with
+        | Ok m -> m
+        | Error code -> exit code
 
     /// Parse the real process arguments, run the handler of the deepest matched command and return its exit code
     /// (return it from `main`; nothing here calls `exit`). Help, version and errors are printed as `parse` does.
     /// Not available under Fable; use `runWith` there.
     let run (argv: string list) (cmd: Command) : int =
         let env, outTty, errTty, cmd = edge cmd
-        runWithResponseFiles readFile (processIo env outTty errTty) argv cmd
+        runIn (processIo env outTty errTty) processInput argv cmd
 
-    /// Like `run`, returning a `Task` (see `runTaskWith`): Ctrl+C cancels the handler's token once, and exits with
+    /// Like `run`, returning a `Task` (see `runTaskIn`): Ctrl+C cancels the handler's token once, and exits with
     /// code 130 the second time. .NET only.
     let runTask (argv: string list) (cmd: Command) : Task<int> =
         let env, outTty, errTty, cmd = edge cmd
-        match expandEdge readFile env argv cmd with
-        | Ok argv -> runTaskWith (processIo env outTty errTty) argv cmd
-        | Error text ->
-            System.Console.Error.Write text
-            Task.FromResult 2
+        runTaskIn (processIo env outTty errTty) processInput argv cmd
 
     /// Like `runTask`, as an `Async`.
     let runAsync (argv: string list) (cmd: Command) : Async<int> =

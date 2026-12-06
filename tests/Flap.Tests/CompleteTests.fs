@@ -124,15 +124,12 @@ let ``render collapses tabs and newlines so each candidate stays on one line`` (
     let cs = [ { Value = "a\tb"; Help = Some "x\ny\r\nz" } ]
     Assert.Equal("a b\tx y  z\n", Complete.render Zsh cs)
 
-// ---- Command.parseWith completion mode ------------------------------------------------------
+// ---- Command.parseIn completion mode ------------------------------------------------------
 
 let private runParse (env: (string * string) list) (argv: string list) =
-    let out = System.Text.StringBuilder()
-    let mutable code = -1
     let lookup n = env |> List.tryFind (fun (k, _) -> k = n) |> Option.map snd
-    let _ =
-        Command.parseWith lookup (fun s -> out.Append s |> ignore) (fun _ -> ()) (fun c -> code <- c; Unchecked.defaultof<Matches>) argv app
-    out.ToString(), code
+    let r = parseEdge lookup false false ParseInput.defaults argv app
+    r.Out, (match r.Result with Error code -> code | Ok _ -> -1)
 
 [<Fact>]
 let ``tryParseShell accepts known names case-insensitively and rejects others`` () =

@@ -43,9 +43,9 @@ let ``--instructions prints setup text per shell`` () =
 [<Fact>]
 let ``display completion exits 0`` () =
     Assert.Equal(0, ParseError.exitCode (DisplayOutput "x"))
-    let mutable out = ""
-    Command.parseWith (fun _ -> None) (fun s -> out <- s) ignore (fun c -> Assert.Equal(0, c); Matches.empty "x") [ "completion"; "bash" ] app |> ignore
-    Assert.Contains("my-tool", out)
+    let r = parseEdge (fun _ -> None) false false ParseInput.defaults [ "completion"; "bash" ] app
+    Assert.Equal(Error 0, r.Result)
+    Assert.Contains("my-tool", r.Out)
 
 [<Fact>]
 let ``shell is required and validated`` () =

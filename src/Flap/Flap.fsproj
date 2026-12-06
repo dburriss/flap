@@ -65,6 +65,7 @@ Fish completions no longer leak the continuation lines of multi-line help text a
     <Compile Include="Arg.fs" />
     <Compile Include="Value.fs" />
     <Compile Include="Config.fs" />
+    <Compile Include="ParseInput.fs" />
     <Compile Include="Matches.fs" />
     <Compile Include="Help.fs" />
     <Compile Include="ParseError.fs" />

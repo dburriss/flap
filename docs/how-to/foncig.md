@@ -57,7 +57,8 @@ match ConfigBuilder.build builder with
 | Error errors -> errors |> List.iter (ConfigError.describe >> eprintfn "%s"); 2
 | Ok cfg ->
     let env (name: string) = Option.ofObj (System.Environment.GetEnvironmentVariable name)
-    match Command.tryParseWithConfig env (toFlap cfg) (List.ofArray argv) cmd with
+    let input = ParseInput.defaults |> ParseInput.withEnv env |> ParseInput.withConfig (toFlap cfg)
+    match Command.tryParseIn input (List.ofArray argv) cmd with
     | Ok m -> run m
     | Error e -> eprintfn "%s" (ParseError.render e); ParseError.exitCode e
 ```
@@ -66,8 +67,9 @@ The precedence is unchanged: command line, then Flap's env vars (`Arg.env`, `Com
 Foncig layered, then the defaults. For an `--config FILE` option, add the file to the builder before building:
 `ConfigBuilder.add (HostSources.file Defaults.formats true path) builder`.
 
-Use `Command.tryParseWithConfig` here, not `parseWithConfigFiles`: that one reads Flap's own files. To print
-errors and exit like `Command.parse`, use `Command.parseWithConfig`.
+Use `Command.tryParseIn` with `ParseInput.withConfig` here, not `parseWithConfigFiles`: that one reads Flap's own
+files. To print errors like `Command.parse`, use `Command.parseIn` with the same input and end the program with the
+code it returns.
 
 ## When to use which
 

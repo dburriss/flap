@@ -76,7 +76,7 @@ error: invalid value 'abc' for '--port <PORT>': from config /home/d/.config/myap
 
 `Command.configUnknownKeys` (root command only):
 
-| Mode | `tryParseWithConfig` | `parseWithConfig` / `parseWithConfigFiles` |
+| Mode | `tryParseIn` with a config | `parseIn` / `parseWithConfigFiles` |
 |---|---|---|
 | `Ignore` (default) | Succeeds | Succeeds |
 | `Warn` | Succeeds | Succeeds, `warning: unknown key 'server.prot' in config ./.myapp.yaml` on stderr per key |
@@ -88,14 +88,13 @@ A global arg's key counts in every section. `Reject` never hides `--help`, `--ve
 
 | Function | Notes |
 |---|---|
-| `Command.tryParseWithConfig env config argv cmd` | Pure; returns `Result<Matches, ParseError>` |
-| `Command.tryParseWithConfigTty outTty errTty env config argv cmd` | Also says whether stdout and stderr are terminals |
-| `Command.parseWithConfig env config out err exit argv cmd` | Callbacks for output and exit; prints `Warn` warnings to `err` |
-| `Command.parseWithConfigTty outTty errTty env config out err exit argv cmd` | With terminal information |
-| `Command.parseWithConfigLoaderTty outTty errTty env explicitArg load out err exit argv cmd` | `load` gets the explicit path and returns a `Config` and the files it could not read; for tests |
+| `Command.tryParseIn (ParseInput.defaults \|> ParseInput.withConfig config) argv cmd` | Pure; returns `Result<Matches, ParseError>`. Add `ParseInput.withEnv env` for environment variables |
+| `Command.parseIn io (ParseInput.defaults \|> ParseInput.withConfig config) argv cmd` | The edge with callbacks in a `RunIo`: prints help and errors, prints `Warn` warnings to `io.Err`, returns `Ok matches` or `Error exitCode` |
+| `ParseInput.withConfigProblems problems` | Config files that could not be read (rendered with `ConfigError.render`): an error (exit 2) unless help or version was asked for |
+| `Command.explicitConfigPath env explicitArg argv cmd` | Pure: the file named by `--config FILE` or its env variable; load it yourself and pass the result to `withConfig` |
 | `Command.parseWithConfigFiles search argv cmd` | .NET only. Reads the files of a `ConfigSearch`, parses, prints and exits |
 
-The `tryParse*` and `parse*` functions that do not mention config are unchanged.
+The same `ParseInput` works with `runIn`, `tryRunIn`, `tryParseAllIn` and `tryParsePartialIn`.
 
 ## Loaders
 
@@ -191,6 +190,6 @@ The `...With` functions are pure: `env` is a lookup and `os` is `Os.Linux`, `Os.
 ## Native AOT and Fable
 
 No reflection and no `sprintf`. `Flexi.Yaml` needs `<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>` in a Native AOT app
-that loads YAML (the same line `Output` needs). Under Fable, `ConfigFiles.parse*`, `Config`, `tryParseWithConfig`
+that loads YAML (the same line `Output` needs). Under Fable, `ConfigFiles.parse*`, `Config`, `tryParseIn`
 and `Command.envPrefix` work; `loadFile`, `ConfigSearch.defaultFor` / `load`, `parseWithConfigFiles` and the `Dirs`
 readers are .NET only, so read the text yourself and pass it to `parseYaml` or `parseJson`.

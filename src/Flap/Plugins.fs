@@ -1140,6 +1140,9 @@ module Plugins =
                     |> List.map (fun s -> if s.Name = manage then { s with Subcommands = s.Subcommands |> List.map wire } else s) }
         | _ -> cmd
 
+    // What the host's own look-ahead parses with: the environment of the run, nothing else.
+    let private parseInputOf (io: RunIo) : ParseInput = ParseInput.defaults |> ParseInput.withEnv io.Env
+
     // The command to run: the root as it is when the first word is a built-in command (nothing is scanned), else
     // with a stub per plugin found. Only help and completion output, which show the listing, ask the plugins to
     // describe themselves; running a plugin, and every error, need names alone.
@@ -1148,7 +1151,7 @@ module Plugins =
         | None -> root
         | Some o when disabled env o -> root
         | Some o ->
-            match Command.tryRunWithTty io.OutTty io.ErrTty io.Env argv root with
+            match Command.tryRunIn (parseInputOf io) argv root with
             | Ok inv when inv.Context.External.IsNone -> root
             | Error(DisplayVersion _) -> root
             | _ ->
@@ -1163,10 +1166,10 @@ module Plugins =
                     let completing =
                         (io.Env (Complete.envVarName root) |> Option.bind Complete.tryParseShell).IsSome
                         && (argv.Length <= 1
-                            || (match Command.tryRunWithTty io.OutTty io.ErrTty io.Env (List.take (argv.Length - 1) argv) light with
+                            || (match Command.tryRunIn (parseInputOf io) (List.take (argv.Length - 1) argv) light with
                                 | Ok inv -> inv.Context.External.IsSome
                                 | _ -> false))
-                    match Command.tryRunWithTty io.OutTty io.ErrTty io.Env argv light with
+                    match Command.tryRunIn (parseInputOf io) argv light with
                     | Error(DisplayHelp _ | DisplayOutput _) -> attachWith handlerFor (describe env o scanned) root
                     | _ when completing -> attachWith handlerFor (describe env o scanned) root
                     | _ -> light
@@ -1187,7 +1190,7 @@ module Plugins =
             | scanned ->
                 let noop = Some(SyncHandler(fun _ -> Ok 0))
                 let light = attachWith (fun _ -> noop) scanned root
-                match Command.tryRunWithTty io.OutTty io.ErrTty io.Env prior light with
+                match Command.tryRunIn (parseInputOf io) prior light with
                 | Ok inv when inv.Context.External.IsSome ->
                     match target scanned inv.Context with
                     | None -> None
@@ -1209,36 +1212,60 @@ module Plugins =
     let private guardExit (running: bool ref) (io: RunIo) : RunIo =
         { io with Exit = fun code -> if not running.Value then io.Exit code }
 
-    /// `Command.runWith` for a program that runs plugins (`Plugins.enable`): finds the plugins through `env`,
+    // `@file` words of the input are expanded before the host decides which plugin to run (a plugin gets the
+    // expanded words, as it would from a shell), unless a completion request is being answered.
+    let private withExpandedWords (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) (k: ParseInput -> string list -> 'r) (failed: int -> 'r) : 'r =
+        match input.ReadFile with
+        | None -> k input argv
+        | Some read ->
+            match Command.expandEdge read io argv cmd with
+            | Ok words -> k { input with ReadFile = None } words
+            | Error text ->
+                io.Err text
+                failed 2
+
+    /// `Command.runIn` for a program that runs plugins (`Plugins.enable`): finds the plugins through `env`,
     /// attaches them and runs. A built-in first word reads nothing; an unknown one scans the folders. A plugin runs
     /// with its stdio inherited and the [environment contract](../explanation/plugins.md) set; its exit code is
     /// returned (126 when it cannot be started, 127 when it has gone, `128 + n` when signal `n` ended it). The host
-    /// ignores Ctrl+C while a plugin runs. A command without `Plugins.enable` runs as `Command.runWith` would.
-    let runWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : int =
-        match delegated env io argv cmd with
-        | Some text ->
-            io.Out text
-            0
-        | None ->
-        let running = ref false
-        let io = guardExit running io
-        Command.runWith io argv (build env io false running argv cmd |> attachManagement env io false running cmd)
+    /// ignores Ctrl+C while a plugin runs. A command without `Plugins.enable` runs as `Command.runIn` would. The
+    /// `ParseInput` is the host's own: config values, a reader for `@file` words and config problems.
+    let runIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : int =
+        withExpandedWords io input argv cmd (fun input argv ->
+            match delegated env io argv cmd with
+            | Some text ->
+                io.Out text
+                0
+            | None ->
+            let running = ref false
+            let io = guardExit running io
+            Command.runIn io input argv (build env io false running argv cmd |> attachManagement env io false running cmd)) id
 
-    /// `runWith` that waits for the plugin with `PluginEnv.ExecTask` instead of blocking (`Exec` when there is none),
+    /// `runIn` that waits for the plugin with `PluginEnv.ExecTask` instead of blocking (`Exec` when there is none),
     /// so a plugin is just another task handler. The host does not exit on Ctrl+C while the plugin runs.
-    let runTaskWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Task<int> =
-        match delegated env io argv cmd with
-        | Some text ->
-            io.Out text
-            Task.FromResult 0
-        | None ->
-        let running = ref false
-        let io = guardExit running io
-        Command.runTaskWith io argv (build env io true running argv cmd |> attachManagement env io true running cmd)
+    let runTaskIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Task<int> =
+        withExpandedWords io input argv cmd (fun input argv ->
+            match delegated env io argv cmd with
+            | Some text ->
+                io.Out text
+                Task.FromResult 0
+            | None ->
+            let running = ref false
+            let io = guardExit running io
+            Command.runTaskIn io input argv (build env io true running argv cmd |> attachManagement env io true running cmd)) Task.FromResult
 
-    /// `runTaskWith` as an `Async`.
-    let runAsyncWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Async<int> =
-        async { return! runTaskWith env io argv cmd |> Async.AwaitTask }
+    /// `runTaskIn` as an `Async`.
+    let runAsyncIn (env: PluginEnv) (io: RunIo) (input: ParseInput) (argv: string list) (cmd: Command) : Async<int> =
+        async { return! runTaskIn env io input argv cmd |> Async.AwaitTask }
+
+    /// `runIn` with `ParseInput.defaults`.
+    let runWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : int = runIn env io ParseInput.defaults argv cmd
+
+    /// `runTaskIn` with `ParseInput.defaults`.
+    let runTaskWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Task<int> = runTaskIn env io ParseInput.defaults argv cmd
+
+    /// `runAsyncIn` with `ParseInput.defaults`.
+    let runAsyncWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Async<int> = runAsyncIn env io ParseInput.defaults argv cmd
 
 #if !FABLE_COMPILER
     /// `Command.run` for a program that runs plugins: the process's arguments, files, terminals and processes
@@ -1246,21 +1273,13 @@ module Plugins =
     let run (argv: string list) (cmd: Command) : int =
         let hostEnv, outTty, errTty, cmd = Command.edge cmd
         let penv = PluginEnv.system ()
-        match Command.expandEdge penv.ReadFile hostEnv argv cmd with
-        | Error text ->
-            System.Console.Error.Write text
-            2
-        | Ok argv -> runWith penv (Command.processIo hostEnv outTty errTty) argv cmd
+        runIn penv (Command.processIo hostEnv outTty errTty) (ParseInput.defaults |> ParseInput.withResponseFiles penv.ReadFile) argv cmd
 
-    /// `Command.runTask` for a program that runs plugins (see `run` and `runTaskWith`). .NET only.
+    /// `Command.runTask` for a program that runs plugins (see `run` and `runTaskIn`). .NET only.
     let runTask (argv: string list) (cmd: Command) : Task<int> =
         let hostEnv, outTty, errTty, cmd = Command.edge cmd
         let penv = PluginEnv.system ()
-        match Command.expandEdge penv.ReadFile hostEnv argv cmd with
-        | Error text ->
-            System.Console.Error.Write text
-            Task.FromResult 2
-        | Ok argv -> runTaskWith penv (Command.processIo hostEnv outTty errTty) argv cmd
+        runTaskIn penv (Command.processIo hostEnv outTty errTty) (ParseInput.defaults |> ParseInput.withResponseFiles penv.ReadFile) argv cmd
 
     /// `runTask` as an `Async`. .NET only.
     let runAsync (argv: string list) (cmd: Command) : Async<int> =

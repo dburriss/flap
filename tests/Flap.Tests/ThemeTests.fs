@@ -38,20 +38,13 @@ let private colour256 = envOf [ "FORCE_COLOR", "2" ]
 let private colour16 = envOf [ "FORCE_COLOR", "1" ]
 
 let private helpWith (env: string -> string option) (cmd: Command) (argv: string list) : string =
-    match Command.tryParseWithTty true true env argv cmd with
+    match Command.tryParseWith env argv cmd with
     | Error(DisplayHelp _ as e) -> Command.renderErrorWith env true true cmd e
     | _ -> failwith "expected help"
 
-/// What `parseWithTty` writes to stderr for an error (its `exit` callback throws once the text is written).
+/// What `parseIn` writes to stderr for an error.
 let private errorText (env: string -> string option) (cmd: Command) (argv: string list) : string =
-    let err = ResizeArray<string>()
-
-    try
-        Command.parseWithTty true true env ignore err.Add (fun c -> failwithf "exit %d" c) argv cmd |> ignore
-    with Failure _ ->
-        ()
-
-    String.concat "" err
+    (parseEdge env true true ParseInput.defaults argv cmd).Err
 
 // Winter's colours as 24-bit foreground codes: header ECEFF4, literal 88C0D0, placeholder 8FB4DA,
 // failure E08A93, tip A3D3C2.

@@ -185,21 +185,10 @@ let ``validators are skipped for external subcommands`` () =
     Command.tryParse [ "ext"; "x" ] cmd |> ok |> ignore
 
 [<Fact>]
-let ``parseWith prints a validator error to stderr and exits 2`` () =
-    let mutable errText = ""
-    let mutable code = -1
-    Command.parseWith
-        (fun _ -> None)
-        ignore
-        (fun s -> errText <- s)
-        (fun c ->
-            code <- c
-            Matches.empty "app")
-        [ "--from"; "9"; "--until"; "5" ]
-        app
-    |> ignore
-    Assert.Equal(2, code)
-    Assert.StartsWith("error: --from must not be after --until", errText)
+let ``parseIn prints a validator error to stderr and ends with 2`` () =
+    let r = parseEdge (fun _ -> None) false false ParseInput.defaults [ "--from"; "9"; "--until"; "5" ] app
+    Assert.Equal(Error 2, r.Result)
+    Assert.StartsWith("error: --from must not be after --until", r.Err)
 
 [<Fact>]
 let ``validators work from env values`` () =

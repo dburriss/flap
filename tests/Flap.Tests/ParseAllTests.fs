@@ -103,7 +103,7 @@ let ``several bad env values are all reported`` () =
         |> Command.arg (Arg.create "a" |> Arg.long "a" |> Arg.env "A_" |> Arg.possibleValues [ "ok" ])
         |> Command.arg (Arg.create "b" |> Arg.long "b" |> Arg.env "B_" |> Arg.possibleValues [ "ok" ])
     let env = function "A_" -> Some "no" | "B_" -> Some "nope" | _ -> None
-    match Command.tryParseAllWith env [] c with
+    match Command.tryParseAllIn (ParseInput.defaults |> ParseInput.withEnv env) [] c with
     | Error es -> Assert.Equal(2, es.Length)
     | Ok _ -> failwith "expected errors"
 

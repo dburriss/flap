@@ -301,9 +301,9 @@ type ValueSource =
 type UnknownConfigKeys =
     /// Skip them (the default).
     | Ignore
-    /// Parsing succeeds; `Command.parseWithConfig` and `parseWithConfigFiles` print a warning for each.
+    /// Parsing succeeds; `Command.parseIn` and `parseWithConfigFiles` print a warning for each.
     | Warn
-    /// `Command.tryParseWithConfig` fails with an error naming the key and where it came from.
+    /// `Command.tryParseIn` with a config fails with an error naming the key and where it came from.
     | Reject
 
 /// What kind of value an argument takes, used by shell completions.

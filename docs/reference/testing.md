@@ -25,8 +25,8 @@ type CliResult =
 | `Cli.defaults` | 80 columns, no colour, the command's theme, no environment, not a terminal |
 | `Cli.withEnv vars` / `withWidth n` / `withColour level` / `withTheme t` / `withTty` | set one input |
 | `Cli.run options argv cmd` | like `Command.runWith`: help, version, errors and the handler, with captured streams; never exits the process |
-| `Cli.parse options argv cmd` | the pure parse in the same world (`Command.tryParseWithTty`) |
-| `Cli.parseWith config options argv cmd` | the same with config values (`Command.tryParseWithConfigTty`) |
+| `Cli.parse options argv cmd` | the pure parse in the same world (`Command.tryParseIn`) |
+| `Cli.parseWith config options argv cmd` | the same with config values (`Command.tryParseIn` with `ParseInput.withConfig`) |
 
 The colour level is expressed to the command the way a terminal would (`TERM`, `COLORTERM`), and the colour choice is forced (`Never` for `NoColour`, `Always` otherwise), so output does not depend on the machine. Variables in `Env` win over those. `Cli.run` does not apply config; handlers read what `Command.runWith` gives them.
 

@@ -62,8 +62,9 @@ let layers =
     |> List.choose (function Ok c -> Some c | Error e -> (System.Console.WriteLine(ConfigError.render e); None))
 let config = Config.layer layers
 let cfgEnv (name: string) : string option = if name = "CFG_DEBUG" then Some "false" else None
+let cfgInput = ParseInput.defaults |> ParseInput.withEnv cfgEnv |> ParseInput.withConfig config
 for argv in [ []; [ "--port"; "1" ] ] do
-    match Command.tryParseWithConfig cfgEnv config argv configCmd with
+    match Command.tryParseIn cfgInput argv configCmd with
     | Ok m ->
         let src =
             match Matches.valueSource "port" m with
@@ -77,7 +78,7 @@ for argv in [ []; [ "--port"; "1" ] ] do
 match ConfigFiles.parseYaml "bad.yaml" "a: 1\n  b: 2\n" with
 | Error e -> System.Console.WriteLine(ConfigError.render e)
 | Ok _ -> ()
-match Command.tryParseWithConfig cfgEnv (Config.ofList "c.yaml" [ "port", [ "abc" ] ]) [] configCmd with
+match Command.tryParseIn (cfgInput |> ParseInput.withConfig (Config.ofList "c.yaml" [ "port", [ "abc" ] ])) [] configCmd with
 | Error e -> System.Console.WriteLine((ParseError.render e).Split('\n').[0])
 | Ok _ -> ()
 

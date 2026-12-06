@@ -59,7 +59,7 @@ let ``the help model, man pages, markdown and spec carry the key`` () =
 [<Fact>]
 let ``the key shown is the key that is read`` () =
     let cmd = app |> Command.showConfigKeys
-    match Command.tryParseWithConfig (fun _ -> None) (Config.ofList "f" [ "server.port", [ "81" ]; "remote.add.url", [ "u" ] ]) [ "remote"; "add" ] cmd with
+    match Command.tryParseIn (inputOf (fun _ -> None) (Config.ofList "f" [ "server.port", [ "81" ]; "remote.add.url", [ "u" ] ])) [ "remote"; "add" ] cmd with
     | Ok m ->
         Assert.Equal(Some "81", Matches.tryString "port" m)
         let _, r = m.Sub.Value

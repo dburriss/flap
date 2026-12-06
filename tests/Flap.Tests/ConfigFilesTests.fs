@@ -168,7 +168,7 @@ let ``the default search is system, user, then project`` () =
     Assert.Equal<string list>([ ".myapp.yaml"; ".myapp.yml"; ".myapp.json" ], s.Layers.[2])
     Assert.Equal(Some "config", s.ExplicitArg)
 
-// --- the edge with an injected loader ---
+// --- the edge with config loaded by the caller ---
 
 let private cmd =
     Command.create "app"
@@ -177,12 +177,12 @@ let private cmd =
     |> Command.arg (Arg.create "port" |> Arg.long "port" |> Arg.parser Value.int)
 
 let private run argv env load =
-    let outs = Collections.Generic.List<string>()
-    let errs = Collections.Generic.List<string>()
-    let mutable code = None
-    let exit c = code <- Some c; Matches.empty "app"
-    let m = Command.parseWithConfigLoaderTty false false env (Some "config") load outs.Add errs.Add exit argv cmd
-    m, String.concat "" outs, String.concat "" errs, code
+    let config, problems = load (Command.explicitConfigPath env (Some "config") argv cmd)
+    let input = ParseInput.defaults |> ParseInput.withConfig config |> ParseInput.withConfigProblems (problems |> List.map ConfigError.render)
+    let r = parseEdge env false false input argv cmd
+    let m = match r.Result with Ok m -> m | Error _ -> Matches.empty "app"
+    let code = match r.Result with Error c -> Some c | Ok _ -> None
+    m, r.Out, r.Err, code
 
 let private noEnv (_: string) : string option = None
 

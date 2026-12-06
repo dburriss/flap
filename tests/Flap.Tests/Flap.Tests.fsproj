@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="HelpText.fs" />
+    <Compile Include="TestHelpers.fs" />
     <Compile Include="ParserTests.fs" />
     <Compile Include="AliasTests.fs" />
     <Compile Include="SuggestionTests.fs" />
@@ -64,6 +64,7 @@
     <Compile Include="ConfigFilesTests.fs" />
     <Compile Include="ConfigHelpTests.fs" />
     <Compile Include="FakePluginEnv.fs" />
+    <Compile Include="ParseInputTests.fs" />
     <Compile Include="MessagesTests.fs" />
     <Compile Include="TranslationTests.fs" />
     <Compile Include="CliRunnerTests.fs" />

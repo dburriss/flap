@@ -142,37 +142,40 @@ let ``check rejects bad prefixes and depths`` () =
     Assert.Empty(Command.check app)
 
 [<Fact>]
-let ``parseWithResponseFiles expands then parses`` () =
-    let read = files [ "args.txt", "-n\n5" ]
-    let m =
-        Command.parseWithResponseFiles read false false (fun _ -> None) ignore ignore (fun _ -> failwith "exit") [ "@args.txt"; "-v" ] app
+let ``tryParseIn with a reader expands then parses`` () =
+    let input = ParseInput.defaults |> ParseInput.withResponseFiles (files [ "args.txt", "-n\n5" ])
+    let m = Command.tryParseIn input [ "@args.txt"; "-v" ] app |> Result.defaultWith (fun e -> failwith (ParseError.render e))
     Assert.Equal(Some "5", Matches.tryString "n" m)
     Assert.True(Matches.flag "verbose" m)
 
 [<Fact>]
-let ``parseWithResponseFiles prints a file error and exits 2`` () =
-    let errs = List<string>()
-    let mutable code = -1
-    Command.parseWithResponseFiles (files []) false false (fun _ -> None) ignore errs.Add (fun c -> code <- c; Matches.empty "app") [ "@nope" ] app
-    |> ignore
-    Assert.Equal(2, code)
-    Assert.Contains("response file 'nope'", errs.[0])
+let ``without a reader @file words are left as they are`` () =
+    match Command.tryParse [ "@args.txt" ] app with
+    | Error(UnknownArgument _) | Error(UnknownSubcommand _) | Ok _ -> ()
+    | Error e -> failwith (ParseError.render e)
 
 [<Fact>]
-let ``runWithResponseFiles uses the handler after expansion`` () =
+let ``parseIn prints a file error and ends with 2`` () =
+    let r = parseEdge (fun _ -> None) false false (ParseInput.defaults |> ParseInput.withResponseFiles (files [])) [ "@nope" ] app
+    Assert.Equal(Error 2, r.Result)
+    Assert.Contains("response file 'nope'", r.Err)
+
+[<Fact>]
+let ``runIn uses the handler after expansion`` () =
     let seen = ref ""
     let cmd = app |> Command.handler (fun ctx -> seen.Value <- Context.getString "n" ctx; 0)
     let io: RunIo =
         { Env = (fun _ -> None); Out = ignore; Err = ignore; OutTty = false; ErrTty = false
           OnInterrupt = (fun _ -> ignore); Exit = ignore }
-    Assert.Equal(0, Command.runWithResponseFiles (files [ "a", "-n\n9" ]) io [ "@a" ] cmd)
+    let input read = ParseInput.defaults |> ParseInput.withResponseFiles read
+    Assert.Equal(0, Command.runIn io (input (files [ "a", "-n\n9" ])) [ "@a" ] cmd)
     Assert.Equal("9", seen.Value)
-    Assert.Equal(2, Command.runWithResponseFiles (files []) io [ "@a" ] cmd)
+    Assert.Equal(2, Command.runIn io (input (files [])) [ "@a" ] cmd)
 
 [<Fact>]
 let ``completion words are not expanded`` () =
     let env = function "APP_COMPLETE" -> Some "bash" | _ -> None
     let called = ref false
     let read p = called.Value <- true; None
-    Command.parseWithResponseFiles read false false env ignore ignore (fun _ -> Matches.empty "app") [ "app"; "@par" ] app |> ignore
+    parseEdge env false false (ParseInput.defaults |> ParseInput.withResponseFiles read) [ "app"; "@par" ] app |> ignore
     Assert.False called.Value

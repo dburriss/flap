@@ -51,7 +51,7 @@ Usage: app [OPTIONS] [FILE]
 
 ```fsharp
 Command.tryParseAll argv cmd                 // Result<Matches, ParseError list>
-Command.tryParseAllWith env argv cmd         // with an environment lookup
+Command.tryParseAllIn input argv cmd         // with a ParseInput (environment, config, response files)
 ```
 
 ```text
@@ -72,7 +72,7 @@ tryParseAll [ "--bogus"; "--mode"; "turbo"; "-z" ]
 
 ```fsharp
 Command.tryParsePartial argv cmd             // Matches * ParseError list
-Command.tryParsePartialWith env argv cmd     // with an environment lookup
+Command.tryParsePartialIn input argv cmd     // with a ParseInput
 ```
 
 ```text
@@ -186,7 +186,7 @@ Command.create "app"
 - Files can name files. A path is read as written (relative to the working directory, not to the including file). A file that names itself, directly or through others, is an error; the depth limit catches the rest.
 - A `--` inside a file ends expansion for everything after it, in that file and after it on the command line.
 - Expansion happens before parsing, so the words of a file can be options, values, subcommand names or globals. `stopAtFirstPositional` applies to the expanded words.
-- The core is pure. `Command.tryParse*` leave `@file` literal; to use the setting there, call `Command.expandResponseFiles read argv cmd` with a `string -> string option` reader (`None` = cannot be read) and parse the result. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) read the real files. `Command.parseWithResponseFiles` and `runWithResponseFiles` take your own reader, for tests and Fable.
+- The core is pure. `Command.tryParse` and `tryParseWith` leave `@file` literal. To use the setting, give the parse a reader, a `string -> string option` (`None` = cannot be read): `Command.tryParseIn (ParseInput.defaults |> ParseInput.withResponseFiles read) argv cmd` (also `tryParseAllIn`, `tryParsePartialIn`, `tryRunIn`, `parseIn` and `runIn`), or call `Command.expandResponseFiles read argv cmd` yourself and parse the result. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) read the real files. Your own reader is for tests and Fable.
 - A completion request (`<NAME>_COMPLETE`) is never expanded: the words being completed are not files.
 - The setting is read from the root command. `Command.check` rejects an empty prefix, one starting with `-` or containing whitespace, and a depth below 1.
 - New `ParseError.ResponseFileError(path, reason, usage)`.

@@ -132,9 +132,8 @@ let ``apps that use nothing deprecated have no warnings`` () =
 // ---- output: stderr only ----
 
 let capture (argv: string list) (cmd: Command) =
-    let out, err = System.Text.StringBuilder(), System.Text.StringBuilder()
-    let m = Command.parseWith (fun _ -> None) (out.Append >> ignore) (err.Append >> ignore) (fun c -> failwithf "exit %d" c) argv cmd
-    m, out.ToString(), err.ToString()
+    let r = parseEdge (fun _ -> None) false false ParseInput.defaults argv cmd
+    (match r.Result with Ok m -> m | Error c -> failwithf "exit %d" c), r.Out, r.Err
 
 [<Fact>]
 let ``parse prints warnings to stderr and never to stdout`` () =
