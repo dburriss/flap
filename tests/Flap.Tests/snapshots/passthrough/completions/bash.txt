@@ -1,0 +1,61 @@
+_plug_host() {
+    local cur="${COMP_WORDS[COMP_CWORD]}" cmd='plug_host' w i pos=0 skip=0 dyn=0 lastopt="" hint=""
+    local -a opts=() subs=() vals=()
+    COMPREPLY=()
+    for ((i=1; i<COMP_CWORD; i++)); do
+        w="${COMP_WORDS[i]}"
+        if [[ "$w" == "=" && -n "$lastopt" ]]; then skip=1; continue; fi
+        if (( skip )); then skip=0; lastopt=""; continue; fi
+        case "$cmd,$w" in
+        'plug_host,build') cmd='plug_host__build'; pos=0; continue ;;
+        'plug_host,foo') cmd='plug_host__foo'; pos=0; continue ;;
+        'plug_host__foo,deploy') cmd='plug_host__foo__deploy'; pos=0; continue ;;
+        esac
+        case "$cmd,$w" in
+        'plug_host__foo,-v'|'plug_host__foo,--verbose-deploy') skip=1; lastopt="$w"; continue ;;
+        'plug_host__foo,--region') skip=1; lastopt="$w"; continue ;;
+        esac
+        [[ "$w" == -* ]] || pos=$((pos+1))
+    done
+    if (( skip )); then
+        case "$cmd,$lastopt" in
+        esac
+    else
+        case "$cmd" in
+        'plug_host')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=('build' 'foo')
+            ;;
+        'plug_host__build')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=()
+            ;;
+        'plug_host__foo')
+            opts=('-h' '--help' '-v' '--verbose-deploy' '--region')
+            subs=('deploy')
+            ;;
+        'plug_host__foo__deploy')
+            opts=('-h' '--help')
+            subs=()
+            ;;
+        esac
+    fi
+    # `--opt=` is split into `--opt` `=` by COMP_WORDBREAKS
+    if (( skip )) && [[ "$cur" == "=" ]]; then cur=""; fi
+    if (( skip || ${#vals[@]} )) || [[ -n "$hint" ]]; then
+        for w in "${vals[@]}"; do
+            [[ "$w" == "$cur"* ]] && COMPREPLY+=( "$(printf '%q' "$w")" )
+        done
+        if (( ! skip )); then
+            for w in "${subs[@]}"; do [[ "$w" == "$cur"* ]] && COMPREPLY+=( "$w" ); done
+        fi
+        local IFS=$'\n'
+        case "$hint" in
+            f) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -f -- "$cur") ) ;;
+            d) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -d -- "$cur") ) ;;
+        esac
+        return 0
+    fi
+    COMPREPLY=( $(compgen -W "${opts[*]} ${subs[*]}" -- "$cur") )
+}
+complete -F _plug_host -o bashdefault -o default plug-host

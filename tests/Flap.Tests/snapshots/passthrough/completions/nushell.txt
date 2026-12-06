@@ -1,0 +1,24 @@
+# Host of a passthrough
+export extern "plug-host" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Host verbose
+]
+
+# Build
+export extern "plug-host build" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Host verbose
+]
+
+# Deploy things
+export extern "plug-host foo" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose-deploy (-v): string # Plugin verbose flag
+    --region: string # Where to deploy
+]
+
+# Deploy now
+export extern "plug-host foo deploy" [
+    --help (-h) # Print help (see more with '--help')
+    target: string
+]

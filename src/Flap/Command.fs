@@ -29,6 +29,7 @@ module Command =
           SubcommandNegatesRequired = false
           ArgRequiredElseHelp = false
           AllowExternalSubcommands = false
+          Passthrough = false
           DefaultSubcommand = None
           Deprecated = None
           DeprecatedAliases = []
@@ -202,6 +203,15 @@ module Command =
     /// root arg's flag.
     let defaultSubcommand (name: string) (c: Command) = { c with DefaultSubcommand = Some name }
     let allowExternalSubcommands (c: Command) = { c with AllowExternalSubcommands = true }
+
+    /// Make this subcommand a passthrough: help, man pages, docs, the spec and completions describe it in full
+    /// (its own args, flags and subcommands), but the parser does not read what follows its name. Every word
+    /// after it, `--help` and `--` included, is forwarded untouched to `Matches.externalArgs` of the
+    /// subcommand's matches and, with handlers, to `Context.External` as `(name, words)`. The parent's global
+    /// args do not apply inside it, so `Command.check` does not compare its flags with the globals (a clash is
+    /// not an error) and its help does not list them. This is what a plugin stub is: the real program
+    /// parses its own command line.
+    let passthrough (c: Command) = { c with Passthrough = true }
     let disableHelpFlag (c: Command) = { c with HelpFlag = false }
     let disableVersionFlag (c: Command) = { c with VersionFlag = false }
     let hidden (c: Command) = { c with HiddenCommand = true }
@@ -450,7 +460,7 @@ module Command =
             | n :: rest ->
                 match cmd.Subcommands |> List.tryFind (fun s -> List.contains n (Help.commandNames s)) with
                 | Some sub ->
-                    go (p + " " + sub.Name) (Help.inheritWidth cmd sub) (inherited @ (cmd.Args |> List.filter (fun a -> a.Global))) rest
+                    go (p + " " + sub.Name) (Help.inheritWidth cmd sub) (if sub.Passthrough then [] else inherited @ (cmd.Args |> List.filter (fun a -> a.Global))) rest
                 | None -> DefinitionError("no subcommand '" + n + "' under '" + p + "'")
         go root.Name root [] path
 
@@ -818,7 +828,8 @@ module Command =
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
-        mine @ (c.Subcommands |> List.collect (fun s -> checkWith forSubs (Help.inheritWidth c s)))
+        // A passthrough does not inherit the globals, so its flags may reuse their names.
+        mine @ (c.Subcommands |> List.collect (fun s -> checkWith (if s.Passthrough then [] else forSubs) (Help.inheritWidth c s)))
 
     /// Validate a command definition. Returns a list of problems (empty when OK).
     let check (c: Command) : string list =
@@ -1215,6 +1226,10 @@ module Command =
             | Some(name, sm) ->
                 let persistent = wraps @ (cmd.Middleware |> List.filter (fun w -> w.Persistent))
                 match cmd.Subcommands |> List.tryFind (fun s -> List.contains name (Help.commandNames s)) with
+                | Some sub when sub.Passthrough ->
+                    // The words after a passthrough's name are the external args; its own handler still runs.
+                    let sub = Help.inheritWidth cmd sub
+                    sub, sm, sm :: chain, path @ [ sub.Name ], Some(sub.Name, Matches.externalArgs sm), persistent @ sub.Middleware
                 | Some sub -> walk (Help.inheritWidth cmd sub) sm (sm :: chain) (path @ [ sub.Name ]) persistent
                 | None -> cmd, m, chain, path, Some(name, Matches.externalArgs sm), wraps @ cmd.Middleware
         let cmd, leaf, chain, path, ext, wraps = walk root m [ m ] [] []

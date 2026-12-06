@@ -1,0 +1,15 @@
+$ plug-host help foo
+? 0
+--- stdout
+Deploy things
+
+Usage: plug-host foo --region <REGION> [OPTIONS] [COMMAND]
+
+Commands:
+  deploy  Deploy now
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -v, --verbose-deploy <DEPLOY-VERBOSE>  Plugin verbose flag
+      --region <REGION>                  Where to deploy
+  -h, --help                             Print help (see a summary with '-h')

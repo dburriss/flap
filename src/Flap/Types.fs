@@ -518,6 +518,9 @@ type Command =
       SubcommandNegatesRequired: bool
       ArgRequiredElseHelp: bool
       AllowExternalSubcommands: bool
+      /// A subcommand that help, docs and completions describe in full, but whose following words the parser
+      /// forwards untouched (`Command.passthrough`); `Matches.externalArgs` and `Context.External` carry them.
+      Passthrough: bool
       /// The subcommand that runs when none is named (`Command.defaultSubcommand`).
       DefaultSubcommand: string option
       /// Still accepted, but naming it warns (`Command.deprecated`); help marks it `[deprecated]`.

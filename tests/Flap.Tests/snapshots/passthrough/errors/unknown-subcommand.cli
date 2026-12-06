@@ -1,0 +1,8 @@
+$ plug-host fo
+? 2
+--- stderr
+error: unrecognized subcommand 'fo'
+
+  tip: a similar subcommand exists: 'foo'
+
+Usage: plug-host [OPTIONS] [COMMAND]

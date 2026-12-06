@@ -19,7 +19,8 @@ module internal CompletionModel =
     let ident (s: string) = s.Replace('-', '_')
 
     let rec contexts (id: string) (path: string list) (inherited: Arg list) (cmd: Command) : Ctx list =
-        let inh = inherited |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
+        // A passthrough inherits no globals: the program behind it parses its own command line.
+        let inh = if cmd.Passthrough then [] else inherited |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let child = inh @ (cmd.Args |> List.filter (fun a -> a.Global))
         { CtxId = id; Path = path; Cmd = cmd; Args = cmd.Args @ inh }
         :: (cmd.Subcommands |> List.collect (fun s -> contexts (id + "__" + ident s.Name) (path @ [ s.Name ]) child (Help.inheritWidth cmd s)))

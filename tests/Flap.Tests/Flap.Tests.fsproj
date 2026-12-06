@@ -67,6 +67,7 @@
     <Compile Include="CliRunnerTests.fs" />
     <Compile Include="SnapshotTests.fs" />
     <Compile Include="CasesTests.fs" />
+    <Compile Include="PassthroughTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

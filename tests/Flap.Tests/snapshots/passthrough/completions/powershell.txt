@@ -1,0 +1,85 @@
+Register-ArgumentCompleter -Native -CommandName 'plug-host' -ScriptBlock {
+    param($wordToComplete, $commandAst, $cursorPosition)
+    function Get-FlapQuoted([string]$s) {
+        if ($s -match '[\s''"`$;,(){}@|&<>#]') { "'" + $s.Replace("'", "''") + "'" } else { $s }
+    }
+    $cmd = 'plug_host'
+    $pos = 0
+    $skip = $false
+    $lastopt = ''
+    foreach ($e in @($commandAst.CommandElements | Select-Object -Skip 1)) {
+        if ($e.Extent.EndOffset -ge $cursorPosition) { break }
+        $v = $e.ToString()
+        if ($skip) { $skip = $false; $lastopt = ''; continue }
+        $next = switch -casesensitive ("$cmd,$v") {
+            'plug_host,build' { 'plug_host__build' }
+            'plug_host,foo' { 'plug_host__foo' }
+            'plug_host__foo,deploy' { 'plug_host__foo__deploy' }
+            default { $null }
+        }
+        if ($next) { $cmd = $next; $pos = 0; continue }
+        $isOpt = switch -casesensitive ("$cmd,$v") {
+            'plug_host__foo,-v' { $true }
+            'plug_host__foo,--verbose-deploy' { $true }
+            'plug_host__foo,--region' { $true }
+            default { $false }
+        }
+        if ($isOpt) { $skip = $true; $lastopt = $v; continue }
+        if (-not $v.StartsWith('-')) { $pos++ }
+    }
+    $cur = "$wordToComplete"
+    $prefix = ''
+    if (-not $skip -and $cur -like '--*=*') {
+        $i = $cur.IndexOf('=')
+        $lastopt = $cur.Substring(0, $i); $prefix = $cur.Substring(0, $i + 1); $cur = $cur.Substring($i + 1); $skip = $true
+    }
+    $vals = @(); $hint = ''; $opts = @(); $subs = @(); $dyn = $false
+    if ($skip) {
+        switch -casesensitive ("$cmd,$lastopt") {
+            default { }
+        }
+    } else {
+        switch -casesensitive ($cmd) {
+            'plug_host' {
+                $opts = @('-h', '--help', '-v', '--verbose')
+                $subs = @('build', 'foo')
+            }
+            'plug_host__build' {
+                $opts = @('-h', '--help', '-v', '--verbose')
+                $subs = @()
+            }
+            'plug_host__foo' {
+                $opts = @('-h', '--help', '-v', '--verbose-deploy', '--region')
+                $subs = @('deploy')
+            }
+            'plug_host__foo__deploy' {
+                $opts = @('-h', '--help')
+                $subs = @()
+            }
+            default { }
+        }
+    }
+    if ($skip -or $vals.Count -gt 0 -or $hint) {
+        foreach ($v in $vals) {
+            if ($v.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $v), $v, 'ParameterValue', $v) }
+        }
+        if (-not $skip) {
+            foreach ($s in $subs) {
+                if ($s.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($s, $s, 'ParameterValue', $s) }
+            }
+        }
+        if ($hint) {
+            $items = if ($hint -eq 'd') { Get-ChildItem -Path ($cur + '*') -Directory -ErrorAction SilentlyContinue } else { Get-ChildItem -Path ($cur + '*') -ErrorAction SilentlyContinue }
+            $sep = [Math]::Max($cur.LastIndexOf('/'), $cur.LastIndexOf('\'))
+            $dir = if ($sep -ge 0) { $cur.Substring(0, $sep + 1) } else { '' }
+            foreach ($it in $items) {
+                $p = $dir + $it.Name
+                $kind = if ($it.PSIsContainer) { 'ProviderContainer' } else { 'ProviderItem' }
+                [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $p), $p, $kind, $p)
+            }
+        }
+        return
+    }
+    ($opts + $subs) | Where-Object { $_.StartsWith($cur) } |
+        ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+}

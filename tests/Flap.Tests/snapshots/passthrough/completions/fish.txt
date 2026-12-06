@@ -1,0 +1,52 @@
+function __plug_host_flap_ctx
+    set -l toks (commandline -opc)
+    set -e toks[1]
+    set -l cmd 'plug_host'
+    set -l pos 0
+    set -l skip 0
+    for w in $toks
+        if test $skip -eq 1
+            set skip 0
+            continue
+        end
+        switch "$cmd,$w"
+            case 'plug_host,build'
+                set cmd 'plug_host__build'
+                set pos 0
+                continue
+            case 'plug_host,foo'
+                set cmd 'plug_host__foo'
+                set pos 0
+                continue
+            case 'plug_host__foo,deploy'
+                set cmd 'plug_host__foo__deploy'
+                set pos 0
+                continue
+        end
+        switch "$cmd,$w"
+            case 'plug_host__foo,-v' 'plug_host__foo,--verbose-deploy' 'plug_host__foo,--region'
+                set skip 1
+                continue
+        end
+        if not string match -q -- '-*' $w
+            set pos (math $pos + 1)
+        end
+    end
+    test "$cmd" = $argv[1]; or return 1
+    set -q argv[2]; or return 0
+    test $skip -eq 0; or return 1
+    string match -q -- '-*' (commandline -ct); and return 1
+    test $pos -ge $argv[2]; or return 1
+    test "$argv[3]" = inf; or test $pos -le $argv[3]
+end
+complete -c plug-host -n '__plug_host_flap_ctx plug_host' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host' -s v -l verbose -d 'Host verbose'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host' -f -a 'build' -d 'Build'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host' -f -a 'foo' -d 'Deploy things'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__build' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__build' -s v -l verbose -d 'Host verbose'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__foo' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__foo' -s v -l verbose-deploy -d 'Plugin verbose flag' -r
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__foo' -l region -d 'Where to deploy' -r
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__foo' -f -a 'deploy' -d 'Deploy now'
+complete -c plug-host -n '__plug_host_flap_ctx plug_host__foo__deploy' -s h -l help -d 'Print help (see more with \'--help\')'

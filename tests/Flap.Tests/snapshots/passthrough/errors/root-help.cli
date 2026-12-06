@@ -1,0 +1,15 @@
+$ plug-host --help
+? 0
+--- stdout
+Host of a passthrough
+
+Usage: plug-host [OPTIONS] [COMMAND]
+
+Commands:
+  build  Build
+  foo    Deploy things
+  help   Print this message or the help of the given subcommand(s)
+
+Options:
+  -v, --verbose  Host verbose
+  -h, --help     Print help (see a summary with '-h')

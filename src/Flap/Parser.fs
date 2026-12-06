@@ -101,6 +101,10 @@ module Parser =
         (argv: string list)
         : Result<Matches, ParseError> =
 
+        // A passthrough (`Command.passthrough`) reads nothing: every word after its name is kept as it was typed.
+        match cmd.Passthrough with
+        | true -> Ok { Matches.empty cmd.Name with Values = Map.ofList [ "", argv ] }
+        | false ->
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let allArgs = cmd.Args @ inherited
         let builtin = Help.builtins cmd
@@ -540,8 +544,11 @@ module Parser =
                             Error(AmbiguousSubcommand(name, names, Help.usageWithGlobalsThemed colours.ErrTheme p c gl))
                         | Ok(Some(sub, _)) ->
                             let forSub =
-                                (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
-                                @ (c.Args |> List.filter (fun a -> a.Global))
+                                if sub.Passthrough then
+                                    []
+                                else
+                                    (gl |> List.filter (fun g -> not (c.Args |> List.exists (fun a -> a.Id = g.Id))))
+                                    @ (c.Args |> List.filter (fun a -> a.Global))
                             descend (Help.inheritWidth c sub) (p + " " + sub.Name) forSub more
                         | Ok None ->
                             Error(

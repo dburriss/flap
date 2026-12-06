@@ -30,7 +30,7 @@ module Complete =
     /// The sub-context for a subcommand, inheriting this context's global args (mirrors `contexts`).
     let private descend (ctx: Ctx) (sub: Command) : Ctx =
         let inherited = ctx.Args |> List.filter (fun a -> a.Global)
-        let inh = inherited |> List.filter (fun g -> not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
+        let inh = if sub.Passthrough then [] else inherited |> List.filter (fun g -> not (sub.Args |> List.exists (fun a -> a.Id = g.Id)))
         { CtxId = ctx.CtxId + "__" + ident sub.Name; Path = ctx.Path @ [ sub.Name ]; Cmd = sub; Args = sub.Args @ inh }
 
     /// An option that waits for its value as the next word.

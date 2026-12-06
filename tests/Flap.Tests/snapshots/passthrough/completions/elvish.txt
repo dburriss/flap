@@ -1,0 +1,138 @@
+use str
+set edit:completion:arg-completer['plug-host'] = {|@words|
+    var trans = [&'plug_host,build'='plug_host__build' &'plug_host,foo'='plug_host__foo' &'plug_host__foo,deploy'='plug_host__foo__deploy']
+    var valopts = [&'plug_host__foo,-v'=$true &'plug_host__foo,--verbose-deploy'=$true &'plug_host__foo,--region'=$true]
+    var optspecs = [&]
+    var ctxs = [&'plug_host'=[&opts=['-h' '--help' '-v' '--verbose'] &subs=['build' 'foo'] &slots=[]] &'plug_host__build'=[&opts=['-h' '--help' '-v' '--verbose'] &subs=[] &slots=[]] &'plug_host__foo'=[&opts=['-h' '--help' '-v' '--verbose-deploy' '--region'] &subs=['deploy'] &slots=[]] &'plug_host__foo__deploy'=[&opts=['-h' '--help'] &subs=[] &slots=[]]]
+    var cmd = 'plug_host'
+    var pos = 0
+    var skip = $false
+    var lastopt = ''
+    var cur = $words[-1]
+    for w $words[1..-1] {
+        if $skip {
+            set skip = $false
+            continue
+        }
+        var key = $cmd','$w
+        if (has-key $trans $key) {
+            set cmd = $trans[$key]
+            set pos = 0
+        } elif (has-key $valopts $key) {
+            set skip = $true
+            set lastopt = $w
+        } elif (not (str:has-prefix $w '-')) {
+            set pos = (+ $pos 1)
+        }
+    }
+    var ctx = $ctxs[$cmd]
+    var prefix = ''
+    var spec = $nil
+    if (and (not $skip) (str:has-prefix $cur '--') (str:contains $cur '=')) {
+        var eq = (str:index $cur '=')
+        var name = $cur[..$eq]
+        if (has-key $optspecs $cmd','$name) {
+            set spec = $optspecs[$cmd','$name]
+            set prefix = $cur[..(+ $eq 1)]
+            set cur = $cur[(+ $eq 1)..]
+        }
+    } elif $skip {
+        if (has-key $optspecs $cmd','$lastopt) {
+            set spec = $optspecs[$cmd','$lastopt]
+        }
+    } elif (not (str:has-prefix $cur '-')) {
+        for s $ctx[slots] {
+            if (and (>= $pos $s[first]) (or (< $s[last] 0) (<= $pos $s[last]))) {
+                set spec = $s[spec]
+                break
+            }
+        }
+    }
+    if (not-eq $spec $nil) {
+        var nospace = (has-key $spec nospace)
+        var cand = {|v d|
+            var disp = $v
+            if (not-eq $d '') {
+                set disp = $v' ('$d')'
+            }
+            if $nospace {
+                edit:complex-candidate $prefix$v &display=$disp &code-suffix=''
+            } else {
+                edit:complex-candidate $prefix$v &display=$disp
+            }
+        }
+        if (has-key $spec dyn) {
+            # runtime completer: ask the program (it re-walks the words itself)
+            var prog = (external $words[0])
+            var rest = $words[1..]
+            var lines = []
+            set E:PLUG_HOST_COMPLETE = elvish
+            try {
+                set lines = [($prog $@rest | from-lines)]
+            } catch e {
+                nop
+            }
+            del E:PLUG_HOST_COMPLETE
+            for l $lines {
+                var parts = [(str:split &max=2 "\t" $l)]
+                if (== (count $parts) 0) {
+                    continue
+                }
+                var d = ''
+                if (> (count $parts) 1) {
+                    set d = $parts[1]
+                }
+                $cand $parts[0] $d
+            }
+        } else {
+            for i [(range (count $spec[vals]))] {
+                var v = $spec[vals][$i]
+                if (str:has-prefix $v $cur) {
+                    $cand $v $spec[descs][$i]
+                }
+            }
+            if (has-key $spec hint) {
+                for c [(edit:complete-filename $cur)] {
+                    var stem = $c[stem]
+                    var isdir = (str:has-suffix $stem '/')
+                    var keep = $true
+                    if (eq $spec[hint] 'd') {
+                        set keep = $isdir
+                    } elif (and (has-key $spec exts) (not $isdir)) {
+                        set keep = $false
+                        for e $spec[exts] {
+                            if (str:has-suffix $stem '.'$e) {
+                                set keep = $true
+                            }
+                        }
+                    }
+                    if $keep {
+                        edit:complex-candidate $prefix$stem &display=$c[display] &code-suffix=$c[code-suffix]
+                    }
+                }
+            }
+        }
+    }
+    if (and (not $skip) (eq $prefix '')) {
+        if (str:has-prefix $cur '-') {
+            for f $ctx[opts] {
+                if (str:has-prefix $f $cur) {
+                    put $f
+                }
+            }
+        } else {
+            if (== $pos 0) {
+                for s $ctx[subs] {
+                    if (str:has-prefix $s $cur) {
+                        put $s
+                    }
+                }
+            }
+            if (and (eq $spec $nil) (eq $cur '')) {
+                for f $ctx[opts] {
+                    put $f
+                }
+            }
+        }
+    }
+}
