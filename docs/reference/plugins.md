@@ -23,9 +23,9 @@ let cmd =
     |> App.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
 ```
 
-`App.plugin` does three things. Call it on the root command, after its name.
+`App.plugin` does three things. Call it on the app, after the tree is built.
 
-1. **A hidden root flag `--flap-describe`.** It skips required args, required groups and a required subcommand, and `Command.tryParse` returns `Error(DisplayOutput json)`; `Command.parse` prints it and exits 0. The flag is made when the command is parsed, so args and subcommands added after `plugin` are in the description. Its spec never lists the flag.
+1. **A hidden root flag `--flap-describe`.** It skips required args, required groups and a required subcommand, and `App.tryParse` returns `Error(DisplayOutput json)`; `App.parse` prints it and exits 0. The flag is made when the command is parsed, so args and subcommands added after `plugin` are in the description. Its spec never lists the flag.
 2. **The host's name.** When `FLAP_PLUGIN_HOST` is the declared host **and** `FLAP_PLUGIN_NAME` is the command's name, usage, help, version and errors say `app foo`. Any other combination, or none, and the program behaves as a standalone one. A command that never calls `plugin` ignores the variables.
 3. **The host's theme.** In that case the theme comes from `FLAP_PLUGIN_THEME`, a [named theme](themes.md) (an unknown name is ignored). The order is: the variable of `App.themeFromEnv` (the end user's choice), then `FLAP_PLUGIN_THEME`, then the plugin's own `App.theme`. `PluginOptions.ownTheme` skips the middle step. Colour follows `NO_COLOR` and `CLICOLOR_FORCE` like any Flap program.
 
@@ -46,7 +46,7 @@ let cmd =
 
 ### Errors raised by the app
 
-`Command.error` and `Command.errorAt` have no environment, so their usage line says `foo`. In a plugin use `App.errorWith env cmd msg` and `App.errorAtWith env path root msg`, which say `app foo` when the host started it (parse errors and `Command.validate` errors already do). `--flap-describe` is reserved: `Command.check` reports an app arg that uses it.
+`Command.error` and `Command.errorAt` have no environment, so their usage line says `foo`. In a plugin use `App.errorWith env app msg` and `App.errorAtWith env path app msg`, which say `app foo` when the host started it (parse errors and `Command.validate` errors already do). `--flap-describe` is reserved: `App.check` reports an app arg that uses it.
 
 ## The environment contract
 
@@ -97,6 +97,7 @@ type PluginInfo = { Host: string; Name: string; Version: string option; MinHostA
 let root =
     Command.create "app"
     |> Command.subcommand remote
+    |> App.ofCommand
     |> Plugins.enable (PluginHostOptions.create "app")      // records the options
 
 [<EntryPoint>]
@@ -182,7 +183,7 @@ Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result
 
 ### Attaching
 
-`Plugins.attach plugins command` adds each plugin as a [passthrough](#passthrough) stub under the heading, carrying its described tree (aliases dropped: plugins are looked up by file name) or only its name when it did not describe itself. So help, man pages, Markdown, the spec, static completions and `Command.check` treat it like a built-in command, and `app foo deploy prod` gives `Matches.externalArgs` `["deploy"; "prod"]`.
+`Plugins.attach plugins app` adds each plugin as a [passthrough](#passthrough) stub under the heading, carrying its described tree (aliases dropped: plugins are looked up by file name) or only its name when it did not describe itself. So help, man pages, Markdown, the spec, static completions and `Command.check` treat it like a built-in command, and `app foo deploy prod` gives `Matches.externalArgs` `["deploy"; "prod"]`.
 
 - A command with the same name or alias always wins: a plugin never shadows a built-in, nor takes `help` or the management command's name.
 - An unknown word is an `UnknownSubcommand` error whose did-you-mean tip draws from built-ins and plugins together.
@@ -191,15 +192,15 @@ Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result
 ### Running
 
 ```fsharp
-Plugins.run      : string list -> Command -> int              // the process's args, files and terminals (.NET)
-Plugins.runTask  : string list -> Command -> Task<int>        // the same, waiting on ExecTask
-Plugins.runAsync : string list -> Command -> Async<int>
-Plugins.runWith      : PluginEnv -> RunIo -> string list -> Command -> int          // all I/O passed in (also Fable)
-Plugins.runTaskWith  : PluginEnv -> RunIo -> string list -> Command -> Task<int>
-Plugins.runAsyncWith : PluginEnv -> RunIo -> string list -> Command -> Async<int>
+Plugins.run      : string list -> App -> int              // the process's args, files and terminals (.NET)
+Plugins.runTask  : string list -> App -> Task<int>        // the same, waiting on ExecTask
+Plugins.runAsync : string list -> App -> Async<int>
+Plugins.runWith      : PluginEnv -> RunIo -> string list -> App -> int          // all I/O passed in (also Fable)
+Plugins.runTaskWith  : PluginEnv -> RunIo -> string list -> App -> Task<int>
+Plugins.runAsyncWith : PluginEnv -> RunIo -> string list -> App -> Async<int>
 ```
 
-They are `Command.run`, `runTask`, `runAsync` and the `...With` forms for a command that called `Plugins.enable`; a command that did not runs exactly as `Command.run` would.
+They are `App.run`, `runTask`, `runAsync` and the `...With` forms for an app that called `Plugins.enable`; an app that did not runs exactly as `App.run` would.
 
 - **Laziness.** If the words parse as a built-in command, nothing is read or scanned. Otherwise the folders are scanned (names only) and a stub is attached for each plugin. Only help and completion output, which list plugins, ask them to describe themselves (through the index and cache first); running a plugin and every error need names alone. Plugins the end user turned off with `disableEnv` are never looked at.
 - **Starting it.** The plugin gets the words after its name (the host's own args before the name are not forwarded), its stdio, and the environment it already had plus the [contract](#the-environment-contract): `FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME` (the words joined by spaces for a multi-word plugin), `FLAP_PLUGIN_HOST_BIN` when `HostBin` is known, `FLAP_PLUGIN_THEME` when the host's theme is a named one, and the colour choice when the host overrides the environment: `NO_COLOR=1` for `App.colour Never`, `CLICOLOR_FORCE=1` (and an empty `NO_COLOR`) for `Always`. With `Auto` nothing is set: the plugin inherits the same terminal and environment and decides alike.
@@ -226,7 +227,7 @@ On Windows only `app-<name>.exe` is a plugin (`PATHEXT` is not followed). `Plugi
 
 ## The management subcommand
 
-`Plugins.enable` adds it (`plugin` by default; `PluginHostOptions.managementCommand name` renames it, `noManagementCommand` leaves it out). It is an ordinary subcommand: `Command.check`, help, man pages, docs, the spec and static completions see it. Its handlers need a `PluginEnv`, so it works when the program runs through `Plugins.run` and its variants; with plain `Command.run` it parses but has nothing to run. Its texts come from `App.messages` (set that before `Plugins.enable`) and are in [`Messages`](messages.md#the-plugin-management-subcommand).
+`Plugins.enable` adds it (`plugin` by default; `PluginHostOptions.managementCommand name` renames it, `noManagementCommand` leaves it out). It is an ordinary subcommand: `App.check`, help, man pages, docs, the spec and static completions see it. Its handlers need a `PluginEnv`, so it works when the program runs through `Plugins.run` and its variants; with plain `Command.run` it parses but has nothing to run. Its texts come from `App.messages` (set that before `Plugins.enable`) and are in [`Messages`](messages.md#the-plugin-management-subcommand).
 
 | Command | What it does |
 |---|---|

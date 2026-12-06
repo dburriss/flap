@@ -2,7 +2,7 @@ namespace Flap
 
 open Flexi.Json
 
-/// What a plugin said about itself in its `--flap-describe` output (`Command.plugin`).
+/// What a plugin said about itself in its `--flap-describe` output (`App.plugin`).
 type PluginInfo =
     { /// The host the plugin was written for.
       Host: string
@@ -191,7 +191,7 @@ module Plugin =
         | Some n -> fail (at path "specVersion") ("unsupported version " + string n + " (this Flap reads " + string Docs.specVersion + ")")
         | None -> fail (at path "specVersion") "missing"
 
-    /// Read a plugin's describe output into what it says about itself: the envelope `Command.plugin` prints
+    /// Read a plugin's describe output into what it says about itself: the envelope `App.plugin` prints
     /// (`flapPlugin`, `host`, `name`, `version`, `command`). A `flapPlugin` or `specVersion` this Flap does not
     /// know is an `Error`, and so is malformed JSON or a field of the wrong type; the message names the field.
     let ofEnvelope (json: string) : Result<PluginInfo, string> =

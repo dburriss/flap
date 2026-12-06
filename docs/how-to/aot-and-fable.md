@@ -27,7 +27,7 @@ Referencing Flap never causes AOT warnings. If your app calls `Output` (`--outpu
 
 `samples/Flap.Sample` does exactly this. Apps that only use `Flap.Console.Table` (including `toCsv` and `toTsv`) or never call `Output` are unaffected.
 
-The same two codes appear for an app that loads YAML config (`ConfigFiles.parseYaml`, `Command.parseWithConfigFiles`), for the same reason; suppress them the same way. Config files are checked in the published `Flap.Sample` binary (`sample.yaml`, `--config`). Under Fable, `ConfigFiles.parseYaml` / `parseJson` and `Command.tryParseWithConfig` work (checked in `samples/Flap.Fable`); reading files and `Dirs` are .NET only, so pass the text in yourself.
+The same two codes appear for an app that loads YAML config (`ConfigFiles.parseYaml`, `Command.parseWithConfigFiles`), for the same reason; suppress them the same way. Config files are checked in the published `Flap.Sample` binary (`sample.yaml`, `--config`). Under Fable, `ConfigFiles.parseYaml` / `parseJson` and `Command.tryParseIn` with `ParseInput.withConfig` work (checked in `samples/Flap.Fable`); reading files and `Dirs` are .NET only, so pass the text in yourself.
 
 ## Fable
 

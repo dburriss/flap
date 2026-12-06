@@ -74,7 +74,7 @@ error: invalid value 'abc' for '--port <PORT>': from config /home/d/.config/myap
 
 ## Unknown keys
 
-`App.configUnknownKeys` (root command only):
+`App.configUnknownKeys` (a setting of the app):
 
 | Mode | `tryParseIn` with a config | `parseIn` / `parseWithConfigFiles` |
 |---|---|---|
@@ -91,7 +91,7 @@ A global arg's key counts in every section. `Reject` never hides `--help`, `--ve
 | `Command.tryParseIn (ParseInput.defaults \|> ParseInput.withConfig config) argv cmd` | Pure; returns `Result<Matches, ParseError>`. Add `ParseInput.withEnv env` for environment variables |
 | `Command.parseIn io (ParseInput.defaults \|> ParseInput.withConfig config) argv cmd` | The edge with callbacks in a `RunIo`: prints help and errors, prints `Warn` warnings to `io.Err`, returns `Ok matches` or `Error exitCode` |
 | `ParseInput.withConfigProblems problems` | Config files that could not be read (rendered with `ConfigError.render`): an error (exit 2) unless help or version was asked for |
-| `Command.explicitConfigPath env explicitArg argv cmd` | Pure: the file named by `--config FILE` or its env variable; load it yourself and pass the result to `withConfig` |
+| `App.explicitConfigPath env explicitArg argv app` | Pure: the file named by `--config FILE` or its env variable; load it yourself and pass the result to `withConfig` |
 | `Command.parseWithConfigFiles search argv cmd` | .NET only. Reads the files of a `ConfigSearch`, parses, prints and exits |
 
 The same `ParseInput` works with `runIn`, `tryRunIn`, `tryParseAllIn` and `tryParsePartialIn`.
@@ -151,7 +151,7 @@ parsed is an error (exit 2) unless help or version was asked for.
 
 ## Environment prefix
 
-`App.envPrefix "MYAPP"` (root command; subcommands inherit it):
+`App.envPrefix "MYAPP"` (a setting of the app; it names the variables of every command):
 
 | Arg | Variable |
 |---|---|
@@ -163,7 +163,7 @@ parsed is an error (exit 2) unless help or version was asked for.
 | With `Arg.noEnv`, a positional, `-h` / `-V` | None |
 
 The name is the prefix, the subcommand path and the long name (or id), upper case, with `-` and `.` as `_`. Help, man
-pages and the spec show it as `[env: MYAPP_PORT]`, and `Arg.hideEnv` hides it. `Command.check` reports two args with
+pages and the spec show it as `[env: MYAPP_PORT]`, and `Arg.hideEnv` hides it. `App.check` reports two args with
 the same variable and an arg that would read `MYAPP_COMPLETE` (the completion protocol variable).
 
 ## Showing config keys in help

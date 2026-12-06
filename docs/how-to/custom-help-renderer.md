@@ -1,6 +1,6 @@
 # How to draw help yourself
 
-Flap draws `-h`, `--help` and `help <sub>` with its own layout. To change that layout, give the root command a **help renderer**: a function from a `HelpPage` (the help as data) to text. Use it to print help as Markdown, as a compact list, as JSON for another tool, or in a house style.
+Flap draws `-h`, `--help` and `help <sub>` with its own layout. To change that layout, give the app a **help renderer** (`App.helpRenderer`): a function from a `HelpPage` (the help as data) to text. Use it to print help as Markdown, as a compact list, as JSON for another tool, or in a house style.
 
 A renderer does not parse anything and does no I/O, so it works under Native AOT and Fable. Errors, usage lines in errors and `--version` are not drawn by it.
 
@@ -28,7 +28,7 @@ Command.create "myapp"
 
 `ctx` is a `HelpContext`: the `Theme` to draw in (already converted to what the terminal can show, and plain when colour is off) and the `Width` to wrap to (`None` = do not wrap). Style with `Style.render ctx.Theme.Header "Options:"` and wrap with `Width.wrap`.
 
-Set it on the root command. Subcommands use it too, so `myapp sub --help` and `myapp help sub` go through the same function, each with the page of the command asked about.
+Set it on the app with `App.helpRenderer`. Subcommands use it too, so `myapp sub --help` and `myapp help sub` go through the same function, each with the page of the command asked about.
 
 ## What a page contains
 

@@ -8,7 +8,7 @@ dotnet add package Flap.Console
 
 ## Colour help and errors with a theme
 
-Give the root command a theme. Subcommands show their help in it too:
+Give the app a theme (`App.theme`). Subcommands show their help in it too:
 
 ```fsharp
 open Flap

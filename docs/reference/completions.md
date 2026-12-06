@@ -120,13 +120,13 @@ CompletionContext.values    : string -> CompletionContext -> string list
 CompletionContext.tryString : string -> CompletionContext -> string option
 CompletionContext.flag      : string -> CompletionContext -> bool
 
-Parser.parseLenient : (string -> string option) -> Command -> string list -> Matches
+Parser.parseLenient : (string -> string option) -> AppOptions -> Command -> string list -> Matches
 
-Complete.candidates     : string list -> Command -> Candidate list
-Complete.candidatesWith : (string -> string option) -> string list -> Command -> Candidate list
+Complete.candidates     : string list -> App -> Candidate list
+Complete.candidatesWith : (string -> string option) -> string list -> App -> Candidate list
 Complete.envVarName : Command -> string
 Complete.render     : Shell -> Candidate list -> string
-Complete.respond    : (string -> string option) -> string list -> Command -> string option
+Complete.respond    : (string -> string option) -> string list -> App -> string option
 Complete.tryParseShell : string -> Shell option
 ```
 

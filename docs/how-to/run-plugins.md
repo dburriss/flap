@@ -8,15 +8,15 @@ Make `app foo` run an executable named `app-foo`, show it in help and completion
 let root =
     Command.create "app"
     |> Command.subcommand build
-    |> Plugins.enable (PluginHostOptions.create "app")
     |> App.ofCommand
     |> App.messages myMessages                      // optional; before Plugins.enable
+    |> Plugins.enable (PluginHostOptions.create "app")
 
 [<EntryPoint>]
-let main argv = Plugins.run (List.ofArray argv) root    // instead of Command.run
+let main argv = Plugins.run (List.ofArray argv) root    // instead of App.run
 ```
 
-`Plugins.enable` records the options and adds the `plugin` subcommand. `Plugins.run` finds plugins, attaches them and runs the command. Use `Plugins.runTask` or `runAsync` for task handlers. Under Fable, or in a test, use `Plugins.runWith env io argv root` with your own [`PluginEnv`](../reference/plugins.md#pluginenv).
+`Plugins.enable` records the options and adds the `plugin` subcommand. `Plugins.run` finds plugins, attaches them and runs the app. Use `Plugins.runTask` or `runAsync` for task handlers. Under Fable, or in a test, use `Plugins.runWith env io argv root` with your own [`PluginEnv`](../reference/plugins.md#pluginenv).
 
 By default plugins are found in `<data dir>/app/plugins/<name>/app-<name>` (see `Dirs.dataDir`), the PATH is not searched, and only the first word picks a plugin. A built-in command always wins over a plugin of the same name, and nothing is read from disk when the first word is a built-in command.
 

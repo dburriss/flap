@@ -170,7 +170,7 @@ Command.create "wrap"
 Command.create "app"
 |> Command.arg (Arg.create "n" |> Arg.long "n")
 |> App.ofCommand
-|> App.responseFiles "@"            // or Command.responseFilesWithDepth "@" 3
+|> App.responseFiles "@"            // or App.responseFilesWithDepth "@" 3
 ```
 
 | Input | Result |
@@ -189,7 +189,7 @@ Command.create "app"
 - Expansion happens before parsing, so the words of a file can be options, values, subcommand names or globals. `stopAtFirstPositional` applies to the expanded words.
 - The core is pure. `Command.tryParse` and `tryParseWith` leave `@file` literal. To use the setting, give the parse a reader, a `string -> string option` (`None` = cannot be read): `Command.tryParseIn (ParseInput.defaults |> ParseInput.withResponseFiles read) argv cmd` (also `tryParseAllIn`, `tryParsePartialIn`, `tryRunIn`, `parseIn` and `runIn`), or call `App.expandResponseFiles read argv cmd` yourself and parse the result. `Command.parse`, `run`, `runTask`, `runAsync` and `parseWithConfigFiles` (.NET) read the real files. Your own reader is for tests and Fable.
 - A completion request (`<NAME>_COMPLETE`) is never expanded: the words being completed are not files.
-- The setting is read from the root command. `Command.check` rejects an empty prefix, one starting with `-` or containing whitespace, and a depth below 1.
+- It is a setting of the app (`App.responseFiles`). `App.check` rejects an empty prefix, one starting with `-` or containing whitespace, and a depth below 1.
 - New `ParseError.ResponseFileError(path, reason, usage)`.
 
 ## Occurrences and indices
@@ -249,7 +249,7 @@ $ ./app --help         # the whole tree, as before
 - It takes what the root shares: global args, theme and colour, help width and renderer, the version when the applet has none, response files, and environment variables under the same names (`MYAPP_LS_ALL`, with `App.envPrefix "MYAPP"`). The root's other args do not exist for an applet (`ls --root-only` is unknown).
 - Help, completion scripts, man pages, Markdown and the JSON spec of an applet are the usual functions on `App.forProgram "ls" cmd`, so they are consistent by construction: `Completions.generate Shell.Bash (App.forProgram "ls" cmd)` completes the `ls` program, and the script of `app` completes `app ls`. Install a script per link you want completed.
 - Config file keys are the applet's own (`all`, not `ls.all`): sections are not nested under the applet name.
-- Root command only. `Command.check` rejects `multicall` on a command without subcommands.
+- A setting of the app, not of a command. `App.check` rejects `multicall` on a program without subcommands.
 
 ## Help subcommand and args versus subcommands
 

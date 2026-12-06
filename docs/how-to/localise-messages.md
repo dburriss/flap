@@ -4,7 +4,7 @@ Flap writes some text itself: help headings (`Usage:`, `Options:`), `[default: .
 
 ## Use a built-in language
 
-Dutch (`Messages.dutch`) and German (`Messages.german`) ship with Flap, next to `Messages.english`, the default. Set one on the root command; subcommands use it too:
+Dutch (`Messages.dutch`) and German (`Messages.german`) ship with Flap, next to `Messages.english`, the default. Set one on the app with `App.messages`; subcommands use it too:
 
 ```fsharp
 open Flap
@@ -46,7 +46,7 @@ Command.create "app" |> App.ofCommand |> App.messages messages |> App.parse argv
 
 `Messages.tryFind` takes `nl`, `nl-NL` and `nl_NL.UTF-8`, so on .NET `Messages.tryFind System.Globalization.CultureInfo.CurrentUICulture.Name` follows the culture too. `Messages.names` lists the codes, handy as the possible values of a `--lang` option. `samples/Flap.Sample` does all of this (`--lang nl`, `SAMPLE_LANG`, `LANG`).
 
-If you call `Command.tryParse` yourself, draw the error with the command's record: `ParseError.renderUsing cmd.HelpRenderer (App.messagesOf cmd) Flap.Console.Theme.plain error`. `Command.parse` and `run` do that for you.
+If you call `App.tryParse` yourself, draw the error with the app's record: `ParseError.renderMessages (App.messagesOf app) Flap.Console.Theme.plain error` (or `ParseError.renderUsing app.Look.HelpRenderer { Theme = Flap.Console.Theme.plain; Width = app.Look.HelpWidth; Messages = App.messagesOf app } error` to use its help renderer and width). `App.parse` and `run` do that for you.
 
 ## Change a few messages
 

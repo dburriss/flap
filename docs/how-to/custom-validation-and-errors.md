@@ -55,9 +55,9 @@ error: the port is already in use
 Usage: app [OPTIONS]
 ```
 
-- `Command.error cmd msg` builds the error with the usage line of `cmd`, treated as the root command.
-- `Command.errorAt [ "remote"; "add" ] root msg` does the same for a subcommand: the usage shows the full path (`app remote add`) and the inherited globals. A name that does not exist gives a `DefinitionError`.
+- `Command.error cmd msg` builds the error with the usage line of `cmd`, treated as the root command (worded in English; `App.error app msg` words it with the app's messages).
+- `Command.errorAt [ "remote"; "add" ] root msg` (or `App.errorAt path app msg`) does the same for a subcommand: the usage shows the full path (`app remote add`) and the inherited globals. A name that does not exist gives a `DefinitionError`.
 - `ParseError.withTip tip e` adds a `tip:` line to an error built this way.
 - Show it with `ParseError.renderWith colour e` and exit with `ParseError.exitCode e` (always 2 for these).
 
-The usage text inside an error is built when the error is made. `Command.error` colours it only when the root command uses `ColourChoice.Always`; the `error:` and `tip:` prefixes follow the `colour` you pass to `renderWith`. Errors from `Command.validate` are built inside the parse and match the stream's colour exactly.
+The usage text inside an error is built when the error is made. the usage line is drawn when the error is rendered, in the theme and width it is rendered with, so it matches the stream like any other error; the `error:` and `tip:` prefixes follow the `colour` you pass to `renderWith`. Errors from `Command.validate` are built inside the parse and are drawn the same way.

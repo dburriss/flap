@@ -261,7 +261,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 
 | Case | Meaning |
 |---|---|
-| `DisplayHelp request` / `DisplayVersion text` | Help or version requested (exit code 0). `DisplayHelp` carries a `HelpRequest` (the `HelpPage` and the width), drawn when the error is rendered; `DisplayVersion` carries its plain text |
+| `DisplayHelp request` / `DisplayVersion text` | Help or version requested (exit code 0). `DisplayHelp` carries a `HelpRequest` (the `HelpPage`), drawn when the error is rendered; `DisplayVersion` carries its plain text |
 | `DisplayOutput` | Text to print before exiting with code 0: the completion script or install instructions of the built-in `completion` subcommand, a plugin's `--flap-describe` answer |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `AmbiguousSubcommand` | An abbreviated subcommand (`Command.inferSubcommands`) that fits several subcommands, with their names |
@@ -277,7 +277,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 | `Custom(message, tip, usage)` | An error raised by the app (`Command.error`) or a `Command.validate` validator. `ParseError.withTip` sets the tip |
 | `DefinitionError` | The command definition is invalid |
 
-A `ParseError` is data: nothing in it is coloured or themed. Every case that shows usage carries an `ErrorUsage` (the usage line as a `HelpUsage` and the width to wrap to), built when the error is raised and drawn when it is rendered. `ParseError` supports `=`; two `HelpRequest`s are equal when they name the same command path, help variant and width.
+A `ParseError` is data: nothing in it is coloured or themed. Every case that shows usage carries an `ErrorUsage` (the usage line as a `HelpUsage`), built when the error is raised and drawn when it is rendered, wrapped to the width of the `HelpContext`. `ParseError` supports `=`; two `HelpRequest`s are equal when they name the same command path and help variant.
 
 | Function | Notes |
 |---|---|

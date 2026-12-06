@@ -107,7 +107,7 @@ Command.create "app"
 ```
 
 - `Arg.displayOrder n` and `Command.displayOrder n`: lower numbers are listed first (default 0, negatives before the rest). Equal numbers keep the order they were added.
-- `Command.sortHelp` (opt-in, root command's setting): alphabetical by long name (or short name, or id; commands by name), ignoring case. `displayOrder` still comes first.
+- `Command.sortHelp` (opt-in; a command and its subcommands inherit it): alphabetical by long name (or short name, or id; commands by name), ignoring case. `displayOrder` still comes first.
 - Ordering is per heading: each `helpHeading` section is ordered on its own. Inherited global args are ordered together with the command's own.
 - Positionals stay in index order, and `-h` / `-V` stay last. Parsing and completions are unaffected; man pages, Markdown and the help model follow the help order.
 
@@ -125,7 +125,7 @@ Both show the short help, like `-h`, for the root command and every subcommand. 
 
 Help and error output is coloured automatically on a terminal: section headings are bold and underlined, flag and command names are green, and `<PLACEHOLDERS>` are cyan. The `error:` prefix is bold red and `tip:` is green. `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb` and piped output turn it off, so redirected output stays clean; `FORCE_COLOR` and `CLICOLOR_FORCE` turn it on even when piped (`NO_COLOR` wins).
 
-Override the choice with `App.colour` (only the root command's setting is used):
+Override the choice with `App.colour` (a setting of the whole program, not of a command):
 
 ```fsharp
 Command.create "myapp"
@@ -135,7 +135,7 @@ Command.create "myapp"
 
 `Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` returns errors as data and never colours them; colour is decided when you draw one. `Command.parse` and `run` do that from the terminal and environment; to draw it yourself, call `App.renderErrorWith env outTty errTty cmd error`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
 
-To change the colours, give the root command a theme: `App.theme Theme.winter`, or let users choose with `App.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
+To change the colours, give the app a theme: `App.theme Theme.winter`, or let users choose with `App.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
 
 ## Version
 
@@ -171,7 +171,7 @@ To take the version from your project file instead of a string, see [Version fro
 - When that column would be narrower than 20 columns, each description moves to the line below its name, indented by 10.
 - A long `Usage:` line continues on the next line, aligned after `Usage: `.
 
-Set a fixed width with `App.helpWidth` (only the root command's setting is used). It also applies to what `Command.tryParse*` and `Command.parseIn` give, which do not detect the terminal and otherwise do not wrap. That's useful for snapshot tests or generated docs:
+Set a fixed width with `App.helpWidth` (a setting of the whole program). It is used whenever help or an error is drawn: by `parse` and `run`, which otherwise use the terminal's width, and by `App.renderErrorWith`; `tryParse*` still gives the same `ParseError`, which holds no width. That's useful for snapshot tests or generated docs:
 
 ```fsharp
 Command.create "myapp"

@@ -113,7 +113,7 @@ module Arg =
     let hasDefault (a: Arg) : bool = a.Default.IsSome || a.DefaultFactory.IsSome
     let env (name: string) (a: Arg) = { a with Env = Some name }
 
-    /// The arg gets no automatic environment variable from `Command.envPrefix`. An explicit `Arg.env` still works.
+    /// The arg gets no automatic environment variable from `App.envPrefix`. An explicit `Arg.env` still works.
     let noEnv (a: Arg) = { a with NoEnv = true }
 
     /// The key the arg is read from in config, relative to its command's section (`"server.port"` for
@@ -183,7 +183,7 @@ module Arg =
 
     /// `--config <FILE>`: the config file to read (id `config`). Global, so it works before or after a subcommand;
     /// never read from config itself; completes `.json`, `.yaml` and `.yml` files. Add it to the command and
-    /// run it with `Command.parseWithConfigFiles`, which reads the file it names. With `Command.envPrefix` it
+    /// run it with `Command.parseWithConfigFiles`, which reads the file it names. With `App.envPrefix` it
     /// also reads `MYAPP_CONFIG`.
     let configFile : Arg =
         create "config"

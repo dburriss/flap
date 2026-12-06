@@ -24,7 +24,7 @@ let cmd =
     |> Command.subcommand deploy
     |> App.ofCommand
     |> App.plugin "app"
-    // or: Command.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
+    // or: App.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
 ```
 
 `App.plugin "app"` is pure and works under Fable, so a plugin can be a .NET, Native AOT, Node or Python program. It does three things:
@@ -94,10 +94,11 @@ Prefixing the variables with the host's name (`APP_PLUGIN_HOST`, as git does wit
 let root =
     Command.create "app"
     |> Command.subcommand remote
+    |> App.ofCommand
     |> Plugins.enable (PluginHostOptions.create "app")   // pure: records the options, adds the `plugin` subcommand
 
 [<EntryPoint>]
-let main argv = Plugins.run argv root               // discover, attach, Command.run
+let main argv = Plugins.run argv root               // discover, attach, App.run
 ```
 
 The defaults are prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH, first word only, and a management subcommand called `plugin`. Each can be changed:
@@ -125,7 +126,7 @@ The work is split the way `tryParse` and `parse` are:
 Plugins.scan         : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // names and paths only: the lazy path
 Plugins.describe     : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list -> DiscoveredPlugin list
 Plugins.discoverWith : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // scan, then describe; all I/O through PluginEnv
-Plugins.attach       : DiscoveredPlugin list -> Command -> Command           // pure
+Plugins.attach       : DiscoveredPlugin list -> App -> App           // pure
 Plugins.run / runWith                                                        // discover + attach + run, waits synchronously
 Plugins.runTask / runAsync                                                   // the same, waiting on a Task / Async
 ```

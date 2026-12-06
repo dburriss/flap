@@ -4,7 +4,7 @@ A plugin is a separate executable named `app-foo` that the host runs for `app fo
 
 ## Make a Flap program a plugin
 
-Name the program after the plugin, give it a description, and call `App.plugin` with the host's name on the root command:
+Name the program after the plugin, give it a description, and call `App.plugin` with the host's name on the app:
 
 ```fsharp
 open Flap
@@ -51,7 +51,7 @@ $ app plugin upgrade foo             # after a rebuild: copies the file again
 ## Say which host versions you work with
 
 ```fsharp
-|> Command.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
+|> App.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
 ```
 
 `minHostApi` is written to the description; the host checks it. Use `PluginOptions.ownTheme` to keep your own theme instead of the host's.

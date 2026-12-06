@@ -66,11 +66,11 @@ let main argv = Command.run argv app     // reads argv[0] for you
 
 Install by linking (`ln -s toolbox ls`) or copying; `toolbox ls -a` still works. Usage, errors and `--help` read `Usage: ls`, and a handler on the `ls` subcommand runs.
 
-In tests, or where you build the command line yourself (Fable), choose the command with `forProgram`:
+In tests, or where you build the command line yourself (Fable), choose the program with `App.forProgram`:
 
 ```fsharp
-let cmd = Command.forProgram "ls" app           // the ls subcommand as the root
-Command.tryParse [ "-a" ] cmd                   // Matches with CommandName = "ls"
+let ls = App.forProgram "ls" app                // the ls subcommand as the root
+App.tryParse [ "-a" ] ls                        // Matches with CommandName = "ls"
 ```
 
 To generate completions or man pages for a link, apply the generator to the same command: `Completions.generate Shell.Bash (App.forProgram "ls" app)`.

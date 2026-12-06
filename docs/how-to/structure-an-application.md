@@ -18,8 +18,8 @@ Todo.Cli/                    references Todo.Domain and Flap
   Add/AddCli.fs              Flap definition + mapper + handler
   Complete/CompleteCli.fs
   List/ListCli.fs
-  Cli.fs                     root command, composes each slice's `command`
-  Program.fs                 `Command.run`
+  Cli.fs                     root app, composes each slice's `command`
+  Program.fs                 `App.run`
 ```
 
 Adding a feature means adding a folder to each project and one line in `Cli.fs`.
@@ -61,10 +61,10 @@ The handler closes over `store`, so nothing needs a container: see [Compose an a
 ```fsharp
 [<EntryPoint>]
 let main argv =
-    Cli.root FileStore.store |> Command.run (List.ofArray argv)
+    Cli.root FileStore.store |> App.run (List.ofArray argv)
 ```
 
-`Command.run` parses, prints help, version and usage errors, answers shell completion requests, finds the handler of the deepest matched subcommand and returns its exit code. See [Handlers and dispatch](handlers-and-dispatch.md) for what happens when a command has no handler, how errors map to exit codes and how to test dispatch without running anything.
+`App.run` parses, prints help, version and usage errors, answers shell completion requests, finds the handler of the deepest matched subcommand and returns its exit code. See [Handlers and dispatch](handlers-and-dispatch.md) for what happens when a command has no handler, how errors map to exit codes and how to test dispatch without running anything.
 
 ## Commands that don't reach the domain
 

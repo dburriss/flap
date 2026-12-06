@@ -60,7 +60,7 @@ $ convert completion --help         # the shells, and setup text for each
 - Rename it, hide it or limit the shells with `App.withCompletionCommandWith`:
 
 ```fsharp
-|> Command.withCompletionCommandWith (
+|> App.withCompletionCommandWith (
     CompletionOptions.named "completions"
     >> CompletionOptions.hidden
     >> CompletionOptions.shells [ Bash; Zsh; Fish ])

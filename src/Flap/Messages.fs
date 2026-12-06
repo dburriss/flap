@@ -4,7 +4,7 @@ namespace Flap
 /// parser's reasons and tips, deprecation warnings. A plain record of strings and functions (no format strings,
 /// no resources), so a translation can reorder the pieces of a sentence and choose a plural from a count, and
 /// it works under Native AOT and Fable. `Messages.english` is the default and reproduces Flap's output exactly;
-/// set another with `Command.messages` on the root command (subcommands use it too). Pure: nothing here reads
+/// set another with `App.messages` on the root command (subcommands use it too). Pure: nothing here reads
 /// the environment; see `Messages.fromLocale` for choosing one at the edge.
 ///
 /// Arguments are already quoted-free names or values; the template adds any quotes. Not covered: the bodies of

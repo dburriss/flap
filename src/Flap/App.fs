@@ -698,7 +698,7 @@ module App =
 
     // What a host tells a plugin about how to draw, as environment variables: the host's theme by name when it is a
     // named one (a custom theme cannot be passed), and its colour choice when it overrides the environment
-    // (`Command.colour Never` or `Always`; with `Auto` the plugin decides from the same environment and terminal).
+    // (`App.colour Never` or `Always`; with `Auto` the plugin decides from the same environment and terminal).
     let internal pluginDisplayVars (env: string -> string option) (app: App) : (string * string) list =
         let theme = chosenTheme env app
         let themeVar =
@@ -818,10 +818,10 @@ module App =
     /// `input` (see `ParseInput`): the environment for `Arg.env`, config values (command line > env > config >
     /// default; `Matches.valueSource` says `Config origin` for a value that came from config), a reader for
     /// `@file` words, and config files that could not be read (an error, never over help or version). With
-    /// `Command.configUnknownKeys Reject`, a config key that matches no arg is an error.
+    /// `App.configUnknownKeys Reject`, a config key that matches no arg is an error.
     ///
     /// The result is data, so it holds no colour, theme or width: draw an error with `ParseError.render*` or
-    /// `Command.renderErrorWith`.
+    /// `App.renderErrorWith`.
     let tryParseIn (input: ParseInput) (argv: string list) (app: App) : Result<Matches, ParseError> =
         match expandWords input argv app with
         | Error e -> Error e
@@ -1238,7 +1238,7 @@ module App =
             None
 
     // The process's environment and terminals; help is wrapped to the terminal when stdout is one.
-    // The program name the process was started as (`argv[0]`), for `Command.multicall`.
+    // The program name the process was started as (`argv[0]`), for `App.multicall`.
     let private argv0 () : string =
         match System.Environment.GetCommandLineArgs() with
         | [||] -> ""
@@ -1280,7 +1280,7 @@ module App =
     /// then the file named by the explicit arg (`--config FILE`, see `Arg.configFile`; it must exist), merges
     /// them (the explicit file wins) and parses with `tryParseIn`'s precedence: command line > env > config >
     /// default. A file that cannot be read or parsed is an error (exit 2) that names it and the line;
-    /// help and version still work. `Command.configUnknownKeys Warn` prints unknown keys to stderr. .NET only.
+    /// help and version still work. `App.configUnknownKeys Warn` prints unknown keys to stderr. .NET only.
     /// To do the same with your own files, build a `ParseInput` (`withConfig`, `withConfigProblems`) and call `parseIn`.
     let parseWithConfigFiles (search: ConfigSearch) (argv: string list) (app: App) : Matches =
         let env, outTty, errTty, app = edge app
@@ -1294,7 +1294,7 @@ module App =
         | Error code -> exit code
 
     /// Parse real process arguments: prints help/version/errors and exits like clap. `@file` words are expanded
-    /// when the command uses `Command.responseFiles`. Not available under Fable; use `parseIn` or `tryParse` there.
+    /// when the command uses `App.responseFiles`. Not available under Fable; use `parseIn` or `tryParse` there.
     let parse (argv: string list) (app: App) : Matches =
         let env, outTty, errTty, app = edge app
         match parseIn (processIo env outTty errTty) processInput argv app with

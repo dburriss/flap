@@ -13,7 +13,7 @@ type Shell =
     | Nushell
     | Elvish
 
-/// How the built-in completion subcommand looks (`Command.withCompletionCommand`).
+/// How the built-in completion subcommand looks (`App.withCompletionCommand`).
 type CompletionOptions =
     { /// The subcommand's name (default `completion`).
       Name: string
@@ -34,7 +34,7 @@ module CompletionOptions =
     /// Replace the default description.
     let about (text: string) (o: CompletionOptions) = { o with About = Some text }
 
-/// How a program presents itself as a plugin (`Command.pluginWith`).
+/// How a program presents itself as a plugin (`App.pluginWith`).
 type PluginOptions =
     { /// The host this program is a plugin of (`app` for `app foo`).
       ForHost: string
@@ -263,7 +263,7 @@ module PluginHost =
     /// Whether the environment says this program was started as plugin `name` of host `host`:
     /// `FLAP_PLUGIN_HOST` equals `host` **and** `FLAP_PLUGIN_NAME` equals `name`. A variable meant for another
     /// program (a different host, or a plugin further down) is ignored, so such a program behaves as a
-    /// standalone one. `Command.plugin` applies exactly this check.
+    /// standalone one. `App.plugin` applies exactly this check.
     let isFor (host: string) (name: string) (env: string -> string option) : bool =
         env "FLAP_PLUGIN_HOST" = Some host && env "FLAP_PLUGIN_NAME" = Some name
 
@@ -296,7 +296,7 @@ type ValueSource =
     | EnvVar
     | CommandLine
 
-/// What to do with config keys that match no arg (`Command.configUnknownKeys`).
+/// What to do with config keys that match no arg (`App.configUnknownKeys`).
 [<RequireQualifiedAccess>]
 type UnknownConfigKeys =
     /// Skip them (the default).
@@ -474,7 +474,7 @@ type Arg =
       /// `Default` is `None`; `Command.check` rejects an arg that has both.
       DefaultFactory: (unit -> string) option
       Env: string option
-      /// The arg gets no automatic environment variable from `Command.envPrefix` (`Arg.noEnv`).
+      /// The arg gets no automatic environment variable from `App.envPrefix` (`Arg.noEnv`).
       NoEnv: bool
       /// Leave `[config: ..]` out of help (`Arg.hideConfigKey`).
       HideConfigKey: bool
@@ -713,10 +713,10 @@ type HelpPage =
 type HelpContext =
     { Theme: Theme
       Width: int option
-      /// The text to draw labels and notes with (`Command.messages`; `Messages.english` by default).
+      /// The text to draw labels and notes with (`App.messages`; `Messages.english` by default).
       Messages: Messages }
 
-/// Draws a `HelpPage` as text (see `Command.helpRenderer`). Pure: no I/O.
+/// Draws a `HelpPage` as text (see `App.helpRenderer`). Pure: no I/O.
 type HelpRenderer = HelpContext -> HelpPage -> string
 
 /// Why a handler failed (see `Command.handlerResult`). Printed as `error:` (and `tip:`) in the theme, without a
@@ -727,7 +727,7 @@ type HandlerError =
       Code: int }
 
 /// A command (or subcommand) definition.
-/// How `@file` response files are read (`Command.responseFiles`).
+/// How `@file` response files are read (`App.responseFiles`).
 type ResponseFileOptions =
     { /// The word prefix that names a file, such as `@`. `@@x` is the literal `@x`.
       Prefix: string
@@ -911,7 +911,7 @@ type ParseError =
     /// An abbreviated subcommand (`Command.inferSubcommands`) that matches more than one: `candidates` are their
     /// names.
     | AmbiguousSubcommand of name: string * candidates: string list * usage: ErrorUsage
-    /// A response file (`Command.responseFiles`) that could not be used: `path` is as written after the prefix,
+    /// A response file (`App.responseFiles`) that could not be used: `path` is as written after the prefix,
     /// `reason` says why (cannot be read, includes itself, nested too deeply).
     | ResponseFileError of path: string * reason: string * usage: ErrorUsage
     | UnknownSubcommand of name: string * suggestion: string option * usage: ErrorUsage

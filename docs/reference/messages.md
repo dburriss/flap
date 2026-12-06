@@ -8,8 +8,8 @@
 
 | Function | Meaning |
 |---|---|
-| `App.messages m cmd` | use `m` for help, errors and warnings; set it on the root command, subcommands use it too; set it before `App.withCompletionCommand` and `Plugins.enable`, which word their own help when they are added |
-| `App.messagesOf cmd` | the record a command uses (`Messages.english` when none was set) |
+| `App.messages m app` | use `m` for help, errors and warnings; subcommands use it too; set it before `App.withCompletionCommand` and `Plugins.enable`, which word their own help when they are added |
+| `App.messagesOf app` | the record an app uses (`Messages.english` when none was set) |
 | `ParseError.renderMessages m theme e` | draw an error that `Command.tryParse` returned (`ParseError.render e` is the English one); `Command.parse` and `run` do this themselves |
 | `Warning.renderMessages m theme w` | draw a deprecation warning from `Matches.warnings` |
 | `Messages.english`, `dutch`, `german` | the built-in records |
