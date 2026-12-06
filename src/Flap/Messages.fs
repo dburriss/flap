@@ -1,5 +1,68 @@
 namespace Flap
 
+/// The text of the `plugin` management subcommand (`Plugins.enable`): the `Plugin` field of `Messages`.
+type PluginMessages =
+    { /// The description of the subcommand and of each of its subcommands.
+      About: string
+      ListAbout: string
+      DescribeAbout: string
+      ExecAbout: string
+      InstallAbout: string
+      UpgradeAbout: string
+      RemoveAbout: string
+      /// The help of the arguments: the plugin name, `--output`, `--refresh`, the words passed to a plugin, the
+      /// source of `install`, `--pin`, `--force` and `--all`.
+      NameHelp: string
+      OutputHelp: string
+      RefreshHelp: string
+      ExecArgsHelp: string
+      SourceHelp: string
+      PinHelp: string
+      ForceHelp: string
+      AllHelp: string
+      // --- `plugin list` ---
+      ColName: string
+      ColVersion: string
+      ColSource: string
+      ColPath: string
+      ColDescribes: string
+      ColNotes: string
+      Yes: string
+      No: string
+      NoneFound: string
+      /// The other copies of the same plugin that are not run; the argument is their paths.
+      NoteShadows: string list -> string
+      /// A Windows script found while `windowsScripts` is off; the argument is its path.
+      NotEnabled: string -> string
+      // --- results of `plugin install`, `upgrade` and `remove` ---
+      /// Plugin name, source.
+      Installed: string -> string -> string
+      Upgraded: string -> string
+      Removed: string -> string
+      NothingToUpgrade: string
+      /// Plugin name: installed, but it did not answer `--flap-describe`.
+      NoDescribe: string -> string
+      // --- errors of the management subcommand (after the `error:` label) ---
+      /// Source: the file does not exist.
+      ErrNoFile: string -> string
+      ErrNoManaged: string
+      ErrNoInstaller: string -> string
+      /// The installer's name.
+      ErrNoPin: string -> string
+      /// The text a plugin name could not be made from.
+      ErrName: string -> string
+      ErrBuiltin: string -> string
+      ErrExists: string -> string
+      /// Source, reason.
+      ErrFetch: string -> string -> string
+      /// Reason.
+      ErrIo: string -> string
+      ErrNotFound: string -> string
+      ErrNotManaged: string -> string
+      ErrNoSource: string -> string
+      ErrUpgradeWhat: string
+      ErrNoAnswer: string -> string }
+
 /// The text Flap itself writes: help headings and notes, `error:` and `tip:`, every `ParseError` message, the
 /// parser's reasons and tips, deprecation warnings. A plain record of strings and functions (no format strings,
 /// no resources), so a translation can reorder the pieces of a sentence and choose a plural from a count, and
@@ -130,67 +193,8 @@ type Messages =
       CompletionInstructionsHelp: string
       CompletionInstalling: string
       CompletionAbout: string
-      // --- the `plugin` management subcommand (`Plugins.enable`) ---
-      /// The description of the subcommand and of each of its subcommands.
-      PluginAbout: string
-      PluginListAbout: string
-      PluginDescribeAbout: string
-      PluginExecAbout: string
-      PluginInstallAbout: string
-      PluginUpgradeAbout: string
-      PluginRemoveAbout: string
-      /// The help of the arguments: the plugin name, `--output`, `--refresh`, the words passed to a plugin, the
-      /// source of `install`, `--pin`, `--force` and `--all`.
-      PluginNameHelp: string
-      PluginOutputHelp: string
-      PluginRefreshHelp: string
-      PluginExecArgsHelp: string
-      PluginSourceHelp: string
-      PluginPinHelp: string
-      PluginForceHelp: string
-      PluginAllHelp: string
-      // --- `plugin list` ---
-      PluginColName: string
-      PluginColVersion: string
-      PluginColSource: string
-      PluginColPath: string
-      PluginColDescribes: string
-      PluginColNotes: string
-      PluginYes: string
-      PluginNo: string
-      PluginNoneFound: string
-      /// The other copies of the same plugin that are not run; the argument is their paths.
-      PluginNoteShadows: string list -> string
-      /// A Windows script found while `windowsScripts` is off; the argument is its path.
-      PluginNotEnabled: string -> string
-      // --- results of `plugin install`, `upgrade` and `remove` ---
-      /// Plugin name, source.
-      PluginInstalled: string -> string -> string
-      PluginUpgraded: string -> string
-      PluginRemoved: string -> string
-      PluginNothingToUpgrade: string
-      /// Plugin name: installed, but it did not answer `--flap-describe`.
-      PluginNoDescribe: string -> string
-      // --- errors of the management subcommand (after the `error:` label) ---
-      /// Source: the file does not exist.
-      PluginErrNoFile: string -> string
-      PluginErrNoManaged: string
-      PluginErrNoInstaller: string -> string
-      /// The installer's name.
-      PluginErrNoPin: string -> string
-      /// The text a plugin name could not be made from.
-      PluginErrName: string -> string
-      PluginErrBuiltin: string -> string
-      PluginErrExists: string -> string
-      /// Source, reason.
-      PluginErrFetch: string -> string -> string
-      /// Reason.
-      PluginErrIo: string -> string
-      PluginErrNotFound: string -> string
-      PluginErrNotManaged: string -> string
-      PluginErrNoSource: string -> string
-      PluginErrUpgradeWhat: string
-      PluginErrNoAnswer: string -> string }
+      /// The text of the `plugin` management subcommand (`Plugins.enable`).
+      Plugin: PluginMessages }
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Messages =
@@ -289,51 +293,52 @@ module Messages =
           CompletionInstructionsHelp = "Print how to install the script instead of the script"
           CompletionInstalling = "Installing:"
           CompletionAbout = "Generate the autocompletion script for the specified shell"
-          PluginAbout = "Manage plugins"
-          PluginListAbout = "List the plugins that were found"
-          PluginDescribeAbout = "Show what a plugin says about itself"
-          PluginExecAbout = "Run a plugin, even when a built-in command has the same name"
-          PluginInstallAbout = "Install a plugin into the managed folder"
-          PluginUpgradeAbout = "Fetch installed plugins again from where they came from"
-          PluginRemoveAbout = "Remove an installed plugin"
-          PluginNameHelp = "The name of the plugin"
-          PluginOutputHelp = "How to print the list"
-          PluginRefreshHelp = "Ask the plugin to describe itself again and keep the answer"
-          PluginExecArgsHelp = "The arguments to pass to the plugin"
-          PluginSourceHelp = "Where the plugin comes from, such as the path of a file"
-          PluginPinHelp = "Install this version or reference"
-          PluginForceHelp = "Replace a plugin that is already installed"
-          PluginAllHelp = "Upgrade every installed plugin"
-          PluginColName = "Name"
-          PluginColVersion = "Version"
-          PluginColSource = "Source"
-          PluginColPath = "Path"
-          PluginColDescribes = "Describes itself"
-          PluginColNotes = "Notes"
-          PluginYes = "yes"
-          PluginNo = "no"
-          PluginNoneFound = "No plugins found."
-          PluginNoteShadows = fun paths -> "shadows " + String.concat ", " paths
-          PluginNotEnabled = fun path -> "found but not enabled: " + path
-          PluginInstalled = fun name source -> "Installed plugin '" + name + "' from " + source
-          PluginUpgraded = fun name -> "Upgraded plugin '" + name + "'"
-          PluginRemoved = fun name -> "Removed plugin '" + name + "'"
-          PluginNothingToUpgrade = "No installed plugins to upgrade."
-          PluginNoDescribe = fun name -> "plugin '" + name + "' does not describe itself, so help and completions list it by name only"
-          PluginErrNoFile = fun source -> "there is no file '" + source + "'"
-          PluginErrNoManaged = "there is no folder for installed plugins"
-          PluginErrNoInstaller = fun source -> "do not know how to install '" + source + "'"
-          PluginErrNoPin = fun installer -> "installing from a " + installer + " cannot be pinned"
-          PluginErrName = fun source -> "cannot make a plugin name from '" + source + "'"
-          PluginErrBuiltin = fun name -> "'" + name + "' is a built-in command, so a plugin of that name would never run"
-          PluginErrExists = fun name -> "plugin '" + name + "' is already installed (replace it with --force)"
-          PluginErrFetch = fun source reason -> "cannot install '" + source + "': " + reason
-          PluginErrIo = fun reason -> "cannot change the installed plugins: " + reason
-          PluginErrNotFound = fun name -> "there is no plugin named '" + name + "'"
-          PluginErrNotManaged = fun name -> "plugin '" + name + "' was not installed with this command"
-          PluginErrNoSource = fun name -> "plugin '" + name + "' has no recorded source to upgrade from"
-          PluginErrUpgradeWhat = "give the name of a plugin, or --all"
-          PluginErrNoAnswer = fun name -> "plugin '" + name + "' did not describe itself" }
+          Plugin =
+            { About = "Manage plugins"
+              ListAbout = "List the plugins that were found"
+              DescribeAbout = "Show what a plugin says about itself"
+              ExecAbout = "Run a plugin, even when a built-in command has the same name"
+              InstallAbout = "Install a plugin into the managed folder"
+              UpgradeAbout = "Fetch installed plugins again from where they came from"
+              RemoveAbout = "Remove an installed plugin"
+              NameHelp = "The name of the plugin"
+              OutputHelp = "How to print the list"
+              RefreshHelp = "Ask the plugin to describe itself again and keep the answer"
+              ExecArgsHelp = "The arguments to pass to the plugin"
+              SourceHelp = "Where the plugin comes from, such as the path of a file"
+              PinHelp = "Install this version or reference"
+              ForceHelp = "Replace a plugin that is already installed"
+              AllHelp = "Upgrade every installed plugin"
+              ColName = "Name"
+              ColVersion = "Version"
+              ColSource = "Source"
+              ColPath = "Path"
+              ColDescribes = "Describes itself"
+              ColNotes = "Notes"
+              Yes = "yes"
+              No = "no"
+              NoneFound = "No plugins found."
+              NoteShadows = fun paths -> "shadows " + String.concat ", " paths
+              NotEnabled = fun path -> "found but not enabled: " + path
+              Installed = fun name source -> "Installed plugin '" + name + "' from " + source
+              Upgraded = fun name -> "Upgraded plugin '" + name + "'"
+              Removed = fun name -> "Removed plugin '" + name + "'"
+              NothingToUpgrade = "No installed plugins to upgrade."
+              NoDescribe = fun name -> "plugin '" + name + "' does not describe itself, so help and completions list it by name only"
+              ErrNoFile = fun source -> "there is no file '" + source + "'"
+              ErrNoManaged = "there is no folder for installed plugins"
+              ErrNoInstaller = fun source -> "do not know how to install '" + source + "'"
+              ErrNoPin = fun installer -> "installing from a " + installer + " cannot be pinned"
+              ErrName = fun source -> "cannot make a plugin name from '" + source + "'"
+              ErrBuiltin = fun name -> "'" + name + "' is a built-in command, so a plugin of that name would never run"
+              ErrExists = fun name -> "plugin '" + name + "' is already installed (replace it with --force)"
+              ErrFetch = fun source reason -> "cannot install '" + source + "': " + reason
+              ErrIo = fun reason -> "cannot change the installed plugins: " + reason
+              ErrNotFound = fun name -> "there is no plugin named '" + name + "'"
+              ErrNotManaged = fun name -> "plugin '" + name + "' was not installed with this command"
+              ErrNoSource = fun name -> "plugin '" + name + "' has no recorded source to upgrade from"
+              ErrUpgradeWhat = "give the name of a plugin, or --all"
+              ErrNoAnswer = fun name -> "plugin '" + name + "' did not describe itself" } }
 
 
     let private ofList (xs: string list) = String.concat ", " xs
@@ -434,51 +439,52 @@ module Messages =
           CompletionInstructionsHelp = "Toon hoe het script wordt geïnstalleerd in plaats van het script"
           CompletionInstalling = "Installeren:"
           CompletionAbout = "Genereer het aanvulscript voor de opgegeven shell"
-          PluginAbout = "Beheer plug-ins"
-          PluginListAbout = "Toon de gevonden plug-ins"
-          PluginDescribeAbout = "Toon wat een plug-in over zichzelf zegt"
-          PluginExecAbout = "Voer een plug-in uit, ook als een ingebouwde opdracht dezelfde naam heeft"
-          PluginInstallAbout = "Installeer een plug-in in de beheerde map"
-          PluginUpgradeAbout = "Haal geïnstalleerde plug-ins opnieuw op uit hun bron"
-          PluginRemoveAbout = "Verwijder een geïnstalleerde plug-in"
-          PluginNameHelp = "De naam van de plug-in"
-          PluginOutputHelp = "Hoe de lijst wordt getoond"
-          PluginRefreshHelp = "Laat de plug-in zichzelf opnieuw beschrijven en bewaar het antwoord"
-          PluginExecArgsHelp = "De argumenten voor de plug-in"
-          PluginSourceHelp = "Waar de plug-in vandaan komt, zoals het pad van een bestand"
-          PluginPinHelp = "Installeer deze versie of referentie"
-          PluginForceHelp = "Vervang een plug-in die al is geïnstalleerd"
-          PluginAllHelp = "Werk elke geïnstalleerde plug-in bij"
-          PluginColName = "Naam"
-          PluginColVersion = "Versie"
-          PluginColSource = "Bron"
-          PluginColPath = "Pad"
-          PluginColDescribes = "Beschrijft zichzelf"
-          PluginColNotes = "Opmerkingen"
-          PluginYes = "ja"
-          PluginNo = "nee"
-          PluginNoneFound = "Geen plug-ins gevonden."
-          PluginNoteShadows = fun paths -> "overschaduwt " + String.concat ", " paths
-          PluginNotEnabled = fun path -> "gevonden maar niet ingeschakeld: " + path
-          PluginInstalled = fun name source -> "Plug-in '" + name + "' geïnstalleerd uit " + source
-          PluginUpgraded = fun name -> "Plug-in '" + name + "' bijgewerkt"
-          PluginRemoved = fun name -> "Plug-in '" + name + "' verwijderd"
-          PluginNothingToUpgrade = "Geen geïnstalleerde plug-ins om bij te werken."
-          PluginNoDescribe = fun name -> "plug-in '" + name + "' beschrijft zichzelf niet, dus help en aanvullingen tonen alleen de naam"
-          PluginErrNoFile = fun source -> "er is geen bestand '" + source + "'"
-          PluginErrNoManaged = "er is geen map voor geïnstalleerde plug-ins"
-          PluginErrNoInstaller = fun source -> "weet niet hoe '" + source + "' wordt geïnstalleerd"
-          PluginErrNoPin = fun installer -> "installeren uit een " + installer + " kan niet worden vastgezet"
-          PluginErrName = fun source -> "kan geen plug-innaam maken van '" + source + "'"
-          PluginErrBuiltin = fun name -> "'" + name + "' is een ingebouwde opdracht, dus een plug-in met die naam zou nooit draaien"
-          PluginErrExists = fun name -> "plug-in '" + name + "' is al geïnstalleerd (vervang met --force)"
-          PluginErrFetch = fun source reason -> "kan '" + source + "' niet installeren: " + reason
-          PluginErrIo = fun reason -> "kan de geïnstalleerde plug-ins niet wijzigen: " + reason
-          PluginErrNotFound = fun name -> "er is geen plug-in met de naam '" + name + "'"
-          PluginErrNotManaged = fun name -> "plug-in '" + name + "' is niet met deze opdracht geïnstalleerd"
-          PluginErrNoSource = fun name -> "plug-in '" + name + "' heeft geen bewaarde bron om uit bij te werken"
-          PluginErrUpgradeWhat = "geef de naam van een plug-in, of --all"
-          PluginErrNoAnswer = fun name -> "plug-in '" + name + "' beschreef zichzelf niet" }
+          Plugin =
+            { About = "Beheer plug-ins"
+              ListAbout = "Toon de gevonden plug-ins"
+              DescribeAbout = "Toon wat een plug-in over zichzelf zegt"
+              ExecAbout = "Voer een plug-in uit, ook als een ingebouwde opdracht dezelfde naam heeft"
+              InstallAbout = "Installeer een plug-in in de beheerde map"
+              UpgradeAbout = "Haal geïnstalleerde plug-ins opnieuw op uit hun bron"
+              RemoveAbout = "Verwijder een geïnstalleerde plug-in"
+              NameHelp = "De naam van de plug-in"
+              OutputHelp = "Hoe de lijst wordt getoond"
+              RefreshHelp = "Laat de plug-in zichzelf opnieuw beschrijven en bewaar het antwoord"
+              ExecArgsHelp = "De argumenten voor de plug-in"
+              SourceHelp = "Waar de plug-in vandaan komt, zoals het pad van een bestand"
+              PinHelp = "Installeer deze versie of referentie"
+              ForceHelp = "Vervang een plug-in die al is geïnstalleerd"
+              AllHelp = "Werk elke geïnstalleerde plug-in bij"
+              ColName = "Naam"
+              ColVersion = "Versie"
+              ColSource = "Bron"
+              ColPath = "Pad"
+              ColDescribes = "Beschrijft zichzelf"
+              ColNotes = "Opmerkingen"
+              Yes = "ja"
+              No = "nee"
+              NoneFound = "Geen plug-ins gevonden."
+              NoteShadows = fun paths -> "overschaduwt " + String.concat ", " paths
+              NotEnabled = fun path -> "gevonden maar niet ingeschakeld: " + path
+              Installed = fun name source -> "Plug-in '" + name + "' geïnstalleerd uit " + source
+              Upgraded = fun name -> "Plug-in '" + name + "' bijgewerkt"
+              Removed = fun name -> "Plug-in '" + name + "' verwijderd"
+              NothingToUpgrade = "Geen geïnstalleerde plug-ins om bij te werken."
+              NoDescribe = fun name -> "plug-in '" + name + "' beschrijft zichzelf niet, dus help en aanvullingen tonen alleen de naam"
+              ErrNoFile = fun source -> "er is geen bestand '" + source + "'"
+              ErrNoManaged = "er is geen map voor geïnstalleerde plug-ins"
+              ErrNoInstaller = fun source -> "weet niet hoe '" + source + "' wordt geïnstalleerd"
+              ErrNoPin = fun installer -> "installeren uit een " + installer + " kan niet worden vastgezet"
+              ErrName = fun source -> "kan geen plug-innaam maken van '" + source + "'"
+              ErrBuiltin = fun name -> "'" + name + "' is een ingebouwde opdracht, dus een plug-in met die naam zou nooit draaien"
+              ErrExists = fun name -> "plug-in '" + name + "' is al geïnstalleerd (vervang met --force)"
+              ErrFetch = fun source reason -> "kan '" + source + "' niet installeren: " + reason
+              ErrIo = fun reason -> "kan de geïnstalleerde plug-ins niet wijzigen: " + reason
+              ErrNotFound = fun name -> "er is geen plug-in met de naam '" + name + "'"
+              ErrNotManaged = fun name -> "plug-in '" + name + "' is niet met deze opdracht geïnstalleerd"
+              ErrNoSource = fun name -> "plug-in '" + name + "' heeft geen bewaarde bron om uit bij te werken"
+              ErrUpgradeWhat = "geef de naam van een plug-in, of --all"
+              ErrNoAnswer = fun name -> "plug-in '" + name + "' beschreef zichzelf niet" } }
 
     /// German. Written for Flap and checked for completeness by a test; a native speaker's corrections are welcome.
     let german : Messages =
@@ -576,51 +582,52 @@ module Messages =
           CompletionInstructionsHelp = "Zeigen, wie das Skript installiert wird, statt des Skripts"
           CompletionInstalling = "Installation:"
           CompletionAbout = "Das Vervollständigungsskript für die angegebene Shell erzeugen"
-          PluginAbout = "Plugins verwalten"
-          PluginListAbout = "Die gefundenen Plugins anzeigen"
-          PluginDescribeAbout = "Anzeigen, was ein Plugin über sich selbst sagt"
-          PluginExecAbout = "Ein Plugin ausführen, auch wenn ein eingebauter Befehl denselben Namen hat"
-          PluginInstallAbout = "Ein Plugin im verwalteten Ordner installieren"
-          PluginUpgradeAbout = "Installierte Plugins erneut aus ihrer Quelle holen"
-          PluginRemoveAbout = "Ein installiertes Plugin entfernen"
-          PluginNameHelp = "Der Name des Plugins"
-          PluginOutputHelp = "Wie die Liste ausgegeben wird"
-          PluginRefreshHelp = "Das Plugin sich erneut beschreiben lassen und die Antwort behalten"
-          PluginExecArgsHelp = "Die Argumente für das Plugin"
-          PluginSourceHelp = "Woher das Plugin stammt, etwa der Pfad einer Datei"
-          PluginPinHelp = "Diese Version oder Referenz installieren"
-          PluginForceHelp = "Ein bereits installiertes Plugin ersetzen"
-          PluginAllHelp = "Jedes installierte Plugin aktualisieren"
-          PluginColName = "Name"
-          PluginColVersion = "Version"
-          PluginColSource = "Quelle"
-          PluginColPath = "Pfad"
-          PluginColDescribes = "Beschreibt sich"
-          PluginColNotes = "Hinweise"
-          PluginYes = "ja"
-          PluginNo = "nein"
-          PluginNoneFound = "Keine Plugins gefunden."
-          PluginNoteShadows = fun paths -> "verdeckt " + String.concat ", " paths
-          PluginNotEnabled = fun path -> "gefunden, aber nicht aktiviert: " + path
-          PluginInstalled = fun name source -> "Plugin '" + name + "' aus " + source + " installiert"
-          PluginUpgraded = fun name -> "Plugin '" + name + "' aktualisiert"
-          PluginRemoved = fun name -> "Plugin '" + name + "' entfernt"
-          PluginNothingToUpgrade = "Keine installierten Plugins zum Aktualisieren."
-          PluginNoDescribe = fun name -> "Plugin '" + name + "' beschreibt sich nicht, daher zeigen Hilfe und Vervollständigung nur den Namen"
-          PluginErrNoFile = fun source -> "es gibt keine Datei '" + source + "'"
-          PluginErrNoManaged = "es gibt keinen Ordner für installierte Plugins"
-          PluginErrNoInstaller = fun source -> "weiß nicht, wie '" + source + "' installiert wird"
-          PluginErrNoPin = fun installer -> "die Installation aus einer " + installer + " kann nicht festgelegt werden"
-          PluginErrName = fun source -> "aus '" + source + "' lässt sich kein Plugin-Name bilden"
-          PluginErrBuiltin = fun name -> "'" + name + "' ist ein eingebauter Befehl, ein Plugin dieses Namens würde nie ausgeführt"
-          PluginErrExists = fun name -> "Plugin '" + name + "' ist bereits installiert (mit --force ersetzen)"
-          PluginErrFetch = fun source reason -> "'" + source + "' kann nicht installiert werden: " + reason
-          PluginErrIo = fun reason -> "die installierten Plugins lassen sich nicht ändern: " + reason
-          PluginErrNotFound = fun name -> "es gibt kein Plugin namens '" + name + "'"
-          PluginErrNotManaged = fun name -> "Plugin '" + name + "' wurde nicht mit diesem Befehl installiert"
-          PluginErrNoSource = fun name -> "für Plugin '" + name + "' ist keine Quelle zum Aktualisieren gespeichert"
-          PluginErrUpgradeWhat = "den Namen eines Plugins angeben, oder --all"
-          PluginErrNoAnswer = fun name -> "Plugin '" + name + "' hat sich nicht beschrieben" }
+          Plugin =
+            { About = "Plugins verwalten"
+              ListAbout = "Die gefundenen Plugins anzeigen"
+              DescribeAbout = "Anzeigen, was ein Plugin über sich selbst sagt"
+              ExecAbout = "Ein Plugin ausführen, auch wenn ein eingebauter Befehl denselben Namen hat"
+              InstallAbout = "Ein Plugin im verwalteten Ordner installieren"
+              UpgradeAbout = "Installierte Plugins erneut aus ihrer Quelle holen"
+              RemoveAbout = "Ein installiertes Plugin entfernen"
+              NameHelp = "Der Name des Plugins"
+              OutputHelp = "Wie die Liste ausgegeben wird"
+              RefreshHelp = "Das Plugin sich erneut beschreiben lassen und die Antwort behalten"
+              ExecArgsHelp = "Die Argumente für das Plugin"
+              SourceHelp = "Woher das Plugin stammt, etwa der Pfad einer Datei"
+              PinHelp = "Diese Version oder Referenz installieren"
+              ForceHelp = "Ein bereits installiertes Plugin ersetzen"
+              AllHelp = "Jedes installierte Plugin aktualisieren"
+              ColName = "Name"
+              ColVersion = "Version"
+              ColSource = "Quelle"
+              ColPath = "Pfad"
+              ColDescribes = "Beschreibt sich"
+              ColNotes = "Hinweise"
+              Yes = "ja"
+              No = "nein"
+              NoneFound = "Keine Plugins gefunden."
+              NoteShadows = fun paths -> "verdeckt " + String.concat ", " paths
+              NotEnabled = fun path -> "gefunden, aber nicht aktiviert: " + path
+              Installed = fun name source -> "Plugin '" + name + "' aus " + source + " installiert"
+              Upgraded = fun name -> "Plugin '" + name + "' aktualisiert"
+              Removed = fun name -> "Plugin '" + name + "' entfernt"
+              NothingToUpgrade = "Keine installierten Plugins zum Aktualisieren."
+              NoDescribe = fun name -> "Plugin '" + name + "' beschreibt sich nicht, daher zeigen Hilfe und Vervollständigung nur den Namen"
+              ErrNoFile = fun source -> "es gibt keine Datei '" + source + "'"
+              ErrNoManaged = "es gibt keinen Ordner für installierte Plugins"
+              ErrNoInstaller = fun source -> "weiß nicht, wie '" + source + "' installiert wird"
+              ErrNoPin = fun installer -> "die Installation aus einer " + installer + " kann nicht festgelegt werden"
+              ErrName = fun source -> "aus '" + source + "' lässt sich kein Plugin-Name bilden"
+              ErrBuiltin = fun name -> "'" + name + "' ist ein eingebauter Befehl, ein Plugin dieses Namens würde nie ausgeführt"
+              ErrExists = fun name -> "Plugin '" + name + "' ist bereits installiert (mit --force ersetzen)"
+              ErrFetch = fun source reason -> "'" + source + "' kann nicht installiert werden: " + reason
+              ErrIo = fun reason -> "die installierten Plugins lassen sich nicht ändern: " + reason
+              ErrNotFound = fun name -> "es gibt kein Plugin namens '" + name + "'"
+              ErrNotManaged = fun name -> "Plugin '" + name + "' wurde nicht mit diesem Befehl installiert"
+              ErrNoSource = fun name -> "für Plugin '" + name + "' ist keine Quelle zum Aktualisieren gespeichert"
+              ErrUpgradeWhat = "den Namen eines Plugins angeben, oder --all"
+              ErrNoAnswer = fun name -> "Plugin '" + name + "' hat sich nicht beschrieben" } }
 
     /// The languages with built-in messages, by their two-letter code: `en`, `nl`, `de`.
     let all : (string * Messages) list = [ "en", english; "nl", dutch; "de", german ]

@@ -152,7 +152,7 @@ module Installer =
           Fetch =
             fun env req ->
                 match env.Stat req.Source with
-                | None -> Error(req.Messages.PluginErrNoFile req.Source)
+                | None -> Error(req.Messages.Plugin.ErrNoFile req.Source)
                 | Some _ ->
                     let target = join env.Os req.Folder req.FileName
                     try

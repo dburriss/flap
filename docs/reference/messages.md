@@ -175,50 +175,50 @@ Sample arguments are `‹1›`, `‹2›`, `‹3›`; a count is 2. Generated fr
 
 | Field | English | Dutch | German |
 |---|---|---|---|
-| `PluginAbout` | `Manage plugins` | `Beheer plug-ins` | `Plugins verwalten` |
-| `PluginListAbout` | `List the plugins that were found` | `Toon de gevonden plug-ins` | `Die gefundenen Plugins anzeigen` |
-| `PluginDescribeAbout` | `Show what a plugin says about itself` | `Toon wat een plug-in over zichzelf zegt` | `Anzeigen, was ein Plugin über sich selbst sagt` |
-| `PluginExecAbout` | `Run a plugin, even when a built-in command has the same name` | `Voer een plug-in uit, ook als een ingebouwde opdracht dezelfde naam heeft` | `Ein Plugin ausführen, auch wenn ein eingebauter Befehl denselben Namen hat` |
-| `PluginInstallAbout` | `Install a plugin into the managed folder` | `Installeer een plug-in in de beheerde map` | `Ein Plugin im verwalteten Ordner installieren` |
-| `PluginUpgradeAbout` | `Fetch installed plugins again from where they came from` | `Haal geïnstalleerde plug-ins opnieuw op uit hun bron` | `Installierte Plugins erneut aus ihrer Quelle holen` |
-| `PluginRemoveAbout` | `Remove an installed plugin` | `Verwijder een geïnstalleerde plug-in` | `Ein installiertes Plugin entfernen` |
-| `PluginNameHelp` | `The name of the plugin` | `De naam van de plug-in` | `Der Name des Plugins` |
-| `PluginOutputHelp` | `How to print the list` | `Hoe de lijst wordt getoond` | `Wie die Liste ausgegeben wird` |
-| `PluginRefreshHelp` | `Ask the plugin to describe itself again and keep the answer` | `Laat de plug-in zichzelf opnieuw beschrijven en bewaar het antwoord` | `Das Plugin sich erneut beschreiben lassen und die Antwort behalten` |
-| `PluginExecArgsHelp` | `The arguments to pass to the plugin` | `De argumenten voor de plug-in` | `Die Argumente für das Plugin` |
-| `PluginSourceHelp` | `Where the plugin comes from, such as the path of a file` | `Waar de plug-in vandaan komt, zoals het pad van een bestand` | `Woher das Plugin stammt, etwa der Pfad einer Datei` |
-| `PluginPinHelp` | `Install this version or reference` | `Installeer deze versie of referentie` | `Diese Version oder Referenz installieren` |
-| `PluginForceHelp` | `Replace a plugin that is already installed` | `Vervang een plug-in die al is geïnstalleerd` | `Ein bereits installiertes Plugin ersetzen` |
-| `PluginAllHelp` | `Upgrade every installed plugin` | `Werk elke geïnstalleerde plug-in bij` | `Jedes installierte Plugin aktualisieren` |
-| `PluginColName` | `Name` | `Naam` | `Name` |
-| `PluginColVersion` | `Version` | `Versie` | `Version` |
-| `PluginColSource` | `Source` | `Bron` | `Quelle` |
-| `PluginColPath` | `Path` | `Pad` | `Pfad` |
-| `PluginColDescribes` | `Describes itself` | `Beschrijft zichzelf` | `Beschreibt sich` |
-| `PluginColNotes` | `Notes` | `Opmerkingen` | `Hinweise` |
-| `PluginYes` | `yes` | `ja` | `ja` |
-| `PluginNo` | `no` | `nee` | `nein` |
-| `PluginNoneFound` | `No plugins found.` | `Geen plug-ins gevonden.` | `Keine Plugins gefunden.` |
-| `PluginNoteShadows` | `shadows ‹1›, ‹2›` | `overschaduwt ‹1›, ‹2›` | `verdeckt ‹1›, ‹2›` |
-| `PluginNotEnabled` | `found but not enabled: ‹1›` | `gevonden maar niet ingeschakeld: ‹1›` | `gefunden, aber nicht aktiviert: ‹1›` |
-| `PluginInstalled` | `Installed plugin '‹1›' from ‹2›` | `Plug-in '‹1›' geïnstalleerd uit ‹2›` | `Plugin '‹1›' aus ‹2› installiert` |
-| `PluginUpgraded` | `Upgraded plugin '‹1›'` | `Plug-in '‹1›' bijgewerkt` | `Plugin '‹1›' aktualisiert` |
-| `PluginRemoved` | `Removed plugin '‹1›'` | `Plug-in '‹1›' verwijderd` | `Plugin '‹1›' entfernt` |
-| `PluginNothingToUpgrade` | `No installed plugins to upgrade.` | `Geen geïnstalleerde plug-ins om bij te werken.` | `Keine installierten Plugins zum Aktualisieren.` |
-| `PluginNoDescribe` | `plugin '‹1›' does not describe itself, so help and completions list it by name only` | `plug-in '‹1›' beschrijft zichzelf niet, dus help en aanvullingen tonen alleen de naam` | `Plugin '‹1›' beschreibt sich nicht, daher zeigen Hilfe und Vervollständigung nur den Namen` |
-| `PluginErrNoFile` | `there is no file '‹1›'` | `er is geen bestand '‹1›'` | `es gibt keine Datei '‹1›'` |
-| `PluginErrNoManaged` | `there is no folder for installed plugins` | `er is geen map voor geïnstalleerde plug-ins` | `es gibt keinen Ordner für installierte Plugins` |
-| `PluginErrNoInstaller` | `do not know how to install '‹1›'` | `weet niet hoe '‹1›' wordt geïnstalleerd` | `weiß nicht, wie '‹1›' installiert wird` |
-| `PluginErrNoPin` | `installing from a ‹1› cannot be pinned` | `installeren uit een ‹1› kan niet worden vastgezet` | `die Installation aus einer ‹1› kann nicht festgelegt werden` |
-| `PluginErrName` | `cannot make a plugin name from '‹1›'` | `kan geen plug-innaam maken van '‹1›'` | `aus '‹1›' lässt sich kein Plugin-Name bilden` |
-| `PluginErrBuiltin` | `'‹1›' is a built-in command, so a plugin of that name would never run` | `'‹1›' is een ingebouwde opdracht, dus een plug-in met die naam zou nooit draaien` | `'‹1›' ist ein eingebauter Befehl, ein Plugin dieses Namens würde nie ausgeführt` |
-| `PluginErrExists` | `plugin '‹1›' is already installed (replace it with --force)` | `plug-in '‹1›' is al geïnstalleerd (vervang met --force)` | `Plugin '‹1›' ist bereits installiert (mit --force ersetzen)` |
-| `PluginErrFetch` | `cannot install '‹1›': ‹2›` | `kan '‹1›' niet installeren: ‹2›` | `'‹1›' kann nicht installiert werden: ‹2›` |
-| `PluginErrIo` | `cannot change the installed plugins: ‹1›` | `kan de geïnstalleerde plug-ins niet wijzigen: ‹1›` | `die installierten Plugins lassen sich nicht ändern: ‹1›` |
-| `PluginErrNotFound` | `there is no plugin named '‹1›'` | `er is geen plug-in met de naam '‹1›'` | `es gibt kein Plugin namens '‹1›'` |
-| `PluginErrNotManaged` | `plugin '‹1›' was not installed with this command` | `plug-in '‹1›' is niet met deze opdracht geïnstalleerd` | `Plugin '‹1›' wurde nicht mit diesem Befehl installiert` |
-| `PluginErrNoSource` | `plugin '‹1›' has no recorded source to upgrade from` | `plug-in '‹1›' heeft geen bewaarde bron om uit bij te werken` | `für Plugin '‹1›' ist keine Quelle zum Aktualisieren gespeichert` |
-| `PluginErrUpgradeWhat` | `give the name of a plugin, or --all` | `geef de naam van een plug-in, of --all` | `den Namen eines Plugins angeben, oder --all` |
-| `PluginErrNoAnswer` | `plugin '‹1›' did not describe itself` | `plug-in '‹1›' beschreef zichzelf niet` | `Plugin '‹1›' hat sich nicht beschrieben` |
+| `Plugin.About` | `Manage plugins` | `Beheer plug-ins` | `Plugins verwalten` |
+| `Plugin.ListAbout` | `List the plugins that were found` | `Toon de gevonden plug-ins` | `Die gefundenen Plugins anzeigen` |
+| `Plugin.DescribeAbout` | `Show what a plugin says about itself` | `Toon wat een plug-in over zichzelf zegt` | `Anzeigen, was ein Plugin über sich selbst sagt` |
+| `Plugin.ExecAbout` | `Run a plugin, even when a built-in command has the same name` | `Voer een plug-in uit, ook als een ingebouwde opdracht dezelfde naam heeft` | `Ein Plugin ausführen, auch wenn ein eingebauter Befehl denselben Namen hat` |
+| `Plugin.InstallAbout` | `Install a plugin into the managed folder` | `Installeer een plug-in in de beheerde map` | `Ein Plugin im verwalteten Ordner installieren` |
+| `Plugin.UpgradeAbout` | `Fetch installed plugins again from where they came from` | `Haal geïnstalleerde plug-ins opnieuw op uit hun bron` | `Installierte Plugins erneut aus ihrer Quelle holen` |
+| `Plugin.RemoveAbout` | `Remove an installed plugin` | `Verwijder een geïnstalleerde plug-in` | `Ein installiertes Plugin entfernen` |
+| `Plugin.NameHelp` | `The name of the plugin` | `De naam van de plug-in` | `Der Name des Plugins` |
+| `Plugin.OutputHelp` | `How to print the list` | `Hoe de lijst wordt getoond` | `Wie die Liste ausgegeben wird` |
+| `Plugin.RefreshHelp` | `Ask the plugin to describe itself again and keep the answer` | `Laat de plug-in zichzelf opnieuw beschrijven en bewaar het antwoord` | `Das Plugin sich erneut beschreiben lassen und die Antwort behalten` |
+| `Plugin.ExecArgsHelp` | `The arguments to pass to the plugin` | `De argumenten voor de plug-in` | `Die Argumente für das Plugin` |
+| `Plugin.SourceHelp` | `Where the plugin comes from, such as the path of a file` | `Waar de plug-in vandaan komt, zoals het pad van een bestand` | `Woher das Plugin stammt, etwa der Pfad einer Datei` |
+| `Plugin.PinHelp` | `Install this version or reference` | `Installeer deze versie of referentie` | `Diese Version oder Referenz installieren` |
+| `Plugin.ForceHelp` | `Replace a plugin that is already installed` | `Vervang een plug-in die al is geïnstalleerd` | `Ein bereits installiertes Plugin ersetzen` |
+| `Plugin.AllHelp` | `Upgrade every installed plugin` | `Werk elke geïnstalleerde plug-in bij` | `Jedes installierte Plugin aktualisieren` |
+| `Plugin.ColName` | `Name` | `Naam` | `Name` |
+| `Plugin.ColVersion` | `Version` | `Versie` | `Version` |
+| `Plugin.ColSource` | `Source` | `Bron` | `Quelle` |
+| `Plugin.ColPath` | `Path` | `Pad` | `Pfad` |
+| `Plugin.ColDescribes` | `Describes itself` | `Beschrijft zichzelf` | `Beschreibt sich` |
+| `Plugin.ColNotes` | `Notes` | `Opmerkingen` | `Hinweise` |
+| `Plugin.Yes` | `yes` | `ja` | `ja` |
+| `Plugin.No` | `no` | `nee` | `nein` |
+| `Plugin.NoneFound` | `No plugins found.` | `Geen plug-ins gevonden.` | `Keine Plugins gefunden.` |
+| `Plugin.NoteShadows` | `shadows ‹1›, ‹2›` | `overschaduwt ‹1›, ‹2›` | `verdeckt ‹1›, ‹2›` |
+| `Plugin.NotEnabled` | `found but not enabled: ‹1›` | `gevonden maar niet ingeschakeld: ‹1›` | `gefunden, aber nicht aktiviert: ‹1›` |
+| `Plugin.Installed` | `Installed plugin '‹1›' from ‹2›` | `Plug-in '‹1›' geïnstalleerd uit ‹2›` | `Plugin '‹1›' aus ‹2› installiert` |
+| `Plugin.Upgraded` | `Upgraded plugin '‹1›'` | `Plug-in '‹1›' bijgewerkt` | `Plugin '‹1›' aktualisiert` |
+| `Plugin.Removed` | `Removed plugin '‹1›'` | `Plug-in '‹1›' verwijderd` | `Plugin '‹1›' entfernt` |
+| `Plugin.NothingToUpgrade` | `No installed plugins to upgrade.` | `Geen geïnstalleerde plug-ins om bij te werken.` | `Keine installierten Plugins zum Aktualisieren.` |
+| `Plugin.NoDescribe` | `plugin '‹1›' does not describe itself, so help and completions list it by name only` | `plug-in '‹1›' beschrijft zichzelf niet, dus help en aanvullingen tonen alleen de naam` | `Plugin '‹1›' beschreibt sich nicht, daher zeigen Hilfe und Vervollständigung nur den Namen` |
+| `Plugin.ErrNoFile` | `there is no file '‹1›'` | `er is geen bestand '‹1›'` | `es gibt keine Datei '‹1›'` |
+| `Plugin.ErrNoManaged` | `there is no folder for installed plugins` | `er is geen map voor geïnstalleerde plug-ins` | `es gibt keinen Ordner für installierte Plugins` |
+| `Plugin.ErrNoInstaller` | `do not know how to install '‹1›'` | `weet niet hoe '‹1›' wordt geïnstalleerd` | `weiß nicht, wie '‹1›' installiert wird` |
+| `Plugin.ErrNoPin` | `installing from a ‹1› cannot be pinned` | `installeren uit een ‹1› kan niet worden vastgezet` | `die Installation aus einer ‹1› kann nicht festgelegt werden` |
+| `Plugin.ErrName` | `cannot make a plugin name from '‹1›'` | `kan geen plug-innaam maken van '‹1›'` | `aus '‹1›' lässt sich kein Plugin-Name bilden` |
+| `Plugin.ErrBuiltin` | `'‹1›' is a built-in command, so a plugin of that name would never run` | `'‹1›' is een ingebouwde opdracht, dus een plug-in met die naam zou nooit draaien` | `'‹1›' ist ein eingebauter Befehl, ein Plugin dieses Namens würde nie ausgeführt` |
+| `Plugin.ErrExists` | `plugin '‹1›' is already installed (replace it with --force)` | `plug-in '‹1›' is al geïnstalleerd (vervang met --force)` | `Plugin '‹1›' ist bereits installiert (mit --force ersetzen)` |
+| `Plugin.ErrFetch` | `cannot install '‹1›': ‹2›` | `kan '‹1›' niet installeren: ‹2›` | `'‹1›' kann nicht installiert werden: ‹2›` |
+| `Plugin.ErrIo` | `cannot change the installed plugins: ‹1›` | `kan de geïnstalleerde plug-ins niet wijzigen: ‹1›` | `die installierten Plugins lassen sich nicht ändern: ‹1›` |
+| `Plugin.ErrNotFound` | `there is no plugin named '‹1›'` | `er is geen plug-in met de naam '‹1›'` | `es gibt kein Plugin namens '‹1›'` |
+| `Plugin.ErrNotManaged` | `plugin '‹1›' was not installed with this command` | `plug-in '‹1›' is niet met deze opdracht geïnstalleerd` | `Plugin '‹1›' wurde nicht mit diesem Befehl installiert` |
+| `Plugin.ErrNoSource` | `plugin '‹1›' has no recorded source to upgrade from` | `plug-in '‹1›' heeft geen bewaarde bron om uit bij te werken` | `für Plugin '‹1›' ist keine Quelle zum Aktualisieren gespeichert` |
+| `Plugin.ErrUpgradeWhat` | `give the name of a plugin, or --all` | `geef de naam van een plug-in, of --all` | `den Namen eines Plugins angeben, oder --all` |
+| `Plugin.ErrNoAnswer` | `plugin '‹1›' did not describe itself` | `plug-in '‹1›' beschreef zichzelf niet` | `Plugin '‹1›' hat sich nicht beschrieben` |
 
 <!-- fields:end -->

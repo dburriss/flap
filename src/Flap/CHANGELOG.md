@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking** only for code that builds or reads a `Messages` record by hand (not `{ Messages.english with ... }`), and still unreleased: the 45 text fields of the `plugin` management subcommand moved out of `Messages` into a `PluginMessages` record, the new field `Messages.Plugin`, without their `Plugin` prefix (`PluginListAbout` is now `Plugin.ListAbout`). The text is unchanged in English, Dutch and German.
 - **Breaking:** the words of an external subcommand or a passthrough are no longer stored in `Matches.Values` under the id `""`: `Matches` has a new field `External: string list` for them, empty for every other command. `Matches.externalArgs` and `Context.External` read it and behave as before, but code that read `Values` or `Matches.getMany ""` for them, or builds a `Matches` record by hand, must change; `Values` now holds only the values of declared args. `Matches.contains ""` is no longer true for an external subcommand.
 - `App.check` / `Command.check` reject an arg with an empty id (`an arg has an empty id`); it could never be read back by name and used to clash with the key the external words were stored under.
 - The documentation of the `ArgKey` getters (`Matches.get`, `tryGet`, `getAll`, `Context.get`, `tryGet`, `getAll`) and of `getString` now says when they throw: only for a mistake in the app, never for a value the user typed. The getters that parse by string id (`getInt`, `getWith`, ...) return `Result`. Behaviour is unchanged.

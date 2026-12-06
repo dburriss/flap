@@ -30,16 +30,30 @@ let rec private apply (f: obj) (t: System.Type) (must: string list) : string * s
 
 and private r' (o: obj) = o :?> string
 
-let private fields = FSharpType.GetRecordFields typeof<Messages>
+// Every text field of `Messages`, including those of the nested `PluginMessages` (named `Plugin.X`): its name, its
+// type and how to read it.
+type private Field = { Name: string; Type: System.Type; Get: Messages -> obj }
 
-let private render (m: Messages) (field: System.Reflection.PropertyInfo) : string * string list =
-    apply (FSharpValue.GetRecordField(m, field)) field.PropertyType []
+let private fields : Field[] =
+    FSharpType.GetRecordFields typeof<Messages>
+    |> Array.collect (fun f ->
+        if FSharpType.IsRecord f.PropertyType then
+            FSharpType.GetRecordFields f.PropertyType
+            |> Array.map (fun g ->
+                { Name = f.Name + "." + g.Name
+                  Type = g.PropertyType
+                  Get = fun m -> FSharpValue.GetRecordField(FSharpValue.GetRecordField(m, f), g) })
+        else
+            [| { Name = f.Name; Type = f.PropertyType; Get = fun m -> FSharpValue.GetRecordField(m, f) } |])
+
+let private render (m: Messages) (field: Field) : string * string list =
+    apply (field.Get m) field.Type []
 
 // Fields a language may leave as English because the word is the same in that language.
 let private sameAsEnglish (code: string) : string list =
     match code with
     | "nl" -> [ "LabelTip"; "HeadingColon"; "SubjectArgument" ]
-    | "de" -> [ "HeadingColon"; "PluginColName"; "PluginColVersion" ]
+    | "de" -> [ "HeadingColon"; "Plugin.ColName"; "Plugin.ColVersion" ]
     | _ -> []
 
 let private translations = Messages.all |> List.filter (fun (code, _) -> code <> "en")

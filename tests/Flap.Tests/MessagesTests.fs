@@ -15,6 +15,9 @@ let rec private make (t: System.Type) (key: string) (args: string list) : obj =
     elif FSharpType.IsFunction t then
         let _, ret = FSharpType.GetFunctionElements t
         FSharpValue.MakeFunction(t, fun a -> make ret key (sprintf "%A" a :: args))
+    elif FSharpType.IsRecord t then
+        // a nested record (`Messages.Plugin`): its fields are keyed `Plugin.About`
+        FSharpValue.MakeRecord(t, FSharpType.GetRecordFields t |> Array.map (fun g -> make g.PropertyType (key + "." + g.Name) []))
     else
         failwithf "field %s has a type the probe cannot build: %s" key t.Name
 
@@ -24,7 +27,14 @@ let private fields = FSharpType.GetRecordFields typeof<Messages>
 let probe : Messages =
     FSharpValue.MakeRecord(typeof<Messages>, fields |> Array.map (fun f -> make f.PropertyType f.Name [])) :?> Messages
 
-let private keys = fields |> Array.map (fun f -> f.Name) |> Array.toList
+let private keys =
+    fields
+    |> Array.collect (fun f ->
+        if FSharpType.IsRecord f.PropertyType then
+            FSharpType.GetRecordFields f.PropertyType |> Array.map (fun g -> f.Name + "." + g.Name)
+        else
+            [| f.Name |])
+    |> Array.toList
 
 let private marker (key: string) = "⟦" + key + "|"
 
@@ -301,7 +311,7 @@ let private englishPhrases =
 [<Fact>]
 let ``no built-in message bypasses the record`` () =
     // the markers name their key (`⟦HeadingUsage|`): drop the names, keep what is around them
-    let text = System.Text.RegularExpressions.Regex.Replace(String.concat "\n" (corpus ()), "⟦[A-Za-z]+\\|", "⟦")
+    let text = System.Text.RegularExpressions.Regex.Replace(String.concat "\n" (corpus ()), "⟦[A-Za-z.]+\\|", "⟦")
     let leaked = englishPhrases |> List.filter (fun w -> text.Contains(w, System.StringComparison.Ordinal))
     Assert.True(leaked.IsEmpty, "English text that did not come from the record: " + String.concat " | " leaked)
 
