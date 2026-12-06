@@ -23,6 +23,60 @@ export extern "app remote add" [
     --verbose (-v) # Print more
 ]
 
+# Manage plugins
+export extern "app plugin" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+]
+
+def "nu-complete app plugin list output" [] { [ "table" "json" "yaml" "csv" "tsv" "markdown" ] }
+# List the plugins that were found
+export extern "app plugin list" [
+    --help (-h) # Print help (see more with '--help')
+    --output (-o): string@"nu-complete app plugin list output" # How to print the list
+    --verbose (-v) # Print more
+]
+
+# Show what a plugin says about itself
+export extern "app plugin describe" [
+    --help (-h) # Print help (see more with '--help')
+    --refresh # Ask the plugin to describe itself again and keep the answer
+    --verbose (-v) # Print more
+    name: string # The name of the plugin
+]
+
+# Run a plugin, even when a built-in command has the same name
+export extern "app plugin exec" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+    name: string # The name of the plugin
+    ...args: string # The arguments to pass to the plugin
+]
+
+# Install a plugin into the managed folder
+export extern "app plugin install" [
+    --help (-h) # Print help (see more with '--help')
+    --pin: string # Install this version or reference
+    --force # Replace a plugin that is already installed
+    --verbose (-v) # Print more
+    source: string # Where the plugin comes from, such as the path of a file
+]
+
+# Fetch installed plugins again from where they came from
+export extern "app plugin upgrade" [
+    --help (-h) # Print help (see more with '--help')
+    --all # Upgrade every installed plugin
+    --verbose (-v) # Print more
+    name?: string # The name of the plugin
+]
+
+# Remove an installed plugin
+export extern "app plugin remove" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+    name: string # The name of the plugin
+]
+
 export extern "app bare" [
 ]
 

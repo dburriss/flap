@@ -39,7 +39,7 @@ let private render (m: Messages) (field: System.Reflection.PropertyInfo) : strin
 let private sameAsEnglish (code: string) : string list =
     match code with
     | "nl" -> [ "LabelTip"; "HeadingColon"; "SubjectArgument" ]
-    | "de" -> [ "HeadingColon" ]
+    | "de" -> [ "HeadingColon"; "PluginColName"; "PluginColVersion" ]
     | _ -> []
 
 let private translations = Messages.all |> List.filter (fun (code, _) -> code <> "en")

@@ -1,0 +1,4 @@
+$ app plugin exec nope a
+? 127
+--- stderr
+error: there is no plugin named 'nope'

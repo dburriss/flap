@@ -52,6 +52,121 @@ module PluginOptions =
     /// Keep the plugin's own theme instead of taking the host's.
     let ownTheme (o: PluginOptions) = { o with OwnTheme = true }
 
+/// The operating system families the standard directories differ for.
+[<RequireQualifiedAccess>]
+type Os =
+    | Linux
+    | MacOs
+    | Windows
+
+/// Size and modification time of a file: the key of the describe cache (`PluginEnv.Stat`). What `Modified` counts
+/// (ticks, Unix seconds) is up to the environment, as long as it changes when the file does.
+type FileStamp = { Size: int64; Modified: int64 }
+
+/// What a process is started with: separate arguments (the normal case, no shell in between) or one raw command
+/// line, used verbatim (on Windows, for `cmd.exe` running a `.cmd` or `.bat` script, which reads it by its own rules).
+type ProcessArgs =
+    | Arguments of string list
+    | RawCommandLine of string
+
+/// Every effect the host side of plugins needs, so tests pass a fake one and never touch the real PATH, the real
+/// files or start a process. `PluginEnv.system` (the real one, .NET only) is in `Plugins.fs`.
+type PluginEnv =
+    { /// An environment variable.
+      Env: string -> string option
+      /// The names (not paths) of the entries of a folder; empty when it does not exist.
+      ListDir: string -> string list
+      /// Whether the file exists and can be run.
+      IsExecutable: string -> bool
+      /// Size and modification time of a file; `None` when it does not exist.
+      Stat: string -> FileStamp option
+      /// The text of a file; `None` when it cannot be read.
+      ReadFile: string -> string option
+      /// Write a file, creating its folder; may raise.
+      WriteFile: string -> string -> unit
+      /// Create a folder and the folders above it; nothing happens when it exists. May raise.
+      CreateDirectory: string -> unit
+      /// `CopyFile source target`: copy a file over `target` (replacing it), creating its folder. May raise.
+      CopyFile: string -> string -> unit
+      /// Delete a folder and everything in it; nothing happens when it does not exist. May raise.
+      DeleteDirectory: string -> unit
+      /// Make a file executable (`chmod +x`); nothing to do where files are executable by their name (Windows). May raise.
+      MakeExecutable: string -> unit
+      /// Run a program with its stdio inherited and these extra environment variables; its exit code.
+      Exec: string -> ProcessArgs -> (string * string) list -> int
+      /// The same without blocking, when the platform can.
+      ExecTask: (string -> ProcessArgs -> (string * string) list -> Task<int>) option
+      /// Run a program with these extra environment variables, stdin closed and a timeout; its stdout when it
+      /// exits with 0, or why not (used for `--flap-describe` and dynamic completions).
+      Capture: string -> ProcessArgs -> (string * string) list -> System.TimeSpan -> Result<string, string>
+      /// The host's own path (`FLAP_PLUGIN_HOST_BIN`), so a plugin can call back; `None` when it is not known.
+      HostBin: string option
+      Os: Os }
+
+/// What an installer is asked to fetch (`Installer.Fetch`).
+type FetchRequest =
+    { /// What the user typed after `app plugin install` (or the source recorded for `upgrade`).
+      Source: string
+      /// `--pin`, or the reference recorded for `upgrade`. Only given to an installer with `SupportsPin`.
+      Pin: string option
+      /// The folder to put the plugin in: `<managed>/<name>`. It exists.
+      Folder: string
+      /// The file name to give it inside `Folder`: `app-<name>` (`app-<name>.exe` on Windows).
+      FileName: string
+      /// The texts of the running command, for the installer's own error messages.
+      Messages: Messages }
+
+/// What an installer put in the folder.
+type Fetched =
+    { /// The file that now runs: `Folder` joined with `FileName`.
+      Path: string
+      /// Where it came from, as `upgrade` will read it again: written to `index.json` (`IndexEntry.Source`).
+      Source: string }
+
+/// Where a plugin comes from, for `app plugin install` and `upgrade`: whether this installer recognises a source and
+/// how to fetch it into a folder. `PluginHostOptions.installers` lists them, first recogniser wins. All I/O goes
+/// through the `PluginEnv`, so an installer is tested with a fake one. See `Installer.localFile`.
+type Installer =
+    { /// A short name for messages: `local file`.
+      Name: string
+      /// Whether this installer handles the source the user typed. Pure: look at the text only.
+      Recognises: string -> bool
+      /// Whether `--pin` means something to it. Without it `install --pin` is refused before `Fetch` runs.
+      SupportsPin: bool
+      /// Put the plugin at `Folder/FileName` and make it executable. An `Error` is the reason, shown after
+      /// `cannot install '<source>':`.
+      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string> }
+
+module Installer =
+
+    let private join (os: Os) (dir: string) (file: string) : string =
+        dir.TrimEnd([| '/'; '\\' |]) + (if os = Os.Windows then "\\" else "/") + file
+
+    /// The installer for a file on disk: it copies the file the user names to `<folder>/<file name>`, makes it
+    /// executable on Unix and records the source path (made absolute), so `upgrade` copies it again. It recognises
+    /// any source that is not a URL (it does not contain `://`). `--pin` is meaningless for it, so it is refused.
+    let localFile : Installer =
+        { Name = "local file"
+          Recognises = fun source -> not (source.Contains "://")
+          SupportsPin = false
+          Fetch =
+            fun env req ->
+                match env.Stat req.Source with
+                | None -> Error(req.Messages.PluginErrNoFile req.Source)
+                | Some _ ->
+                    let target = join env.Os req.Folder req.FileName
+                    try
+                        env.CopyFile req.Source target
+                        env.MakeExecutable target
+#if FABLE_COMPILER
+                        let source = req.Source
+#else
+                        let source = try System.IO.Path.GetFullPath req.Source with _ -> req.Source
+#endif
+                        Ok { Path = target; Source = source }
+                    with ex ->
+                        Error ex.Message }
+
 /// How a host finds plugins (`Plugins.enable`), the other side of `PluginOptions`: see `PluginHostOptions.create`.
 type PluginHostOptions =
     { /// The host's name: the app (`app` for `app foo`), also the `<app>` of the managed and cache folders.
@@ -77,7 +192,9 @@ type PluginHostOptions =
       /// The help heading of plugin commands (default `Plugins:`; a trailing colon is optional, help adds one).
       Heading: string
       /// How long a plugin gets to answer `--flap-describe`.
-      DescribeTimeout: System.TimeSpan }
+      DescribeTimeout: System.TimeSpan
+      /// Where `app plugin install` can get a plugin from, first recogniser wins (default `Installer.localFile`).
+      Installers: Installer list }
 
 module PluginHostOptions =
     /// The defaults for host `app`: prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH,
@@ -94,7 +211,8 @@ module PluginHostOptions =
           ManageCommand = Some "plugin"
           DisableVar = None
           Heading = "Plugins:"
-          DescribeTimeout = System.TimeSpan.FromSeconds 2. }
+          DescribeTimeout = System.TimeSpan.FromSeconds 2.
+          Installers = [ Installer.localFile ] }
     /// What a plugin's file name starts with (default `app-`).
     let prefix (p: string) (o: PluginHostOptions) = { o with NamePrefix = p }
     /// Also look on the PATH, after the managed and named folders.
@@ -119,6 +237,9 @@ module PluginHostOptions =
     let heading (h: string) (o: PluginHostOptions) = { o with Heading = h }
     /// How long a plugin gets to answer `--flap-describe` (default 2 seconds).
     let describeTimeout (t: System.TimeSpan) (o: PluginHostOptions) = { o with DescribeTimeout = t }
+    /// Where `app plugin install` gets plugins from, replacing the default `[ Installer.localFile ]`. Installers
+    /// are tried in order and the first whose `Recognises` accepts the source is used.
+    let installers (xs: Installer list) (o: PluginHostOptions) = { o with Installers = xs }
 
 /// What a host tells a plugin about itself through the environment (the plugin contract, version 1): read it with
 /// `PluginHost.tryRead`.

@@ -1,0 +1,10 @@
+$ app plugin list --output yaml
+? 0
+--- stdout
+-
+  name: foo
+  version: 1.0.0
+  source: managed
+  path: /data/plugins/foo/app-foo
+  describes: true
+  notes: null

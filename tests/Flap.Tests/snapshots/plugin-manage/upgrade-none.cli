@@ -1,0 +1,4 @@
+$ app plugin upgrade --all
+? 0
+--- stdout
+No installed plugins to upgrade.

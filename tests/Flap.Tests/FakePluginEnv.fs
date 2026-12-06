@@ -3,6 +3,7 @@ module Flap.Tests.FakePluginEnv
 open System
 open System.Collections.Generic
 open Flap
+open Flap.Testing
 
 /// An in-memory file system, environment and process table for the host side of plugins.
 type Fake(os: Os, vars: (string * string) list) =
@@ -20,6 +21,10 @@ type Fake(os: Os, vars: (string * string) list) =
     member val Vars = Dictionary<string, string>(dict vars) with get
     member val Writes = List<string * string>() with get
     member val FailWrites = false with get, set
+    member val Copies = List<string * string>() with get
+    member val CreatedDirs = List<string>() with get
+    member val DeletedDirs = List<string>() with get
+    member val FailCopies = false with get, set
     member val HostBin: string option = Some "/usr/bin/app" with get, set
 
     /// An executable file.
@@ -30,11 +35,14 @@ type Fake(os: Os, vars: (string * string) list) =
     member f.Plugin(path: string, answer: Result<string, string>) =
         f.Exe path
         captures.[path] <- answer
+    /// What `--flap-describe` will answer for a file that is not there yet (one an install is about to copy in).
+    member f.Answer(path: string, answer: Result<string, string>) = captures.[path] <- answer
     /// What the plugin prints when it is asked for completions (a capture with a `..._COMPLETE` variable).
     member f.Completes(path: string, answer: Result<string, string>) = completions.[path] <- answer
     member f.Restamp(path: string, size: int64, modified: int64) =
         let (c, x, _) = files.[path]
         files.[path] <- (c, x, { Size = size; Modified = modified })
+    member f.Exists(path: string) = files.ContainsKey path
     member f.Content(path: string) = files.TryGetValue path |> function | true, (c, _, _) -> Some c | _ -> None
 
     member f.Env: PluginEnv =
@@ -55,6 +63,23 @@ type Fake(os: Os, vars: (string * string) list) =
                 if f.FailWrites then failwith "disk full"
                 f.Writes.Add((p, c))
                 files.[p] <- (c, false, { Size = int64 c.Length; Modified = 2L })
+          CreateDirectory = fun d -> f.CreatedDirs.Add d
+          CopyFile =
+            fun source target ->
+                if f.FailCopies then failwith "access denied"
+                let (c, _, st) = files.[source]
+                f.Copies.Add((source, target))
+                files.[target] <- (c, false, { st with Modified = 3L })
+          DeleteDirectory =
+            fun dir ->
+                f.DeletedDirs.Add dir
+                let prefix = dir.TrimEnd('/', '\\') + sep
+                for k in files.Keys |> Seq.filter (fun p -> p.StartsWith prefix) |> List.ofSeq do
+                    files.Remove k |> ignore
+          MakeExecutable =
+            fun p ->
+                let (c, _, st) = files.[p]
+                files.[p] <- (c, true, st)
           Exec = fun p a e -> f.Executed.Add((p, flat a, e)); f.ExitCode
           ExecTask = None
           Capture =
@@ -84,3 +109,22 @@ let envelope (host: string) (name: string) (about: string) =
     match Command.tryParse [ "--flap-describe" ] cmd with
     | Error(DisplayOutput t) -> t
     | _ -> failwith "no envelope"
+
+/// Run `argv` through `Plugins.runWith` with this environment and these variables (`Cli.run` has no `PluginEnv`):
+/// what was printed and the exit code.
+let runPlugins (env: PluginEnv) (vars: (string * string) list) (argv: string list) (cmd: Command) : CliResult =
+    let out = Text.StringBuilder()
+    let err = Text.StringBuilder()
+    let io: RunIo =
+        { Env = fun k -> vars |> List.tryFind (fun (n, _) -> n = k) |> Option.map snd
+          Out = fun s -> out.Append s |> ignore
+          Err = fun s -> err.Append s |> ignore
+          OutTty = false
+          ErrTty = false
+          OnInterrupt = fun _ -> ignore
+          Exit = ignore }
+    let code = Plugins.runWith env io argv cmd
+    { ExitCode = code
+      Stdout = out.ToString()
+      Stderr = err.ToString()
+      Parsed = Cli.parse Cli.defaults argv cmd }

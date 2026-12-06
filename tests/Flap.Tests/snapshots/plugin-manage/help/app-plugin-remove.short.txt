@@ -1,0 +1,9 @@
+Remove an installed plugin
+
+Usage: app plugin remove [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>  The name of the plugin
+
+Options:
+  -h, --help  Print help (see more with '--help')

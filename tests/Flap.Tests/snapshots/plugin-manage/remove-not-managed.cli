@@ -1,0 +1,4 @@
+$ app plugin remove bar
+? 1
+--- stderr
+error: plugin 'bar' was not installed with this command

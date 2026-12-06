@@ -1,0 +1,27 @@
+.TH "APP\-PLUGIN\-LIST" 1 "2026-12-06" "app 2.0.0" "User Commands"
+.SH NAME
+app\-plugin\-list \- List the plugins that were found
+.SH SYNOPSIS
+\fBapp plugin list\fR [\fIOPTIONS\fR]
+.SH OPTIONS
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fI<FORMAT>\fR
+How to print the list [default: table] [possible values: table, json, yaml, csv, tsv, markdown]
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Print more
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+2.0.0
+.SH SEE ALSO
+\fBapp\-plugin\fR(1)

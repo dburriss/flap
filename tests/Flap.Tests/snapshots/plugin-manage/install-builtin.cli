@@ -1,0 +1,4 @@
+$ app plugin install /src/app-build
+? 1
+--- stderr
+error: 'build' is a built-in command, so a plugin of that name would never run

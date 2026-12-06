@@ -14,14 +14,24 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
         $next = switch -casesensitive ("$cmd,$v") {
             'app,build' { 'app__build' }
             'app,remote' { 'app__remote' }
+            'app,plugin' { 'app__plugin' }
             'app,bare' { 'app__bare' }
             'app,foo' { 'app__foo' }
             'app__remote,add' { 'app__remote__add' }
+            'app__plugin,list' { 'app__plugin__list' }
+            'app__plugin,describe' { 'app__plugin__describe' }
+            'app__plugin,exec' { 'app__plugin__exec' }
+            'app__plugin,install' { 'app__plugin__install' }
+            'app__plugin,upgrade' { 'app__plugin__upgrade' }
+            'app__plugin,remove' { 'app__plugin__remove' }
             'app__foo,deploy' { 'app__foo__deploy' }
             default { $null }
         }
         if ($next) { $cmd = $next; $pos = 0; continue }
         $isOpt = switch -casesensitive ("$cmd,$v") {
+            'app__plugin__list,-o' { $true }
+            'app__plugin__list,--output' { $true }
+            'app__plugin__install,--pin' { $true }
             default { $false }
         }
         if ($isOpt) { $skip = $true; $lastopt = $v; continue }
@@ -36,13 +46,15 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
     $vals = @(); $hint = ''; $opts = @(); $subs = @(); $dyn = $false
     if ($skip) {
         switch -casesensitive ("$cmd,$lastopt") {
+            'app__plugin__list,-o' { $vals = @('table', 'json', 'yaml', 'csv', 'tsv', 'markdown') }
+            'app__plugin__list,--output' { $vals = @('table', 'json', 'yaml', 'csv', 'tsv', 'markdown') }
             default { }
         }
     } else {
         switch -casesensitive ($cmd) {
             'app' {
                 $opts = @('-h', '--help', '-V', '--version', '-v', '--verbose')
-                $subs = @('build', 'remote', 'bare', 'foo')
+                $subs = @('build', 'remote', 'plugin', 'bare', 'foo')
             }
             'app__build' {
                 $opts = @('-h', '--help', '-v', '--verbose')
@@ -53,6 +65,34 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
                 $subs = @('add')
             }
             'app__remote__add' {
+                $opts = @('-h', '--help', '-v', '--verbose')
+                $subs = @()
+            }
+            'app__plugin' {
+                $opts = @('-h', '--help', '-v', '--verbose')
+                $subs = @('list', 'describe', 'exec', 'install', 'upgrade', 'remove')
+            }
+            'app__plugin__list' {
+                $opts = @('-h', '--help', '-o', '--output', '-v', '--verbose')
+                $subs = @()
+            }
+            'app__plugin__describe' {
+                $opts = @('-h', '--help', '--refresh', '-v', '--verbose')
+                $subs = @()
+            }
+            'app__plugin__exec' {
+                $opts = @('-h', '--help', '-v', '--verbose')
+                $subs = @()
+            }
+            'app__plugin__install' {
+                $opts = @('-h', '--help', '--pin', '--force', '-v', '--verbose')
+                $subs = @()
+            }
+            'app__plugin__upgrade' {
+                $opts = @('-h', '--help', '--all', '-v', '--verbose')
+                $subs = @()
+            }
+            'app__plugin__remove' {
                 $opts = @('-h', '--help', '-v', '--verbose')
                 $subs = @()
             }

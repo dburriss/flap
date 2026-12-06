@@ -1,12 +1,5 @@
 namespace Flap
 
-/// The operating system families the standard directories differ for.
-[<RequireQualifiedAccess>]
-type Os =
-    | Linux
-    | MacOs
-    | Windows
-
 /// Where an app keeps its config, data and cache: the XDG base directories on Linux and macOS
 /// (`$XDG_CONFIG_HOME` or `~/.config`, `$XDG_DATA_HOME` or `~/.local/share`, `$XDG_CACHE_HOME` or `~/.cache`) and
 /// `%APPDATA%` / `%LOCALAPPDATA%` on Windows. Each directory is `<base>/<app>`; nothing is created.

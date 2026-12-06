@@ -1,0 +1,6 @@
+Build it
+
+Usage: app build [OPTIONS]
+
+Options:
+  -h, --help  Print help (see more with '--help')

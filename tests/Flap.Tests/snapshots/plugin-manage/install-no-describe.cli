@@ -1,0 +1,6 @@
+$ app plugin install /src/app-mute
+? 0
+--- stdout
+Installed plugin 'mute' from /src/app-mute
+--- stderr
+plugin 'mute' does not describe itself, so help and completions list it by name only

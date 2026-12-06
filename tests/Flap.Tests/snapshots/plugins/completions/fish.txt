@@ -18,6 +18,10 @@ function __app_flap_ctx
                 set cmd 'app__remote'
                 set pos 0
                 continue
+            case 'app,plugin'
+                set cmd 'app__plugin'
+                set pos 0
+                continue
             case 'app,bare'
                 set cmd 'app__bare'
                 set pos 0
@@ -30,12 +34,42 @@ function __app_flap_ctx
                 set cmd 'app__remote__add'
                 set pos 0
                 continue
+            case 'app__plugin,list'
+                set cmd 'app__plugin__list'
+                set pos 0
+                continue
+            case 'app__plugin,describe'
+                set cmd 'app__plugin__describe'
+                set pos 0
+                continue
+            case 'app__plugin,exec'
+                set cmd 'app__plugin__exec'
+                set pos 0
+                continue
+            case 'app__plugin,install'
+                set cmd 'app__plugin__install'
+                set pos 0
+                continue
+            case 'app__plugin,upgrade'
+                set cmd 'app__plugin__upgrade'
+                set pos 0
+                continue
+            case 'app__plugin,remove'
+                set cmd 'app__plugin__remove'
+                set pos 0
+                continue
             case 'app__foo,deploy'
                 set cmd 'app__foo__deploy'
                 set pos 0
                 continue
         end
         switch "$cmd,$w"
+            case 'app__plugin__list,-o' 'app__plugin__list,--output'
+                set skip 1
+                continue
+            case 'app__plugin__install,--pin'
+                set skip 1
+                continue
         end
         if not string match -q -- '-*' $w
             set pos (math $pos + 1)
@@ -53,6 +87,7 @@ complete -c app -n '__app_flap_ctx app' -s V -l version -d 'Print version'
 complete -c app -n '__app_flap_ctx app' -s v -l verbose -d 'Print more'
 complete -c app -n '__app_flap_ctx app' -f -a 'build' -d 'Build it'
 complete -c app -n '__app_flap_ctx app' -f -a 'remote' -d 'Manage remotes'
+complete -c app -n '__app_flap_ctx app' -f -a 'plugin' -d 'Manage plugins'
 complete -c app -n '__app_flap_ctx app' -f -a 'bare'
 complete -c app -n '__app_flap_ctx app' -f -a 'foo' -d 'Deploy things'
 complete -c app -n '__app_flap_ctx app__build' -s h -l help -d 'Print help (see more with \'--help\')'
@@ -62,6 +97,31 @@ complete -c app -n '__app_flap_ctx app__remote' -s v -l verbose -d 'Print more'
 complete -c app -n '__app_flap_ctx app__remote' -f -a 'add' -d 'Add one'
 complete -c app -n '__app_flap_ctx app__remote__add' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c app -n '__app_flap_ctx app__remote__add' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'list' -d 'List the plugins that were found'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'describe' -d 'Show what a plugin says about itself'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'exec' -d 'Run a plugin, even when a built-in command has the same name'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'install' -d 'Install a plugin into the managed folder'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'upgrade' -d 'Fetch installed plugins again from where they came from'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'remove' -d 'Remove an installed plugin'
+complete -c app -n '__app_flap_ctx app__plugin__list' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__list' -s o -l output -d 'How to print the list' -r -f -a '(printf "%s\\n" "table" "json" "yaml" "csv" "tsv" "markdown")'
+complete -c app -n '__app_flap_ctx app__plugin__list' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin__describe' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__describe' -l refresh -d 'Ask the plugin to describe itself again and keep the answer'
+complete -c app -n '__app_flap_ctx app__plugin__describe' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin__exec' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__exec' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin__install' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__install' -l pin -d 'Install this version or reference' -r
+complete -c app -n '__app_flap_ctx app__plugin__install' -l force -d 'Replace a plugin that is already installed'
+complete -c app -n '__app_flap_ctx app__plugin__install' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin__upgrade' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__upgrade' -l all -d 'Upgrade every installed plugin'
+complete -c app -n '__app_flap_ctx app__plugin__upgrade' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin__remove' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__remove' -s v -l verbose -d 'Print more'
 complete -c app -n '__app_flap_ctx app__foo' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c app -n '__app_flap_ctx app__foo' -s V -l version -d 'Print version'
 complete -c app -n '__app_flap_ctx app__foo' -f -a 'deploy' -d 'Deploy now'

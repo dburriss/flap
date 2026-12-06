@@ -1,0 +1,10 @@
+Run a plugin, even when a built-in command has the same name
+
+Usage: app plugin exec [OPTIONS] <NAME> [<ARGS>]...
+
+Arguments:
+  <NAME>     The name of the plugin
+  <ARGS>...  The arguments to pass to the plugin
+
+Options:
+  -h, --help  Print help (see more with '--help')

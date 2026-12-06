@@ -1,0 +1,5 @@
+$ app plugin list --output csv
+? 0
+--- stdout
+name,version,source,path,describes,notes
+foo,1.0.0,managed,/data/plugins/foo/app-foo,true,

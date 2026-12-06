@@ -1,0 +1,10 @@
+Show what a plugin says about itself
+
+Usage: app plugin describe [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>  The name of the plugin
+
+Options:
+      --refresh  Ask the plugin to describe itself again and keep the answer
+  -h, --help     Print help (see more with '--help')

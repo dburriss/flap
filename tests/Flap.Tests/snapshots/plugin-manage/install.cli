@@ -1,0 +1,4 @@
+$ app plugin install /src/app-foo
+? 0
+--- stdout
+Installed plugin 'foo' from /src/app-foo

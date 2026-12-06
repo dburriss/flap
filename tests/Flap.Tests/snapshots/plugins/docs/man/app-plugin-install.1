@@ -1,0 +1,34 @@
+.TH "APP\-PLUGIN\-INSTALL" 1 "2026-12-06" "app 2.0.0" "User Commands"
+.SH NAME
+app\-plugin\-install \- Install a plugin into the managed folder
+.SH SYNOPSIS
+\fBapp plugin install\fR [\fIOPTIONS\fR] <\fISOURCE\fR>
+.SH ARGUMENTS
+.TP
+\fI<SOURCE>\fR
+Where the plugin comes from, such as the path of a file [required]
+.SH OPTIONS
+.TP
+\fB\-\-pin\fR \fI<REF>\fR
+Install this version or reference
+.TP
+\fB\-\-force\fR
+Replace a plugin that is already installed
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Print more
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+2.0.0
+.SH SEE ALSO
+\fBapp\-plugin\fR(1)

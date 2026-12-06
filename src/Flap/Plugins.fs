@@ -4,44 +4,9 @@ open System
 open System.Threading.Tasks
 open Flexi.Json
 
-/// Size and modification time of a file: the key of the describe cache (`PluginEnv.Stat`). What `Modified` counts
-/// (ticks, Unix seconds) is up to the environment, as long as it changes when the file does.
-type FileStamp = { Size: int64; Modified: int64 }
-
-/// What a process is started with: separate arguments (the normal case, no shell in between) or one raw command
-/// line, used verbatim (on Windows, for `cmd.exe` running a `.cmd` or `.bat` script, which reads it by its own rules).
-type ProcessArgs =
-    | Arguments of string list
-    | RawCommandLine of string
-
-/// Every effect the host side of plugins needs, so tests pass a fake one and never touch the real PATH or start a
-/// process. `PluginEnv.system` (the real one, .NET only) comes with running plugins.
-type PluginEnv =
-    { /// An environment variable.
-      Env: string -> string option
-      /// The names (not paths) of the entries of a folder; empty when it does not exist.
-      ListDir: string -> string list
-      /// Whether the file exists and can be run.
-      IsExecutable: string -> bool
-      /// Size and modification time of a file; `None` when it does not exist.
-      Stat: string -> FileStamp option
-      /// The text of a file; `None` when it cannot be read.
-      ReadFile: string -> string option
-      /// Write a file, creating its folder; may raise.
-      WriteFile: string -> string -> unit
-      /// Run a program with its stdio inherited and these extra environment variables; its exit code.
-      Exec: string -> ProcessArgs -> (string * string) list -> int
-      /// The same without blocking, when the platform can.
-      ExecTask: (string -> ProcessArgs -> (string * string) list -> Task<int>) option
-      /// Run a program with these extra environment variables, stdin closed and a timeout; its stdout when it
-      /// exits with 0, or why not (used for `--flap-describe` and dynamic completions).
-      Capture: string -> ProcessArgs -> (string * string) list -> TimeSpan -> Result<string, string>
-      /// The host's own path (`FLAP_PLUGIN_HOST_BIN`), so a plugin can call back; `None` when it is not known.
-      HostBin: string option
-      Os: Os }
-
 #if !FABLE_COMPILER
 /// The real `PluginEnv`, on .NET: the process environment, `System.IO` and `System.Diagnostics.Process`.
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module PluginEnv =
 
     let private start (path: string) (args: ProcessArgs) (vars: (string * string) list) (redirect: bool) : System.Diagnostics.Process =
@@ -67,6 +32,21 @@ module PluginEnv =
             || (System.IO.File.GetUnixFileMode path
                 &&& (System.IO.UnixFileMode.UserExecute ||| System.IO.UnixFileMode.GroupExecute ||| System.IO.UnixFileMode.OtherExecute))
                <> enum 0)
+#endif
+
+    // `chmod +x` for the owner, the group and others, where a file has permissions at all.
+    let private makeExecutable (path: string) : unit =
+#if NET7_0_OR_GREATER
+        if not (System.OperatingSystem.IsWindows()) then
+            System.IO.File.SetUnixFileMode(
+                path,
+                System.IO.File.GetUnixFileMode path
+                ||| System.IO.UnixFileMode.UserExecute
+                ||| System.IO.UnixFileMode.GroupExecute
+                ||| System.IO.UnixFileMode.OtherExecute
+            )
+#else
+        ()
 #endif
 
     // The running program's own path; `dotnet app.dll` has none that a plugin could call back.
@@ -156,6 +136,15 @@ module PluginEnv =
                 | null | "" -> ()
                 | dir -> System.IO.Directory.CreateDirectory dir |> ignore
                 System.IO.File.WriteAllText(path, text)
+          CreateDirectory = fun dir -> System.IO.Directory.CreateDirectory dir |> ignore
+          CopyFile =
+            fun source target ->
+                match System.IO.Path.GetDirectoryName target with
+                | null | "" -> ()
+                | dir -> System.IO.Directory.CreateDirectory dir |> ignore
+                System.IO.File.Copy(source, target, true)
+          DeleteDirectory = fun dir -> if System.IO.Directory.Exists dir then System.IO.Directory.Delete(dir, true)
+          MakeExecutable = makeExecutable
           Exec = exec
           ExecTask = Some execTask
           Capture = capture
@@ -190,9 +179,72 @@ type DiscoveredPlugin =
 
 module Plugins =
 
+    // The `plugin` subcommand as a definition only: its arguments, texts and subcommands. The handlers (which need a
+    // `PluginEnv`) and the completion of plugin names are added when the program runs (`attachManagement`).
+    let private manageCommand (m: Messages) (name: string) : Command =
+        let nameArg = Arg.create "name" |> Arg.positional 1 |> Arg.required |> Arg.valueName "NAME" |> Arg.help m.PluginNameHelp
+        let flag id help = Arg.create id |> Arg.long id |> Arg.flag |> Arg.noEnv |> Arg.noConfig |> Arg.help help
+        let sub (n: string) (about: string) = Command.create n |> Command.about about
+        let list =
+            sub "list" m.PluginListAbout
+            |> Command.arg (
+                Arg.create "output"
+                |> Arg.short 'o'
+                |> Arg.long "output"
+                |> Arg.valueName "FORMAT"
+                |> Arg.possibleValues Output.names
+                |> Arg.defaultValue "table"
+                |> Arg.noEnv
+                |> Arg.noConfig
+                |> Arg.help m.PluginOutputHelp
+            )
+        let describe = sub "describe" m.PluginDescribeAbout |> Command.arg nameArg |> Command.arg (flag "refresh" m.PluginRefreshHelp)
+        let exec =
+            sub "exec" m.PluginExecAbout
+            |> Command.arg nameArg
+            |> Command.arg (
+                Arg.create "args"
+                |> Arg.positional 2
+                |> Arg.valueName "ARGS"
+                |> Arg.numArgs 0 System.Int32.MaxValue
+                |> Arg.trailingVarArg
+                |> Arg.allowHyphenValues
+                |> Arg.help m.PluginExecArgsHelp
+            )
+        let install =
+            sub "install" m.PluginInstallAbout
+            |> Command.arg (Arg.create "source" |> Arg.positional 1 |> Arg.required |> Arg.valueName "SOURCE" |> Arg.help m.PluginSourceHelp)
+            |> Command.arg (Arg.create "pin" |> Arg.long "pin" |> Arg.valueName "REF" |> Arg.noEnv |> Arg.noConfig |> Arg.help m.PluginPinHelp)
+            |> Command.arg (flag "force" m.PluginForceHelp)
+        let upgrade =
+            sub "upgrade" m.PluginUpgradeAbout
+            |> Command.arg (Arg.create "name" |> Arg.positional 1 |> Arg.valueName "NAME" |> Arg.conflictsWith "all" |> Arg.help m.PluginNameHelp)
+            |> Command.arg (flag "all" m.PluginAllHelp)
+        let remove = sub "remove" m.PluginRemoveAbout |> Command.arg nameArg
+        sub name m.PluginAbout
+        |> Command.subcommandRequired
+        |> Command.subcommand list
+        |> Command.subcommand describe
+        |> Command.subcommand exec
+        |> Command.subcommand install
+        |> Command.subcommand upgrade
+        |> Command.subcommand remove
+
     /// Record that this program runs plugins found by `options` (pure). `Plugins.scan`, `describe` and `attach`
-    /// read the same options.
-    let enable (options: PluginHostOptions) (c: Command) : Command = { c with HostPlugins = Some options }
+    /// read the same options. It also adds the management subcommand (`plugin` by default, see
+    /// `PluginHostOptions.managementCommand`): `list`, `describe`, `exec`, `install`, `upgrade` and `remove`,
+    /// documented, completed and checked like any other subcommand. Its texts come from `Command.messages`, so set
+    /// that first. The subcommand does its work when the program runs through `Plugins.run` or its variants, which
+    /// give it a `PluginEnv`. A second call replaces what the first added.
+    let enable (options: PluginHostOptions) (c: Command) : Command =
+        let previous = c.HostPlugins |> Option.bind (fun o -> o.ManageCommand)
+        let kept = c.Subcommands |> List.filter (fun s -> Some s.Name <> previous)
+        let c = { c with HostPlugins = Some options; Subcommands = kept }
+        match options.ManageCommand with
+        | None -> c
+        | Some name ->
+            let others = c.Subcommands |> List.filter (fun s -> s.Name <> name)
+            { c with Subcommands = others @ [ manageCommand (Command.messagesOf c) name ] }
 
     let private sep (os: Os) = if os = Os.Windows then "\\" else "/"
 
@@ -479,6 +531,15 @@ module Plugins =
         | Ok info when info.Host = o.App -> Some info
         | _ -> None
 
+    // Run `<plugin> --flap-describe` (stdin closed, with a timeout): the answer when it is a valid envelope for this host.
+    let private ask (env: PluginEnv) (o: PluginHostOptions) (p: DiscoveredPlugin) : string option =
+        match launch env p [ "--flap-describe" ] with
+        | Ok(program, args) ->
+            match env.Capture program args [] o.DescribeTimeout with
+            | Ok text -> accept o text |> Option.map (fun _ -> text)
+            | Error _ -> None
+        | Error _ -> None
+
     /// Fill in `Description`: from the index for a managed plugin it records, else from the describe cache (a
     /// file with the same path, size and modification time), else by running `<plugin> --flap-describe` through
     /// `PluginEnv.Capture` with `PluginHostOptions.describeTimeout` and caching the answer. An answer that is not a
@@ -503,13 +564,7 @@ module Plugins =
                     match cache |> List.tryFind (fun c -> c.CPath = p.Path && c.CStamp = stamp) with
                     | Some c -> { p with Description = c.CDescribe |> Option.bind (accept o) }
                     | None ->
-                        let answer =
-                            match launch env p [ "--flap-describe" ] with
-                            | Ok(program, args) ->
-                                match env.Capture program args [] o.DescribeTimeout with
-                                | Ok text -> accept o text |> Option.map (fun _ -> text)
-                                | Error _ -> None
-                            | Error _ -> None
+                        let answer = ask env o p
                         fresh.Add { CPath = p.Path; CStamp = stamp; CDescribe = answer }
                         { p with Description = answer |> Option.bind (accept o) }
         let described = plugins |> List.map one
@@ -600,13 +655,18 @@ module Plugins =
 
     // The plugin to run and its arguments: the longest plugin whose words start the words typed (the path of the
     // stub and what followed it), so `app remote sync` runs `app-remote-sync` when it exists, not `app-remote`.
-    let private target (plugins: DiscoveredPlugin list) (ctx: Context) : (DiscoveredPlugin * string list) option =
-        let words = ctx.Path @ (ctx.External |> Option.map snd |> Option.defaultValue [])
+    let private resolve (plugins: DiscoveredPlugin list) (words: string list) : (DiscoveredPlugin * string list) option =
         plugins
         |> List.filter (fun p -> isPrefix p.Words words)
         |> List.sortByDescending (fun p -> p.Words.Length)
         |> List.tryHead
         |> Option.map (fun p -> p, List.skip p.Words.Length words)
+
+    // The words of a stub's command line: its path, then what followed it.
+    let private stubWords (ctx: Context) : string list = ctx.Path @ (ctx.External |> Option.map snd |> Option.defaultValue [])
+
+    let private target (plugins: DiscoveredPlugin list) (ctx: Context) : (DiscoveredPlugin * string list) option =
+        resolve plugins (stubWords ctx)
 
     // What can be checked before starting: 127 when the file has gone since it was listed, 126 when a script
     // plugin is given an argument that cannot be passed to it safely.
@@ -627,13 +687,15 @@ module Plugins =
         (io: RunIo)
         (o: PluginHostOptions)
         (root: Command)
-        (plugins: DiscoveredPlugin list)
+        (plugins: unit -> DiscoveredPlugin list)
         (isTask: bool)
         (running: bool ref)
+        (wordsOf: Context -> string list)
+        (notFound: string list -> HandlerError)
         : Handler =
         let prepare (ctx: Context) : Result<DiscoveredPlugin * string * ProcessArgs * (string * string) list, HandlerError> =
-            match target plugins ctx with
-            | None -> Error(failure 127 ("no plugin for '" + String.concat " " (ctx.Path @ (ctx.External |> Option.map snd |> Option.defaultValue [])) + "'"))
+            match resolve (plugins ()) (wordsOf ctx) with
+            | None -> Error(notFound (wordsOf ctx))
             | Some(p, args) ->
                 match precheck env p args with
                 | Error e -> Error e
@@ -671,6 +733,413 @@ module Plugins =
                     finally
                         unsubscribe ())
 
+    // ---------------------------------------------------------------- the management subcommand
+
+    type private ResultBuilder() =
+        member _.Bind(r: Result<'a, 'e>, f: 'a -> Result<'b, 'e>) : Result<'b, 'e> = Result.bind f r
+        member _.Return(x: 'a) : Result<'a, 'e> = Ok x
+        member _.ReturnFrom(r: Result<'a, 'e>) : Result<'a, 'e> = r
+
+    let private result = ResultBuilder()
+
+    let private orFail (e: HandlerError) (x: 'a option) : Result<'a, HandlerError> =
+        match x with
+        | Some v -> Ok v
+        | None -> Error e
+
+    let private guard (ok: bool) (e: HandlerError) : Result<unit, HandlerError> = if ok then Ok() else Error e
+
+    // The folder of an installed plugin is its name with the words joined by dashes (`remote-sync`) and a literal
+    // dash written `_`.
+    let private folderName (words: string list) : string =
+        words |> List.map (fun w -> w.Replace('-', '_')) |> String.concat "-"
+
+    // A plugin is named by what `list` shows (`remote sync`) or by its folder (`remote-sync`).
+    let private isNamed (p: DiscoveredPlugin) (arg: string) : bool = p.Name = arg || folderName p.Words = arg
+
+    let private entryNamed (arg: string) (e: IndexEntry) : bool = e.Name = arg || e.Name = arg.Replace(' ', '-')
+
+    let private lastSegment (path: string) : string = path.Split([| '/'; '\\' |]) |> Array.last
+
+    let private isScriptFile (env: PluginEnv) (path: string) : bool =
+        let lower = path.ToLowerInvariant()
+        env.Os = Os.Windows && (lower.EndsWith ".cmd" || lower.EndsWith ".bat")
+
+    let private pretty (text: string) : string =
+        match JsonValue.TryParse text with
+        | Some v -> v.ToString true
+        | None -> text
+
+    // The plugin name a source stands for: its last path segment without `.exe` / `.cmd` / `.bat` and the prefix.
+    let private nameFromSource (o: PluginHostOptions) (source: string) : string option =
+        let last = lastSegment (source.TrimEnd([| '/'; '\\' |]))
+        let lower = last.ToLowerInvariant()
+        let stem =
+            match [ ".exe"; ".cmd"; ".bat" ] |> List.tryFind (fun e -> lower.EndsWith e) with
+            | Some e -> last.Substring(0, last.Length - e.Length)
+            | None -> last
+        let name = if stem.StartsWith(o.NamePrefix, StringComparison.Ordinal) then stem.Substring o.NamePrefix.Length else stem
+        if validName name && (wordsOf o name).IsSome then Some name else None
+
+    // Whether a built-in command is where a plugin of these words would be.
+    let private builtinNamed (root: Command) (o: PluginHostOptions) (words: string list) : bool =
+        let rec go (cmd: Command) (ws: string list) =
+            match ws with
+            | [] -> false
+            | [ w ] -> cmd.Subcommands |> List.exists (named w)
+            | w :: rest ->
+                match cmd.Subcommands |> List.tryFind (named w) with
+                | Some s -> go s rest
+                | None -> false
+        match words with
+        | [ w ] -> w = "help" || Some w = o.ManageCommand || go root words
+        | _ -> go root words
+
+    // The file a managed plugin is installed as: `<prefix><name>`, with `.exe` on Windows (or the `.cmd` / `.bat` of a script).
+    let private installedFileName (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (name: string) (source: string) : Result<string, string> =
+        let stem = o.NamePrefix + name
+        if env.Os = Os.Windows then
+            let lower = source.ToLowerInvariant()
+            if lower.EndsWith ".cmd" || lower.EndsWith ".bat" then
+                if o.WindowsScripts then Ok(stem + lower.Substring(lower.Length - 4)) else Error(m.PluginNotEnabled source)
+            else
+                Ok(stem + ".exe")
+        else
+            Ok stem
+
+    let private managedOrFail (env: PluginEnv) (o: PluginHostOptions) (m: Messages) : Result<string, HandlerError> =
+        managedDirectory env o |> orFail (failure 1 m.PluginErrNoManaged)
+
+    // Make the plugin's folder and let the installer fill it.
+    let private fetchInto
+        (env: PluginEnv)
+        (o: PluginHostOptions)
+        (m: Messages)
+        (installer: Installer)
+        (name: string)
+        (fileName: string)
+        (source: string)
+        (pin: string option)
+        : Result<Fetched, HandlerError> =
+        match managedDirectory env o with
+        | None -> Error(failure 1 m.PluginErrNoManaged)
+        | Some managed ->
+            let folder = join env.Os [ managed; name ]
+            try
+                env.CreateDirectory folder
+                match installer.Fetch env { Source = source; Pin = pin; Folder = folder; FileName = fileName; Messages = m } with
+                | Ok f -> Ok f
+                | Error reason -> Error(failure 1 (m.PluginErrFetch source reason))
+            with ex ->
+                Error(failure 1 (m.PluginErrFetch source ex.Message))
+
+    // What was just put in place, described, as its index entry; and whether it described itself.
+    let private entryFor (env: PluginEnv) (o: PluginHostOptions) (name: string) (fetched: Fetched) (pin: string option) : IndexEntry * bool =
+        let words = defaultArg (wordsOf o name) [ name ]
+        let p: DiscoveredPlugin =
+            { Name = String.concat " " words
+              Words = words
+              Path = fetched.Path
+              Source = Managed
+              Shadowed = []
+              Script = isScriptFile env fetched.Path
+              Description = None }
+        let text = ask env o p
+        let version = text |> Option.bind (accept o) |> Option.bind (fun i -> i.Version)
+        let entry: IndexEntry =
+            { Name = name
+              Path = fetched.Path
+              Source = fetched.Source
+              Version = version
+              Pin = pin
+              Describe = text }
+        entry, text.IsSome
+
+    // Add or replace an entry in `index.json`.
+    let private putEntry (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (entry: IndexEntry) : Result<unit, HandlerError> =
+        let others = readIndex env o |> List.filter (fun e -> e.Name <> entry.Name)
+        writeIndex env o ((others @ [ entry ]) |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name)))
+        |> Result.mapError (fun reason -> failure 1 (m.PluginErrIo reason))
+
+    let private installerFor (o: PluginHostOptions) (source: string) : Installer option =
+        o.Installers |> List.tryFind (fun i -> i.Recognises source)
+
+    let private install
+        (env: PluginEnv)
+        (o: PluginHostOptions)
+        (root: Command)
+        (m: Messages)
+        (source: string)
+        (pin: string option)
+        (force: bool)
+        : Result<IndexEntry * bool, HandlerError> =
+        result {
+            let! _ = managedOrFail env o m
+            let! installer = installerFor o source |> orFail (failure 1 (m.PluginErrNoInstaller source))
+            do! guard (pin.IsNone || installer.SupportsPin) (failure 2 (m.PluginErrNoPin installer.Name))
+            let! name = nameFromSource o source |> orFail (failure 2 (m.PluginErrName source))
+            do! guard (not (builtinNamed root o (defaultArg (wordsOf o name) [ name ]))) (failure 1 (m.PluginErrBuiltin name))
+            let installed =
+                readIndex env o |> List.exists (fun e -> e.Name = name)
+                || scan env o |> List.exists (fun p -> p.Source = Managed && isNamed p name)
+            do! guard (force || not installed) (failure 1 (m.PluginErrExists name))
+            let! fileName = installedFileName env o m name source |> Result.mapError (failure 1)
+            let! fetched = fetchInto env o m installer name fileName source pin
+            let entry, described = entryFor env o name fetched pin
+            do! putEntry env o m entry
+            return entry, described
+        }
+
+    // Fetch an installed plugin again from the source its index entry records, keeping its pin.
+    let private upgradeOne (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (e: IndexEntry) : Result<IndexEntry * bool, HandlerError> =
+        result {
+            do! guard (validName e.Name) (failure 1 (m.PluginErrNotFound e.Name))
+            do! guard (e.Source <> "") (failure 1 (m.PluginErrNoSource e.Name))
+            let! installer = installerFor o e.Source |> orFail (failure 1 (m.PluginErrNoInstaller e.Source))
+            let pin = if installer.SupportsPin then e.Pin else None
+            let! fetched = fetchInto env o m installer e.Name (lastSegment e.Path) e.Source pin
+            let entry, described = entryFor env o e.Name fetched pin
+            do! putEntry env o m entry
+            return entry, described
+        }
+
+    // Delete an installed plugin's folder and its index entry.
+    let private remove (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (arg: string) : Result<string, HandlerError> =
+        result {
+            let! managed = managedOrFail env o m
+            let index = readIndex env o
+            let scanned = scan env o
+            let folder =
+                match index |> List.tryFind (entryNamed arg), scanned |> List.tryFind (fun p -> p.Source = Managed && isNamed p arg) with
+                | Some e, _ -> Some e.Name
+                | None, Some p -> Some(folderName p.Words)
+                | None, None -> None
+            let! folder =
+                match folder with
+                | Some f when validName f -> Ok f
+                | Some _ -> Error(failure 1 (m.PluginErrNotFound arg))
+                | None when scanned |> List.exists (fun p -> isNamed p arg) -> Error(failure 1 (m.PluginErrNotManaged arg))
+                | None -> Error(failure 1 (m.PluginErrNotFound arg))
+            do!
+                try
+                    env.DeleteDirectory(join env.Os [ managed; folder ])
+                    Ok()
+                with ex ->
+                    Error(failure 1 (m.PluginErrIo ex.Message))
+            do!
+                writeIndex env o (index |> List.filter (fun e -> e.Name <> folder))
+                |> Result.mapError (fun reason -> failure 1 (m.PluginErrIo reason))
+            return folder
+        }
+
+    // The stored describe envelope of a plugin: the index for a managed one, else the describe cache.
+    let private storedEnvelope (env: PluginEnv) (o: PluginHostOptions) (p: DiscoveredPlugin) : string option =
+        let fromIndex =
+            match p.Source with
+            | Managed -> readIndex env o |> List.tryFind (fun e -> e.Path = p.Path) |> Option.bind (fun e -> e.Describe)
+            | _ -> None
+        match fromIndex with
+        | Some text -> Some text
+        | None ->
+            match env.Stat p.Path with
+            | Some stamp -> readCache env o |> List.tryFind (fun c -> c.CPath = p.Path && c.CStamp = stamp) |> Option.bind (fun c -> c.CDescribe)
+            | None -> None
+
+    // Keep a new answer: in the index entry of a managed plugin, else in the describe cache.
+    let private storeEnvelope (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (p: DiscoveredPlugin) (text: string) : Result<unit, HandlerError> =
+        let version = accept o text |> Option.bind (fun i -> i.Version)
+        let index = readIndex env o
+        match p.Source, index |> List.tryFind (fun e -> e.Path = p.Path) with
+        | Managed, Some entry ->
+            let entry = { entry with Describe = Some text; Version = version }
+            putEntry env o m entry
+        | _ ->
+            match env.Stat p.Path with
+            | None -> Ok()
+            | Some stamp ->
+                let cache = readCache env o |> List.filter (fun c -> c.CPath <> p.Path)
+                writeCache env o (cache @ [ { CPath = p.Path; CStamp = stamp; CDescribe = Some text } ])
+                Ok()
+
+    let private describeCommand (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
+        let arg = Context.getString "name" ctx
+        match scan env o |> List.tryFind (fun p -> isNamed p arg) with
+        | None -> Error(failure 1 (m.PluginErrNotFound arg))
+        | Some p ->
+            let noAnswer = failure 1 (m.PluginErrNoAnswer p.Name)
+            if Context.flag "refresh" ctx then
+                match ask env o p with
+                | None -> Error noAnswer
+                | Some text ->
+                    match storeEnvelope env o m p text with
+                    | Error e -> Error e
+                    | Ok() ->
+                        ctx.Out(pretty text + "\n")
+                        Ok 0
+            else
+                // Not described yet (a plugin that was not installed): `describe` asks once and caches the answer.
+                let stored =
+                    match storedEnvelope env o p with
+                    | Some text -> Some text
+                    | None ->
+                        // Asked once and kept (a cache that cannot be written only costs a question next time).
+                        let answer = ask env o p
+                        answer |> Option.iter (fun text -> storeEnvelope env o m p text |> ignore)
+                        answer
+                match stored with
+                | Some text ->
+                    ctx.Out(pretty text + "\n")
+                    Ok 0
+                | None -> Error noAnswer
+
+    let private sourceName (p: DiscoveredPlugin) : string =
+        match p.Source with
+        | Managed -> "managed"
+        | Directory _ -> "directory"
+        | OnPath -> "PATH"
+
+    // One row per plugin; JSON and YAML keys stay English whatever the language of the headings.
+    let private listTable (m: Messages) (plugins: DiscoveredPlugin list) : Flap.Console.Table =
+        let t =
+            Flap.Console.Table.empty
+            |> Flap.Console.Table.column m.PluginColName
+            |> Flap.Console.Table.column m.PluginColVersion
+            |> Flap.Console.Table.column m.PluginColSource
+            |> Flap.Console.Table.column m.PluginColPath
+            |> Flap.Console.Table.column m.PluginColDescribes
+            |> Flap.Console.Table.column m.PluginColNotes
+            |> Flap.Console.Table.key 0 "name"
+            |> Flap.Console.Table.key 1 "version"
+            |> Flap.Console.Table.key 2 "source"
+            |> Flap.Console.Table.key 3 "path"
+            |> Flap.Console.Table.key 4 "describes"
+            |> Flap.Console.Table.key 5 "notes"
+            |> Flap.Console.Table.wrapCol 3
+        let orNull (s: string) : Flap.Console.Cell = if s = "" then { Text = ""; Value = Flap.Console.CellValue.Null } else Flap.Console.Cell.text s
+        plugins
+        |> List.fold
+            (fun (acc: Flap.Console.Table) p ->
+                let notes =
+                    (if p.Script then [ "script" ] else [])
+                    @ (if p.Shadowed.IsEmpty then [] else [ m.PluginNoteShadows p.Shadowed ])
+                Flap.Console.Table.rowOf
+                    [ Flap.Console.Cell.text p.Name
+                      orNull (p.Description |> Option.bind (fun i -> i.Version) |> Option.defaultValue "")
+                      Flap.Console.Cell.text (sourceName p)
+                      Flap.Console.Cell.text p.Path
+                      Flap.Console.Cell.bool p.Description.IsSome
+                      |> Flap.Console.Cell.withDisplay (if p.Description.IsSome then m.PluginYes else m.PluginNo)
+                      orNull (String.concat "; " notes) ]
+                    acc)
+            t
+
+    let private listCommand (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (width: int) (ctx: Context) : Result<int, HandlerError> =
+        let format =
+            match Context.tryString "output" ctx |> Option.map Output.format with
+            | Some(Ok f) -> f
+            | _ -> OutputFormat.Table
+        let plugins = discoverWith env o
+        for path in notEnabled env o do
+            ctx.Err(m.PluginNotEnabled(lastSegment path) + "\n")
+        if plugins.IsEmpty && format = OutputFormat.Table then
+            ctx.Out(m.PluginNoneFound + "\n")
+        else
+            ctx.Out(Output.render format width (listTable m plugins) + "\n")
+        Ok 0
+
+    let private installCommand (env: PluginEnv) (o: PluginHostOptions) (root: Command) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
+        match install env o root m (Context.getString "source" ctx) (Context.tryString "pin" ctx) (Context.flag "force" ctx) with
+        | Error e -> Error e
+        | Ok(entry, described) ->
+            ctx.Out(m.PluginInstalled entry.Name entry.Source + "\n")
+            if not described then ctx.Err(m.PluginNoDescribe entry.Name + "\n")
+            Ok 0
+
+    let private upgradeCommand (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
+        let index = readIndex env o
+        let targets =
+            match Context.tryString "name" ctx with
+            | Some arg ->
+                match index |> List.tryFind (entryNamed arg) with
+                | Some e -> Ok [ e ]
+                | None ->
+                    if scan env o |> List.exists (fun p -> isNamed p arg) then Error(failure 1 (m.PluginErrNotManaged arg))
+                    else Error(failure 1 (m.PluginErrNotFound arg))
+            | None when Context.flag "all" ctx -> Ok index
+            | None -> Error(failure 2 m.PluginErrUpgradeWhat)
+        match targets with
+        | Error e -> Error e
+        | Ok [] ->
+            ctx.Out(m.PluginNothingToUpgrade + "\n")
+            Ok 0
+        | Ok entries ->
+            // Every plugin is tried; the first problem is the one reported, after the others were upgraded.
+            let outcomes =
+                entries
+                |> List.map (fun e ->
+                    match upgradeOne env o m e with
+                    | Ok(entry, described) ->
+                        ctx.Out(m.PluginUpgraded entry.Name + "\n")
+                        if not described then ctx.Err(m.PluginNoDescribe entry.Name + "\n")
+                        None
+                    | Error err -> Some err)
+            match outcomes |> List.choose id with
+            | [] -> Ok 0
+            | [ err ] -> Error err
+            | err :: rest ->
+                for r in rest do
+                    ctx.Err(m.LabelError + " " + r.Message + "\n")
+                Error err
+
+    let private removeCommand (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
+        match remove env o m (Context.getString "name" ctx) with
+        | Error e -> Error e
+        | Ok name ->
+            ctx.Out(m.PluginRemoved name + "\n")
+            Ok 0
+
+    // Give the management subcommand its handlers and the completion of plugin names (both need the `PluginEnv`).
+    let private attachManagement (env: PluginEnv) (io: RunIo) (isTask: bool) (running: bool ref) (root: Command) (cmd: Command) : Command =
+        match cmd.HostPlugins with
+        | Some o when o.ManageCommand.IsSome ->
+            let m = Command.messagesOf cmd
+            let width = defaultArg cmd.HelpWidth 1000
+            let sync f = Some(SyncHandler f)
+            let names (managedOnly: bool) (word: string) : string list =
+                let found =
+                    scan env o
+                    |> List.filter (fun p -> not managedOnly || p.Source = Managed)
+                    |> List.map (fun p -> if managedOnly then folderName p.Words else p.Name)
+                found |> List.filter (fun n -> n.StartsWith(word, StringComparison.Ordinal))
+            let completing (managedOnly: bool) (sub: Command) : Command =
+                { sub with Args = sub.Args |> List.map (fun a -> if a.Id = "name" then Arg.completerValues (names managedOnly) a else a) }
+            let exec =
+                handlerOf
+                    env
+                    io
+                    o
+                    root
+                    (fun () -> scan env o)
+                    isTask
+                    running
+                    (fun ctx -> Context.getString "name" ctx :: Context.getMany "args" ctx)
+                    (fun words -> failure 127 (m.PluginErrNotFound(List.head words)))
+            let wire (sub: Command) : Command =
+                match sub.Name with
+                | "list" -> { sub with Handler = sync (listCommand env o m width) }
+                | "describe" -> { completing false sub with Handler = sync (describeCommand env o m) }
+                | "exec" -> { completing false sub with Handler = Some exec }
+                | "install" -> { sub with Handler = sync (installCommand env o root m) }
+                | "upgrade" -> { completing true sub with Handler = sync (upgradeCommand env o m) }
+                | "remove" -> { completing true sub with Handler = sync (removeCommand env o m) }
+                | _ -> sub
+            let manage = o.ManageCommand.Value
+            { cmd with
+                Subcommands =
+                    cmd.Subcommands
+                    |> List.map (fun s -> if s.Name = manage then { s with Subcommands = s.Subcommands |> List.map wire } else s) }
+        | _ -> cmd
+
     // The command to run: the root as it is when the first word is a built-in command (nothing is scanned), else
     // with a stub per plugin found. Only help and completion output, which show the listing, ask the plugins to
     // describe themselves; running a plugin, and every error, need names alone.
@@ -686,7 +1155,8 @@ module Plugins =
                 match scan env o with
                 | [] -> root
                 | scanned ->
-                    let handlerFor (_: DiscoveredPlugin) = Some(handlerOf env io o root scanned isTask running)
+                    let notFound (words: string list) = failure 127 ("no plugin for '" + String.concat " " words + "'")
+                    let handlerFor (_: DiscoveredPlugin) = Some(handlerOf env io o root (fun () -> scanned) isTask running stubWords notFound)
                     let light = attachWith handlerFor scanned root
                     // Completing the first word lists the plugins with what they say about themselves, and completing
                     // inside a plugin falls back on its tree; completing inside a built-in command needs neither.
@@ -752,7 +1222,7 @@ module Plugins =
         | None ->
         let running = ref false
         let io = guardExit running io
-        Command.runWith io argv (build env io false running argv cmd)
+        Command.runWith io argv (build env io false running argv cmd |> attachManagement env io false running cmd)
 
     /// `runWith` that waits for the plugin with `PluginEnv.ExecTask` instead of blocking (`Exec` when there is none),
     /// so a plugin is just another task handler. The host does not exit on Ctrl+C while the plugin runs.
@@ -764,7 +1234,7 @@ module Plugins =
         | None ->
         let running = ref false
         let io = guardExit running io
-        Command.runTaskWith io argv (build env io true running argv cmd)
+        Command.runTaskWith io argv (build env io true running argv cmd |> attachManagement env io true running cmd)
 
     /// `runTaskWith` as an `Async`.
     let runAsyncWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Async<int> =

@@ -1,0 +1,10 @@
+Fetch installed plugins again from where they came from
+
+Usage: app plugin upgrade [OPTIONS] [<NAME>]
+
+Arguments:
+  <NAME>  The name of the plugin
+
+Options:
+      --all   Upgrade every installed plugin
+  -h, --help  Print help (see a summary with '-h')

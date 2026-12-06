@@ -1,0 +1,8 @@
+List the plugins that were found
+
+Usage: app plugin list [OPTIONS]
+
+Options:
+  -o, --output <FORMAT>  How to print the list [default: table] [possible
+                         values: table, json, yaml, csv, tsv, markdown]
+  -h, --help             Print help (see more with '--help')

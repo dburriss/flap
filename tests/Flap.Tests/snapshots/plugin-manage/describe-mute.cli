@@ -1,0 +1,4 @@
+$ app plugin describe mute
+? 1
+--- stderr
+error: plugin 'mute' did not describe itself

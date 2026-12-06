@@ -1,0 +1,4 @@
+$ app plugin describe nope
+? 1
+--- stderr
+error: there is no plugin named 'nope'

@@ -1,0 +1,4 @@
+$ app plugin upgrade
+? 2
+--- stderr
+error: give the name of a plugin, or --all

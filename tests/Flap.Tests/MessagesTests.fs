@@ -4,6 +4,7 @@ open Xunit
 open Flap
 open Flap.Console
 open Flap.Testing
+open Flap.Tests.FakePluginEnv
 open Microsoft.FSharp.Reflection
 
 // --- a probe record: every field returns a marker that names it and shows its arguments ---
@@ -56,6 +57,63 @@ let private warningsOf (argv: string list) (env: (string * string) list) (cmd: C
 let private p (c: Command) = c |> Command.messages probe
 
 let private flag id = Arg.create id |> Arg.long id |> Arg.flag
+
+// The management subcommand: its help and every outcome of its subcommands, worded with the probe record.
+let private pluginTexts () : string list =
+    let opts = PluginHostOptions.create "app" |> PluginHostOptions.managedDirectory "/data/plugins"
+    let app (o: PluginHostOptions) =
+        Command.create "app" |> p |> Command.subcommand (Command.create "build" |> Command.handler (fun _ -> 0)) |> Plugins.enable o
+    let foo = "/data/plugins/foo/app-foo"
+    let fresh () =
+        let f = Fake(Os.Linux, [ "HOME", "/home/u" ])
+        f.Answer(foo, Ok(envelope "app" "foo" "Do foo"))
+        f.File("/src/app-foo", "x")
+        f.File("/src/app-mute", "x")
+        f.File("/src/app-build", "x")
+        f
+    let go (f: Fake) (o: PluginHostOptions) (argv: string list) =
+        let r = runPlugins f.Env [ "PATH", "/usr/local/bin" ] ("plugin" :: argv) (app o)
+        r.Stdout + r.Stderr
+    let help = [ []; [ "list" ]; [ "describe" ]; [ "exec" ]; [ "install" ]; [ "upgrade" ]; [ "remove" ] ] |> List.map (fun a -> run ("plugin" :: a @ [ "--help" ]) (app opts))
+    let onPath = Fake(Os.Linux, [ "HOME", "/home/u" ])
+    onPath.Plugin(foo, Ok(envelope "app" "foo" "Do foo"))
+    onPath.Vars.["PATH"] <- "/usr/local/bin"
+    onPath.Exe "/usr/local/bin/app-foo"
+    onPath.Exe "/usr/local/bin/app-bar"
+    let windows = Fake(Os.Windows, [])
+    windows.Exe "C:\\p\\foo\\app-foo.cmd"
+    let noSource = Fake(Os.Linux, [ "HOME", "/home/u" ])
+    noSource.Plugin(foo, Ok(envelope "app" "foo" "Do foo"))
+    noSource.File("/data/plugins/index.json", """{ "indexVersion": 1, "plugins": [ { "name": "foo", "path": "/data/plugins/foo/app-foo", "source": "", "version": null, "pin": null, "describe": null } ] }""")
+    let installed = fresh ()
+    let _ = go installed opts [ "install"; "/src/app-foo" ]
+    let failing = fresh ()
+    failing.FailWrites <- true
+    help
+    @ [ go onPath (opts |> PluginHostOptions.searchPath) [ "list" ]
+        go (Fake(Os.Linux, [])) opts [ "list" ]
+        go windows (PluginHostOptions.create "app" |> PluginHostOptions.managedDirectory "C:\\p") [ "list" ]
+        go (fresh ()) opts [ "install"; "/src/app-mute" ]
+        go installed opts [ "install"; "/src/app-foo" ]
+        go (fresh ()) opts [ "install"; "/src/missing" ]
+        go (fresh ()) opts [ "install"; "https://example.com/app-foo" ]
+        go (fresh ()) opts [ "install"; "/src/app-foo"; "--pin"; "v1" ]
+        go (fresh ()) opts [ "install"; "/src/APP" ]
+        go (fresh ()) opts [ "install"; "/src/app-build" ]
+        go (fresh ()) (opts |> PluginHostOptions.noManagedDirectory) [ "install"; "/src/app-foo" ]
+        go failing opts [ "install"; "/src/app-foo" ]
+        go installed opts [ "upgrade"; "foo" ]
+        go (Fake(Os.Linux, [])) opts [ "upgrade"; "--all" ]
+        go installed opts [ "upgrade" ]
+        go installed opts [ "upgrade"; "nope" ]
+        go onPath (opts |> PluginHostOptions.searchPath) [ "upgrade"; "foo" ]
+        go noSource opts [ "upgrade"; "foo" ]
+        go installed opts [ "remove"; "foo" ]
+        go (fresh ()) opts [ "describe"; "nope" ]
+        go (fresh ()) opts [ "exec"; "nope" ] ]
+    @ [ (let f = fresh ()
+         f.Exe "/data/plugins/mute/app-mute"
+         go f opts [ "describe"; "mute" ]) ]
 
 let private corpus () : string list =
     let styleValues =
@@ -215,7 +273,9 @@ let private corpus () : string list =
       warningsOf [ "legacy-sub" ] [] deprec
       warningsOf [] [ "DEP_OLD", "1" ] deprec
       // the built-in completion subcommand
-      run [ "completion"; "--help" ] completion ]
+      run [ "completion"; "--help" ] completion
+      // the plugin management subcommand
+      yield! pluginTexts () ]
 
 [<Fact>]
 let ``every message key is used by a built-in message`` () =
@@ -231,7 +291,9 @@ let private englishPhrases =
       "unexpected"; "unrecognized"; "ambiguous"; "required"; "invalid value"; "similar"; "more values"; "equal sign"
       "cannot be used"; "to also be provided"; "is given"; "are given"; "from environment"; "from config"; "expected"
       "response file"; "includes itself"; "nested"; "cannot be read"; "not an accepted"; "Installing"; "Generate the"
-      "The shell to generate"; "how to install"; "unknown key"; "to pass '"; "a subcommand is" ]
+      "The shell to generate"; "how to install"; "unknown key"; "to pass '"; "a subcommand is"
+      "Manage plugins"; "No plugins found"; "Installed plugin"; "is already installed"; "built-in command, so"
+      "found but not enabled"; "describe itself"; "no plugin named" ]
 
 [<Fact>]
 let ``no built-in message bypasses the record`` () =

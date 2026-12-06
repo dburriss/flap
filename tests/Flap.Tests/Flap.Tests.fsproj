@@ -62,6 +62,7 @@
     <Compile Include="DirsTests.fs" />
     <Compile Include="ConfigFilesTests.fs" />
     <Compile Include="ConfigHelpTests.fs" />
+    <Compile Include="FakePluginEnv.fs" />
     <Compile Include="MessagesTests.fs" />
     <Compile Include="TranslationTests.fs" />
     <Compile Include="CliRunnerTests.fs" />
@@ -71,13 +72,14 @@
     <Compile Include="PluginHostTests.fs" />
     <Compile Include="PluginTests.fs" />
     <Compile Include="PluginSpecTests.fs" />
-    <Compile Include="FakePluginEnv.fs" />
     <Compile Include="PluginsScanTests.fs" />
     <Compile Include="PluginsDescribeTests.fs" />
     <Compile Include="PluginsAttachTests.fs" />
     <Compile Include="PluginsRunTests.fs" />
     <Compile Include="PluginsScriptTests.fs" />
     <Compile Include="PluginsCompletionTests.fs" />
+    <Compile Include="InstallerTests.fs" />
+    <Compile Include="PluginsManageTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

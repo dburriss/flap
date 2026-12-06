@@ -1,0 +1,10 @@
+Usage: app [OPTIONS] [COMMAND]
+
+Commands:
+  build   Build it
+  plugin  Manage plugins
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help (see a summary with '-h')
+  -V, --version  Print version

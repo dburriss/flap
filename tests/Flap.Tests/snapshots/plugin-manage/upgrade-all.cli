@@ -1,0 +1,5 @@
+$ app plugin upgrade --all
+? 0
+--- stdout
+Upgraded plugin 'bar'
+Upgraded plugin 'foo'

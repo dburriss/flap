@@ -1,0 +1,4 @@
+$ app plugin install /src/app-foo --pin v1
+? 2
+--- stderr
+error: installing from a local file cannot be pinned

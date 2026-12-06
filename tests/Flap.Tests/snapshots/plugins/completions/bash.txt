@@ -9,23 +9,33 @@ _app() {
         case "$cmd,$w" in
         'app,build') cmd='app__build'; pos=0; continue ;;
         'app,remote') cmd='app__remote'; pos=0; continue ;;
+        'app,plugin') cmd='app__plugin'; pos=0; continue ;;
         'app,bare') cmd='app__bare'; pos=0; continue ;;
         'app,foo') cmd='app__foo'; pos=0; continue ;;
         'app__remote,add') cmd='app__remote__add'; pos=0; continue ;;
+        'app__plugin,list') cmd='app__plugin__list'; pos=0; continue ;;
+        'app__plugin,describe') cmd='app__plugin__describe'; pos=0; continue ;;
+        'app__plugin,exec') cmd='app__plugin__exec'; pos=0; continue ;;
+        'app__plugin,install') cmd='app__plugin__install'; pos=0; continue ;;
+        'app__plugin,upgrade') cmd='app__plugin__upgrade'; pos=0; continue ;;
+        'app__plugin,remove') cmd='app__plugin__remove'; pos=0; continue ;;
         'app__foo,deploy') cmd='app__foo__deploy'; pos=0; continue ;;
         esac
         case "$cmd,$w" in
+        'app__plugin__list,-o'|'app__plugin__list,--output') skip=1; lastopt="$w"; continue ;;
+        'app__plugin__install,--pin') skip=1; lastopt="$w"; continue ;;
         esac
         [[ "$w" == -* ]] || pos=$((pos+1))
     done
     if (( skip )); then
         case "$cmd,$lastopt" in
+        'app__plugin__list,-o'|'app__plugin__list,--output') vals=('table' 'json' 'yaml' 'csv' 'tsv' 'markdown') ;;
         esac
     else
         case "$cmd" in
         'app')
             opts=('-h' '--help' '-V' '--version' '-v' '--verbose')
-            subs=('build' 'remote' 'bare' 'foo')
+            subs=('build' 'remote' 'plugin' 'bare' 'foo')
             ;;
         'app__build')
             opts=('-h' '--help' '-v' '--verbose')
@@ -36,6 +46,34 @@ _app() {
             subs=('add')
             ;;
         'app__remote__add')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__plugin')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=('list' 'describe' 'exec' 'install' 'upgrade' 'remove')
+            ;;
+        'app__plugin__list')
+            opts=('-h' '--help' '-o' '--output' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__plugin__describe')
+            opts=('-h' '--help' '--refresh' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__plugin__exec')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__plugin__install')
+            opts=('-h' '--help' '--pin' '--force' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__plugin__upgrade')
+            opts=('-h' '--help' '--all' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__plugin__remove')
             opts=('-h' '--help' '-v' '--verbose')
             subs=()
             ;;

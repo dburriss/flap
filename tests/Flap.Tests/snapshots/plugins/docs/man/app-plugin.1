@@ -1,0 +1,43 @@
+.TH "APP\-PLUGIN" 1 "2026-12-06" "app 2.0.0" "User Commands"
+.SH NAME
+app\-plugin \- Manage plugins
+.SH SYNOPSIS
+\fBapp plugin\fR [\fIOPTIONS\fR] <\fICOMMAND\fR>
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Print more
+.SH SUBCOMMANDS
+.TP
+\fBapp\-plugin\-list\fR(1)
+List the plugins that were found
+.TP
+\fBapp\-plugin\-describe\fR(1)
+Show what a plugin says about itself
+.TP
+\fBapp\-plugin\-exec\fR(1)
+Run a plugin, even when a built-in command has the same name
+.TP
+\fBapp\-plugin\-install\fR(1)
+Install a plugin into the managed folder
+.TP
+\fBapp\-plugin\-upgrade\fR(1)
+Fetch installed plugins again from where they came from
+.TP
+\fBapp\-plugin\-remove\fR(1)
+Remove an installed plugin
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+2.0.0
+.SH SEE ALSO
+\fBapp\fR(1), \fBapp\-plugin\-list\fR(1), \fBapp\-plugin\-describe\fR(1), \fBapp\-plugin\-exec\fR(1), \fBapp\-plugin\-install\fR(1), \fBapp\-plugin\-upgrade\fR(1), \fBapp\-plugin\-remove\fR(1)

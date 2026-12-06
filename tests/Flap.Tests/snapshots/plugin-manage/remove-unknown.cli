@@ -1,0 +1,4 @@
+$ app plugin remove nope
+? 1
+--- stderr
+error: there is no plugin named 'nope'

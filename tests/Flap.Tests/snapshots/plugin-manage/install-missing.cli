@@ -1,0 +1,4 @@
+$ app plugin install /src/app-foo
+? 1
+--- stderr
+error: cannot install '/src/app-foo': there is no file '/src/app-foo'

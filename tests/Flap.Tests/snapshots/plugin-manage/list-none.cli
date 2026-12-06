@@ -1,0 +1,4 @@
+$ app plugin list
+? 0
+--- stdout
+No plugins found.

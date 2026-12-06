@@ -1,0 +1,4 @@
+$ app plugin remove foo
+? 0
+--- stdout
+Removed plugin 'foo'
