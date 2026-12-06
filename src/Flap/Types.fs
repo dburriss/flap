@@ -34,6 +34,24 @@ module CompletionOptions =
     /// Replace the default description.
     let about (text: string) (o: CompletionOptions) = { o with About = Some text }
 
+/// How a program presents itself as a plugin (`Command.pluginWith`).
+type PluginOptions =
+    { /// The host this program is a plugin of (`app` for `app foo`).
+      ForHost: string
+      /// The oldest host contract version (`FLAP_PLUGIN_API`) the plugin works with, written to its describe
+      /// output for the host to check.
+      MinHostApi: int option
+      /// Keep the plugin's own theme instead of the host's (`FLAP_PLUGIN_THEME`).
+      OwnTheme: bool }
+
+module PluginOptions =
+    /// The host the program is a plugin of: `PluginOptions.forHost "app"`.
+    let forHost (host: string) (o: PluginOptions) = { o with ForHost = host }
+    /// The oldest host contract version the plugin works with.
+    let minHostApi (n: int) (o: PluginOptions) = { o with MinHostApi = Some n }
+    /// Keep the plugin's own theme instead of taking the host's.
+    let ownTheme (o: PluginOptions) = { o with OwnTheme = true }
+
 /// What a host tells a plugin about itself through the environment (the plugin contract, version 1): read it with
 /// `PluginHost.tryRead`.
 type PluginHost =
@@ -49,6 +67,9 @@ type PluginHost =
 module PluginHost =
     /// The contract version this Flap writes in a plugin's describe output (`flapPlugin`) and reads back.
     let version : int = 1
+
+    /// The id and long name of the hidden root flag that makes a plugin describe itself (`--flap-describe`).
+    let describeFlag : string = "flap-describe"
 
     /// Whether the environment says this program was started as plugin `name` of host `host`:
     /// `FLAP_PLUGIN_HOST` equals `host` **and** `FLAP_PLUGIN_NAME` equals `name`. A variable meant for another
@@ -590,6 +611,8 @@ type Command =
       SubcommandPrecedenceOverArg: bool
       /// The built-in completion subcommand, if `Command.withCompletionCommand` added one (root command only).
       Completion: CompletionOptions option
+      /// Set by `Command.plugin`: the program is a plugin of `ForHost` (root command only).
+      Plugin: PluginOptions option
       /// Heading under which this command is listed in its parent's help (help only; `None` = `Commands:`).
       CommandHelpHeading: string option
       /// When help and errors are coloured (read from the root command only).

@@ -1,0 +1,6 @@
+$ foo --region eu
+? 2
+--- stderr
+error: a subcommand is required but one was not provided
+
+Usage: app foo --region <REGION> [OPTIONS] <COMMAND>

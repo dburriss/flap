@@ -614,8 +614,10 @@ module Parser =
             let isPresent = present st
             // a subcommand was given and this command opted out of requiring its own args then
             // (the built-in completion subcommand always does, so `tool completion bash` works with required root args)
+            let describing = cmd.Plugin.IsSome && isPresent PluginHost.describeFlag
             let negated =
-                st.Sub.IsSome
+                describing
+                || st.Sub.IsSome
                 && (cmd.SubcommandNegatesRequired
                     || (match cmd.Completion, st.Sub with
                         | Some o, Some(n, _) -> n = o.Name
@@ -741,7 +743,7 @@ module Parser =
                     @ Option.toList subConflict
                     @ Option.toList requiresErr
                     @ Option.toList requiresIfErr
-                    @ (if cmd.SubcommandRequired && st.Sub.IsNone then [ MissingSubcommand usage ] else [])
+                    @ (if cmd.SubcommandRequired && st.Sub.IsNone && not describing then [ MissingSubcommand usage ] else [])
             match problems with
             | [] -> Ok st
             | first :: _ when collect.IsNone -> Error first

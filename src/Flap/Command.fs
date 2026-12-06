@@ -48,6 +48,7 @@ module Command =
           ArgsConflictWithSubcommands = false
           SubcommandPrecedenceOverArg = false
           Completion = None
+          Plugin = None
           CommandHelpHeading = None
           Colour = ColourChoice.Auto
           HelpWidth = None
@@ -366,6 +367,37 @@ module Command =
 
     /// `withCompletionCommandWith` with the defaults: named `completion`, visible, all shells.
     let withCompletionCommand (c: Command) : Command = withCompletionCommandWith id c
+
+    /// Make this program a plugin of a host, so `app foo` can run it as `app-foo` (see `docs/explanation/plugins.md`).
+    /// Pure, and Fable compatible. It does three things:
+    ///
+    /// - adds the hidden root flag `--flap-describe`: it skips the required args and `tryParse` returns
+    ///   `Error(DisplayOutput json)` (`parse` prints it, exit code 0), where the JSON is
+    ///   `{ "flapPlugin": 1, "host", "name", "version", "command": <what Docs.spec prints> }`;
+    /// - when the host started it (`FLAP_PLUGIN_HOST` is the declared host **and** `FLAP_PLUGIN_NAME` is this
+    ///   command's name; see `PluginHost.isFor`), usage, help and errors say `app foo` instead of `foo`;
+    /// - then takes the host's theme from `FLAP_PLUGIN_THEME` (the `themeFromEnv` variable still wins over it,
+    ///   and `PluginOptions.ownTheme` keeps the plugin's own theme). Colour follows `NO_COLOR` and
+    ///   `CLICOLOR_FORCE`, as always.
+    ///
+    /// Without those variables the program works as a normal one. Set it on the root command, after its name;
+    /// the description is made when the flag is given, so args and subcommands added later are in it. A second
+    /// call replaces the first.
+    let pluginWith (f: PluginOptions -> PluginOptions) (c: Command) : Command =
+        let o = f { ForHost = ""; MinHostApi = None; OwnTheme = false }
+        let describe =
+            Arg.create PluginHost.describeFlag
+            |> Arg.long PluginHost.describeFlag
+            |> Arg.flag
+            |> Arg.hidden
+            |> Arg.noEnv
+            |> Arg.noConfig
+        { c with
+            Plugin = Some o
+            Args = (c.Args |> List.filter (fun a -> a.Id <> PluginHost.describeFlag)) @ [ describe ] }
+
+    /// `pluginWith` for a plugin of `host`: `Command.plugin "app"`.
+    let plugin (host: string) (c: Command) : Command = pluginWith (PluginOptions.forHost host) c
 
     /// Choose when help and error output is coloured (default `ColourChoice.Auto`). Only the root command's
     /// setting is used. `Always` wins over `NO_COLOR`.
@@ -875,12 +907,34 @@ module Command =
             | Flap.Console.NoColour -> Flap.Console.Colour16
             | level -> level
 
-    // The theme the end user named in the environment wins over the app's.
+    // Whether the host started this program as its plugin (`Command.plugin`).
+    let private asPlugin (env: string -> string option) (cmd: Command) : PluginOptions option =
+        cmd.Plugin |> Option.filter (fun o -> PluginHost.isFor o.ForHost cmd.Name env)
+
+    // The name usage, help and errors use: `app foo` for a plugin its host started, the command's name otherwise.
+    let private programOf (env: string -> string option) (cmd: Command) : string =
+        match asPlugin env cmd with
+        | Some o -> o.ForHost + " " + cmd.Name
+        | None -> cmd.Name
+
+    // The theme the end user named in the environment wins over the host's (`FLAP_PLUGIN_THEME`), which wins over
+    // the app's own.
     let private chosenTheme (env: string -> string option) (cmd: Command) : Flap.Console.Theme =
+        let fromHost () =
+            match asPlugin env cmd with
+            | Some o when not o.OwnTheme -> env "FLAP_PLUGIN_THEME" |> Option.bind Flap.Console.Theme.tryFind
+            | _ -> None
         cmd.ThemeEnv
         |> Option.bind env
         |> Option.bind Flap.Console.Theme.tryFind
+        |> Option.orElseWith fromHost
         |> Option.defaultValue cmd.Theme
+
+    // The text of `--flap-describe`, when it was given to a plugin.
+    let private describeText (cmd: Command) (m: Matches) : string option =
+        match cmd.Plugin with
+        | Some o when Matches.flag PluginHost.describeFlag m -> Some(Docs.pluginEnvelope o.ForHost o.MinHostApi cmd)
+        | _ -> None
 
     let private coloursFor (env: string -> string option) (outTty: bool) (errTty: bool) (cmd: Command) : Colours =
         let theme = chosenTheme env cmd
@@ -905,9 +959,14 @@ module Command =
         match check cmd with
         | [] ->
             let colours = coloursFor env outTty errTty cmd
+            let prog = programOf env cmd
             let parsed =
-                Parser.parseCommandWithConfig colours env config cmd.Name cmd [] argv
-                |> Result.bind (fun m -> Parser.runValidators colours cmd.Name cmd [] m |> Result.map (fun () -> m))
+                Parser.parseCommandWithConfig colours env config prog cmd [] argv
+                |> Result.bind (fun m ->
+                    match describeText cmd m with
+                    | Some text -> Error(DisplayOutput text)
+                    | None -> Ok m)
+                |> Result.bind (fun m -> Parser.runValidators colours prog cmd [] m |> Result.map (fun () -> m))
                 |> Result.bind (fun m ->
                     match completionText cmd m with
                     | Some text -> Error(DisplayOutput text)
@@ -922,7 +981,7 @@ module Command =
                     let known = Config.knownKeys cmd |> Set.toList
                     let tip =
                         Parser.suggest key known |> Option.map (fun s -> (Help.messagesOf cmd).TipSimilarKey s)
-                    Error(Custom((Help.messagesOf cmd).ErrUnknownConfigKey key origin, tip, Help.usageThemed colours.ErrTheme cmd.Name cmd))
+                    Error(Custom((Help.messagesOf cmd).ErrUnknownConfigKey key origin, tip, Help.usageThemed colours.ErrTheme prog cmd))
             | _ -> parsed
         | errs -> Error(DefinitionError(String.concat "; " errs))
 
@@ -982,7 +1041,7 @@ module Command =
         match check cmd with
         | [] ->
             let colours = coloursFor env false false cmd
-            match Parser.parseCommandCollect colours env Config.empty cmd.Name cmd [] argv with
+            match Parser.parseCommandCollect colours env Config.empty (programOf env cmd) cmd [] argv with
             | Error e -> Error [ e ]
             | Ok(_, (_ :: _ as errors)) -> Error errors
             | Ok(_, []) -> tryParseWith env argv cmd |> Result.mapError (fun e -> [ e ])
@@ -1080,7 +1139,7 @@ module Command =
         match check cmd with
         | [] ->
             let colours = coloursFor env false false cmd
-            match Parser.parseCommandCollect colours env Config.empty cmd.Name cmd [] argv with
+            match Parser.parseCommandCollect colours env Config.empty (programOf env cmd) cmd [] argv with
             | Error e -> Matches.empty cmd.Name, [ e ]
             | Ok(m, (_ :: _ as errors)) -> m, errors
             | Ok(m, []) ->
@@ -1119,7 +1178,7 @@ module Command =
             | (Error(DisplayHelp _ | DisplayVersion _ | DisplayOutput _ | DefinitionError _) as r), _ -> r
             | _, problem :: _ ->
                 let theme = (coloursFor env outTty errTty cmd).ErrTheme
-                Error(Custom(problem, None, Help.usageThemed theme cmd.Name cmd))
+                Error(Custom(problem, None, Help.usageThemed theme (programOf env cmd) cmd))
             | r, [] -> r
         match result with
         | Ok m ->

@@ -1,0 +1,7 @@
+$ foo deploy
+? 2
+--- stderr
+error: the following required arguments were not provided:
+  <TARGET>
+
+Usage: app foo deploy [OPTIONS] <TARGET>

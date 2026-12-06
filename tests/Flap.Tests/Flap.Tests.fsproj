@@ -69,6 +69,7 @@
     <Compile Include="CasesTests.fs" />
     <Compile Include="PassthroughTests.fs" />
     <Compile Include="PluginHostTests.fs" />
+    <Compile Include="PluginTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

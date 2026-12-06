@@ -686,3 +686,17 @@ module Docs =
     /// the command that declares them (`"global": true`); `-h` / `-V` are listed with `"builtin": true`.
     let spec (o: SpecOptions) (cmd: Command) : string =
         (specNode o.IncludeHidden true (DocModel.build o.IncludeHidden cmd)).ToString(true) + "\n"
+
+    /// What a plugin prints for `--flap-describe`: `{ "flapPlugin": 1, "host", "name", "version", ["minHostApi"],
+    /// "command": <what `spec` prints> }`.
+    let internal pluginEnvelope (host: string) (minHostApi: int option) (cmd: Command) : string =
+        Json.obj(
+            [ "flapPlugin", JsonValue.Integer PluginHost.version
+              "host", JsonValue.String host
+              "name", JsonValue.String cmd.Name
+              "version", Json.strOpt cmd.VersionText ]
+            @ (match minHostApi with
+               | Some n -> [ "minHostApi", JsonValue.Integer n ]
+               | None -> [])
+            @ [ "command", specNode false true (DocModel.build false cmd) ]
+        ).ToString(true) + "\n"
