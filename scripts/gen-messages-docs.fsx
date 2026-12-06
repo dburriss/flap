@@ -45,7 +45,8 @@ let sections =
       "Why", "Reasons the parser gives for a bad value"
       "Warn", "Deprecation warnings"
       "Subject", "What a deprecation warning is about"
-      "Completion", "The `completion` subcommand" ]
+      "Completion", "The `completion` subcommand"
+      "Plugin", "The `plugin` management subcommand" ]
 
 let sb = Text.StringBuilder()
 for prefix, title in sections do

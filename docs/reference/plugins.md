@@ -1,6 +1,6 @@
 # Plugins reference
 
-The pieces of the [plugin system](../explanation/plugins.md) built so far: what a plugin author uses, the building blocks of a host, and how a host finds, describes and attaches plugins (all through a `PluginEnv`, so it is pure and testable). Everything here is reflection-free, Native AOT and Fable compatible. The `plugin` management subcommand and installers are not built yet.
+The pieces of the [plugin system](../explanation/plugins.md) built so far: what a plugin author uses, the building blocks of a host, and how a host finds, describes, attaches and runs plugins, and the `plugin` management subcommand with its installers (all through a `PluginEnv`, so it is pure and testable). Everything here is reflection-free, Native AOT and Fable compatible. For the reasoning see [Plugins](../explanation/plugins.md); for tasks, [write a plugin](../how-to/write-a-plugin.md) and [let your app run plugins](../how-to/run-plugins.md).
 
 ## The plugin author's side
 
@@ -108,7 +108,7 @@ let cmd = Plugins.attach plugins root                       // pure
 
 ### `PluginHostOptions`
 
-`PluginHostOptions.create "app"` gives: prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH, first word only, a management command called `plugin`, the heading `Plugins:` and a 2 second describe timeout. Change any of them with:
+`PluginHostOptions.create "app"` gives: prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH, first word only, a management command called `plugin`, the heading `Plugins:`, a 2 second describe timeout and the installers `[ Installer.localFile ]`. Change any of them with:
 
 | Function | Effect |
 |---|---|
@@ -123,6 +123,7 @@ let cmd = Plugins.attach plugins root                       // pure
 | `disableEnv name` | The end user turns plugins off by setting this variable to anything but empty, `0` or `false` |
 | `heading h` | The help heading of plugin commands (a trailing colon is optional) |
 | `describeTimeout t` | How long a plugin gets to answer `--flap-describe` |
+| `installers xs` | Where `plugin install` gets plugins from, tried in order (default `[ Installer.localFile ]`); see [Installers](#installers) |
 
 ### `PluginEnv`
 
@@ -136,6 +137,10 @@ type PluginEnv =
       Stat: string -> FileStamp option            // size and modification time: the describe cache key
       ReadFile: string -> string option
       WriteFile: string -> string -> unit         // creates the folder; may raise
+      CreateDirectory: string -> unit             // and the folders above it; nothing when it exists; may raise
+      CopyFile: string -> string -> unit          // source, target: replaces the target, creates its folder; may raise
+      DeleteDirectory: string -> unit             // recursive; nothing when it does not exist; may raise
+      MakeExecutable: string -> unit              // chmod +x; nothing to do on Windows; may raise
       Exec: string -> ProcessArgs -> (string * string) list -> int
       ExecTask: (string -> ProcessArgs -> (string * string) list -> Task<int>) option
       Capture: string -> ProcessArgs -> (string * string) list -> TimeSpan -> Result<string, string>   // extra variables, stdin closed, a timeout
@@ -143,7 +148,7 @@ type PluginEnv =
       Os: Os }
 ```
 
-`ProcessArgs` is `Arguments of string list` (separate arguments, no shell in between) or `RawCommandLine of string` (one command line used verbatim, only for `cmd.exe` running a script). `Exec` runs a program with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking; `Capture` returns the stdout of a program that exits with 0. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
+`ProcessArgs` is `Arguments of string list` (separate arguments, no shell in between) or `RawCommandLine of string` (one command line used verbatim, only for `cmd.exe` running a script). `Exec` runs a program with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking; `Capture` returns the stdout of a program that exits with 0. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `CreateDirectory`, `CopyFile`, `DeleteDirectory` and `MakeExecutable` are what `plugin install`, `upgrade` and `remove` need; the four fields after `WriteFile` were added with them, so a `PluginEnv` built by hand needs them. `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
 
 ### Finding and describing
 
@@ -172,7 +177,7 @@ Plugins.readIndex  : PluginEnv -> PluginHostOptions -> IndexEntry list
 Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result<unit, string>
 ```
 
-`index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "describe": <the envelope> } ] }`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written when a plugin is installed (not built yet), so help and completions never start a managed plugin.
+`index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "describe": <the envelope> } ] }`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written by `plugin install` and `upgrade` and updated by `plugin describe --refresh`, so help and completions never start a managed plugin. A plugin copied into the managed folder by hand has no entry; it is described like any other (cache first).
 
 ### Attaching
 
@@ -217,3 +222,60 @@ On Windows only `app-<name>.exe` is a plugin (`PATHEXT` is not followed). `Plugi
 - `--flap-describe` is built by the host, so script plugins are described, listed and completed like any other.
 - An `.exe` plugin always starts directly with separate arguments, whatever they contain.
 - `Plugins.notEnabled env options` lists the `.cmd` and `.bat` plugin files that `scan` skipped because `windowsScripts` is off (empty off Windows), so a listing can say `found but not enabled: app-foo.cmd`.
+
+## The management subcommand
+
+`Plugins.enable` adds it (`plugin` by default; `PluginHostOptions.managementCommand name` renames it, `noManagementCommand` leaves it out). It is an ordinary subcommand: `Command.check`, help, man pages, docs, the spec and static completions see it. Its handlers need a `PluginEnv`, so it works when the program runs through `Plugins.run` and its variants; with plain `Command.run` it parses but has nothing to run. Its texts come from `Command.messages` (set that before `Plugins.enable`) and are in [`Messages`](messages.md#the-plugin-management-subcommand).
+
+| Command | What it does |
+|---|---|
+| `plugin list [-o, --output FORMAT]` | One row per plugin found: name, version, source (`managed`, `directory`, `PATH`), path, whether it describes itself, notes (`script`, `shadows <paths>`). `FORMAT` is any [`Output`](api.md) format, default `table`; the JSON and YAML keys are `name`, `version`, `source`, `path`, `describes`, `notes`. Prints `No plugins found.` for an empty table. Windows scripts skipped because `windowsScripts` is off go to stderr as `found but not enabled: app-foo.cmd`. |
+| `plugin describe <name> [--refresh]` | The describe envelope, pretty-printed: from the index (managed) or the describe cache, asking the plugin once when neither has it. `--refresh` asks again and keeps the answer. Exit 1 when the plugin does not exist or gives no valid answer. |
+| `plugin exec <name> [args...]` | Run a plugin even when a built-in command has its name: the same run path as a normal plugin (contract, 126 and 127, script quoting, Ctrl+C). Everything after the name is passed on untouched. With `multiWord` the longest matching plugin runs. Exit 127 when there is none. |
+| `plugin install <source> [--pin <ref>] [--force]` | Fetch a plugin into `<managed>/<name>/app-<name>[.exe]`, describe it and write the index. |
+| `plugin upgrade [<name> \| --all]` | Fetch again from the recorded source and pin, describe, update the entry. `<name>` and `--all` conflict; one is needed (exit 2). `--all` goes on after a failure, reports it and exits 1. |
+| `plugin remove <name>` | Delete the plugin's folder and index entry. |
+
+A name is what `list` shows (`remote sync`) or the plugin's folder (`remote-sync`). Plugin names are completed for `describe` and `exec` (every plugin) and for `upgrade` and `remove` (installed ones).
+
+`install`, `upgrade` and `remove` work only on the managed folder (exit 1 with `there is no folder for installed plugins` under `noManagedDirectory`) and never touch a plugin found on the PATH or in a named folder (`plugin 'x' was not installed with this command`). `install`:
+
+1. picks the first installer whose `Recognises` accepts the source (`do not know how to install '...'` when none does);
+2. refuses `--pin` when the installer does not support one (exit 2);
+3. takes the name from the source: the last path segment without `.exe`, `.cmd`, `.bat` and the prefix, which must match `[a-z0-9][a-z0-9_-]*` (exit 2 otherwise);
+4. refuses a name a built-in command (or `help`, or the management command) already has, since `app foo` would never reach the plugin; with `multiWord` a plugin may sit under a built-in group but not replace one of its subcommands;
+5. refuses a name already installed unless `--force`;
+6. creates `<managed>/<name>` and lets the installer fill it (`cannot install '<source>': <reason>` when it fails);
+7. runs `<plugin> --flap-describe` (stdin closed, `describeTimeout`) and writes the index entry: name, path, source, version, pin and the envelope. A plugin that gives no valid answer is installed anyway, with a warning on stderr.
+
+On Windows the installed file is `app-<name>.exe`; a `.cmd` or `.bat` source keeps its extension and is accepted only with `windowsScripts`. Exit codes: 0 on success, 1 for a failure, 2 for a usage problem.
+
+## Installers
+
+```fsharp
+type Installer =
+    { Name: string
+      Recognises: string -> bool
+      SupportsPin: bool
+      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string> }
+
+type FetchRequest = { Source: string; Pin: string option; Folder: string; FileName: string; Messages: Messages }
+type Fetched = { Path: string; Source: string }
+
+Installer.localFile                                           : Installer
+PluginHostOptions.installers : Installer list -> PluginHostOptions -> PluginHostOptions
+```
+
+An installer says whether it recognises a source (pure, from the text alone) and how to fetch it. `Fetch` gets the `PluginEnv` (all its I/O goes through it, so a test passes a fake) and a request: the `Source` the user typed (or the one recorded for `upgrade`), the `Pin` (only when `SupportsPin`), the `Folder` `<managed>/<name>`, which exists, the `FileName` to give the file inside it, and the `Messages` of the running command for its own errors. It returns the `Path` it wrote and the `Source` to record in the index, which `upgrade` passes back to the first installer that recognises it. An `Error` is the reason, shown as `cannot install '<source>': <reason>`; an exception is reported the same way. The installer makes the file executable (`env.MakeExecutable`).
+
+`Installer.localFile` recognises any source without `://`, copies the file with `env.CopyFile`, makes it executable and records the **absolute** path of the source, so `upgrade` works from any folder. `SupportsPin` is false: `install --pin` is an error (`installing from a local file cannot be pinned`). A GitHub-release installer is not built yet; write your own for an internal store:
+
+```fsharp
+let store: Installer =
+    { Name = "store"
+      Recognises = fun s -> s.StartsWith "store:"
+      SupportsPin = true
+      Fetch = fun env req -> (* download req.Source at req.Pin to req.Folder/req.FileName *) ... }
+
+Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [ store; Installer.localFile ])
+```

@@ -1,6 +1,6 @@
 # Plugins: `app foo` runs `app-foo`
 
-*This page is a design. **Built so far**: the pure core (`DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`) and the host's discovery (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `discoverWith`, the index and describe cache, `attach`) running (`Plugins.run` / `runWith` / `runTask` / `runAsync`, `PluginEnv.system`, the environment contract, exit codes), dynamic completions and Windows script plugins (`Plugins.scriptCommandLine`, `notEnabled`); see the [plugins reference](../reference/plugins.md). Not built yet: the `plugin` management subcommand and installers.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
+*This page explains how the plugin system works and why it is built this way. All of it is built: the pure core (`DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`), the host's discovery, running, completions and Windows scripts (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `attach`, `run`), and the `plugin` management subcommand with installers. The one thing left is an installer that downloads (GitHub releases, see [Managing plugins](#managing-plugins)). For the API see the [plugins reference](../reference/plugins.md); for tasks see [write a plugin](../how-to/write-a-plugin.md) and [let your app run plugins](../how-to/run-plugins.md).* Flap lets `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and shows those plugins in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
 
 ## Decisions
 
@@ -93,7 +93,7 @@ Prefixing the variables with the host's name (`APP_PLUGIN_HOST`, as git does wit
 let root =
     Command.create "app"
     |> Command.subcommand remote
-    |> Plugins.enable (PluginHostOptions.create "app")   // pure: records the options
+    |> Plugins.enable (PluginHostOptions.create "app")   // pure: records the options, adds the `plugin` subcommand
 
 [<EntryPoint>]
 let main argv = Plugins.run argv root               // discover, attach, Command.run
@@ -139,6 +139,10 @@ type PluginEnv =
       Stat: string -> FileStamp option                                      // size and mtime: the describe cache key
       ReadFile: string -> string option
       WriteFile: string -> string -> unit
+      CreateDirectory: string -> unit                                       // for install
+      CopyFile: string -> string -> unit                                    // source, target: replaces the target
+      DeleteDirectory: string -> unit                                       // for remove: recursive, no error when missing
+      MakeExecutable: string -> unit                                        // chmod +x; nothing to do on Windows
       Exec: string -> string list -> (string * string) list -> int          // inherit stdio, return exit code
       ExecTask: (string -> string list -> (string * string) list -> Task<int>) option   // the same, without blocking
       Capture: string -> string list -> TimeSpan -> Result<string, string>  // for --flap-describe
@@ -199,18 +203,47 @@ A .NET process cannot replace itself the way `exec` does, so the host stays aliv
 
 ## Managing plugins
 
-`Plugins.enable` adds a normal subcommand (called `plugin` by default), so it is documented and completed like any other:
+`Plugins.enable` adds a normal subcommand (called `plugin` by default; `PluginHostOptions.managementCommand` renames it and `noManagementCommand` leaves it out), so it is documented, completed and checked like any other. It is only a definition until the program runs through `Plugins.run` or its variants, which give its subcommands their handlers and a `PluginEnv`. A plugin never takes its name.
 
 ```
-app plugin list                        name, version, source, path, describes itself?, shadowed copies
+app plugin list [--output FORMAT]      name, version, source, path, describes itself?, shadowed copies, script marker
+app plugin describe <name> [--refresh] the stored envelope, or describe it again
+app plugin exec <name> [args...]       run a plugin even when a built-in has the same name
 app plugin install <source> [--pin <ref>] [--force]
 app plugin upgrade [<name> | --all]
 app plugin remove <name>
-app plugin describe <name> [--refresh] the stored envelope, or describe it again
-app plugin exec <name> [args...]       run a plugin even when a built-in has the same name
 ```
 
-`install`, `upgrade` and `remove` work only on the managed folder. Where a plugin comes from is an `Installer`: a record that says whether it recognises a source and how to fetch it into a folder. The first version ships one, `Installer.localFile`, which copies a file the user names. An author's own installer, for an internal store for example, fits the same record. A GitHub-release installer (pick the asset for the current OS and architecture, such as `app-foo-darwin-arm64`, like `gh extension install`) comes later; installers that download are the only part with real dependencies (HTTP, archives), so it may live in a separate package.
+- **`list`** prints the table in any [`Output`](../reference/api.md) format (`table`, `json`, `yaml`, `csv`, `tsv`, `markdown`; the JSON and YAML keys are always English). The source is `managed`, `directory` or `PATH`. The notes column holds `script` for a Windows script and the paths of shadowed copies. Windows scripts found while `windowsScripts` is off are named on stderr (`found but not enabled: app-foo.cmd`), so they never mix into the data.
+- **`describe`** prints the envelope that help and completions read: from the index for a managed plugin, else from the describe cache, asking the plugin once when neither has it. `--refresh` always asks again and keeps the answer in the index entry or the cache. A plugin that gives no valid answer is an error here (exit 1), where help and completions just list it by name.
+- **`exec`** is for a plugin that a built-in command hides (a plugin found on the PATH, say, named like a later built-in). It resolves the name like running does (with `multiWord`, the longest match) and goes through the same code as a normal plugin run: the environment contract, exit codes 126 and 127, script quoting, Ctrl+C. Everything after the name is passed on untouched, `--help` included.
+- **`install`, `upgrade` and `remove`** work only on the managed folder, `<managed>/<name>/app-<name>[.exe]`, and keep `index.json` in step with it.
+  - `install` takes the first installer that recognises the source and refuses a name already installed (unless `--force`) and a name a built-in command has: `app foo` would never reach the plugin. With `multiWord`, `app-build-extra` may still extend a built-in `build` group. It then runs describe (stdin closed, with the timeout) and writes the index. A plugin that does not describe itself is still installed, with a warning on stderr.
+  - `upgrade <name>` and `upgrade --all` fetch again from the source and the pin recorded in the index, describe again and update the entry. `--all` goes on after a failure and reports it.
+  - `remove` deletes the plugin's folder and its index entry. A plugin that was not installed this way (found on the PATH or in a named folder) is never touched: the error says so. Names are checked against `[a-z0-9][a-z0-9_-]*` before any path is built, so `remove ../x` cannot leave the managed folder.
+- Plugin names are completed for the commands that take one (`describe` and `exec` any plugin; `upgrade` and `remove` the installed ones).
+- Every text goes through [`Messages`](../reference/messages.md) (English, Dutch, German). Set `Command.messages` before `Plugins.enable`, which words the help when it is added.
+
+### Installers
+
+Where a plugin comes from is an `Installer`: a record that says whether it recognises a source and how to fetch it into a folder.
+
+```fsharp
+type Installer =
+    { Name: string                                              // for messages: "local file"
+      Recognises: string -> bool                                // looks at the text only
+      SupportsPin: bool                                         // without it, `--pin` is refused before Fetch
+      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string> }
+
+type FetchRequest = { Source: string; Pin: string option; Folder: string; FileName: string; Messages: Messages }
+type Fetched = { Path: string; Source: string }                // Source is what upgrade reads again
+```
+
+The host decides the name (the last path segment of the source, without `.exe`, `.cmd`, `.bat` and the prefix: `/tmp/app-foo` is `foo`), makes `<managed>/<name>`, and asks the installer to put the executable at `Folder/FileName`. The installer does its I/O through the `PluginEnv` it is given, so one is tested with a fake. `PluginHostOptions.installers` lists them, and the first whose `Recognises` accepts the source wins; the default is `[ Installer.localFile ]`.
+
+`Installer.localFile` copies a file the user names, sets it executable on Unix and records the absolute path of the source, so `upgrade` copies it again. It recognises any source that is not a URL (it has no `://`). `--pin` means nothing for a file on disk, so `install --pin` is an error rather than being ignored: nobody should believe they pinned something they did not. An author's own installer, for an internal store for example, fits the same record.
+
+**Still to come:** an installer for GitHub releases (pick the asset for the current OS and architecture, such as `app-foo-darwin-arm64`, like `gh extension install`; the pin would be a tag). Installers that download are the only part with real dependencies (HTTP, archives), so it may live in a separate package. It needs nothing new in the host: the `Installer` record and `--pin` are already there.
 
 ### Windows scripts (`.cmd` and `.bat`)
 
@@ -237,7 +270,7 @@ On Unix none of this applies: a script with a `#!` line is executable like any o
 
 ## Testing
 
-Because discovery and running go through `PluginEnv`, a test gives a fake file system, a fake describe answer and a fake `Exec`, and checks help, completions and errors with `Flap.Testing` snapshots, without starting a process. `Flap.Testing` would gain a helper to build such an environment.
+Because discovery, running and the management commands go through `PluginEnv`, a test gives a fake file system, a fake describe answer and a fake `Exec`, and checks help, completions, `plugin list` output and errors with `Flap.Testing` snapshots, without starting a process or touching a real file. `Cli.run` does not take a `PluginEnv` and `Flap.Testing` has no helper to build one; Flap's own tests keep a small fake in `tests/Flap.Tests/FakePluginEnv.fs`, which is a fair model to copy.
 
 ## Alternatives considered
 
