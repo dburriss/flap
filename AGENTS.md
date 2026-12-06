@@ -5,8 +5,8 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 ## Layout
 - `src/Flap` — library (targets `net10.0` and `netstandard2.1`). F# compile order matters: `Types → Arg → Value → Config → Matches → Help → Parser → CompletionModel → Complete → Completions → DocModel → Docs → Output → Dirs → ConfigFiles → Command` (see `Flap.fsproj`). `Output` and `ConfigFiles` are where `Flexi.Json` and `Flexi.Yaml` (the only package dependencies) are used.
 - `src/Flap.Console` — ANSI colour package (no dependency on `Flap`; `Flap` depends on it).
-- `src/Flap.Testing` — test helpers (`Cli.run`, `Snapshot`, `Cases`); framework-free, .NET only, not yet wired into `publish.sh` or the NuGet workflow.
-- `tests/Flap.Tests`, `tests/Flap.Console.Tests` — xUnit v3 tests (Microsoft.Testing.Platform).
+- `src/Flap.Testing` — test helpers (`Cli.run`, `Snapshot`, `Cases`); framework-free, .NET only (it reads and writes files), depends on `Flap`. Released as its own package.
+- `tests/Flap.Tests`, `tests/Flap.Console.Tests` — xUnit v3 tests (Microsoft.Testing.Platform). `Flap.Tests` uses `Flap.Testing` (see Rules).
 - `samples/` — example projects.
 
 ## Commands
@@ -19,6 +19,7 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 ## Rules
 - Library is built with `--reflectionfree` and `TreatWarningsAsErrors`; don't use `%A`/`sprintf "%A"`, reflection, or APIs unavailable in Fable/netstandard2.1.
 - Keep the parsing core pure (`Command.tryParse*` returns `Result`); console I/O belongs only in `Command.parse`.
+- Dogfood `Flap.Testing` when testing Flap itself: run commands with `Cli.run` (fixed env, width, colour, theme; never read the process environment) and pin help, errors, completions and generated docs with `Snapshot.help` / `errors` / `completions` / `docs` or `*.cli` case files (`Cases`) in `tests/Flap.Tests/snapshots/`, instead of hand-written string assertions, wherever that reads more clearly. Keep small targeted assertions for a specific rule. To accept new output run `FLAP_UPDATE_SNAPSHOTS=1 dotnet test tests/Flap.Tests`, then review the `git diff` of the snapshot files before committing; never leave the variable set when checking that tests pass. If the helpers can't express a test, improve `Flap.Testing` (and its docs and changelog) rather than working around it. Tests run in parallel: don't mutate process-wide state such as environment variables.
 - Add tests for behaviour changes; update `README.md` and the matching page in `docs/` (Diataxis layout, see `docs/index.md`) when the public API changes.
 
 ## Branching
@@ -26,12 +27,12 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 - If a change seems experimental or risky, ask permission before branching.
 
 ## Releasing
-- `Flap` and `Flap.Console` are released independently, each with its own `<Version>`, `<PackageReleaseNotes>` and `CHANGELOG.md`.
-- Run `./publish.sh flap` or `./publish.sh console` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
-- Release `Flap.Console` first when `Flap` needs a newer `Flap.Console` than the one on NuGet: `Flap`'s dependency version is the `Flap.Console` `<Version>` at pack time.
+- `Flap`, `Flap.Console` and `Flap.Testing` are released independently, each with its own `<Version>`, `<PackageReleaseNotes>` and `CHANGELOG.md`.
+- Run `./publish.sh flap`, `./publish.sh console` or `./publish.sh testing` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z` / `flap-testing-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
+- Release `Flap.Console` first when `Flap` needs a newer `Flap.Console` than the one on NuGet: `Flap`'s dependency version is the `Flap.Console` `<Version>` at pack time. Likewise release `Flap` first when `Flap.Testing` needs a newer `Flap` (its dependency is the `Flap` `<Version>` at pack time).
 - CI checks the tag matches the package's `<Version>`; don't hand-edit `<Version>` or `<PackageReleaseNotes>` (`publish.sh` does).
 
 ## Commits & changelog
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, ...; `!` or `BREAKING CHANGE:` for breaking changes).
-- Record every user- or developer-facing change in the affected package's `CHANGELOG.md` (`src/Flap/` or `src/Flap.Console/`) under `## [Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added / Changed / Deprecated / Removed / Fixed / Security).
+- Record every user- or developer-facing change in the affected package's `CHANGELOG.md` (`src/Flap/`, `src/Flap.Console/` or `src/Flap.Testing/`) under `## [Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added / Changed / Deprecated / Removed / Fixed / Security).
 - Don't log documentation-only changes (README, `AGENTS.md`, `CLAUDE.md`, docs, comments) in the changelog.

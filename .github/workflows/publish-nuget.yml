@@ -5,6 +5,7 @@ on:
     tags:
       - 'flap-v*'          # e.g., flap-v1.2.3
       - 'flap-console-v*'  # e.g., flap-console-v1.2.3
+      - 'flap-testing-v*'  # e.g., flap-testing-v1.2.3
   workflow_dispatch:
 
 permissions:
@@ -26,7 +27,7 @@ jobs:
           global-json-file: global.json
 
       # Packages are released independently; the tag names the package and its version,
-      # e.g. flap-console-v1.2.3. (workflow_dispatch must be run from such a tag.)
+      # e.g. flap-console-v1.2.3 or flap-testing-v1.2.3. (workflow_dispatch must be run from such a tag.)
       - name: Derive package and version from tag
         id: version
         run: |
@@ -36,10 +37,11 @@ jobs:
           case "$prefix" in
             flap)         package=Flap ;;
             flap-console) package=Flap.Console ;;
-            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z or flap-console-vX.Y.Z"; exit 1 ;;
+            flap-testing) package=Flap.Testing ;;
+            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z or flap-testing-vX.Y.Z"; exit 1 ;;
           esac
-          # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console is
-          # taken from it), so the tag must match it. ./publish.sh keeps them in sync.
+          # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console and Flap.Testing's
+          # dependency on Flap are taken from it), so the tag must match it. ./publish.sh keeps them in sync.
           fsproj_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "src/$package/$package.fsproj")
           if [ "$fsproj_version" != "$version" ]; then
             echo "::error::Tag version $version does not match <Version> $fsproj_version in src/$package/$package.fsproj"

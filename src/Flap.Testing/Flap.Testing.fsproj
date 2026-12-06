@@ -9,14 +9,19 @@
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Testing</PackageId>
     <Version>0.0.1</Version>
+    <PackageReleaseNotes>Initial release of Flap.Testing: test helpers for Flap command line apps that work with any test framework. `Cli.run` runs a command in memory with env, width, colour level and theme fixed and returns exit code, stdout, stderr and the parse; `Snapshot` compares help for every command, errors, completion scripts and generated docs with files on disk (readable diff, `FLAP_UPDATE_SNAPSHOTS=1` to update); `Cases` runs trycmd-style `*.cli` files.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>fsharp;cli;command-line;testing;snapshot;flap</PackageTags>
     <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
     <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <Description>Test helpers for Flap command line apps: run a command in memory and snapshot its help, errors, completions and docs. Works with any test framework.</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="Cli.fs" />
     <Compile Include="Snapshot.fs" />

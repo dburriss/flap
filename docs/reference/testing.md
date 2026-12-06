@@ -56,4 +56,4 @@ A `*.cli` file starts with `$ ` and the command line (program name, then argumen
 
 ## Releasing
 
-`Flap.Testing` has its own `<Version>` and `CHANGELOG.md`. It is not yet wired into `publish.sh` or the NuGet workflow.
+`Flap.Testing` has its own `<Version>` and `CHANGELOG.md`, and is released like the other packages: `./publish.sh testing` (`--dry-run` first) bumps the version, rolls the changelog and tags `flap-testing-vX.Y.Z`; pushing the tag runs the publish workflow. It depends on `Flap` at the `Flap` version current when it is packed, so release `Flap` first when `Flap.Testing` needs a newer one.
