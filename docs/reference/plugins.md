@@ -43,6 +43,10 @@ let cmd =
 
 `version` is `null` without `Command.version`; `minHostApi` is there only when set. `command` is what [`Docs.spec`](docs.md) prints (hidden items left out). A plugin not written with Flap can print the same JSON by hand.
 
+### Errors raised by the app
+
+`Command.error` and `Command.errorAt` have no environment, so their usage line says `foo`. In a plugin use `Command.errorWith env cmd msg` and `Command.errorAtWith env path root msg`, which say `app foo` when the host started it (parse errors and `Command.validate` errors already do). `--flap-describe` is reserved: `Command.check` reports an app arg that uses it.
+
 ## The environment contract
 
 ```fsharp

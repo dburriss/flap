@@ -394,7 +394,8 @@ module Command =
             |> Arg.noConfig
         { c with
             Plugin = Some o
-            Args = (c.Args |> List.filter (fun a -> a.Id <> PluginHost.describeFlag)) @ [ describe ] }
+            // A second call replaces the flag it added; an arg of the app's own with that name stays, for `check`.
+            Args = (c.Args |> List.filter (fun a -> not (a.Id = PluginHost.describeFlag && a.Hidden && a.Index.IsNone && a.Short.IsNone))) @ [ describe ] }
 
     /// `pluginWith` for a plugin of `host`: `Command.plugin "app"`.
     let plugin (host: string) (c: Command) : Command = pluginWith (PluginOptions.forHost host) c
@@ -475,15 +476,30 @@ module Command =
         else
             Flap.Console.Theme.plain
 
+    // Whether the host started this program as its plugin (`Command.plugin`).
+    let private asPlugin (env: string -> string option) (cmd: Command) : PluginOptions option =
+        cmd.Plugin |> Option.filter (fun o -> PluginHost.isFor o.ForHost cmd.Name env)
+
+    // The name usage, help and errors use: `app foo` for a plugin its host started, the command's name otherwise.
+    let private programOf (env: string -> string option) (cmd: Command) : string =
+        match asPlugin env cmd with
+        | Some o -> o.ForHost + " " + cmd.Name
+        | None -> cmd.Name
+
     /// An error raised by the app in the parser's style: `error: <msg>`, then the usage line of `cmd` (as a
     /// root command). The usage is coloured only with `ColourChoice.Always`. Add a tip with `ParseError.withTip`;
     /// `ParseError.exitCode` is 2.
     let error (cmd: Command) (msg: string) : ParseError =
         Custom(msg, None, Help.usageThemed (alwaysTheme cmd) cmd.Name cmd)
 
-    /// Like `error`, for a subcommand: `path` is the subcommand names from `root` (`["remote"; "add"]`). The usage
+    /// Like `error`, for a plugin: with the environment (`FLAP_PLUGIN_HOST` and `FLAP_PLUGIN_NAME`, see
+    /// `Command.plugin`) the usage line says `app foo`, as the parser's own errors do. Without a plugin it is `error`.
+    let errorWith (env: string -> string option) (cmd: Command) (msg: string) : ParseError =
+        Custom(msg, None, Help.usageThemed (alwaysTheme cmd) (programOf env cmd) cmd)
+
+    /// Like `errorWith`, for a subcommand: `path` is the subcommand names from `root` (`["remote"; "add"]`). The usage
     /// shows the full path and the inherited global args. An unknown name is a `DefinitionError`.
-    let errorAt (path: string list) (root: Command) (msg: string) : ParseError =
+    let errorAtWith (env: string -> string option) (path: string list) (root: Command) (msg: string) : ParseError =
         let theme = alwaysTheme root
         let rec go (p: string) (cmd: Command) (globals: Arg list) (names: string list) =
             let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
@@ -494,7 +510,10 @@ module Command =
                 | Some sub ->
                     go (p + " " + sub.Name) (Help.inheritWidth cmd sub) (if sub.Passthrough then [] else inherited @ (cmd.Args |> List.filter (fun a -> a.Global))) rest
                 | None -> DefinitionError("no subcommand '" + n + "' under '" + p + "'")
-        go root.Name root [] path
+        go (programOf env root) root [] path
+
+    /// Like `errorAtWith`, ignoring the environment: `error` for a subcommand.
+    let errorAt (path: string list) (root: Command) (msg: string) : ParseError = errorAtWith (fun _ -> None) path root msg
 
     let private dups (xs: 'a list) =
         xs |> List.countBy id |> List.filter (fun (_, n) -> n > 1) |> List.map fst
@@ -506,6 +525,12 @@ module Command =
     // `inherited` are the global args visible to `c` from its ancestors, as the parser sees them.
     let rec private checkWith (inherited: Arg list) (c: Command) : string list =
         let ids = c.Args |> List.map (fun a -> a.Id)
+        // `Command.plugin` owns `--flap-describe`.
+        let describeClash =
+            if c.Plugin.IsSome && (c.Args |> List.filter (fun a -> a.Id = PluginHost.describeFlag || List.contains PluginHost.describeFlag (Arg.longNames a)) |> List.length) > 1 then
+                [ c.Name + ": '--" + PluginHost.describeFlag + "' is reserved for Command.plugin, which adds it; rename the arg that uses it" ]
+            else
+                []
         let shorts = c.Args |> List.collect Arg.shortNames
         let longs = c.Args |> List.collect Arg.longNames
         let positions = c.Args |> List.choose (fun a -> a.Index)
@@ -856,7 +881,7 @@ module Command =
             @ (dups longs |> List.map (fun d -> c.Name + ": duplicate long '--" + d + "'"))
             @ (dups positions |> List.map (fun d -> c.Name + ": duplicate positional index " + string d))
             @ (dups subNames |> List.map (fun d -> c.Name + ": duplicate subcommand name or alias '" + d + "'"))
-            @ stopWithoutPositional @ responseFileErrors @ multicallErrors @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
+            @ describeClash @ stopWithoutPositional @ responseFileErrors @ multicallErrors @ inferExternal @ defaultErrors @ refs @ positional @ trailing @ afterUnbounded @ noSpec @ duplicateValues @ badDefaults @ bothDefaults @ requiredWithDefault
             @ exclusive @ condRefs @ condValues @ badCondDefaults @ requiredWithCondDefault @ condRequiredWithDefault
             @ stdinReaders @ shadowsBuiltins @ shadowsWindowsHelp @ shadowsGlobals @ negatable @ shadowsNegated @ overrides @ optionalValues @ hiddenLongHelp @ configKeys
         let forSubs = (inherited |> List.filter (fun g -> not (List.contains g.Id ids))) @ (c.Args |> List.filter (fun a -> a.Global))
@@ -906,16 +931,6 @@ module Command =
             match Flap.Console.Capability.colourLevel env true with
             | Flap.Console.NoColour -> Flap.Console.Colour16
             | level -> level
-
-    // Whether the host started this program as its plugin (`Command.plugin`).
-    let private asPlugin (env: string -> string option) (cmd: Command) : PluginOptions option =
-        cmd.Plugin |> Option.filter (fun o -> PluginHost.isFor o.ForHost cmd.Name env)
-
-    // The name usage, help and errors use: `app foo` for a plugin its host started, the command's name otherwise.
-    let private programOf (env: string -> string option) (cmd: Command) : string =
-        match asPlugin env cmd with
-        | Some o -> o.ForHost + " " + cmd.Name
-        | None -> cmd.Name
 
     // The theme the end user named in the environment wins over the host's (`FLAP_PLUGIN_THEME`), which wins over
     // the app's own.
@@ -1361,7 +1376,7 @@ module Command =
 
     // The commands without a handler: a group shows its help, anything else is a definition error.
     let private noHandler (io: RunIo) (theme: Look) (cmd: Command) (ctx: Context) : int =
-        let name = String.concat " " (cmd.Name :: ctx.Path)
+        let name = String.concat " " (programOf io.Env cmd :: ctx.Path)
         match ctx.External with
         | Some(ext, _) -> definitionError io theme ("no handler for external subcommand '" + ext + "' of '" + name + "'")
         | None when ctx.Command.Subcommands.IsEmpty -> definitionError io theme ("no handler for '" + name + "'")
@@ -1526,7 +1541,7 @@ module Command =
                     fromException io theme ex
             | Some h ->
 #if FABLE_COMPILER
-                definitionError io theme ("'" + String.concat " " (cmd.Name :: ctx.Path) + "' has a Task or Async handler or middleware: use Command.runTaskWith or runAsyncWith")
+                definitionError io theme ("'" + String.concat " " (programOf io.Env cmd :: ctx.Path) + "' has a Task or Async handler or middleware: use Command.runTaskWith or runAsyncWith")
 #else
                 (execTask io theme ctx (taskPipeline io theme h wraps)).GetAwaiter().GetResult()
 #endif

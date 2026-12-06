@@ -150,3 +150,38 @@ let ``describe and help are pinned`` () =
         [ "hosted-help", [ "--help" ]
           "hosted-error", [ "--region"; "eu" ]
           "hosted-subcommand-error", [ "deploy" ] ]
+
+[<Fact>]
+let ``an arg of the app's own named flap-describe is a definition error`` () =
+    let clash = Command.create "foo" |> Command.arg (Arg.create "x" |> Arg.long "flap-describe" |> Arg.flag) |> Command.plugin "app"
+    Assert.Contains(Command.check clash, fun m -> m.Contains "reserved for Command.plugin")
+    let sameId = Command.create "foo" |> Command.plugin "app" |> Command.arg (Arg.create "flap-describe" |> Arg.flag)
+    Assert.Contains(Command.check sameId, fun m -> m.Contains "reserved for Command.plugin")
+    match Command.tryParse [] clash with
+    | Error(DefinitionError m) -> Assert.Contains("reserved for Command.plugin", m)
+    | _ -> failwith "expected DefinitionError"
+
+[<Fact>]
+let ``calling plugin twice is fine`` () =
+    Assert.Empty(Command.check (foo |> Command.plugin "other"))
+
+let private hostedEnv = function
+    | "FLAP_PLUGIN_HOST" -> Some "app"
+    | "FLAP_PLUGIN_NAME" -> Some "foo"
+    | _ -> None
+
+[<Fact>]
+let ``errors raised by the app say app foo when the host started the plugin`` () =
+    let usage (e: ParseError) = match e with Custom(_, _, u) -> u | _ -> failwith "expected Custom"
+    Assert.StartsWith("Usage: app foo ", usage (Command.errorWith hostedEnv foo "bad"))
+    Assert.StartsWith("Usage: foo ", usage (Command.errorWith (fun _ -> None) foo "bad"))
+    Assert.StartsWith("Usage: foo ", usage (Command.error foo "bad"))
+    Assert.StartsWith("Usage: app foo deploy", usage (Command.errorAtWith hostedEnv [ "deploy" ] foo "bad"))
+    Assert.StartsWith("Usage: foo deploy", usage (Command.errorAt [ "deploy" ] foo "bad"))
+
+[<Fact>]
+let ``the no-handler message says app foo`` () =
+    let r = Cli.run hosted [ "--region"; "eu"; "deploy"; "x" ] foo
+    Assert.Contains("no handler for 'app foo deploy'", r.Stderr)
+    let s = Cli.run Cli.defaults [ "--region"; "eu"; "deploy"; "x" ] foo
+    Assert.Contains("no handler for 'foo deploy'", s.Stderr)
