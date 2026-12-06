@@ -1,102 +1,228 @@
-# Plugins: git-style `app-<name>` commands
+# Plugins: `app foo` runs `app-foo`
 
-*This page is a design, not a feature. Nothing here is built.* It sketches how a separate, opt-in package (call it `Flap.Plugins`) could let `app foo` run an executable named `app-foo` from the PATH, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help and shell completions.
+*This page is a design, not a feature. Nothing here is built.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
+
+## Decisions
+
+- **Plugins are found in a folder the app manages by default, like `gh` extensions.** `app plugin install` puts a plugin there. Searching the PATH (git/kubectl style) and other folders is opt-in.
+- **Only the first word selects a plugin by default, as in git.** `app foo deploy prod` runs `app-foo deploy prod`, and the plugin owns everything after its name, nested subcommands included. kubectl-style multi-word file names (`app-remote-sync` for `app remote sync`) are an opt-in on the host side.
+- **Plugins run out of process.** AOT cannot load assemblies at run time; a separate process can be written in any language, and its crashes and dependency versions stay out of the host.
+- **A plugin describes itself on a well-known hidden flag, `--flap-describe`**, with a JSON envelope around `Docs.spec`. The host turns that into a stub command, so help, man pages, Markdown, the JSON spec, static completions and `Command.check` treat plugins like built-in commands.
+- **Most of it lives in `Flap` and stays pure.** The plugin side has no I/O at all. The host side takes all its I/O through a `PluginEnv` record. Only the real implementation of that record is .NET-only, behind `#if !FABLE_COMPILER`, in the same way as the file-system and config-file helpers. A Fable app on Node can supply its own `PluginEnv`.
 
 ## The part that exists
 
-Flap already does the **parsing half**. `Command.allowExternalSubcommands` accepts a subcommand name nobody declared, and passes the rest of the command line along verbatim (`Matches.externalArgs`). With [handlers](../how-to/handlers-and-dispatch.md) the command that allows it receives the name and the tokens in `ctx.External`. A declared subcommand always wins over an external one, so a plugin can never shadow a built-in command.
+Flap already does part of the parsing. `Command.allowExternalSubcommands` accepts a subcommand name nobody declared and passes the rest of the command line along verbatim (`Matches.externalArgs`; with [handlers](../how-to/handlers-and-dispatch.md), `ctx.External`). A declared subcommand always wins over an external one, so a plugin can never shadow a built-in command. `Docs.spec` already prints the whole command tree as versioned JSON, and the `<NAME>_COMPLETE` protocol already lets a Flap app answer dynamic completions.
 
-What is missing is everything after that: finding the executable, running it, listing it, and telling help and completions about it.
+## The plugin author's side
 
-## Why a separate package, and why out of process
+```fsharp
+let cmd =
+    Command.create "foo"                 // installed as app-foo
+    |> Command.about "Deploy things"
+    |> Command.version "0.3.1"
+    |> Command.subcommand deploy
+    |> Command.plugin "app"
+    // or: Command.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)
+```
 
-- **Out of process.** Flap is Native AOT and Fable compatible, and AOT cannot load assemblies at run time. Starting another program has no such limit, works for plugins written in any language, and keeps a plugin's crash or version conflicts out of the host.
-- **A separate package.** Starting processes and reading the PATH is .NET only and not needed by most apps. `Flap` stays free of it; `Flap.Plugins` depends on `Flap` and nothing else. It would not compile under Fable, and it has no meaning there.
-- **Opt-in.** Without `Plugins.attach` an app behaves exactly as today.
+`Command.plugin "app"` is pure and works under Fable, so a plugin can be a .NET, Native AOT, Node or Python program. It does three things:
+
+1. **Adds a hidden root flag `--flap-describe`.** Like the built-in completion command, it skips the root's required args and returns the text from `tryParse` as `Error(DisplayOutput text)` (exit code 0) for `parse` to print. `DisplayOutput` is a new, general `ParseError` case for "print this text and exit 0"; the completion command moves to it too (it replaces `DisplayCompletion`), so later built-ins that print text need no case of their own. The text is the plugin's envelope:
+
+   ```json
+   {
+     "flapPlugin": 1,
+     "host": "app",
+     "name": "foo",
+     "version": "0.3.1",
+     "command": { "specVersion": 1, "name": "foo", "about": "Deploy things", "args": [ ... ], "commands": [ ... ] }
+   }
+   ```
+
+   `command` is exactly what `Docs.spec` prints. A plugin not written with Flap can print the same JSON by hand.
+
+2. **Uses the host's name when the host started it.** When `FLAP_PLUGIN_HOST=app` is set, usage, help and errors say `app foo` instead of `app-foo`. The environment is already an input to parsing, so this stays pure. Without the variable the plugin works as a normal program.
+
+3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's.
+
+A handler that needs to call back into the host reads the contract with:
+
+```fsharp
+PluginHost.tryRead : (string -> string option) -> PluginHost option   // { Host; HostBin; Api }
+```
+
+### Why a flag, and not a hidden subcommand or an environment variable
+
+The host sends `--flap-describe` to every plugin it finds, including ones not written with Flap. Most programs reject an unknown flag, so asking a program that cannot describe itself is harmless. A word such as `__describe` could be read as a positional value (`app-foo __describe` would deploy something called `__describe`), and a program that ignores an environment variable would simply run its default action.
+
+### The environment contract
+
+When the host runs a plugin, it sets these variables. They have fixed names, not names prefixed per app, so a plugin written in any language has one documented contract:
+
+| Variable | Value |
+|---|---|
+| `FLAP_PLUGIN_API` | The contract version, `1` |
+| `FLAP_PLUGIN_HOST` | The host's name, `app` |
+| `FLAP_PLUGIN_HOST_BIN` | The host's own path, so the plugin can call back |
+| `FLAP_PLUGIN_THEME` | The name of the host's theme, if it has one |
+| `NO_COLOR` / `CLICOLOR_FORCE` | The host's colour decision |
+
+A plugin never receives secrets the host holds, only the environment it already had plus these variables.
+
+## The CLI author's side
+
+```fsharp
+let root =
+    Command.create "app"
+    |> Command.subcommand remote
+    |> Plugins.enable (PluginOptions.create "app")   // pure: records the options
+
+[<EntryPoint>]
+let main argv = Plugins.run argv root               // discover, attach, Command.run
+```
+
+The defaults are prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH, first word only, and a management subcommand called `plugin`. Each can be changed:
+
+```fsharp
+PluginOptions.create "app"
+|> PluginOptions.prefix "app-"
+|> PluginOptions.searchPath                      // also look on the PATH (git/kubectl style)
+|> PluginOptions.directory "/opt/app/plugins"    // extra folders, searched after the managed one
+|> PluginOptions.managedDirectory "/srv/app"     // move the managed folder
+|> PluginOptions.noManagedDirectory              // PATH and named folders only
+|> PluginOptions.multiWord                       // app-remote-sync is `app remote sync`
+|> PluginOptions.windowsScripts                  // also .cmd and .bat on Windows (see below)
+|> PluginOptions.managementCommand "extension"   // default "plugin"
+|> PluginOptions.noManagementCommand
+|> PluginOptions.disableEnv "APP_NO_PLUGINS"     // the end user can turn plugins off
+|> PluginOptions.heading "Plugins:"              // help heading for plugin commands
+|> PluginOptions.describeTimeout (TimeSpan.FromSeconds 2.)
+|> PluginOptions.installers [ Installer.localFile ]
+```
+
+The work is split the way `tryParse` and `parse` are:
+
+```fsharp
+Plugins.discoverWith : PluginEnv -> PluginOptions -> DiscoveredPlugin list   // all I/O through PluginEnv
+Plugins.attach       : DiscoveredPlugin list -> Command -> Command           // pure
+Plugins.run / runWith                                                        // discover + attach + run, waits synchronously
+Plugins.runTask / runAsync                                                   // the same, waiting on a Task / Async
+```
+
+`PluginEnv` holds every effect, so tests pass a fake one and never touch the real PATH or start a process:
+
+```fsharp
+type PluginEnv =
+    { Env: string -> string option
+      ListDir: string -> string list
+      IsExecutable: string -> bool
+      ReadFile: string -> string option
+      WriteFile: string -> string -> unit
+      Exec: string -> string list -> (string * string) list -> int          // inherit stdio, return exit code
+      ExecTask: (string -> string list -> (string * string) list -> Task<int>) option   // the same, without blocking
+      Capture: string -> string list -> TimeSpan -> Result<string, string>  // for --flap-describe
+      Os: Os }
+```
+
+`PluginEnv.system ()` is the real one on .NET (`System.Diagnostics.Process`, `System.IO`), behind `#if !FABLE_COMPILER`; `Plugins.run` uses it. A Fable app on Node can build its own from `child_process.spawnSync(..., { stdio: "inherit" })` and `fs`, and Fable's Python target can do the same with `subprocess`. In a browser there is no `PluginEnv` to give, and so there are no plugins.
+
+### Waiting without blocking
+
+`Exec` blocks until the plugin exits. That is fine for a .NET process, but on Node it blocks the event loop: timers, open sockets and any other work the host has started stop until the plugin is done. `ExecTask` runs the plugin and returns a `Task<int>` that completes with its exit code (on Node, `child_process.spawn(..., { stdio: "inherit" })` resolved on the `exit` event).
+
+- `Plugins.runTask` and `Plugins.runAsync` run the plugin through `ExecTask`, so a plugin is just another task handler (see [handlers](../how-to/handlers-and-dispatch.md)) and middleware with `TaskMiddleware` wraps it like any other. When `ExecTask` is `None` they fall back to `Exec`.
+- `Plugins.run` always uses `Exec`.
+- `PluginEnv.system ()` fills both, with `Process.WaitForExitAsync` behind `ExecTask`.
+- Ctrl+C is not used to stop the plugin. The first Ctrl+C cancels the handler's `ctx.Cancel`, but the plugin receives the same signal from the terminal and decides for itself how to stop. The host does not kill it; it keeps waiting and returns the plugin's exit code (`128 + 2` if the signal ended it).
+- Describe (`Capture`) stays synchronous: it runs only during help, completions and `plugin` commands, with a short timeout.
+
+## Two new core pieces
+
+Two pure pieces are needed in `Flap`. Both are useful outside plugins.
+
+- **`Command.passthrough`: a subcommand that is described but not parsed.** Help, docs and completions see its full definition, but the parser forwards every word after its name, untouched, to `ctx.External`. The host's global args do not apply inside it, so `Command.check` does not compare its flags with the host's globals: a flag that clashes is not an error, and help shows the plugin's own flags. Each plugin becomes such a stub. Without it, a declared stub would either reject the plugin's own arguments or validate them with rules that may differ from the plugin's. `app foo --help` is forwarded too, so the plugin prints its own help, and it already says `app foo`.
+- **`Plugin.ofSpec : string -> Result<Command, string>`: the inverse of `Docs.spec`.** It reads a spec (and the plugin envelope around it) back into a `Command`, with `Flexi.Json`, which `Flap` already depends on. It rejects schema versions it does not know.
 
 ## Finding plugins
 
-For an app called `app`, a plugin `foo` is an executable file named `app-foo` (`app-foo.exe`, `.cmd` or `.bat` on Windows) in a directory on the PATH, or in extra directories the app names.
+**Where to look**, in order. Built-in commands always win over every plugin:
 
-```fsharp
-let options = Plugins.defaults "app"                    // prefix "app-", the PATH
-let root = Command.create "app" |> Plugins.attach options
-```
+1. the managed folder: `<Dirs.dataDir app>/plugins/<name>/app-<name>` (`app-<name>.exe` on Windows);
+2. the folders named with `PluginOptions.directory`, in the order given;
+3. the PATH, only with `PluginOptions.searchPath`, in PATH order.
 
-Rules, chosen to be predictable:
+The first match wins. Later copies are reported as shadowed by `app plugin list`, as kubectl does. A name must look like `[a-z0-9][a-z0-9_-]*` and the file must be executable; anything else is ignored.
 
-- the first match on the PATH wins, as a shell would run it, and later ones are reported as shadowed (`app plugins list`);
-- only the **first** word selects a plugin (`app foo bar` runs `app-foo bar`), as git does; a plugin owns its own sub-commands;
-- a name must look like `[a-z0-9][a-z0-9_-]*`; a file that does not is ignored;
-- the file must be executable;
-- scanning is lazy: only when a command line names an unknown subcommand, or when help or completions are asked for, never for a normal built-in command.
+**First word only (the default).** Only `argv[0]` is looked up, and `app-foo-bar` is a plugin named `foo-bar`, run as `app foo-bar`. A plugin with its own subcommands needs nothing more: its describe output carries the whole tree, so `app --help`, man pages and completions show `app foo deploy ...` at every level.
 
-The scan takes the PATH lookup and a directory lister as inputs (a small `PluginEnv` record, like the `FileSystem` record that `Value.existingFile` takes), so tests supply a fake file system and no PATH is touched.
+**Multi-word (`PluginOptions.multiWord`).** Dashes in a file name separate words and `_` stands for a literal dash: `app-remote-sync` is `app remote sync`, and `app-foo_bar` is `app foo-bar`. The longest match wins. A multi-word plugin under a built-in command (`app remote sync` next to a built-in `remote`) becomes a passthrough stub under that command; it can never replace a built-in subcommand. This lets separate binaries add commands to the same group.
 
-## Running one
+**The index.** Installing a plugin writes an entry to `<Dirs.dataDir app>/plugins/index.json`: name, path, source, version, pinned reference and the plugin's describe output. Help and completions read this one file and never start a plugin to list it.
 
-`Plugins.attach` gives the root a handler for external subcommands:
+**When describe runs.** For managed plugins, describe runs at `install`, `upgrade` and `plugin describe --refresh`. That is an explicit action by the user, with stdin closed and a timeout. Plugins found on the PATH or in named folders have no install step, so describe runs the first time help or completions need the listing, and the answer is cached in `Dirs.cacheDir`, keyed by the plugin's path, size and modification time. A plugin that gives no valid answer (not JSON, an unknown `flapPlugin` version, a timeout) is still runnable and listed by name only.
 
-1. look the name up; if there is no plugin, report the usual `unrecognized subcommand 'foo'` error, with the did-you-mean tip drawn from built-ins and plugins together (exit 2);
-2. start `app-foo` with the remaining tokens, inheriting stdin, stdout and stderr;
-3. set a few environment variables: `APP_PLUGIN_API=1`, `APP_BIN` (the host's own path, so a plugin can call back), and the colour decision as `NO_COLOR` / `CLICOLOR_FORCE` so output matches the host's;
-4. wait, and return the plugin's exit code (a plugin killed by a signal gives `128 + signal`).
+**Laziness.** When the first word is a built-in command, nothing is read. The index is read only for help, completions, docs, or an unknown subcommand. Folders and the PATH are scanned only for an unknown subcommand, or when help needs the listing.
 
-A .NET process cannot replace itself the way `exec` does, so the host stays alive as a thin parent. Ctrl+C reaches both through the terminal's process group; the host should not cancel anything of its own while a plugin runs, and just waits for the exit code. A plugin that cannot be started (permission, bad interpreter) is an `error:` with exit code 126, and one that was found on the PATH but vanished is 127, the shell's codes.
+## Running a plugin
 
-## Showing plugins in help and completions: the `describe` contract
+`Plugins.attach` gives the root a handler for external subcommands and passthrough stubs:
 
-To list a plugin with a description, and to complete its arguments, the host has to know what it accepts. A plugin opts in by answering:
+1. look the name up; if no plugin has it, report the usual `unrecognized subcommand 'foo'` error (exit code 2), with the did-you-mean tip drawn from built-ins and plugins together;
+2. start the plugin with the remaining words, inheriting stdin, stdout and stderr, and with the [environment contract](#the-environment-contract) set;
+3. wait, and return the plugin's exit code.
 
-```
-app-foo --flap-describe
-```
+A .NET process cannot replace itself the way `exec` does, so the host stays alive as a thin parent, as git does. Ctrl+C reaches both through the terminal's process group; the host cancels nothing of its own while a plugin runs. Exit codes follow the shell: 126 when the plugin cannot be started (permissions, a bad interpreter), 127 when it was listed but has gone, `128 + n` when it was killed by signal `n`.
 
-with **one JSON document on stdout**, exit code 0, in at most two seconds. The document is the [`Docs.spec`](../reference/docs.md) command tree (schema version 1) of the plugin, plus an envelope:
-
-```json
-{
-  "flapPluginApi": 1,
-  "name": "foo",
-  "about": "Deploy things",
-  "version": "0.3.1",
-  "command": { "name": "foo", "about": "Deploy things", "args": [ ... ], "commands": [ ... ] }
-}
-```
-
-A plugin written with Flap produces it with `Docs.spec` and a one-line check in `main`; one written in anything else can print the same JSON by hand. The host:
-
-- runs describe **once per plugin**, with a timeout, and treats any failure (not JSON, a wrong API version, no answer) as "this plugin does not describe itself": it is still runnable, and is listed without a description;
-- caches the answer in `Dirs.cacheDir`, keyed by the plugin's path, size and modification time, so a normal run never starts a plugin only to list it;
-- **never runs describe for a plain `app foo` invocation**, only when help or a completion script needs the listing.
-
-With a description in hand, `Plugins.attach` adds a real, handler-backed `Command` stub for each plugin under a `Plugins:` heading (`Command.helpHeading`), built from the `command` tree. Help, man pages, the JSON spec and the static completion scripts then show it with no special cases, and so does `Command.check`. A plugin without a description is listed by name only.
-
-**Dynamic completions** reuse the protocol that already exists. For `app foo --pro<TAB>`, the host sets `FOO_COMPLETE=<shell>` and calls `app-foo` with the words typed so far, which is exactly what a Flap app's own generated script does, and returns its answer. A plugin that does not speak it is simply not completed beyond its static description.
+**Dynamic completions** reuse the existing protocol. For `app foo --pro<TAB>`, the host sets `FOO_COMPLETE=<shell>` and calls `app-foo` with the words typed so far, as the plugin's own completion script would, and returns its answer. A plugin that does not speak the protocol is completed from its static description only.
 
 ## Managing plugins
 
-A small built-in subcommand, opt-in like the plugin support itself, keeps this discoverable: `app plugins list` (name, path, version, whether it describes itself, shadowed copies) and `app plugins describe foo` (the JSON). It is a normal subcommand, so it is documented and completed like any other.
+`Plugins.enable` adds a normal subcommand (called `plugin` by default), so it is documented and completed like any other:
+
+```
+app plugin list                        name, version, source, path, describes itself?, shadowed copies
+app plugin install <source> [--pin <ref>] [--force]
+app plugin upgrade [<name> | --all]
+app plugin remove <name>
+app plugin describe <name> [--refresh] the stored envelope, or describe it again
+app plugin exec <name> [args...]       run a plugin even when a built-in has the same name
+```
+
+`install`, `upgrade` and `remove` work only on the managed folder. Where a plugin comes from is an `Installer`: a record that says whether it recognises a source and how to fetch it into a folder. The first version ships one, `Installer.localFile`, which copies a file the user names. An author's own installer, for an internal store for example, fits the same record. A GitHub-release installer (pick the asset for the current OS and architecture, such as `app-foo-darwin-arm64`, like `gh extension install`) comes later; installers that download are the only part with real dependencies (HTTP, archives), so it may live in a separate package.
+
+### Windows scripts (`.cmd` and `.bat`)
+
+On Windows only `.exe` files are plugins by default. Flap does not follow the whole `PATHEXT` list (which also names `.js`, `.vbs`, `.wsf` and more).
+
+A `.cmd` or `.bat` file is not an executable: Windows runs it through `cmd.exe`, which reads the command line again with its own rules (`%VAR%` expansion, `^` escapes, `&`, `|`, `<` and `>`). Quoting that is right for an `.exe` (the MSVCRT rules `ArgumentList` follows) is wrong for `cmd.exe`, so a user's argument such as `"a&calc"` could run a command. This is the "BatBadBut" class of bugs: Rust (CVE-2024-24576) now escapes for batch files and refuses what it cannot escape, and Node (CVE-2024-27980) refuses to spawn `.bat` / `.cmd` without `shell: true`. A plugin host passes arbitrary user input along, so it must not get this wrong.
+
+`PluginOptions.windowsScripts` also finds `.cmd` and `.bat`. The main reason to turn it on is npm: `npm install -g` puts a `.cmd` wrapper on the PATH, so a Node plugin looks like `app-foo.cmd`. With it on:
+
+- a script plugin is run as `cmd.exe /d /s /c "<script> <args>"`: `/d` skips any AutoRun command set in the registry, and `/s` makes the handling of the outer quotes predictable;
+- every argument is put in double quotes, and an argument containing `"`, `%`, `!`, `^`, `&`, `|`, `<`, `>`, a carriage return or a newline is **refused, not escaped**. The plugin is not started; the user gets an `error:` naming the argument and saying it cannot be passed safely to a script plugin (exit code 126). Escaping `%` and `!` correctly is where earlier fixes went wrong, and refusing is easy to test;
+- describe is always safe, because the host builds `--flap-describe` itself, so script plugins are listed and completed like any other.
+
+An `.exe` plugin is always started directly with `ArgumentList`, with no shell in between. `app plugin list` marks script plugins as `script`, and with the option off it reports `found but not enabled: app-foo.cmd`, so the user can see why it does not run. Plugin authors are advised to ship an `.exe` on Windows (for Node, a single-executable build).
+
+On Unix none of this applies: a script with a `#!` line is executable like any other file.
 
 ## Trust
 
-Running something found on the PATH is as trusted as the PATH, which is also true of git. Still:
+- Plugins run with the user's privileges and nothing is sandboxed. The docs must say so.
+- By default only plugins the user installed are run, and their describe runs at install time. Searching the PATH is the author's explicit choice, and then a file on the PATH is as trusted as the PATH, as it is for git.
+- Describe is the only thing run during help or completion, always with a timeout and stdin closed.
+- The end user can turn plugins off with the variable named by `PluginOptions.disableEnv`.
 
-- plugins run with the user's privileges and nothing is sandboxed: say so in the docs;
-- describe is the only thing run during help or completion, with a timeout and with stdin closed;
-- an app can restrict discovery to named directories (`Plugins.inDirectories`), or turn plugins off by a flag or environment variable (`APP_NO_PLUGINS=1`);
-- a plugin never receives secrets the host holds: only the environment it already had.
+## Testing
+
+Because discovery and running go through `PluginEnv`, a test gives a fake file system, a fake describe answer and a fake `Exec`, and checks help, completions and errors with `Flap.Testing` snapshots, without starting a process. `Flap.Testing` would gain a helper to build such an environment.
 
 ## Alternatives considered
 
 - **Load assemblies in process** (MEF, `AssemblyLoadContext`). Ruled out by Native AOT, and it would tie plugins to .NET and to the host's dependency versions.
 - **A long-lived plugin host over a socket or stdio (JSON-RPC, as language servers do).** More power (streaming, callbacks), much more to build and to get wrong; not needed for "run a command".
 - **WebAssembly components.** Sandboxed and portable, but the tooling is still young and a plugin author needs a toolchain; worth revisiting.
-- **Declared aliases in a config file** (`app alias foo = "bar baz"`). Cheap and safe, but it is not a plugin system. It could be built on the same `Command` stubs.
-
-## Open questions
-
-- Windows: `.cmd` and `.bat` shims, and quoting the tokens correctly when a script runs them.
-- Whether a plugin can be several words long (`app-foo-bar` for `app foo bar`, as `git` does not, and `cargo` does not either).
-- A stable, versioned `describe` schema, and whether `Docs.spec` version 1 is enough or needs a plugin-specific subset.
-- What `Command.check` should say about a plugin stub whose flags clash with a global arg of the host.
+- **PATH by default (git, kubectl).** Simpler, with no install step, but then help may start any matching file on the PATH to describe it. Kept as an opt-in.
+- **kubectl's separate `kubectl_complete-foo` executable for completion.** The describe output and the `<NAME>_COMPLETE` protocol do the same with one binary.
+- **Declared aliases in a config file** (`app alias foo = "bar baz"`). Cheap and safe, but not a plugin system. It could be built on the same passthrough stubs.
