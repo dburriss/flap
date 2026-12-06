@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `ParseError.DisplayCompletion` is replaced by `DisplayOutput of text`, a general "print this text and exit 0" case, so later built-ins that print text need no case of their own. The built-in `completion` command returns it. Rename the case in any `match` on `ParseError` (`tryParse` callers); `Command.parse` and `ParseError.exitCode` behave as before.
+
 ### Added
 
 - `Messages.dutch` and `Messages.german`, `Messages.all` / `names`, `Messages.tryFind` (`nl`, `nl-NL` or `nl_NL.UTF-8`, so a .NET culture name works) and the pure `Messages.fromLocale env` / `tryFromLocale` (the first of `LC_ALL`, `LC_MESSAGES` and `LANG` that is set and not empty; `C`, `POSIX` and unknown languages are English): translations of everything in `Messages`, with plurals by count and the word order of each language, and a way to choose one at the edge of the program, never inside parsing. Tests check that every field of a translation differs from English, keeps its arguments and is not empty. `Command.messagesOf cmd` returns the record a command uses, for drawing an error returned by `tryParse` with `ParseError.renderMessages`. `Flap.Sample` takes `--lang`, `SAMPLE_LANG` and the locale (checked in the Native AOT publish and the Fable build). The translations were written for Flap: corrections from native speakers are welcome.

@@ -67,11 +67,11 @@ $ convert completion --help         # the shells, and setup text for each
 
 A hidden subcommand still works; it is just left out of help and completions.
 
-`Command.parse` prints the text and exits with code 0, like `--help`. `Command.tryParse` stays pure and returns `Error(DisplayCompletion text)`; print it yourself:
+`Command.parse` prints the text and exits with code 0, like `--help`. `Command.tryParse` stays pure and returns `Error(DisplayOutput text)`; print it yourself:
 
 ```fsharp
 match Command.tryParse argv cmd with
-| Error(DisplayCompletion text) -> printf "%s" text
+| Error(DisplayOutput text) -> printf "%s" text
 | _ -> ()
 ```
 

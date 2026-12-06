@@ -226,7 +226,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 | Case | Meaning |
 |---|---|
 | `DisplayHelp` / `DisplayVersion` | Help or version requested (exit code 0) |
-| `DisplayCompletion` | The text of a completion script or its install instructions, from the built-in `completion` subcommand (exit code 0) |
+| `DisplayOutput` | Text to print before exiting with code 0: the completion script or install instructions of the built-in `completion` subcommand, a plugin's `--flap-describe` answer |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `AmbiguousSubcommand` | An abbreviated subcommand (`Command.inferSubcommands`) that fits several subcommands, with their names |
 | `ResponseFileError` | A `@file` that cannot be read, includes itself or is nested too deeply (`Command.responseFiles`): path, reason, usage |

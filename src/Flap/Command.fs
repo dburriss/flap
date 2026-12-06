@@ -309,7 +309,7 @@ module Command =
     /// Add a `completion <shell>` subcommand that prints the completion script for the chosen shell
     /// (`Completions.generate`), or how to install it with `--instructions`. Shell names are possible values
     /// with descriptions; the script uses the command's name. The text comes back from `tryParse` as
-    /// `Error(DisplayCompletion text)` (exit code 0) and `parse` prints it, like help and version. Call it
+    /// `Error(DisplayOutput text)` (exit code 0) and `parse` prints it, like help and version. Call it
     /// after the command's name is set. A second call replaces the first.
     let withCompletionCommandWith (f: CompletionOptions -> CompletionOptions) (c: Command) : Command =
         let defaults =
@@ -899,11 +899,11 @@ module Command =
                 |> Result.bind (fun m -> Parser.runValidators colours cmd.Name cmd [] m |> Result.map (fun () -> m))
                 |> Result.bind (fun m ->
                     match completionText cmd m with
-                    | Some text -> Error(DisplayCompletion text)
+                    | Some text -> Error(DisplayOutput text)
                     | None -> Ok m)
             // A typo in a config file is reported before other errors, but never hides help or version.
             match parsed with
-            | Error(DisplayHelp _ | DisplayVersion _ | DisplayCompletion _) -> parsed
+            | Error(DisplayHelp _ | DisplayVersion _ | DisplayOutput _) -> parsed
             | _ when cmd.ConfigUnknown = UnknownConfigKeys.Reject ->
                 match Config.unknownKeys cmd config with
                 | [] -> parsed
@@ -1105,7 +1105,7 @@ module Command =
         | None ->
         let result =
             match tryParseWithConfigTty outTty errTty env config argv cmd, configProblems with
-            | (Error(DisplayHelp _ | DisplayVersion _ | DisplayCompletion _ | DefinitionError _) as r), _ -> r
+            | (Error(DisplayHelp _ | DisplayVersion _ | DisplayOutput _ | DefinitionError _) as r), _ -> r
             | _, problem :: _ ->
                 let theme = (coloursFor env outTty errTty cmd).ErrTheme
                 Error(Custom(problem, None, Help.usageThemed theme cmd.Name cmd))

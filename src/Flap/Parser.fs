@@ -114,7 +114,7 @@ module Parser =
             | None -> ()
         let isDisplay (e: ParseError) =
             match e with
-            | DisplayHelp _ | DisplayVersion _ | DisplayCompletion _ -> true
+            | DisplayHelp _ | DisplayVersion _ | DisplayOutput _ -> true
             | _ -> false
         let positionals =
             allArgs |> List.filter (fun a -> a.Index.IsSome) |> List.sortBy (fun a -> a.Index.Value)

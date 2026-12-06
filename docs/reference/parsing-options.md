@@ -61,7 +61,7 @@ tryParseAll [ "--bogus"; "--mode"; "turbo"; "-z" ]
 
 - Errors come in the order found: unknown and invalid words in the command line order, a subcommand's own checks before its parent's, then the checks of each command (all missing required args in one `MissingRequired`, then required-if, group, conflict, requires, and `MissingSubcommand`).
 - A failing word is skipped, and so is the value of an option whose value was invalid (`--mode turbo`), so one mistake does not turn the next word into a stray positional. Several bad environment values, config values or defaults are all reported.
-- Help, version and completion requests still stop at once: the list holds only that `DisplayHelp` / `DisplayVersion` / `DisplayCompletion`. A bad definition is a single `DefinitionError`.
+- Help, version and completion requests still stop at once: the list holds only that `DisplayHelp` / `DisplayVersion` / `DisplayOutput`. A bad definition is a single `DefinitionError`.
 - Validators from `Command.validate` run only when nothing else failed, since their `Matches` would be incomplete.
 - The first error of the list is the one `tryParse` reports, except that a later `--help` or `--version` wins in `tryParseAll`.
 - `Command.parse` keeps printing one error and exiting with 2; to print several, call `tryParseAll` and use `ParseError.render` on each. Success is the same `Matches` as `tryParse`.

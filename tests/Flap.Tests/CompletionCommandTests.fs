@@ -13,8 +13,8 @@ let shells = [ Bash; Zsh; Fish; PowerShell; Nushell; Elvish ]
 
 let text argv cmd =
     match Command.tryParse argv cmd with
-    | Error(DisplayCompletion t) -> t
-    | other -> failwithf "expected DisplayCompletion, got %s" (other.GetType().Name)
+    | Error(DisplayOutput t) -> t
+    | other -> failwithf "expected DisplayOutput, got %s" (other.GetType().Name)
 
 [<Fact>]
 let ``prints the script for every shell, named after the app`` () =
@@ -42,7 +42,7 @@ let ``--instructions prints setup text per shell`` () =
 
 [<Fact>]
 let ``display completion exits 0`` () =
-    Assert.Equal(0, ParseError.exitCode (DisplayCompletion "x"))
+    Assert.Equal(0, ParseError.exitCode (DisplayOutput "x"))
     let mutable out = ""
     Command.parseWith (fun _ -> None) (fun s -> out <- s) ignore (fun c -> Assert.Equal(0, c); Matches.empty "x") [ "completion"; "bash" ] app |> ignore
     Assert.Contains("my-tool", out)

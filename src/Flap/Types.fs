@@ -651,9 +651,9 @@ type RunIo =
 type ParseError =
     | DisplayHelp of text: string
     | DisplayVersion of text: string
-    /// The text of a completion script or its install instructions (the built-in `completion` subcommand).
-    /// Like help and version: print it to stdout, exit code 0.
-    | DisplayCompletion of text: string
+    /// Text to print and then exit with code 0, like help and version: the built-in `completion` subcommand's
+    /// script or install instructions, and a plugin's `--flap-describe` answer.
+    | DisplayOutput of text: string
     | MissingRequired of args: string list * usage: string
     /// `tip` is a second line of advice, such as `to pass '-x' as a value, use '-- -x'` for an unknown short flag.
     | UnknownArgument of arg: string * suggestion: string option * tip: string option * usage: string
@@ -698,7 +698,7 @@ module ParseError =
         match e with
         | DisplayHelp t -> t
         | DisplayVersion t -> t
-        | DisplayCompletion t -> t
+        | DisplayOutput t -> t
         | DefinitionError d -> err + " " + m.ErrInvalidDefinition d
         | MissingRequired(args, u) ->
             err + " " + m.ErrRequired args.Length + "\n"
@@ -769,7 +769,7 @@ module ParseError =
         match e with
         | DisplayHelp _
         | DisplayVersion _
-        | DisplayCompletion _ -> 0
+        | DisplayOutput _ -> 0
         | _ -> 2
 
 module ArgGroup =
