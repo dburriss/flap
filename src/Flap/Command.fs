@@ -952,6 +952,22 @@ module Command =
         | Some o when Matches.flag PluginHost.describeFlag m -> Some(Docs.pluginEnvelope o.ForHost o.MinHostApi cmd)
         | _ -> None
 
+    // What a host tells a plugin about how to draw, as environment variables: the host's theme by name when it is a
+    // named one (a custom theme cannot be passed), and its colour choice when it overrides the environment
+    // (`Command.colour Never` or `Always`; with `Auto` the plugin decides from the same environment and terminal).
+    let internal pluginDisplayVars (env: string -> string option) (cmd: Command) : (string * string) list =
+        let theme = chosenTheme env cmd
+        let themeVar =
+            match Flap.Console.Theme.tryFind theme.Name with
+            | Some named when named = theme -> [ "FLAP_PLUGIN_THEME", theme.Name ]
+            | _ -> []
+        let colourVars =
+            match cmd.Colour with
+            | ColourChoice.Never -> [ "NO_COLOR", "1" ]
+            | ColourChoice.Always -> [ "CLICOLOR_FORCE", "1" ] @ (if (env "NO_COLOR" |> Option.defaultValue "") <> "" then [ "NO_COLOR", "" ] else [])
+            | ColourChoice.Auto -> []
+        themeVar @ colourVars
+
     let private coloursFor (env: string -> string option) (outTty: bool) (errTty: bool) (cmd: Command) : Colours =
         let theme = chosenTheme env cmd
         let out = resolveLevel env outTty cmd.Colour
@@ -1549,7 +1565,7 @@ module Command =
 
     // The words to parse: `@file` words expanded with `read` (see `responseFiles`), unless a completion request is
     // being answered (its words are not files). `Error text` is the rendered message to print.
-    let private expandEdge (read: string -> string option) (env: string -> string option) (argv: string list) (cmd: Command) : Result<string list, string> =
+    let internal expandEdge (read: string -> string option) (env: string -> string option) (argv: string list) (cmd: Command) : Result<string list, string> =
         if cmd.ResponseFiles.IsNone || (Complete.respond env argv cmd).IsSome then
             Ok argv
         else
@@ -1602,7 +1618,7 @@ module Command =
         | [||] -> ""
         | a -> a.[0]
 
-    let private edge (cmd: Command) =
+    let internal edge (cmd: Command) =
         let cmd = forProgram (argv0 ()) cmd
         let env (name: string) : string option =
             match System.Environment.GetEnvironmentVariable name with
@@ -1616,7 +1632,7 @@ module Command =
         env, outTty, Flap.Console.Terminal.isErrorTty (), cmd
 
     // The process's I/O for `run`: Ctrl+C is `Console.CancelKeyPress` (cancelled, so the process is not killed).
-    let private processIo (env: string -> string option) (outTty: bool) (errTty: bool) : RunIo =
+    let internal processIo (env: string -> string option) (outTty: bool) (errTty: bool) : RunIo =
         { Env = env
           Out = fun s -> System.Console.Out.Write s
           Err = fun s -> System.Console.Error.Write s

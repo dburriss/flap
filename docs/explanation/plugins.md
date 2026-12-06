@@ -1,6 +1,6 @@
 # Plugins: `app foo` runs `app-foo`
 
-*This page is a design. **Built so far**: the pure core (`DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`) and the host's discovery (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `discoverWith`, the index and describe cache, `attach`); see the [plugins reference](../reference/plugins.md). Not built yet: `Plugins.run`, `PluginEnv.system` and running, the `plugin` management subcommand, installers, Windows script quoting.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
+*This page is a design. **Built so far**: the pure core (`DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`) and the host's discovery (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `discoverWith`, the index and describe cache, `attach`) and running (`Plugins.run` / `runWith` / `runTask` / `runAsync`, `PluginEnv.system`, the environment contract, exit codes); see the [plugins reference](../reference/plugins.md). Not built yet: dynamic completions, the `plugin` management subcommand, installers, Windows script quoting.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
 
 ## Decisions
 
@@ -142,6 +142,7 @@ type PluginEnv =
       Exec: string -> string list -> (string * string) list -> int          // inherit stdio, return exit code
       ExecTask: (string -> string list -> (string * string) list -> Task<int>) option   // the same, without blocking
       Capture: string -> string list -> TimeSpan -> Result<string, string>  // for --flap-describe
+      HostBin: string option                                                // FLAP_PLUGIN_HOST_BIN
       Os: Os }
 ```
 
@@ -154,7 +155,7 @@ type PluginEnv =
 - `Plugins.runTask` and `Plugins.runAsync` run the plugin through `ExecTask`, so a plugin is just another task handler (see [handlers](../how-to/handlers-and-dispatch.md)) and middleware with `TaskMiddleware` wraps it like any other. When `ExecTask` is `None` they fall back to `Exec`.
 - `Plugins.run` always uses `Exec`.
 - `PluginEnv.system ()` fills both, with `Process.WaitForExitAsync` behind `ExecTask`.
-- Ctrl+C is not used to stop the plugin. The first Ctrl+C cancels the handler's `ctx.Cancel`, but the plugin receives the same signal from the terminal and decides for itself how to stop. The host does not kill it; it keeps waiting and returns the plugin's exit code (`128 + 2` if the signal ended it).
+- Ctrl+C is not used to stop the plugin. The plugin receives the same signal from the terminal and decides for itself how to stop. The host does not kill it and does not exit before it, on any entry point (`run` ignores the interrupt; the task forms ignore both presses and `ctx.Cancel` is not used); it keeps waiting and returns the plugin's exit code (`128 + 2` if the signal ended it).
 - Describe (`Capture`) stays synchronous: it runs only during help, completions and `plugin` commands, with a short timeout.
 
 ## Two new core pieces

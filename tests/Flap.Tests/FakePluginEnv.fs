@@ -15,6 +15,7 @@ type Fake(os: Os, vars: (string * string) list) =
     member val Vars = Dictionary<string, string>(dict vars) with get
     member val Writes = List<string * string>() with get
     member val FailWrites = false with get, set
+    member val HostBin: string option = Some "/usr/bin/app" with get, set
 
     /// An executable file.
     member f.Exe(path: string) = files.[path] <- ("", true, { Size = 10L; Modified = 1L })
@@ -55,6 +56,7 @@ type Fake(os: Os, vars: (string * string) list) =
                 match captures.TryGetValue p with
                 | true, r -> r
                 | _ -> Error "no answer"
+          HostBin = f.HostBin
           Os = os }
 
 /// A describe answer: the envelope of a plugin `name` of host `host`.

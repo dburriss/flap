@@ -98,6 +98,10 @@ let root =
     |> Command.subcommand remote
     |> Plugins.enable (PluginHostOptions.create "app")      // records the options
 
+[<EntryPoint>]
+let main argv = Plugins.run (List.ofArray argv) root        // discover, attach, run
+
+// or in pieces:
 let plugins = Plugins.discoverWith env options              // scan, then describe
 let cmd = Plugins.attach plugins root                       // pure
 ```
@@ -135,10 +139,11 @@ type PluginEnv =
       Exec: string -> string list -> (string * string) list -> int
       ExecTask: (string -> string list -> (string * string) list -> Task<int>) option
       Capture: string -> string list -> TimeSpan -> Result<string, string>   // stdin closed, with a timeout
+      HostBin: string option                      // the host's own path: FLAP_PLUGIN_HOST_BIN
       Os: Os }
 ```
 
-`Exec` and `ExecTask` are for running plugins (not built yet). `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). The real `PluginEnv` for .NET comes with running.
+`Exec` runs a plugin with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
 
 ### Finding and describing
 
@@ -176,3 +181,23 @@ Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result
 - A command with the same name or alias always wins: a plugin never shadows a built-in, nor takes `help` or the management command's name.
 - An unknown word is an `UnknownSubcommand` error whose did-you-mean tip draws from built-ins and plugins together.
 - With `multiWord`, `app-remote-sync` becomes `sync` under `remote`: under the built-in `remote`, or under a new group of that name. A plugin named `remote` takes every word after it, so while both `app-remote` and `app-remote-sync` exist the parser sends `app remote sync` to `app-remote`.
+
+### Running
+
+```fsharp
+Plugins.run      : string list -> Command -> int              // the process's args, files and terminals (.NET)
+Plugins.runTask  : string list -> Command -> Task<int>        // the same, waiting on ExecTask
+Plugins.runAsync : string list -> Command -> Async<int>
+Plugins.runWith      : PluginEnv -> RunIo -> string list -> Command -> int          // all I/O passed in (also Fable)
+Plugins.runTaskWith  : PluginEnv -> RunIo -> string list -> Command -> Task<int>
+Plugins.runAsyncWith : PluginEnv -> RunIo -> string list -> Command -> Async<int>
+```
+
+They are `Command.run`, `runTask`, `runAsync` and the `...With` forms for a command that called `Plugins.enable`; a command that did not runs exactly as `Command.run` would.
+
+- **Laziness.** If the words parse as a built-in command, nothing is read or scanned. Otherwise the folders are scanned (names only) and a stub is attached for each plugin. Only help and completion output, which list plugins, ask them to describe themselves (through the index and cache first); running a plugin and every error need names alone. Plugins the end user turned off with `disableEnv` are never looked at.
+- **Starting it.** The plugin gets the words after its name (the host's own args before the name are not forwarded), its stdio, and the environment it already had plus the [contract](#the-environment-contract): `FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME` (the words joined by spaces for a multi-word plugin), `FLAP_PLUGIN_HOST_BIN` when `HostBin` is known, `FLAP_PLUGIN_THEME` when the host's theme is a named one, and the colour choice when the host overrides the environment: `NO_COLOR=1` for `Command.colour Never`, `CLICOLOR_FORCE=1` (and an empty `NO_COLOR`) for `Always`. With `Auto` nothing is set: the plugin inherits the same terminal and environment and decides alike.
+- **Multi-word.** The longest plugin whose words start what was typed runs, so `app remote sync --all` runs `app-remote-sync --all` while `app remote other` runs `app-remote other`.
+- **Exit codes.** The plugin's own code is returned. 127: the file was listed but has gone. 126: it cannot be started (permissions, a bad interpreter) or is a Windows `.cmd` or `.bat` script, which cannot be run yet; the error goes to stderr. A plugin ended by signal `n` gives `128 + n` (what .NET reports on Unix).
+- **Ctrl+C.** The terminal sends it to the plugin as well. The host does not exit while a plugin runs: `run` subscribes to the interrupt and ignores it, and `runTask` and `runAsync` ignore the first press (`ctx.Cancel` is not used) and do not exit on the second, so the plugin stops itself and the host returns its code.
+- **Waiting.** `run` always uses `Exec`. `runTask` and `runAsync` use `ExecTask`, or `Exec` when it is `None`.

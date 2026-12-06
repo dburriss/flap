@@ -75,6 +75,7 @@
     <Compile Include="PluginsScanTests.fs" />
     <Compile Include="PluginsDescribeTests.fs" />
     <Compile Include="PluginsAttachTests.fs" />
+    <Compile Include="PluginsRunTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

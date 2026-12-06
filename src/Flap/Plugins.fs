@@ -29,7 +29,129 @@ type PluginEnv =
       ExecTask: (string -> string list -> (string * string) list -> Task<int>) option
       /// Run a program with stdin closed and a timeout; its stdout, or why not (used for `--flap-describe`).
       Capture: string -> string list -> TimeSpan -> Result<string, string>
+      /// The host's own path (`FLAP_PLUGIN_HOST_BIN`), so a plugin can call back; `None` when it is not known.
+      HostBin: string option
       Os: Os }
+
+#if !FABLE_COMPILER
+/// The real `PluginEnv`, on .NET: the process environment, `System.IO` and `System.Diagnostics.Process`.
+module PluginEnv =
+
+    let private start (path: string) (args: string list) (vars: (string * string) list) (redirect: bool) : System.Diagnostics.Process =
+        let psi = System.Diagnostics.ProcessStartInfo(path)
+        for a in args do
+            psi.ArgumentList.Add a
+        psi.UseShellExecute <- false
+        if redirect then
+            psi.RedirectStandardInput <- true
+            psi.RedirectStandardOutput <- true
+            psi.RedirectStandardError <- true
+        for (k, v) in vars do
+            psi.Environment.[k] <- v
+        System.Diagnostics.Process.Start psi
+
+    let private isExecutable (path: string) : bool =
+        System.IO.File.Exists path
+#if NET7_0_OR_GREATER
+        && (System.OperatingSystem.IsWindows()
+            || (System.IO.File.GetUnixFileMode path
+                &&& (System.IO.UnixFileMode.UserExecute ||| System.IO.UnixFileMode.GroupExecute ||| System.IO.UnixFileMode.OtherExecute))
+               <> enum 0)
+#endif
+
+    // The running program's own path; `dotnet app.dll` has none that a plugin could call back.
+    let private hostBin () : string option =
+#if NET6_0_OR_GREATER
+        match System.Environment.ProcessPath with
+        | null -> None
+        | p when System.IO.Path.GetFileNameWithoutExtension p = "dotnet" -> None
+        | p -> Some p
+#else
+        None
+#endif
+
+    /// Run with stdio inherited and wait; the exit code (`128 + n` when a signal `n` ended it, as the shell reports).
+    let private exec (path: string) (args: string list) (vars: (string * string) list) : int =
+        use p = start path args vars false
+        p.WaitForExit()
+        p.ExitCode
+
+    let private execTask (path: string) (args: string list) (vars: (string * string) list) : Task<int> =
+        // `Process.WaitForExitAsync` is not in netstandard2.1: wait for the `Exited` event instead.
+        let done' = TaskCompletionSource<int>()
+        let p = start path args vars false
+        p.EnableRaisingEvents <- true
+        p.Exited.Add(fun _ ->
+            let code = p.ExitCode
+            p.Dispose()
+            done'.TrySetResult code |> ignore)
+        done'.Task
+
+    // Stdin closed, stdout read, stderr drained (so a chatty plugin cannot block); killed after `timeout`.
+    let private capture (path: string) (args: string list) (timeout: TimeSpan) : Result<string, string> =
+        try
+            use p = start path args [] true
+            p.StandardInput.Close()
+            let out = p.StandardOutput.ReadToEndAsync()
+            let err = p.StandardError.ReadToEndAsync()
+            if p.WaitForExit(int timeout.TotalMilliseconds) then
+                p.WaitForExit()
+                err.Wait()
+                if p.ExitCode = 0 then Ok out.Result else Error("exited with code " + string p.ExitCode)
+            else
+                (try
+#if NET5_0_OR_GREATER
+                    p.Kill true
+#else
+                    p.Kill()
+#endif
+                 with _ -> ())
+                Error("no answer within " + string (int timeout.TotalMilliseconds) + " ms")
+        with ex ->
+            Error ex.Message
+
+    /// The real environment, files and processes. `Plugins.run` and `runTask` use it.
+    let system () : PluginEnv =
+        { Env =
+            fun name ->
+                match System.Environment.GetEnvironmentVariable name with
+                | null -> None
+                | v -> Some v
+          ListDir =
+            fun dir ->
+                try
+                    if System.IO.Directory.Exists dir then
+                        System.IO.Directory.GetFileSystemEntries dir |> Array.map System.IO.Path.GetFileName |> List.ofArray
+                    else
+                        []
+                with _ ->
+                    []
+          IsExecutable = isExecutable
+          Stat =
+            fun path ->
+                try
+                    let f = System.IO.FileInfo path
+                    if f.Exists then Some { Size = f.Length; Modified = f.LastWriteTimeUtc.Ticks } else None
+                with _ ->
+                    None
+          ReadFile =
+            fun path ->
+                try
+                    if System.IO.File.Exists path then Some(System.IO.File.ReadAllText path) else None
+                with _ ->
+                    None
+          WriteFile =
+            fun path text ->
+                match System.IO.Path.GetDirectoryName path with
+                | null | "" -> ()
+                | dir -> System.IO.Directory.CreateDirectory dir |> ignore
+                System.IO.File.WriteAllText(path, text)
+          Exec = exec
+          ExecTask = Some execTask
+          Capture = capture
+          HostBin = hostBin ()
+          Os = Dirs.currentOs () }
+#endif
 
 /// Where a plugin was found.
 type PluginSource =
@@ -344,7 +466,7 @@ module Plugins =
 
     // The stub a plugin becomes: its described tree (or just its name) as a passthrough, under the plugins
     // heading. The host looks plugins up by file name, so the aliases a plugin describes are dropped.
-    let private stubOf (heading: string) (p: DiscoveredPlugin) : Command =
+    let private stubOf (heading: string) (handler: Handler option) (p: DiscoveredPlugin) : Command =
         let name = List.last p.Words
         // Nothing is known about an undescribed plugin, not even that it has `-h`: its own flags are all forwarded.
         let basis =
@@ -356,6 +478,7 @@ module Plugins =
             CommandAliases = []
             HiddenCommandAliases = []
             Passthrough = true
+            Handler = handler
             CommandHelpHeading = Some(heading.TrimEnd ':') }
 
     let private named (word: string) (c: Command) = List.contains word (Help.commandNames c)
@@ -375,6 +498,18 @@ module Plugins =
                 let group = { Command.create w with SubcommandRequired = true; CommandHelpHeading = Some(heading.TrimEnd ':') }
                 { cmd with Subcommands = cmd.Subcommands @ [ insert heading rest stub group ] }
 
+    let private attachWith (handlerFor: DiscoveredPlugin -> Handler option) (plugins: DiscoveredPlugin list) (c: Command) : Command =
+        let options = c.HostPlugins
+        let heading = options |> Option.map (fun o -> o.Heading) |> Option.defaultValue "Plugins:"
+        let reserved = "help" :: (options |> Option.bind (fun o -> o.ManageCommand) |> Option.toList)
+        plugins
+        |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name))
+        |> List.fold
+            (fun (acc: Command) p ->
+                if p.Words.Length = 1 && List.contains p.Words.Head reserved then acc
+                else insert heading p.Words (stubOf heading (handlerFor p) p) acc)
+            c
+
     /// Add the plugins to the command as subcommands (pure). Each becomes a `Command.passthrough` stub carrying what
     /// it described (or just its name), listed under the heading of `PluginHostOptions.heading` (`Plugins:`), so help,
     /// man pages, Markdown, the JSON spec, static completions and `Command.check` treat it like a built-in command.
@@ -387,14 +522,167 @@ module Plugins =
     /// - With `PluginHostOptions.multiWord`, `app-remote-sync` becomes `sync` under `remote`: under the built-in
     ///   `remote` if there is one, else under a new group of that name. A plugin named `remote` takes every word
     ///   after it, so the parser sends `app remote sync` to `app-remote` while both exist.
-    let attach (plugins: DiscoveredPlugin list) (c: Command) : Command =
-        let options = c.HostPlugins
-        let heading = options |> Option.map (fun o -> o.Heading) |> Option.defaultValue "Plugins:"
-        let reserved = "help" :: (options |> Option.bind (fun o -> o.ManageCommand) |> Option.toList)
+    let attach (plugins: DiscoveredPlugin list) (c: Command) : Command = attachWith (fun _ -> None) plugins c
+
+    // ---------------------------------------------------------------- running a plugin
+
+    // The environment contract for one run (`FLAP_PLUGIN_API/HOST/NAME/HOST_BIN`, the theme and the colour choice).
+    let private contract (env: PluginEnv) (io: RunIo) (o: PluginHostOptions) (root: Command) (p: DiscoveredPlugin) : (string * string) list =
+        [ "FLAP_PLUGIN_API", string PluginHost.version
+          "FLAP_PLUGIN_HOST", o.App
+          "FLAP_PLUGIN_NAME", p.Name ]
+        @ (env.HostBin |> Option.map (fun b -> "FLAP_PLUGIN_HOST_BIN", b) |> Option.toList)
+        @ Command.pluginDisplayVars io.Env root
+
+    let private failure (code: int) (message: string) : HandlerError = { Message = message; Tip = None; Code = code }
+
+    let private isPrefix (prefix: string list) (words: string list) : bool =
+        prefix.Length <= words.Length && List.take prefix.Length words = prefix
+
+    // The plugin to run and its arguments: the longest plugin whose words start the words typed (the path of the
+    // stub and what followed it), so `app remote sync` runs `app-remote-sync` when it exists, not `app-remote`.
+    let private target (plugins: DiscoveredPlugin list) (ctx: Context) : (DiscoveredPlugin * string list) option =
+        let words = ctx.Path @ (ctx.External |> Option.map snd |> Option.defaultValue [])
         plugins
-        |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name))
-        |> List.fold
-            (fun (acc: Command) p ->
-                if p.Words.Length = 1 && List.contains p.Words.Head reserved then acc
-                else insert heading p.Words (stubOf heading p) acc)
-            c
+        |> List.filter (fun p -> isPrefix p.Words words)
+        |> List.sortByDescending (fun p -> p.Words.Length)
+        |> List.tryHead
+        |> Option.map (fun p -> p, List.skip p.Words.Length words)
+
+    // What can be checked before starting: 127 when the file has gone since it was listed, 126 when this program
+    // cannot run it (a Windows script, for now).
+    let private precheck (env: PluginEnv) (p: DiscoveredPlugin) : HandlerError option =
+        if not (env.IsExecutable p.Path) then
+            Some(failure 127 ("plugin '" + p.Name + "' was found at '" + p.Path + "' but is gone"))
+        elif p.Script then
+            Some(failure 126 ("plugin '" + p.Name + "' is a Windows script, which cannot be run yet"))
+        else
+            None
+
+    let private cannotStart (p: DiscoveredPlugin) (ex: exn) : HandlerError =
+        failure 126 ("cannot run plugin '" + p.Name + "' (" + p.Path + "): " + ex.Message)
+
+    // The handler of every stub. Sync: blocks in `Exec` with the host ignoring Ctrl+C meanwhile (the terminal sends
+    // it to the plugin too, which decides for itself how to stop). Task: `ExecTask` when there is one; `running` keeps
+    // the generic second-Ctrl+C exit from leaving the plugin behind.
+    let private handlerOf
+        (env: PluginEnv)
+        (io: RunIo)
+        (o: PluginHostOptions)
+        (root: Command)
+        (plugins: DiscoveredPlugin list)
+        (isTask: bool)
+        (running: bool ref)
+        : Handler =
+        let prepare (ctx: Context) : Result<DiscoveredPlugin * string list * (string * string) list, HandlerError> =
+            match target plugins ctx with
+            | None -> Error(failure 127 ("no plugin for '" + String.concat " " (ctx.Path @ (ctx.External |> Option.map snd |> Option.defaultValue [])) + "'"))
+            | Some(p, args) ->
+                match precheck env p with
+                | Some e -> Error e
+                | None -> Ok(p, args, contract env io o root p)
+        if isTask then
+            TaskHandler(fun ctx ->
+                task {
+                    match prepare ctx with
+                    | Error e -> return Error e
+                    | Ok(p, args, vars) ->
+                        running.Value <- true
+                        try
+                            try
+                                let! code =
+                                    match env.ExecTask with
+                                    | Some start -> start p.Path args vars
+                                    | None -> Task.FromResult(env.Exec p.Path args vars)
+                                return Ok code
+                            with ex ->
+                                return Error(cannotStart p ex)
+                        finally
+                            running.Value <- false
+                })
+        else
+            SyncHandler(fun ctx ->
+                match prepare ctx with
+                | Error e -> Error e
+                | Ok(p, args, vars) ->
+                    let unsubscribe = io.OnInterrupt ignore
+                    try
+                        try
+                            Ok(env.Exec p.Path args vars)
+                        with ex ->
+                            Error(cannotStart p ex)
+                    finally
+                        unsubscribe ())
+
+    // The command to run: the root as it is when the first word is a built-in command (nothing is scanned), else
+    // with a stub per plugin found. Only help and completion output, which show the listing, ask the plugins to
+    // describe themselves; running a plugin, and every error, need names alone.
+    let private build (env: PluginEnv) (io: RunIo) (isTask: bool) (running: bool ref) (argv: string list) (root: Command) : Command =
+        match root.HostPlugins with
+        | None -> root
+        | Some o when disabled env o -> root
+        | Some o ->
+            match Command.tryRunWithTty io.OutTty io.ErrTty io.Env argv root with
+            | Ok inv when inv.Context.External.IsNone -> root
+            | Error(DisplayVersion _) -> root
+            | _ ->
+                match scan env o with
+                | [] -> root
+                | scanned ->
+                    let handlerFor (_: DiscoveredPlugin) = Some(handlerOf env io o root scanned isTask running)
+                    let light = attachWith handlerFor scanned root
+                    match Command.tryRunWithTty io.OutTty io.ErrTty io.Env argv light with
+                    | Error(DisplayHelp _ | DisplayOutput _) -> attachWith handlerFor (describe env o scanned) root
+                    | _ -> light
+
+    // While a plugin runs the host must not leave before it: the second Ctrl+C is not allowed to exit.
+    let private guardExit (running: bool ref) (io: RunIo) : RunIo =
+        { io with Exit = fun code -> if not running.Value then io.Exit code }
+
+    /// `Command.runWith` for a program that runs plugins (`Plugins.enable`): finds the plugins through `env`,
+    /// attaches them and runs. A built-in first word reads nothing; an unknown one scans the folders. A plugin runs
+    /// with its stdio inherited and the [environment contract](../explanation/plugins.md) set; its exit code is
+    /// returned (126 when it cannot be started, 127 when it has gone, `128 + n` when signal `n` ended it). The host
+    /// ignores Ctrl+C while a plugin runs. A command without `Plugins.enable` runs as `Command.runWith` would.
+    let runWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : int =
+        let running = ref false
+        let io = guardExit running io
+        Command.runWith io argv (build env io false running argv cmd)
+
+    /// `runWith` that waits for the plugin with `PluginEnv.ExecTask` instead of blocking (`Exec` when there is none),
+    /// so a plugin is just another task handler. The host does not exit on Ctrl+C while the plugin runs.
+    let runTaskWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Task<int> =
+        let running = ref false
+        let io = guardExit running io
+        Command.runTaskWith io argv (build env io true running argv cmd)
+
+    /// `runTaskWith` as an `Async`.
+    let runAsyncWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Async<int> =
+        async { return! runTaskWith env io argv cmd |> Async.AwaitTask }
+
+#if !FABLE_COMPILER
+    /// `Command.run` for a program that runs plugins: the process's arguments, files, terminals and processes
+    /// (`PluginEnv.system ()`); return the exit code from `main`. .NET only.
+    let run (argv: string list) (cmd: Command) : int =
+        let hostEnv, outTty, errTty, cmd = Command.edge cmd
+        let penv = PluginEnv.system ()
+        match Command.expandEdge penv.ReadFile hostEnv argv cmd with
+        | Error text ->
+            System.Console.Error.Write text
+            2
+        | Ok argv -> runWith penv (Command.processIo hostEnv outTty errTty) argv cmd
+
+    /// `Command.runTask` for a program that runs plugins (see `run` and `runTaskWith`). .NET only.
+    let runTask (argv: string list) (cmd: Command) : Task<int> =
+        let hostEnv, outTty, errTty, cmd = Command.edge cmd
+        let penv = PluginEnv.system ()
+        match Command.expandEdge penv.ReadFile hostEnv argv cmd with
+        | Error text ->
+            System.Console.Error.Write text
+            Task.FromResult 2
+        | Ok argv -> runTaskWith penv (Command.processIo hostEnv outTty errTty) argv cmd
+
+    /// `runTask` as an `Async`. .NET only.
+    let runAsync (argv: string list) (cmd: Command) : Async<int> =
+        async { return! runTask argv cmd |> Async.AwaitTask }
+#endif
