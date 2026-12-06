@@ -1,6 +1,6 @@
 # Plugins: `app foo` runs `app-foo`
 
-*This page is a design. **Phase 1 is built**: the pure core, which is `DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough` and `Plugin.ofSpec` / `ofEnvelope` (see the [plugins reference](../reference/plugins.md)). Everything else here (`Plugins.enable` and `run`, `PluginEnv`, discovery, the index, running, the `plugin` management subcommand, installers, Windows scripts) is not built yet.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
+*This page is a design. **Built so far**: the pure core (`DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough`, `Plugin.ofSpec` / `ofEnvelope`) and the host's discovery (`PluginEnv`, `PluginHostOptions`, `Plugins.enable`, `scan`, `describe`, `discoverWith`, the index and describe cache, `attach`); see the [plugins reference](../reference/plugins.md). Not built yet: `Plugins.run`, `PluginEnv.system` and running, the `plugin` management subcommand, installers, Windows script quoting.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
 
 ## Decisions
 
@@ -93,7 +93,7 @@ Prefixing the variables with the host's name (`APP_PLUGIN_HOST`, as git does wit
 let root =
     Command.create "app"
     |> Command.subcommand remote
-    |> Plugins.enable (PluginOptions.create "app")   // pure: records the options
+    |> Plugins.enable (PluginHostOptions.create "app")   // pure: records the options
 
 [<EntryPoint>]
 let main argv = Plugins.run argv root               // discover, attach, Command.run
@@ -102,26 +102,28 @@ let main argv = Plugins.run argv root               // discover, attach, Command
 The defaults are prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH, first word only, and a management subcommand called `plugin`. Each can be changed:
 
 ```fsharp
-PluginOptions.create "app"
-|> PluginOptions.prefix "app-"
-|> PluginOptions.searchPath                      // also look on the PATH (git/kubectl style)
-|> PluginOptions.directory "/opt/app/plugins"    // extra folders, searched after the managed one
-|> PluginOptions.managedDirectory "/srv/app"     // move the managed folder
-|> PluginOptions.noManagedDirectory              // PATH and named folders only
-|> PluginOptions.multiWord                       // app-remote-sync is `app remote sync`
-|> PluginOptions.windowsScripts                  // also .cmd and .bat on Windows (see below)
-|> PluginOptions.managementCommand "extension"   // default "plugin"
-|> PluginOptions.noManagementCommand
-|> PluginOptions.disableEnv "APP_NO_PLUGINS"     // the end user can turn plugins off
-|> PluginOptions.heading "Plugins:"              // help heading for plugin commands
-|> PluginOptions.describeTimeout (TimeSpan.FromSeconds 2.)
-|> PluginOptions.installers [ Installer.localFile ]
+PluginHostOptions.create "app"
+|> PluginHostOptions.prefix "app-"
+|> PluginHostOptions.searchPath                      // also look on the PATH (git/kubectl style)
+|> PluginHostOptions.directory "/opt/app/plugins"    // extra folders, searched after the managed one
+|> PluginHostOptions.managedDirectory "/srv/app"     // move the managed folder
+|> PluginHostOptions.noManagedDirectory              // PATH and named folders only
+|> PluginHostOptions.multiWord                       // app-remote-sync is `app remote sync`
+|> PluginHostOptions.windowsScripts                  // also .cmd and .bat on Windows (see below)
+|> PluginHostOptions.managementCommand "extension"   // default "plugin"
+|> PluginHostOptions.noManagementCommand
+|> PluginHostOptions.disableEnv "APP_NO_PLUGINS"     // the end user can turn plugins off
+|> PluginHostOptions.heading "Plugins:"              // help heading for plugin commands
+|> PluginHostOptions.describeTimeout (TimeSpan.FromSeconds 2.)
+|> PluginHostOptions.installers [ Installer.localFile ]
 ```
 
 The work is split the way `tryParse` and `parse` are:
 
 ```fsharp
-Plugins.discoverWith : PluginEnv -> PluginOptions -> DiscoveredPlugin list   // all I/O through PluginEnv
+Plugins.scan         : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // names and paths only: the lazy path
+Plugins.describe     : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list -> DiscoveredPlugin list
+Plugins.discoverWith : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // scan, then describe; all I/O through PluginEnv
 Plugins.attach       : DiscoveredPlugin list -> Command -> Command           // pure
 Plugins.run / runWith                                                        // discover + attach + run, waits synchronously
 Plugins.runTask / runAsync                                                   // the same, waiting on a Task / Async
@@ -134,6 +136,7 @@ type PluginEnv =
     { Env: string -> string option
       ListDir: string -> string list
       IsExecutable: string -> bool
+      Stat: string -> FileStamp option                                      // size and mtime: the describe cache key
       ReadFile: string -> string option
       WriteFile: string -> string -> unit
       Exec: string -> string list -> (string * string) list -> int          // inherit stdio, return exit code
@@ -166,14 +169,14 @@ Two pure pieces are needed in `Flap`. Both are useful outside plugins.
 **Where to look**, in order. Built-in commands always win over every plugin:
 
 1. the managed folder: `<Dirs.dataDir app>/plugins/<name>/app-<name>` (`app-<name>.exe` on Windows);
-2. the folders named with `PluginOptions.directory`, in the order given;
-3. the PATH, only with `PluginOptions.searchPath`, in PATH order.
+2. the folders named with `PluginHostOptions.directory`, in the order given;
+3. the PATH, only with `PluginHostOptions.searchPath`, in PATH order.
 
 The first match wins. Later copies are reported as shadowed by `app plugin list`, as kubectl does. A name must look like `[a-z0-9][a-z0-9_-]*` and the file must be executable; anything else is ignored.
 
 **First word only (the default).** Only `argv[0]` is looked up, and `app-foo-bar` is a plugin named `foo-bar`, run as `app foo-bar`. A plugin with its own subcommands needs nothing more: its describe output carries the whole tree, so `app --help`, man pages and completions show `app foo deploy ...` at every level.
 
-**Multi-word (`PluginOptions.multiWord`).** Dashes in a file name separate words and `_` stands for a literal dash: `app-remote-sync` is `app remote sync`, and `app-foo_bar` is `app foo-bar`. The longest match wins. A multi-word plugin under a built-in command (`app remote sync` next to a built-in `remote`) becomes a passthrough stub under that command; it can never replace a built-in subcommand. This lets separate binaries add commands to the same group.
+**Multi-word (`PluginHostOptions.multiWord`).** Dashes in a file name separate words and `_` stands for a literal dash: `app-remote-sync` is `app remote sync`, and `app-foo_bar` is `app foo-bar`. The longest match wins (running a plugin picks it; the stubs `Plugins.attach` builds forward `app remote sync` to `app-remote` while that exists, so `attach` is not enough on its own). A multi-word plugin under a built-in command (`app remote sync` next to a built-in `remote`) becomes a passthrough stub under that command; it can never replace a built-in subcommand. This lets separate binaries add commands to the same group.
 
 **The index.** Installing a plugin writes an entry to `<Dirs.dataDir app>/plugins/index.json`: name, path, source, version, pinned reference and the plugin's describe output. Help and completions read this one file and never start a plugin to list it.
 
@@ -214,7 +217,7 @@ On Windows only `.exe` files are plugins by default. Flap does not follow the wh
 
 A `.cmd` or `.bat` file is not an executable: Windows runs it through `cmd.exe`, which reads the command line again with its own rules (`%VAR%` expansion, `^` escapes, `&`, `|`, `<` and `>`). Quoting that is right for an `.exe` (the MSVCRT rules `ArgumentList` follows) is wrong for `cmd.exe`, so a user's argument such as `"a&calc"` could run a command. This is the "BatBadBut" class of bugs: Rust (CVE-2024-24576) now escapes for batch files and refuses what it cannot escape, and Node (CVE-2024-27980) refuses to spawn `.bat` / `.cmd` without `shell: true`. A plugin host passes arbitrary user input along, so it must not get this wrong.
 
-`PluginOptions.windowsScripts` also finds `.cmd` and `.bat`. The main reason to turn it on is npm: `npm install -g` puts a `.cmd` wrapper on the PATH, so a Node plugin looks like `app-foo.cmd`. With it on:
+`PluginHostOptions.windowsScripts` also finds `.cmd` and `.bat`. The main reason to turn it on is npm: `npm install -g` puts a `.cmd` wrapper on the PATH, so a Node plugin looks like `app-foo.cmd`. With it on:
 
 - a script plugin is run as `cmd.exe /d /s /c "<script> <args>"`: `/d` skips any AutoRun command set in the registry, and `/s` makes the handling of the outer quotes predictable;
 - every argument is put in double quotes, and an argument containing `"`, `%`, `!`, `^`, `&`, `|`, `<`, `>`, a carriage return or a newline is **refused, not escaped**. The plugin is not started; the user gets an `error:` naming the argument and saying it cannot be passed safely to a script plugin (exit code 126). Escaping `%` and `!` correctly is where earlier fixes went wrong, and refusing is easy to test;
@@ -229,7 +232,7 @@ On Unix none of this applies: a script with a `#!` line is executable like any o
 - Plugins run with the user's privileges and nothing is sandboxed. The docs must say so.
 - By default only plugins the user installed are run, and their describe runs at install time. Searching the PATH is the author's explicit choice, and then a file on the PATH is as trusted as the PATH, as it is for git.
 - Describe is the only thing run during help or completion, always with a timeout and stdin closed.
-- The end user can turn plugins off with the variable named by `PluginOptions.disableEnv`.
+- The end user can turn plugins off with the variable named by `PluginHostOptions.disableEnv`.
 
 ## Testing
 

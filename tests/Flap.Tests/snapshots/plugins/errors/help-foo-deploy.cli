@@ -1,0 +1,12 @@
+$ app help foo deploy
+? 0
+--- stdout
+Deploy now
+
+Usage: app foo deploy [OPTIONS] <TARGET>
+
+Arguments:
+  <TARGET>
+
+Options:
+  -h, --help  Print help (see a summary with '-h')

@@ -74,7 +74,7 @@ type PluginHostOptions =
       ManageCommand: string option
       /// An environment variable that turns plugins off for the end user.
       DisableVar: string option
-      /// The help heading of plugin commands (default `Plugins:`).
+      /// The help heading of plugin commands (default `Plugins:`; a trailing colon is optional, help adds one).
       Heading: string
       /// How long a plugin gets to answer `--flap-describe`.
       DescribeTimeout: System.TimeSpan }

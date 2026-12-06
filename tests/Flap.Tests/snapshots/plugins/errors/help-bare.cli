@@ -1,0 +1,4 @@
+$ app help bare
+? 0
+--- stdout
+Usage: app bare

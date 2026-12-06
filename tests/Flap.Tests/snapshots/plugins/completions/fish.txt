@@ -1,0 +1,68 @@
+function __app_flap_ctx
+    set -l toks (commandline -opc)
+    set -e toks[1]
+    set -l cmd 'app'
+    set -l pos 0
+    set -l skip 0
+    for w in $toks
+        if test $skip -eq 1
+            set skip 0
+            continue
+        end
+        switch "$cmd,$w"
+            case 'app,build'
+                set cmd 'app__build'
+                set pos 0
+                continue
+            case 'app,remote'
+                set cmd 'app__remote'
+                set pos 0
+                continue
+            case 'app,bare'
+                set cmd 'app__bare'
+                set pos 0
+                continue
+            case 'app,foo'
+                set cmd 'app__foo'
+                set pos 0
+                continue
+            case 'app__remote,add'
+                set cmd 'app__remote__add'
+                set pos 0
+                continue
+            case 'app__foo,deploy'
+                set cmd 'app__foo__deploy'
+                set pos 0
+                continue
+        end
+        switch "$cmd,$w"
+        end
+        if not string match -q -- '-*' $w
+            set pos (math $pos + 1)
+        end
+    end
+    test "$cmd" = $argv[1]; or return 1
+    set -q argv[2]; or return 0
+    test $skip -eq 0; or return 1
+    string match -q -- '-*' (commandline -ct); and return 1
+    test $pos -ge $argv[2]; or return 1
+    test "$argv[3]" = inf; or test $pos -le $argv[3]
+end
+complete -c app -n '__app_flap_ctx app' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app' -s V -l version -d 'Print version'
+complete -c app -n '__app_flap_ctx app' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app' -f -a 'build' -d 'Build it'
+complete -c app -n '__app_flap_ctx app' -f -a 'remote' -d 'Manage remotes'
+complete -c app -n '__app_flap_ctx app' -f -a 'bare'
+complete -c app -n '__app_flap_ctx app' -f -a 'foo' -d 'Deploy things'
+complete -c app -n '__app_flap_ctx app__build' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__build' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__remote' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__remote' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__remote' -f -a 'add' -d 'Add one'
+complete -c app -n '__app_flap_ctx app__remote__add' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__remote__add' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__foo' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__foo' -s V -l version -d 'Print version'
+complete -c app -n '__app_flap_ctx app__foo' -f -a 'deploy' -d 'Deploy now'
+complete -c app -n '__app_flap_ctx app__foo__deploy' -s h -l help -d 'Print help (see more with \'--help\')'

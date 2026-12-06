@@ -1,0 +1,72 @@
+#compdef app
+_app() {
+    local cur="${words[CURRENT]}" cmd='app' w pos=0 skip=0 dyn=0 lastopt="" hint=""
+    local -a opts subs vals
+    for w in "${(@)words[2,CURRENT-1]}"; do
+        if [[ "$w" == "=" && -n "$lastopt" ]]; then skip=1; continue; fi
+        if (( skip )); then skip=0; lastopt=""; continue; fi
+        case "$cmd,$w" in
+        'app,build') cmd='app__build'; pos=0; continue ;;
+        'app,remote') cmd='app__remote'; pos=0; continue ;;
+        'app,bare') cmd='app__bare'; pos=0; continue ;;
+        'app,foo') cmd='app__foo'; pos=0; continue ;;
+        'app__remote,add') cmd='app__remote__add'; pos=0; continue ;;
+        'app__foo,deploy') cmd='app__foo__deploy'; pos=0; continue ;;
+        esac
+        case "$cmd,$w" in
+        esac
+        [[ "$w" == -* ]] || pos=$((pos+1))
+    done
+    if (( skip )); then
+        case "$cmd,$lastopt" in
+        esac
+    else
+        case "$cmd" in
+        'app')
+            opts=('-h' '--help' '-V' '--version' '-v' '--verbose')
+            subs=('build' 'remote' 'bare' 'foo')
+            ;;
+        'app__build')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__remote')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=('add')
+            ;;
+        'app__remote__add')
+            opts=('-h' '--help' '-v' '--verbose')
+            subs=()
+            ;;
+        'app__bare')
+            opts=()
+            subs=()
+            ;;
+        'app__foo')
+            opts=('-h' '--help' '-V' '--version')
+            subs=('deploy')
+            ;;
+        'app__foo__deploy')
+            opts=('-h' '--help')
+            subs=()
+            ;;
+        esac
+    fi
+    if (( ! skip )) && [[ "$cur" == --*=* ]]; then
+        lastopt="${cur%%=*}"; skip=1; vals=(); hint=""; dyn=0
+        compset -P '*='
+        case "$cmd,$lastopt" in
+        esac
+    fi
+    if (( skip || ${#vals} )) || [[ -n "$hint" ]]; then
+        (( ${#vals} )) && compadd -- "${vals[@]}"
+        (( skip || ! ${#subs} )) || compadd -- "${subs[@]}"
+        case "$hint" in
+            f) _files ;;
+            d) _files -/ ;;
+        esac
+        return 0
+    fi
+    compadd -- "${opts[@]}" "${subs[@]}"
+}
+compdef _app app

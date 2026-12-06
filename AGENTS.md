@@ -3,7 +3,7 @@
 Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflection; must stay Native AOT and Fable compatible.
 
 ## Layout
-- `src/Flap` — library (targets `net10.0` and `netstandard2.1`). F# compile order matters: `Types → Arg → Value → Config → Matches → Help → Parser → CompletionModel → Complete → Completions → DocModel → Docs → Output → Dirs → ConfigFiles → Command → Plugin` (see `Flap.fsproj`). `Output` and `ConfigFiles` are where `Flexi.Json` and `Flexi.Yaml` (the only package dependencies) are used.
+- `src/Flap` — library (targets `net10.0` and `netstandard2.1`). F# compile order matters: `Types → Arg → Value → Config → Matches → Help → Parser → CompletionModel → Complete → Completions → DocModel → Docs → Output → Dirs → ConfigFiles → Command → Plugin → Plugins` (see `Flap.fsproj`). `Output` and `ConfigFiles` are where `Flexi.Json` and `Flexi.Yaml` (the only package dependencies) are used.
 - `src/Flap.Console` — ANSI colour package (no dependency on `Flap`; `Flap` depends on it).
 - `src/Flap.Testing` — test helpers (`Cli.run`, `Snapshot`, `Cases`); framework-free, .NET only (it reads and writes files), depends on `Flap`. Released as its own package.
 - `tests/Flap.Tests`, `tests/Flap.Console.Tests` — xUnit v3 tests (Microsoft.Testing.Platform). `Flap.Tests` uses `Flap.Testing` (see Rules).

@@ -1,6 +1,6 @@
 # Plugins reference
 
-The pure pieces of the [plugin system](../explanation/plugins.md) (phase 1): what a plugin author uses, and the building blocks a host will use. Everything here is pure, reflection-free, Native AOT and Fable compatible. Running, finding and installing plugins is not built yet.
+The pieces of the [plugin system](../explanation/plugins.md) built so far: what a plugin author uses, the building blocks of a host, and how a host finds, describes and attaches plugins (all through a `PluginEnv`, so it is pure and testable). Everything here is reflection-free, Native AOT and Fable compatible. Running plugins, the `plugin` management subcommand and installers are not built yet.
 
 ## The plugin author's side
 
@@ -89,3 +89,90 @@ type PluginInfo = { Host: string; Name: string; Version: string option; MinHostA
 ## `DisplayOutput`
 
 `ParseError.DisplayOutput text` is the general "print this and exit 0" case, next to `DisplayHelp` and `DisplayVersion`. The built-in `completion` command and `--flap-describe` return it; `ParseError.exitCode` is 0 and `ParseError.render` returns the text.
+
+## The host's side
+
+```fsharp
+let root =
+    Command.create "app"
+    |> Command.subcommand remote
+    |> Plugins.enable (PluginHostOptions.create "app")      // records the options
+
+let plugins = Plugins.discoverWith env options              // scan, then describe
+let cmd = Plugins.attach plugins root                       // pure
+```
+
+### `PluginHostOptions`
+
+`PluginHostOptions.create "app"` gives: prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH, first word only, a management command called `plugin`, the heading `Plugins:` and a 2 second describe timeout. Change any of them with:
+
+| Function | Effect |
+|---|---|
+| `prefix p` | File names start with `p` instead of `app-` |
+| `searchPath` | Also look on the PATH, after the named folders |
+| `directory dir` | Look in `dir` too, after the managed folder and earlier `directory` calls |
+| `managedDirectory dir` | The managed folder is `dir`: it holds `<name>/<prefix><name>` and `index.json` |
+| `noManagedDirectory` | The PATH and named folders only |
+| `multiWord` | `app-remote-sync` is `app remote sync`; `_` is a literal dash (`app-foo_bar` is `app foo-bar`) |
+| `windowsScripts` | On Windows also find `.cmd` and `.bat` (`DiscoveredPlugin.Script`) |
+| `managementCommand name` / `noManagementCommand` | The management subcommand's name, or none (a plugin never takes this name) |
+| `disableEnv name` | The end user turns plugins off by setting this variable to anything but empty, `0` or `false` |
+| `heading h` | The help heading of plugin commands (a trailing colon is optional) |
+| `describeTimeout t` | How long a plugin gets to answer `--flap-describe` |
+
+### `PluginEnv`
+
+Every effect is a field, so a test passes a fake and never touches the real PATH or starts a process:
+
+```fsharp
+type PluginEnv =
+    { Env: string -> string option
+      ListDir: string -> string list              // entry names, empty when the folder does not exist
+      IsExecutable: string -> bool
+      Stat: string -> FileStamp option            // size and modification time: the describe cache key
+      ReadFile: string -> string option
+      WriteFile: string -> string -> unit         // creates the folder; may raise
+      Exec: string -> string list -> (string * string) list -> int
+      ExecTask: (string -> string list -> (string * string) list -> Task<int>) option
+      Capture: string -> string list -> TimeSpan -> Result<string, string>   // stdin closed, with a timeout
+      Os: Os }
+```
+
+`Exec` and `ExecTask` are for running plugins (not built yet). `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). The real `PluginEnv` for .NET comes with running.
+
+### Finding and describing
+
+```fsharp
+Plugins.scan         : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // names and paths, nothing is run
+Plugins.describe     : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list -> DiscoveredPlugin list
+Plugins.discoverWith : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // scan, then describe
+```
+
+`scan` searches the managed folder (`<name>/<prefix><name>`), then the named folders, then the PATH when asked for. The first file for a name wins; later ones are in `Shadowed`. A name must look like `[a-z0-9][a-z0-9_-]*` and the file must be executable (on Windows `.exe`, plus `.cmd` and `.bat` with `windowsScripts`). The result is sorted by name, and empty when the end user turned plugins off.
+
+`describe` fills `Description` (a `PluginInfo`):
+
+1. from `index.json` for a managed plugin it records;
+2. else from the describe cache, `<Dirs.cacheDir app>/plugins/describe.json`, when the file has the same path, size and modification time;
+3. else by running `<plugin> --flap-describe` through `Capture` and caching the answer.
+
+An answer that is not a valid envelope written for this host (not JSON, an unknown `flapPlugin`, another host, a timeout, a failure) leaves `Description` as `None`: the plugin is still listed by name and still runs. That outcome is cached too, so a program that cannot describe itself is not started again until the file changes. A cache that cannot be written is ignored.
+
+The lazy paths (nothing read for a built-in command, scanning only for an unknown first word) use `scan` and `describe` separately; `discoverWith` is the eager form.
+
+### The index
+
+```fsharp
+Plugins.readIndex  : PluginEnv -> PluginHostOptions -> IndexEntry list
+Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result<unit, string>
+```
+
+`index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "describe": <the envelope> } ] }`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written when a plugin is installed (not built yet), so help and completions never start a managed plugin.
+
+### Attaching
+
+`Plugins.attach plugins command` adds each plugin as a [passthrough](#passthrough) stub under the heading, carrying its described tree (aliases dropped: plugins are looked up by file name) or only its name when it did not describe itself. So help, man pages, Markdown, the spec, static completions and `Command.check` treat it like a built-in command, and `app foo deploy prod` gives `Matches.externalArgs` `["deploy"; "prod"]`.
+
+- A command with the same name or alias always wins: a plugin never shadows a built-in, nor takes `help` or the management command's name.
+- An unknown word is an `UnknownSubcommand` error whose did-you-mean tip draws from built-ins and plugins together.
+- With `multiWord`, `app-remote-sync` becomes `sync` under `remote`: under the built-in `remote`, or under a new group of that name. A plugin named `remote` takes every word after it, so while both `app-remote` and `app-remote-sync` exist the parser sends `app remote sync` to `app-remote`.

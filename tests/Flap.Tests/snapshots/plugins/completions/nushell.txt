@@ -1,0 +1,39 @@
+# The host
+export extern "app" [
+    --help (-h) # Print help (see more with '--help')
+    --version (-V) # Print version
+    --verbose (-v) # Print more
+]
+
+# Build it
+export extern "app build" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+]
+
+# Manage remotes
+export extern "app remote" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+]
+
+# Add one
+export extern "app remote add" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+]
+
+export extern "app bare" [
+]
+
+# Deploy things
+export extern "app foo" [
+    --help (-h) # Print help (see more with '--help')
+    --version (-V) # Print version
+]
+
+# Deploy now
+export extern "app foo deploy" [
+    --help (-h) # Print help (see more with '--help')
+    target: string
+]

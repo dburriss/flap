@@ -339,3 +339,62 @@ module Plugins =
 
     /// `scan` then `describe`: every plugin the host can find, with what each says about itself.
     let discoverWith (env: PluginEnv) (o: PluginHostOptions) : DiscoveredPlugin list = scan env o |> describe env o
+
+    // ---------------------------------------------------------------- attaching plugins to a command
+
+    // The stub a plugin becomes: its described tree (or just its name) as a passthrough, under the plugins
+    // heading. The host looks plugins up by file name, so the aliases a plugin describes are dropped.
+    let private stubOf (heading: string) (p: DiscoveredPlugin) : Command =
+        let name = List.last p.Words
+        // Nothing is known about an undescribed plugin, not even that it has `-h`: its own flags are all forwarded.
+        let basis =
+            match p.Description with
+            | Some info -> info.Command
+            | None -> { Command.create name with HelpFlag = false; VersionFlag = false }
+        { basis with
+            Name = name
+            CommandAliases = []
+            HiddenCommandAliases = []
+            Passthrough = true
+            CommandHelpHeading = Some(heading.TrimEnd ':') }
+
+    let private named (word: string) (c: Command) = List.contains word (Help.commandNames c)
+
+    // Put `stub` at `words` under `cmd`. A command already there wins (a plugin never replaces a built-in
+    // one), and so does a passthrough on the way (it takes every word after its name).
+    let rec private insert (heading: string) (words: string list) (stub: Command) (cmd: Command) : Command =
+        match words with
+        | [] -> cmd
+        | [ w ] -> if cmd.Subcommands |> List.exists (named w) then cmd else { cmd with Subcommands = cmd.Subcommands @ [ stub ] }
+        | w :: rest ->
+            match cmd.Subcommands |> List.tryFind (named w) with
+            | Some s when s.Passthrough -> cmd
+            | Some s ->
+                { cmd with Subcommands = cmd.Subcommands |> List.map (fun x -> if obj.ReferenceEquals(x, s) then insert heading rest stub s else x) }
+            | None ->
+                let group = { Command.create w with SubcommandRequired = true; CommandHelpHeading = Some(heading.TrimEnd ':') }
+                { cmd with Subcommands = cmd.Subcommands @ [ insert heading rest stub group ] }
+
+    /// Add the plugins to the command as subcommands (pure). Each becomes a `Command.passthrough` stub carrying what
+    /// it described (or just its name), listed under the heading of `PluginHostOptions.heading` (`Plugins:`), so help,
+    /// man pages, Markdown, the JSON spec, static completions and `Command.check` treat it like a built-in command.
+    /// Its words are forwarded untouched, as `Matches.externalArgs` and `Context.External`.
+    ///
+    /// - A command with the same name or alias always wins, so a plugin never shadows a built-in command; neither
+    ///   does it take `help` or the management command's name.
+    /// - An unknown word is still an `UnknownSubcommand` error, and its did-you-mean tip now draws from built-in
+    ///   commands and plugins together.
+    /// - With `PluginHostOptions.multiWord`, `app-remote-sync` becomes `sync` under `remote`: under the built-in
+    ///   `remote` if there is one, else under a new group of that name. A plugin named `remote` takes every word
+    ///   after it, so the parser sends `app remote sync` to `app-remote` while both exist.
+    let attach (plugins: DiscoveredPlugin list) (c: Command) : Command =
+        let options = c.HostPlugins
+        let heading = options |> Option.map (fun o -> o.Heading) |> Option.defaultValue "Plugins:"
+        let reserved = "help" :: (options |> Option.bind (fun o -> o.ManageCommand) |> Option.toList)
+        plugins
+        |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name))
+        |> List.fold
+            (fun (acc: Command) p ->
+                if p.Words.Length = 1 && List.contains p.Words.Head reserved then acc
+                else insert heading p.Words (stubOf heading p) acc)
+            c
