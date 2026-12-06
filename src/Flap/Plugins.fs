@@ -8,6 +8,12 @@ open Flexi.Json
 /// (ticks, Unix seconds) is up to the environment, as long as it changes when the file does.
 type FileStamp = { Size: int64; Modified: int64 }
 
+/// What a process is started with: separate arguments (the normal case, no shell in between) or one raw command
+/// line, used verbatim (on Windows, for `cmd.exe` running a `.cmd` or `.bat` script, which reads it by its own rules).
+type ProcessArgs =
+    | Arguments of string list
+    | RawCommandLine of string
+
 /// Every effect the host side of plugins needs, so tests pass a fake one and never touch the real PATH or start a
 /// process. `PluginEnv.system` (the real one, .NET only) comes with running plugins.
 type PluginEnv =
@@ -24,11 +30,12 @@ type PluginEnv =
       /// Write a file, creating its folder; may raise.
       WriteFile: string -> string -> unit
       /// Run a program with its stdio inherited and these extra environment variables; its exit code.
-      Exec: string -> string list -> (string * string) list -> int
+      Exec: string -> ProcessArgs -> (string * string) list -> int
       /// The same without blocking, when the platform can.
-      ExecTask: (string -> string list -> (string * string) list -> Task<int>) option
-      /// Run a program with stdin closed and a timeout; its stdout, or why not (used for `--flap-describe`).
-      Capture: string -> string list -> TimeSpan -> Result<string, string>
+      ExecTask: (string -> ProcessArgs -> (string * string) list -> Task<int>) option
+      /// Run a program with these extra environment variables, stdin closed and a timeout; its stdout when it
+      /// exits with 0, or why not (used for `--flap-describe` and dynamic completions).
+      Capture: string -> ProcessArgs -> (string * string) list -> TimeSpan -> Result<string, string>
       /// The host's own path (`FLAP_PLUGIN_HOST_BIN`), so a plugin can call back; `None` when it is not known.
       HostBin: string option
       Os: Os }
@@ -37,10 +44,13 @@ type PluginEnv =
 /// The real `PluginEnv`, on .NET: the process environment, `System.IO` and `System.Diagnostics.Process`.
 module PluginEnv =
 
-    let private start (path: string) (args: string list) (vars: (string * string) list) (redirect: bool) : System.Diagnostics.Process =
+    let private start (path: string) (args: ProcessArgs) (vars: (string * string) list) (redirect: bool) : System.Diagnostics.Process =
         let psi = System.Diagnostics.ProcessStartInfo(path)
-        for a in args do
-            psi.ArgumentList.Add a
+        match args with
+        | Arguments xs ->
+            for a in xs do
+                psi.ArgumentList.Add a
+        | RawCommandLine line -> psi.Arguments <- line
         psi.UseShellExecute <- false
         if redirect then
             psi.RedirectStandardInput <- true
@@ -71,12 +81,12 @@ module PluginEnv =
 #endif
 
     /// Run with stdio inherited and wait; the exit code (`128 + n` when a signal `n` ended it, as the shell reports).
-    let private exec (path: string) (args: string list) (vars: (string * string) list) : int =
+    let private exec (path: string) (args: ProcessArgs) (vars: (string * string) list) : int =
         use p = start path args vars false
         p.WaitForExit()
         p.ExitCode
 
-    let private execTask (path: string) (args: string list) (vars: (string * string) list) : Task<int> =
+    let private execTask (path: string) (args: ProcessArgs) (vars: (string * string) list) : Task<int> =
         // `Process.WaitForExitAsync` is not in netstandard2.1: wait for the `Exited` event instead.
         let done' = TaskCompletionSource<int>()
         let p = start path args vars false
@@ -88,9 +98,9 @@ module PluginEnv =
         done'.Task
 
     // Stdin closed, stdout read, stderr drained (so a chatty plugin cannot block); killed after `timeout`.
-    let private capture (path: string) (args: string list) (timeout: TimeSpan) : Result<string, string> =
+    let private capture (path: string) (args: ProcessArgs) (vars: (string * string) list) (timeout: TimeSpan) : Result<string, string> =
         try
-            use p = start path args [] true
+            use p = start path args vars true
             p.StandardInput.Close()
             let out = p.StandardOutput.ReadToEndAsync()
             let err = p.StandardError.ReadToEndAsync()
@@ -217,6 +227,45 @@ module Plugins =
             not (v = "" || v = "0" || v = "false")
         | None -> false
 
+    // ---------------------------------------------------------------- Windows scripts
+
+    let private unsafeChars = [ '"'; '%'; '!'; '^'; '&'; '|'; '<'; '>'; '\r'; '\n' ]
+
+    let private charName (c: char) : string =
+        match c with
+        | '\r' -> "a carriage return"
+        | '\n' -> "a newline"
+        | c -> "'" + string c + "'"
+
+    let private shown (text: string) : string = text.Replace("\r", "\\r").Replace("\n", "\\n")
+
+    /// The arguments of `cmd.exe` that run a `.cmd` or `.bat` script with `args`: `/d /s /c "<script> <args>"`, the
+    /// script and every argument in double quotes (`/d` skips the AutoRun command, `/s` makes the outer quotes
+    /// predictable). `cmd.exe` reads a line by its own rules (`%VAR%`, `^`, `&`, `|`, `<`, `>`), not the ones an
+    /// `.exe` follows, so an argument (or the script path) containing `"`, `%`, `!`, `^`, `&`, `|`, `<`, `>`, a
+    /// carriage return or a newline is refused, never escaped: the `Error` names it and says why. An empty argument
+    /// is `""`. Pure.
+    let scriptCommandLine (script: string) (args: string list) : Result<string, string> =
+        let bad (text: string) = text |> Seq.tryFind (fun c -> List.contains c unsafeChars)
+        let quote (a: string) = "\"" + a + "\""
+        match bad script with
+        | Some c -> Error("the script path '" + shown script + "' contains " + charName c + " and cannot be run safely as a script plugin")
+        | None ->
+            let refused =
+                args
+                |> List.tryPick (fun a -> bad a |> Option.map (fun c -> "argument '" + shown a + "' cannot be passed safely to a script plugin (it contains " + charName c + ")"))
+            match refused with
+            | Some message -> Error message
+            | None -> Ok("/d /s /c \"" + String.concat " " (quote script :: (args |> List.map quote)) + "\"")
+
+    // What to start for a plugin and its arguments: the file itself, or `cmd.exe` for a script.
+    let private launch (env: PluginEnv) (p: DiscoveredPlugin) (args: string list) : Result<string * ProcessArgs, string> =
+        if p.Script then
+            scriptCommandLine p.Path args
+            |> Result.map (fun line -> (env.Env "COMSPEC" |> Option.defaultValue "cmd.exe"), RawCommandLine line)
+        else
+            Ok(p.Path, Arguments args)
+
     // `[a-z0-9][a-z0-9_-]*`
     let private validName (n: string) : bool =
         let ok (c: char) = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
@@ -307,6 +356,13 @@ module Plugins =
                     | None -> acc @ [ p ])
                 []
             |> List.sortWith (fun a b -> String.CompareOrdinal(a.Name, b.Name))
+
+    /// The `.cmd` and `.bat` plugin files `scan` skipped because `PluginHostOptions.windowsScripts` is off (what
+    /// `app plugin list` reports as `found but not enabled: app-foo.cmd`). Empty on other systems, when scripts are
+    /// on, and when the end user turned plugins off. Reads folders only; nothing is run.
+    let notEnabled (env: PluginEnv) (o: PluginHostOptions) : string list =
+        if env.Os <> Os.Windows || o.WindowsScripts then []
+        else scan env { o with WindowsScripts = true } |> List.filter (fun p -> p.Script) |> List.map (fun p -> p.Path)
 
     // ---------------------------------------------------------------- the index and the describe cache
 
@@ -448,8 +504,11 @@ module Plugins =
                     | Some c -> { p with Description = c.CDescribe |> Option.bind (accept o) }
                     | None ->
                         let answer =
-                            match env.Capture p.Path [ "--flap-describe" ] o.DescribeTimeout with
-                            | Ok text -> accept o text |> Option.map (fun _ -> text)
+                            match launch env p [ "--flap-describe" ] with
+                            | Ok(program, args) ->
+                                match env.Capture program args [] o.DescribeTimeout with
+                                | Ok text -> accept o text |> Option.map (fun _ -> text)
+                                | Error _ -> None
                             | Error _ -> None
                         fresh.Add { CPath = p.Path; CStamp = stamp; CDescribe = answer }
                         { p with Description = answer |> Option.bind (accept o) }
@@ -549,15 +608,13 @@ module Plugins =
         |> List.tryHead
         |> Option.map (fun p -> p, List.skip p.Words.Length words)
 
-    // What can be checked before starting: 127 when the file has gone since it was listed, 126 when this program
-    // cannot run it (a Windows script, for now).
-    let private precheck (env: PluginEnv) (p: DiscoveredPlugin) : HandlerError option =
+    // What can be checked before starting: 127 when the file has gone since it was listed, 126 when a script
+    // plugin is given an argument that cannot be passed to it safely.
+    let private precheck (env: PluginEnv) (p: DiscoveredPlugin) (args: string list) : Result<string * ProcessArgs, HandlerError> =
         if not (env.IsExecutable p.Path) then
-            Some(failure 127 ("plugin '" + p.Name + "' was found at '" + p.Path + "' but is gone"))
-        elif p.Script then
-            Some(failure 126 ("plugin '" + p.Name + "' is a Windows script, which cannot be run yet"))
+            Error(failure 127 ("plugin '" + p.Name + "' was found at '" + p.Path + "' but is gone"))
         else
-            None
+            launch env p args |> Result.mapError (fun m -> failure 126 ("cannot run plugin '" + p.Name + "': " + m))
 
     let private cannotStart (p: DiscoveredPlugin) (ex: exn) : HandlerError =
         failure 126 ("cannot run plugin '" + p.Name + "' (" + p.Path + "): " + ex.Message)
@@ -574,26 +631,26 @@ module Plugins =
         (isTask: bool)
         (running: bool ref)
         : Handler =
-        let prepare (ctx: Context) : Result<DiscoveredPlugin * string list * (string * string) list, HandlerError> =
+        let prepare (ctx: Context) : Result<DiscoveredPlugin * string * ProcessArgs * (string * string) list, HandlerError> =
             match target plugins ctx with
             | None -> Error(failure 127 ("no plugin for '" + String.concat " " (ctx.Path @ (ctx.External |> Option.map snd |> Option.defaultValue [])) + "'"))
             | Some(p, args) ->
-                match precheck env p with
-                | Some e -> Error e
-                | None -> Ok(p, args, contract env io o root p)
+                match precheck env p args with
+                | Error e -> Error e
+                | Ok(program, pargs) -> Ok(p, program, pargs, contract env io o root p)
         if isTask then
             TaskHandler(fun ctx ->
                 task {
                     match prepare ctx with
                     | Error e -> return Error e
-                    | Ok(p, args, vars) ->
+                    | Ok(p, program, args, vars) ->
                         running.Value <- true
                         try
                             try
                                 let! code =
                                     match env.ExecTask with
-                                    | Some start -> start p.Path args vars
-                                    | None -> Task.FromResult(env.Exec p.Path args vars)
+                                    | Some start -> start program args vars
+                                    | None -> Task.FromResult(env.Exec program args vars)
                                 return Ok code
                             with ex ->
                                 return Error(cannotStart p ex)
@@ -604,11 +661,11 @@ module Plugins =
             SyncHandler(fun ctx ->
                 match prepare ctx with
                 | Error e -> Error e
-                | Ok(p, args, vars) ->
+                | Ok(p, program, args, vars) ->
                     let unsubscribe = io.OnInterrupt ignore
                     try
                         try
-                            Ok(env.Exec p.Path args vars)
+                            Ok(env.Exec program args vars)
                         with ex ->
                             Error(cannotStart p ex)
                     finally
@@ -631,9 +688,52 @@ module Plugins =
                 | scanned ->
                     let handlerFor (_: DiscoveredPlugin) = Some(handlerOf env io o root scanned isTask running)
                     let light = attachWith handlerFor scanned root
+                    // Completing the first word lists the plugins with what they say about themselves, and completing
+                    // inside a plugin falls back on its tree; completing inside a built-in command needs neither.
+                    let completing =
+                        (io.Env (Complete.envVarName root) |> Option.bind Complete.tryParseShell).IsSome
+                        && (argv.Length <= 1
+                            || (match Command.tryRunWithTty io.OutTty io.ErrTty io.Env (List.take (argv.Length - 1) argv) light with
+                                | Ok inv -> inv.Context.External.IsSome
+                                | _ -> false))
                     match Command.tryRunWithTty io.OutTty io.ErrTty io.Env argv light with
                     | Error(DisplayHelp _ | DisplayOutput _) -> attachWith handlerFor (describe env o scanned) root
+                    | _ when completing -> attachWith handlerFor (describe env o scanned) root
                     | _ -> light
+
+    // Dynamic completion: when the words before the one being completed end inside a plugin (`app foo --pro<TAB>`),
+    // the plugin's own answer to `<NAME>_COMPLETE=<shell>`, which the host returns as it is. `None` (static
+    // completions) when it is not a completion request, the words are not inside a plugin, the plugin did not
+    // describe itself (only a plugin that speaks the protocol is asked: any other would just run), a script plugin
+    // cannot be given the words safely, or it exits non-zero, prints nothing or is too slow.
+    let private delegated (env: PluginEnv) (io: RunIo) (argv: string list) (root: Command) : string option =
+        match root.HostPlugins with
+        | Some o when not (disabled env o) && not argv.IsEmpty && (io.Env (Complete.envVarName root) |> Option.bind Complete.tryParseShell).IsSome ->
+            let shell = (io.Env (Complete.envVarName root)).Value
+            let prior = List.take (argv.Length - 1) argv
+            let current = List.last argv
+            match scan env o with
+            | [] -> None
+            | scanned ->
+                let noop = Some(SyncHandler(fun _ -> Ok 0))
+                let light = attachWith (fun _ -> noop) scanned root
+                match Command.tryRunWithTty io.OutTty io.ErrTty io.Env prior light with
+                | Ok inv when inv.Context.External.IsSome ->
+                    match target scanned inv.Context with
+                    | None -> None
+                    | Some(p, args) ->
+                        match describe env o [ p ] with
+                        | [ { Description = Some info } as p ] ->
+                            let variable = Complete.envVarName (Command.create info.Command.Name)
+                            match launch env p (args @ [ current ]) with
+                            | Error _ -> None
+                            | Ok(program, pargs) ->
+                                match env.Capture program pargs ((variable, shell) :: contract env io o root p) o.DescribeTimeout with
+                                | Ok text when text.Trim() <> "" -> Some text
+                                | _ -> None
+                        | _ -> None
+                | _ -> None
+        | _ -> None
 
     // While a plugin runs the host must not leave before it: the second Ctrl+C is not allowed to exit.
     let private guardExit (running: bool ref) (io: RunIo) : RunIo =
@@ -645,6 +745,11 @@ module Plugins =
     /// returned (126 when it cannot be started, 127 when it has gone, `128 + n` when signal `n` ended it). The host
     /// ignores Ctrl+C while a plugin runs. A command without `Plugins.enable` runs as `Command.runWith` would.
     let runWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : int =
+        match delegated env io argv cmd with
+        | Some text ->
+            io.Out text
+            0
+        | None ->
         let running = ref false
         let io = guardExit running io
         Command.runWith io argv (build env io false running argv cmd)
@@ -652,6 +757,11 @@ module Plugins =
     /// `runWith` that waits for the plugin with `PluginEnv.ExecTask` instead of blocking (`Exec` when there is none),
     /// so a plugin is just another task handler. The host does not exit on Ctrl+C while the plugin runs.
     let runTaskWith (env: PluginEnv) (io: RunIo) (argv: string list) (cmd: Command) : Task<int> =
+        match delegated env io argv cmd with
+        | Some text ->
+            io.Out text
+            Task.FromResult 0
+        | None ->
         let running = ref false
         let io = guardExit running io
         Command.runTaskWith io argv (build env io true running argv cmd)

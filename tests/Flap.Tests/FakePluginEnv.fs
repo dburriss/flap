@@ -8,8 +8,13 @@ open Flap
 type Fake(os: Os, vars: (string * string) list) =
     let files = Dictionary<string, string * bool * FileStamp>()
     let captures = Dictionary<string, Result<string, string>>()
+    let completions = Dictionary<string, Result<string, string>>()
+    // What a process is started with, as a list: separate arguments, or the one command line.
+    let flat (a: ProcessArgs) = match a with Arguments xs -> xs | RawCommandLine l -> [ l ]
     let sep = if os = Os.Windows then "\\" else "/"
     member val Captured = List<string * string list * TimeSpan>() with get
+    /// The variables of each capture, in the same order as `Captured`.
+    member val CapturedVars = List<(string * string) list>() with get
     member val Executed = List<string * string list * (string * string) list>() with get
     member val ExitCode = 0 with get, set
     member val Vars = Dictionary<string, string>(dict vars) with get
@@ -25,6 +30,8 @@ type Fake(os: Os, vars: (string * string) list) =
     member f.Plugin(path: string, answer: Result<string, string>) =
         f.Exe path
         captures.[path] <- answer
+    /// What the plugin prints when it is asked for completions (a capture with a `..._COMPLETE` variable).
+    member f.Completes(path: string, answer: Result<string, string>) = completions.[path] <- answer
     member f.Restamp(path: string, size: int64, modified: int64) =
         let (c, x, _) = files.[path]
         files.[path] <- (c, x, { Size = size; Modified = modified })
@@ -48,12 +55,19 @@ type Fake(os: Os, vars: (string * string) list) =
                 if f.FailWrites then failwith "disk full"
                 f.Writes.Add((p, c))
                 files.[p] <- (c, false, { Size = int64 c.Length; Modified = 2L })
-          Exec = fun p a e -> f.Executed.Add((p, a, e)); f.ExitCode
+          Exec = fun p a e -> f.Executed.Add((p, flat a, e)); f.ExitCode
           ExecTask = None
           Capture =
-            fun p a t ->
-                f.Captured.Add((p, a, t))
-                match captures.TryGetValue p with
+            fun p a v t ->
+                f.Captured.Add((p, flat a, t))
+                f.CapturedVars.Add v
+                let table = if v |> List.exists (fun (k, _) -> k.EndsWith "_COMPLETE") then completions else captures
+                // A script runs as `cmd.exe` with its path inside the command line.
+                let key =
+                    match a with
+                    | RawCommandLine line -> table.Keys |> Seq.tryFind (fun k -> line.Contains("\"" + k + "\"")) |> Option.defaultValue p
+                    | _ -> p
+                match table.TryGetValue key with
                 | true, r -> r
                 | _ -> Error "no answer"
           HostBin = f.HostBin

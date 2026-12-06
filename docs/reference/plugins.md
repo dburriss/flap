@@ -1,6 +1,6 @@
 # Plugins reference
 
-The pieces of the [plugin system](../explanation/plugins.md) built so far: what a plugin author uses, the building blocks of a host, and how a host finds, describes and attaches plugins (all through a `PluginEnv`, so it is pure and testable). Everything here is reflection-free, Native AOT and Fable compatible. Running plugins, the `plugin` management subcommand and installers are not built yet.
+The pieces of the [plugin system](../explanation/plugins.md) built so far: what a plugin author uses, the building blocks of a host, and how a host finds, describes and attaches plugins (all through a `PluginEnv`, so it is pure and testable). Everything here is reflection-free, Native AOT and Fable compatible. The `plugin` management subcommand and installers are not built yet.
 
 ## The plugin author's side
 
@@ -136,14 +136,14 @@ type PluginEnv =
       Stat: string -> FileStamp option            // size and modification time: the describe cache key
       ReadFile: string -> string option
       WriteFile: string -> string -> unit         // creates the folder; may raise
-      Exec: string -> string list -> (string * string) list -> int
-      ExecTask: (string -> string list -> (string * string) list -> Task<int>) option
-      Capture: string -> string list -> TimeSpan -> Result<string, string>   // stdin closed, with a timeout
+      Exec: string -> ProcessArgs -> (string * string) list -> int
+      ExecTask: (string -> ProcessArgs -> (string * string) list -> Task<int>) option
+      Capture: string -> ProcessArgs -> (string * string) list -> TimeSpan -> Result<string, string>   // extra variables, stdin closed, a timeout
       HostBin: string option                      // the host's own path: FLAP_PLUGIN_HOST_BIN
       Os: Os }
 ```
 
-`Exec` runs a plugin with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
+`ProcessArgs` is `Arguments of string list` (separate arguments, no shell in between) or `RawCommandLine of string` (one command line used verbatim, only for `cmd.exe` running a script). `Exec` runs a program with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking; `Capture` returns the stdout of a program that exits with 0. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
 
 ### Finding and describing
 
@@ -198,6 +198,22 @@ They are `Command.run`, `runTask`, `runAsync` and the `...With` forms for a comm
 - **Laziness.** If the words parse as a built-in command, nothing is read or scanned. Otherwise the folders are scanned (names only) and a stub is attached for each plugin. Only help and completion output, which list plugins, ask them to describe themselves (through the index and cache first); running a plugin and every error need names alone. Plugins the end user turned off with `disableEnv` are never looked at.
 - **Starting it.** The plugin gets the words after its name (the host's own args before the name are not forwarded), its stdio, and the environment it already had plus the [contract](#the-environment-contract): `FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME` (the words joined by spaces for a multi-word plugin), `FLAP_PLUGIN_HOST_BIN` when `HostBin` is known, `FLAP_PLUGIN_THEME` when the host's theme is a named one, and the colour choice when the host overrides the environment: `NO_COLOR=1` for `Command.colour Never`, `CLICOLOR_FORCE=1` (and an empty `NO_COLOR`) for `Always`. With `Auto` nothing is set: the plugin inherits the same terminal and environment and decides alike.
 - **Multi-word.** The longest plugin whose words start what was typed runs, so `app remote sync --all` runs `app-remote-sync --all` while `app remote other` runs `app-remote other`.
-- **Exit codes.** The plugin's own code is returned. 127: the file was listed but has gone. 126: it cannot be started (permissions, a bad interpreter) or is a Windows `.cmd` or `.bat` script, which cannot be run yet; the error goes to stderr. A plugin ended by signal `n` gives `128 + n` (what .NET reports on Unix).
+- **Exit codes.** The plugin's own code is returned. 127: the file was listed but has gone. 126: it cannot be started (permissions, a bad interpreter) or is a Windows script that was given an argument it cannot safely be passed (see [Windows scripts](#windows-scripts)); the error goes to stderr. A plugin ended by signal `n` gives `128 + n` (what .NET reports on Unix).
 - **Ctrl+C.** The terminal sends it to the plugin as well. The host does not exit while a plugin runs: `run` subscribes to the interrupt and ignores it, and `runTask` and `runAsync` ignore the first press (`ctx.Cancel` is not used) and do not exit on the second, so the plugin stops itself and the host returns its code.
 - **Waiting.** `run` always uses `Exec`. `runTask` and `runAsync` use `ExecTask`, or `Exec` when it is `None`.
+
+### Dynamic completions
+
+When `APP_COMPLETE=<shell>` asks for completions (the protocol of the generated completion scripts) and the words before the one being completed end inside a plugin (`app foo --pro<TAB>`, `app remote sync --f<TAB>`, or a plugin under a built-in command), the host runs the plugin through `Capture` with `FOO_COMPLETE=<shell>`, the [contract](#the-environment-contract) and the words after the plugin's name, the word being completed last, and prints its answer unchanged. `FOO_COMPLETE` is the variable the plugin's own completion script would use: the name of the root command in the plugin's description (`Complete.envVarName`), so a plugin described as `deploy-tool` gets `DEPLOY_TOOL_COMPLETE`. This works with `run`, `runTask` and `runAsync` alike.
+
+The plugin is asked only when it described itself (a program that is not a Flap plugin would ignore the variable and just run). It falls back to the static completions of its description, and prints nothing to the shell, when it exits with a non-zero code, prints only white space, takes longer than `describeTimeout` (it is killed; stdin is closed), or is a script plugin and a word cannot be passed safely. Completing the plugin's own name, or words inside a built-in command, never starts a plugin.
+
+### Windows scripts
+
+On Windows only `app-<name>.exe` is a plugin (`PATHEXT` is not followed). `PluginHostOptions.windowsScripts` also finds `.cmd` and `.bat`, mainly for npm's wrappers. `DiscoveredPlugin.Script` is true for those.
+
+- A script runs as `cmd.exe /d /s /c "<script> <args>"` (`cmd.exe` is `COMSPEC` or `cmd.exe`), every argument in double quotes: `Plugins.scriptCommandLine script args` builds the arguments of `cmd.exe` (a pure function).
+- An argument, or the script path, containing `"` `%` `!` `^` `&` `|` `<` `>`, a carriage return or a newline is **refused, not escaped**: `Error` names the argument. The plugin is not started; running gives `error: cannot run plugin 'foo': argument 'a&calc' cannot be passed safely to a script plugin (it contains '&')` and exit code 126. An empty argument is `""`.
+- `--flap-describe` is built by the host, so script plugins are described, listed and completed like any other.
+- An `.exe` plugin always starts directly with separate arguments, whatever they contain.
+- `Plugins.notEnabled env options` lists the `.cmd` and `.bat` plugin files that `scan` skipped because `windowsScripts` is off (empty off Windows), so a listing can say `found but not enabled: app-foo.cmd`.

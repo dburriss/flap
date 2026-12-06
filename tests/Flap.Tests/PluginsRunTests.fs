@@ -127,15 +127,6 @@ let ``a plugin that cannot be started is 126`` () =
     Assert.Contains("bad interpreter", r.Err)
 
 [<Fact>]
-let ``a Windows script is 126 for now`` () =
-    let f = Fake(Os.Windows, [])
-    f.Exe "C:\\data\\plugins\\foo\\app-foo.cmd"
-    let o = opts |> PluginHostOptions.managedDirectory "C:\\data\\plugins" |> PluginHostOptions.windowsScripts
-    let r = run f.Env [] [ "foo" ] (root o)
-    Assert.Equal(126, r.Code)
-    Assert.Contains("Windows script", r.Err)
-
-[<Fact>]
 let ``the end user can turn plugins off`` () =
     let f = fake ()
     f.Vars.["APP_NO_PLUGINS"] <- "1"
