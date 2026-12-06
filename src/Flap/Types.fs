@@ -34,6 +34,40 @@ module CompletionOptions =
     /// Replace the default description.
     let about (text: string) (o: CompletionOptions) = { o with About = Some text }
 
+/// What a host tells a plugin about itself through the environment (the plugin contract, version 1): read it with
+/// `PluginHost.tryRead`.
+type PluginHost =
+    { /// The host's name (`FLAP_PLUGIN_HOST`), `app` for `app foo`.
+      Host: string
+      /// The plugin name the host resolved (`FLAP_PLUGIN_NAME`), `foo`.
+      Name: string
+      /// The host's own path (`FLAP_PLUGIN_HOST_BIN`), so the plugin can call back; `None` when not set.
+      HostBin: string option
+      /// The contract version (`FLAP_PLUGIN_API`).
+      Api: int }
+
+module PluginHost =
+    /// The contract version this Flap writes in a plugin's describe output (`flapPlugin`) and reads back.
+    let version : int = 1
+
+    /// Whether the environment says this program was started as plugin `name` of host `host`:
+    /// `FLAP_PLUGIN_HOST` equals `host` **and** `FLAP_PLUGIN_NAME` equals `name`. A variable meant for another
+    /// program (a different host, or a plugin further down) is ignored, so such a program behaves as a
+    /// standalone one. `Command.plugin` applies exactly this check.
+    let isFor (host: string) (name: string) (env: string -> string option) : bool =
+        env "FLAP_PLUGIN_HOST" = Some host && env "FLAP_PLUGIN_NAME" = Some name
+
+    /// The host's contract for plugin `name` of host `host`, from the environment (`env` is a variable lookup,
+    /// as in `Command.tryParseWith`). `None` unless `isFor host name env` holds and `FLAP_PLUGIN_API` is a
+    /// number. A handler that must call back into the host reads `HostBin`.
+    let tryRead (host: string) (name: string) (env: string -> string option) : PluginHost option =
+        if isFor host name env then
+            match env "FLAP_PLUGIN_API" |> Option.bind (fun v -> match System.Int32.TryParse v with | true, n -> Some n | _ -> None) with
+            | Some api -> Some { Host = host; Name = name; HostBin = env "FLAP_PLUGIN_HOST_BIN"; Api = api }
+            | None -> None
+        else
+            None
+
 /// What an argument does when it is seen on the command line.
 type ArgAction =
     | Set
