@@ -19,7 +19,7 @@ let private app =
     |> Command.subcommand (Command.create "remove" |> Command.about "Remove")
 
 let private ok argv = match Command.tryParse argv app with Ok m -> m | Error e -> failwith (ParseError.render e)
-let private help argv = match Command.tryParse argv app with Error(DisplayHelp t) -> t | _ -> failwith "help"
+let private help argv = match Command.tryParse argv app with Error(DisplayHelpText t) -> t | _ -> failwith "help"
 
 [<Fact>]
 let ``every long and short alias reaches the same arg`` () =
@@ -52,7 +52,7 @@ let ``help shows visible aliases and leaves hidden ones out`` () =
 let ``a short alias alone lines up like a short name`` () =
     let c = Command.create "t" |> Command.arg (Arg.create "x" |> Arg.long "xx" |> Arg.visibleShortAlias 'x' |> Arg.flag)
     match Command.tryParse [ "--help" ] c with
-    | Error(DisplayHelp t) -> Assert.Contains("  -x, --xx", t)
+    | Error(DisplayHelpText t) -> Assert.Contains("  -x, --xx", t)
     | _ -> failwith "help"
 
 [<Fact>]
@@ -63,7 +63,7 @@ let ``subcommand aliases, visible or hidden, dispatch`` () =
 [<Fact>]
 let ``help for a hidden subcommand alias works`` () =
     match Command.tryParse [ "help"; "inst" ] app with
-    | Error(DisplayHelp t) -> Assert.Contains("Install", t)
+    | Error(DisplayHelpText t) -> Assert.Contains("Install", t)
     | _ -> failwith "help"
 
 [<Fact>]

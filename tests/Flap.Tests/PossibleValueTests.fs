@@ -32,7 +32,7 @@ let private modeOf argv =
 
 let private helpOf (cmd: Command) argv =
     match Command.tryParse argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 let private errorOf (cmd: Command) argv =

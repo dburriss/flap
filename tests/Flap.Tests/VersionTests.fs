@@ -16,7 +16,7 @@ let private versionOf argv cmd =
 
 let private helpOf argv cmd =
     match Command.tryParse argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 // --- propagateVersion ---

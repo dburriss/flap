@@ -21,7 +21,7 @@ let ok r =
 
 let helpOf cmd =
     match Command.tryParse [ "--help" ] cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 let hasProblem (frag: string) (problems: string list) =
@@ -292,7 +292,7 @@ let ``defaultMissingValue: the missing value is checked like a default`` () =
     let bad = colourOpt |> Arg.defaultMissingValue "sometimes"
     Assert.True(Command.check (withArgs [ bad ]) |> hasProblem "default missing value 'sometimes'")
     // the parser path (not via check) also rejects it
-    let r = Parser.parseCommand Colours.none (fun _ -> None) "app" (withArgs [ bad ]) [] [ "--color" ]
+    let r = Parser.parseCommand (fun _ -> None) "app" (withArgs [ bad ]) [] [ "--color" ]
     match r with
     | Error(InvalidValue(_, "sometimes", reason, _, _)) -> Assert.Contains("default missing value", reason)
     | _ -> failwith "expected InvalidValue"

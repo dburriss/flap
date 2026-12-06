@@ -98,7 +98,7 @@ let ``exclusive: an inherited global is exempt in a subcommand`` () =
 let ``exclusive: in a subcommand it conflicts with that subcommand's args`` () =
     let cmd = Command.create "app" |> Command.subcommand (Command.create "sub" |> Command.args [ list'; name ])
     match parse [ "sub"; "--list"; "-n"; "x" ] cmd with
-    | Error(ExclusiveConflict(_, usage)) -> Assert.Equal("Usage: app sub [OPTIONS]", usage)
+    | Error(ExclusiveConflict(_, usage)) -> Assert.Equal("Usage: app sub [OPTIONS]", usageText usage)
     | _ -> failwith "expected ExclusiveConflict"
 
 [<Fact>]
@@ -136,7 +136,7 @@ let ``exclusive: validators still run`` () =
 [<Fact>]
 let ``exclusive: no extra help output`` () =
     match parse [ "--help" ] app with
-    | Error(DisplayHelp t) ->
+    | Error(DisplayHelpText t) ->
         Assert.DoesNotContain("exclusive", t)
         Assert.Contains("Usage: app [OPTIONS] <INPUT>", t)
     | _ -> failwith "expected help"

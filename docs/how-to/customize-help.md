@@ -132,7 +132,7 @@ Command.create "myapp"
 |> Command.colour ColourChoice.Never   // or Always, or Auto (the default)
 ```
 
-`Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` and `Command.parseWith` have no TTY information, so `Auto` is plain there; pass it yourself with `Command.tryParseWithTty` / `Command.parseWithTty`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
+`Always` wins over `NO_COLOR`; wire it to your own `--color` flag if you want users to choose. `Command.tryParse*` returns errors as data and never colours them; colour is decided when you draw one. `Command.parse` and `run` do that from the terminal and environment; to draw it yourself, call `Command.renderErrorWith env outTty errTty cmd error`. Colouring is built on the separate [Flap.Console](colour-output.md) package.
 
 To change the colours, give the root command a theme: `Command.theme Theme.winter`, or let users choose with `Command.themeFromEnv "MYAPP_THEME"`. See [How to theme console output](themes.md).
 

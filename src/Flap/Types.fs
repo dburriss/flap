@@ -898,130 +898,70 @@ type RunIo =
       /// Leave the process at once with this code; used for the second Ctrl+C.
       Exit: int -> unit }
 
-/// Why parsing did not produce matches.
+/// What usage rendering needs, as data: the usage line (the command path and the pieces after it, with the
+/// inherited global args already in) and the width to wrap it to. Built when an error is raised, never on a
+/// successful parse; `ParseError.renderMessages` draws it in a theme.
+type ErrorUsage =
+    { Usage: HelpUsage
+      Width: int option }
+
+/// Help that was asked for, as data: the page and the width to wrap it to. `ParseError.renderUsing` draws it
+/// (with the command's `HelpRenderer` if there is one, otherwise the built-in layout) in a theme.
+///
+/// A page holds args, which hold functions, so equality is by what was asked for: two requests are equal when they
+/// name the same command path, the same `-h` / `--help` variant and the same width. That keeps `ParseError`
+/// comparable with `=` (it has no ordering).
+[<CustomEquality; NoComparison>]
+type HelpRequest =
+    { Page: HelpPage
+      Width: int option }
+
+    override a.Equals(other: obj) =
+        match other with
+        | :? HelpRequest as b -> a.Page.Path = b.Page.Path && a.Page.Long = b.Page.Long && a.Width = b.Width
+        | _ -> false
+
+    override a.GetHashCode() = hash (a.Page.Path, a.Page.Long, a.Width)
+
+/// Why parsing did not produce matches. It is data: nothing in it is coloured or themed. Draw it with
+/// `ParseError.render*` (or `Command.parse`, which also picks the theme from the terminal and environment).
 type ParseError =
-    | DisplayHelp of text: string
+    /// Help was asked for (`-h`, `--help`, `help <sub>`): the page, drawn when rendered.
+    | DisplayHelp of request: HelpRequest
     | DisplayVersion of text: string
     /// Text to print and then exit with code 0, like help and version: the built-in `completion` subcommand's
     /// script or install instructions, and a plugin's `--flap-describe` answer.
     | DisplayOutput of text: string
-    | MissingRequired of args: string list * usage: string
+    | MissingRequired of args: string list * usage: ErrorUsage
     /// `tip` is a second line of advice, such as `to pass '-x' as a value, use '-- -x'` for an unknown short flag.
-    | UnknownArgument of arg: string * suggestion: string option * tip: string option * usage: string
+    | UnknownArgument of arg: string * suggestion: string option * tip: string option * usage: ErrorUsage
     /// An abbreviated long option (`Command.inferLongArgs`) that matches more than one option: `candidates` are
     /// the full spellings, `--verbose` and `--version`.
-    | AmbiguousArgument of arg: string * candidates: string list * usage: string
+    | AmbiguousArgument of arg: string * candidates: string list * usage: ErrorUsage
     /// An abbreviated subcommand (`Command.inferSubcommands`) that matches more than one: `candidates` are their
     /// names.
-    | AmbiguousSubcommand of name: string * candidates: string list * usage: string
+    | AmbiguousSubcommand of name: string * candidates: string list * usage: ErrorUsage
     /// A response file (`Command.responseFiles`) that could not be used: `path` is as written after the prefix,
     /// `reason` says why (cannot be read, includes itself, nested too deeply).
-    | ResponseFileError of path: string * reason: string * usage: string
-    | UnknownSubcommand of name: string * suggestion: string option * usage: string
-    | MissingValue of arg: string * usage: string
-    | InvalidValue of arg: string * value: string * reason: string * suggestion: string option * usage: string
-    | TooManyValues of arg: string * value: string * usage: string
-    | TooFewValues of arg: string * usage: string
-    | RequiresEquals of arg: string * suggestion: string * usage: string
-    | ArgumentConflict of arg: string * other: string * usage: string
-    | MissingRequiredBy of arg: string * required: string * usage: string
+    | ResponseFileError of path: string * reason: string * usage: ErrorUsage
+    | UnknownSubcommand of name: string * suggestion: string option * usage: ErrorUsage
+    | MissingValue of arg: string * usage: ErrorUsage
+    | InvalidValue of arg: string * value: string * reason: string * suggestion: string option * usage: ErrorUsage
+    | TooManyValues of arg: string * value: string * usage: ErrorUsage
+    | TooFewValues of arg: string * usage: ErrorUsage
+    | RequiresEquals of arg: string * suggestion: string * usage: ErrorUsage
+    | ArgumentConflict of arg: string * other: string * usage: ErrorUsage
+    | MissingRequiredBy of arg: string * required: string * usage: ErrorUsage
     /// A conditionally required arg is missing; `reason` says why, e.g. `required when '--mode' is 'remote'`.
-    | MissingRequiredIf of arg: string * reason: string * usage: string
-    | MissingSubcommand of usage: string
+    | MissingRequiredIf of arg: string * reason: string * usage: ErrorUsage
+    | MissingSubcommand of usage: ErrorUsage
     /// An `Arg.exclusive` arg was used together with another arg or a subcommand.
-    | ExclusiveConflict of arg: string * usage: string
-    | GroupConflict of group: string * usage: string
-    | GroupRequired of group: string * usage: string
+    | ExclusiveConflict of arg: string * usage: ErrorUsage
+    | GroupConflict of group: string * usage: ErrorUsage
+    | GroupRequired of group: string * usage: ErrorUsage
     | DefinitionError of string
     /// An error raised by the app (`Command.error`) or by a `Command.validate` validator.
-    | Custom of message: string * tip: string option * usage: string
-
-module ParseError =
-    /// The message to show the user, with the error label (`error:`, the theme's `Failure` style, bold) and the
-    /// tip label (`tip:`, `Tip`) from `m`, in `theme`. The theme should already be converted to the terminal's
-    /// colour level (see `Theme.downgrade`); `Theme.plain` gives plain text. Help/version text is returned as
-    /// built; any colour in it was applied when it was rendered. The usage line and any reasons inside the error
-    /// were built when it was raised, with the command's own messages.
-    let renderMessages (m: Messages) (theme: Theme) (e: ParseError) : string =
-        // Bold on top of the theme's style; nothing at all for a theme that styles nothing (colour off).
-        let err = Style.render (if theme.Failure = Style.empty then Style.empty else Style.bold theme.Failure) m.LabelError
-        let tip = Style.render theme.Tip m.LabelTip
-        match e with
-        | DisplayHelp t -> t
-        | DisplayVersion t -> t
-        | DisplayOutput t -> t
-        | DefinitionError d -> err + " " + m.ErrInvalidDefinition d
-        | MissingRequired(args, u) ->
-            err + " " + m.ErrRequired args.Length + "\n"
-            + (args |> List.map (fun a -> "  " + a) |> String.concat "\n")
-            + "\n\n" + u
-        | UnknownArgument(a, s, t, u) ->
-            err + " " + m.ErrUnexpectedArgument a
-            + (match s with
-               | Some s -> "\n\n  " + tip + " " + m.TipSimilarArgument s
-               | None -> "")
-            + (match t with
-               | Some t -> (if s.IsSome then "\n  " else "\n\n  ") + tip + " " + t
-               | None -> "")
-            + "\n\n" + u
-        | UnknownSubcommand(a, s, u) ->
-            err + " " + m.ErrUnrecognizedSubcommand a
-            + (match s with
-               | Some s -> "\n\n  " + tip + " " + m.TipSimilarSubcommand s
-               | None -> "")
-            + "\n\n" + u
-        | AmbiguousSubcommand(a, cs, u) -> err + " " + m.ErrAmbiguousSubcommand a cs + "\n\n" + u
-        | ResponseFileError(p, r, u) -> err + " " + m.ErrResponseFile p r + "\n\n" + u
-        | AmbiguousArgument(a, cs, u) -> err + " " + m.ErrAmbiguousArgument a cs + "\n\n" + u
-        | MissingValue(a, u) -> err + " " + m.ErrValueRequired a + "\n\n" + u
-        | InvalidValue(a, v, r, s, u) ->
-            err + " " + m.ErrInvalidValue a v r
-            + (match s with
-               | Some s -> "\n\n  " + tip + " " + m.TipSimilarValue s
-               | None -> "")
-            + "\n\n" + u
-        | TooManyValues(a, v, u) -> err + " " + m.ErrUnexpectedValue a v + "\n\n" + u
-        | TooFewValues(a, u) -> err + " " + m.ErrMoreValues a + "\n\n" + u
-        | RequiresEquals(a, s, u) -> err + " " + m.ErrEqualsNeeded a + "\n\n  " + tip + " " + m.TipUse s + "\n\n" + u
-        | ArgumentConflict(a, o, u) -> err + " " + m.ErrConflict a o + "\n\n" + u
-        | MissingRequiredBy(a, r, u) -> err + " " + m.ErrRequiresAlso a r + "\n\n" + u
-        | MissingRequiredIf(a, r, u) -> err + " " + m.ErrRequiredIf a r + "\n\n" + u
-        | ExclusiveConflict(a, u) -> err + " " + m.ErrExclusive a + "\n\n" + u
-        | MissingSubcommand u -> err + " " + m.ErrSubcommandRequired + "\n\n" + u
-        | GroupConflict(g, u) -> err + " " + m.ErrGroupConflict g + "\n\n" + u
-        | GroupRequired(g, u) -> err + " " + m.ErrGroupRequired g + "\n\n" + u
-        | Custom(msg, t, u) ->
-            err + " " + msg
-            + (match t with
-               | Some t -> "\n\n  " + tip + " " + t
-               | None -> "")
-            + "\n\n" + u
-
-    /// `renderMessages` with the English messages: `error:` (the theme's `Failure` style, bold) and `tip:`
-    /// (`Tip`) prefixes in `theme`.
-    let renderThemed (theme: Theme) (e: ParseError) : string = renderMessages Messages.english theme e
-
-    /// Add a `tip:` line to an app-raised error (`Custom`). Other errors are returned unchanged.
-    let withTip (tip: string) (e: ParseError) : ParseError =
-        match e with
-        | Custom(m, _, u) -> Custom(m, Some tip, u)
-        | other -> other
-
-    /// The message to show the user, optionally coloured (`error:` and `tip:` prefixes) in the default theme.
-    /// See `renderThemed`.
-    let renderWith (colour: bool) (e: ParseError) : string =
-        renderThemed (if colour then Theme.defaultTheme else Theme.plain) e
-
-    /// The message to show the user (help/version text, or an `error:` message), uncoloured.
-    let render (e: ParseError) : string = renderWith false e
-
-    /// clap-compatible exit code: 0 for help/version, 2 for usage errors.
-    let exitCode (e: ParseError) : int =
-        match e with
-        | DisplayHelp _
-        | DisplayVersion _
-        | DisplayOutput _ -> 0
-        | _ -> 2
+    | Custom of message: string * tip: string option * usage: ErrorUsage
 
 module ArgGroup =
     /// All groups of a command, including those implied by `Arg.group`.

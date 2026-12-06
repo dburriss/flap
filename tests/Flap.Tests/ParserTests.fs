@@ -98,7 +98,7 @@ let ``missing option value`` () =
 [<Fact>]
 let ``help and version`` () =
     match err [ "--help" ] with
-    | DisplayHelp t ->
+    | DisplayHelpText t ->
         Assert.Contains("Usage: app [OPTIONS] <FILE> [COMMAND]", t)
         Assert.Contains("-n, --name <NAME>", t)
         Assert.Contains("[default: fast]", t)
@@ -107,13 +107,13 @@ let ``help and version`` () =
     match err [ "-V" ] with
     | DisplayVersion "app 1.2.3\n" -> ()
     | _ -> failwith "expected version"
-    Assert.Equal(0, ParseError.exitCode (DisplayHelp ""))
-    Assert.Equal(2, ParseError.exitCode (MissingSubcommand ""))
+    Assert.Equal(0, ParseError.exitCode (DisplayHelp(Help.request false "app" app [])))
+    Assert.Equal(2, ParseError.exitCode (MissingSubcommand(errorUsageOf "app")))
 
 [<Fact>]
 let ``help subcommand`` () =
     match err [ "f"; "help"; "build" ] with
-    | DisplayHelp t -> Assert.Contains("Usage: app build", t)
+    | DisplayHelpText t -> Assert.Contains("Usage: app build", t)
     | _ -> failwith "expected help"
 
 [<Fact>]
@@ -495,7 +495,7 @@ let ``trailingVarArg rejected on single-value positional`` () =
 
 let private helpText argv cmd =
     match Command.tryParse argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 let private baseHelpCmd =
@@ -790,14 +790,14 @@ let ``Command.check allows a subcommand to redefine a global by id`` () =
 [<Fact>]
 let ``the parser rejects an invalid default and says it is the default`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
-    match Parser.parseCommand Colours.none (fun _ -> None) "c" c [] [] with
+    match Parser.parseCommand (fun _ -> None) "c" c [] [] with
     | Error(InvalidValue(_, "yaml", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 
 [<Fact>]
 let ``an invalid default is not reported when the user supplies a value`` () =
     let c = withDefault (Arg.create "fmt" |> Arg.long "fmt" |> Arg.possibleValues [ "json"; "text" ] |> Arg.defaultValue "yaml")
-    match Parser.parseCommand Colours.none (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
+    match Parser.parseCommand (fun _ -> None) "c" c [] [ "--fmt"; "json" ] with
     | Ok m -> Assert.Equal("json", Matches.getString "fmt" m)
     | Error e -> failwithf "unexpected error: %s" (ParseError.render e)
 
@@ -819,7 +819,7 @@ let private nested =
 
 let private nestedHelp argv =
     match Command.tryParse argv nested with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected DisplayHelp"
 
 [<Fact>]
@@ -836,7 +836,7 @@ let ``help resolves a nested subcommand by alias`` () =
 [<Fact>]
 let ``help reports an unknown nested subcommand against its parent`` () =
     match Command.tryParse [ "help"; "remote"; "nope" ] nested with
-    | Error(UnknownSubcommand("nope", _, usage)) -> Assert.Contains("app remote", usage)
+    | Error(UnknownSubcommand("nope", _, usage)) -> Assert.Contains("app remote", usageText usage)
     | _ -> failwith "expected UnknownSubcommand"
 
 // --- aliases in help ---
@@ -848,7 +848,7 @@ let private aliased =
 
 let private aliasedHelp () =
     match Command.tryParse [ "--help" ] aliased with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected DisplayHelp"
 
 [<Fact>]
@@ -866,7 +866,7 @@ let ``help keeps the description column aligned when aliases lengthen a label`` 
         |> Command.arg (Arg.create "colour" |> Arg.short 'c' |> Arg.long "colour" |> Arg.alias "color" |> Arg.help "Colour mode")
         |> Command.arg (Arg.create "x" |> Arg.long "x" |> Arg.flag |> Arg.help "Short one")
     match Command.tryParse [ "--help" ] c with
-    | Error(DisplayHelp t) ->
+    | Error(DisplayHelpText t) ->
         let col (needle: string) = t.Split '\n' |> Array.find (fun l -> l.Contains needle) |> fun l -> l.IndexOf needle
         Assert.Equal(col "Colour mode", col "Short one")
     | _ -> failwith "expected DisplayHelp"
@@ -899,7 +899,7 @@ let ``Arg.parser checks env values`` () =
 let ``Arg.parser checks defaults at parse time and in Command.check`` () =
     let c = portCmd (Arg.parser Value.int >> Arg.defaultValue "abc")
     Assert.Contains("not a valid integer", String.concat ";" (Command.check c))
-    match Parser.parseCommand Colours.none (fun _ -> None) "c" c [] [] with
+    match Parser.parseCommand (fun _ -> None) "c" c [] [] with
     | Error(InvalidValue(_, "abc", reason, _, _)) -> Assert.StartsWith("default value:", reason)
     | _ -> failwith "expected InvalidValue for the default"
 

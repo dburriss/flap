@@ -134,7 +134,7 @@ let private custom = noInput |> Command.helpRenderer markdown
 
 let private helpOf argv cmd =
     match Command.tryParse argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelp _ as e) -> Command.renderErrorWith (fun _ -> None) false false cmd e
     | _ -> failwith "expected help"
 
 [<Fact>]
@@ -154,10 +154,13 @@ let ``renderer receives the theme and width`` () =
     let seen = ref None
     let spy : HelpRenderer = fun ctx _ -> seen.Value <- Some ctx; "x"
     let c = tree |> Command.helpRenderer spy |> Command.helpWidth 70 |> Command.theme Theme.winter
-    // Colour is only on for Always; the theme is then converted to the 16 colours or more the terminal shows.
-    match Command.tryParseWithTty false false (fun _ -> None) [ "-h" ] c with
-    | Error(DisplayHelp "x") -> ()
-    | _ -> failwith "expected the renderer's text"
+    // Parsing only records what was asked for; the renderer is called when the error is drawn, in the theme given
+    // (plain here, as for a stream that does not colour).
+    match Command.tryParse [ "-h" ] c with
+    | Error(DisplayHelp _ as e) ->
+        Assert.True(seen.Value.IsNone)
+        Assert.Equal("x", ParseError.renderUsing c.HelpRenderer Messages.english Theme.plain e)
+    | _ -> failwith "expected help"
     Assert.Equal(Some 70, seen.Value.Value.Width)
     Assert.Equal("x", Style.render seen.Value.Value.Theme.Header "x")
 

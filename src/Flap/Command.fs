@@ -469,14 +469,6 @@ module Command =
     let group (id: string) (members: string list) (required: bool) (multiple: bool) (c: Command) =
         { c with Groups = c.Groups @ [ { GroupId = id; Members = members; GroupRequired = required; Multiple = multiple } ] }
 
-    // The theme of a usage line built without a terminal at hand: coloured only with `ColourChoice.Always`,
-    // at 16 colours.
-    let private alwaysTheme (cmd: Command) : Flap.Console.Theme =
-        if cmd.Colour = ColourChoice.Always then
-            Flap.Console.Theme.downgrade Flap.Console.Colour16 cmd.Theme
-        else
-            Flap.Console.Theme.plain
-
     // Whether the host started this program as its plugin (`Command.plugin`).
     let private asPlugin (env: string -> string option) (cmd: Command) : PluginOptions option =
         cmd.Plugin |> Option.filter (fun o -> PluginHost.isFor o.ForHost cmd.Name env)
@@ -488,24 +480,23 @@ module Command =
         | None -> cmd.Name
 
     /// An error raised by the app in the parser's style: `error: <msg>`, then the usage line of `cmd` (as a
-    /// root command). The usage is coloured only with `ColourChoice.Always`. Add a tip with `ParseError.withTip`;
-    /// `ParseError.exitCode` is 2.
+    /// root command). The usage line is drawn when the error is rendered, in the theme of the stream. Add a tip
+    /// with `ParseError.withTip`; `ParseError.exitCode` is 2.
     let error (cmd: Command) (msg: string) : ParseError =
-        Custom(msg, None, Help.usageThemed (alwaysTheme cmd) cmd.Name cmd)
+        Custom(msg, None, Help.errorUsage cmd.Name cmd [])
 
     /// Like `error`, for a plugin: with the environment (`FLAP_PLUGIN_HOST` and `FLAP_PLUGIN_NAME`, see
     /// `Command.plugin`) the usage line says `app foo`, as the parser's own errors do. Without a plugin it is `error`.
     let errorWith (env: string -> string option) (cmd: Command) (msg: string) : ParseError =
-        Custom(msg, None, Help.usageThemed (alwaysTheme cmd) (programOf env cmd) cmd)
+        Custom(msg, None, Help.errorUsage (programOf env cmd) cmd [])
 
     /// Like `errorWith`, for a subcommand: `path` is the subcommand names from `root` (`["remote"; "add"]`). The usage
     /// shows the full path and the inherited global args. An unknown name is a `DefinitionError`.
     let errorAtWith (env: string -> string option) (path: string list) (root: Command) (msg: string) : ParseError =
-        let theme = alwaysTheme root
         let rec go (p: string) (cmd: Command) (globals: Arg list) (names: string list) =
             let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
             match names with
-            | [] -> Custom(msg, None, Help.usageWithGlobalsThemed theme p cmd inherited)
+            | [] -> Custom(msg, None, Help.errorUsage p cmd inherited)
             | n :: rest ->
                 match cmd.Subcommands |> List.tryFind (fun s -> List.contains n (Help.commandNames s)) with
                 | Some sub ->
@@ -978,11 +969,17 @@ module Command =
           OutTheme = Flap.Console.Theme.downgrade out theme
           ErrTheme = Flap.Console.Theme.downgrade err theme }
 
+    /// Draw an error as the terminal and environment call for: help (and other exit-0 output) in the stdout theme,
+    /// errors in the stderr theme, with the command's messages and help renderer. Parsing never does this, so the
+    /// colour and theme are decided here, after it.
+    let renderErrorWith (env: string -> string option) (outTty: bool) (errTty: bool) (cmd: Command) (e: ParseError) : string =
+        let colours = coloursFor env outTty errTty cmd
+        let theme = if ParseError.exitCode e = 0 then colours.OutTheme else colours.ErrTheme
+        ParseError.renderUsing cmd.HelpRenderer (Help.messagesOf cmd) theme e
+
     // The shared parse: definition check, parser with config, validators, built-in completion command, and
     // (in `Reject` mode) unknown config keys.
     let private tryParseCore
-        (outTty: bool)
-        (errTty: bool)
         (env: string -> string option)
         (config: Config)
         (argv: string list)
@@ -990,15 +987,14 @@ module Command =
         : Result<Matches, ParseError> =
         match check cmd with
         | [] ->
-            let colours = coloursFor env outTty errTty cmd
             let prog = programOf env cmd
             let parsed =
-                Parser.parseCommandWithConfig colours env config prog cmd [] argv
+                Parser.parseCommandWithConfig env config prog cmd [] argv
                 |> Result.bind (fun m ->
                     match describeText cmd m with
                     | Some text -> Error(DisplayOutput text)
                     | None -> Ok m)
-                |> Result.bind (fun m -> Parser.runValidators colours prog cmd [] m |> Result.map (fun () -> m))
+                |> Result.bind (fun m -> Parser.runValidators prog cmd [] m |> Result.map (fun () -> m))
                 |> Result.bind (fun m ->
                     match completionText cmd m with
                     | Some text -> Error(DisplayOutput text)
@@ -1013,7 +1009,7 @@ module Command =
                     let known = Config.knownKeys cmd |> Set.toList
                     let tip =
                         Parser.suggest key known |> Option.map (fun s -> (Help.messagesOf cmd).TipSimilarKey s)
-                    Error(Custom((Help.messagesOf cmd).ErrUnknownConfigKey key origin, tip, Help.usageThemed colours.ErrTheme prog cmd))
+                    Error(Custom((Help.messagesOf cmd).ErrUnknownConfigKey key origin, tip, Help.errorUsage prog cmd []))
             | _ -> parsed
         | errs -> Error(DefinitionError(String.concat "; " errs))
 
@@ -1026,7 +1022,7 @@ module Command =
         (argv: string list)
         (cmd: Command)
         : Result<Matches, ParseError> =
-        tryParseCore outTty errTty env Config.empty argv cmd
+        tryParseCore env Config.empty argv cmd
 
     /// Like `tryParseWithTty`, with config values layered under the command line and the environment and over
     /// the defaults: command line > env > config > default. `Matches.valueSource` says `Config origin` for a value
@@ -1039,7 +1035,7 @@ module Command =
         (argv: string list)
         (cmd: Command)
         : Result<Matches, ParseError> =
-        tryParseCore outTty errTty env config argv cmd
+        tryParseCore env config argv cmd
 
     /// Parse without side effects, with config values layered under the command line and the environment
     /// (see `tryParseWithConfigTty`). `Config` is plain data: build it with `Config.ofList`, or load files with
@@ -1050,7 +1046,7 @@ module Command =
         (argv: string list)
         (cmd: Command)
         : Result<Matches, ParseError> =
-        tryParseCore false false env config argv cmd
+        tryParseCore env config argv cmd
 
     /// Parse without side effects. `env` resolves environment variables for `Arg.env`. Output is
     /// coloured only for `ColourChoice.Always` (no TTY information is available here).
@@ -1072,8 +1068,7 @@ module Command =
     let tryParseAllWith (env: string -> string option) (argv: string list) (cmd: Command) : Result<Matches, ParseError list> =
         match check cmd with
         | [] ->
-            let colours = coloursFor env false false cmd
-            match Parser.parseCommandCollect colours env Config.empty (programOf env cmd) cmd [] argv with
+            match Parser.parseCommandCollect env Config.empty (programOf env cmd) cmd [] argv with
             | Error e -> Error [ e ]
             | Ok(_, (_ :: _ as errors)) -> Error errors
             | Ok(_, []) -> tryParseWith env argv cmd |> Result.mapError (fun e -> [ e ])
@@ -1128,7 +1123,7 @@ module Command =
         | None -> Ok argv
         | Some o ->
             let m = Help.messagesOf cmd
-            let usage () = Help.usageThemed Flap.Console.Theme.plain cmd.Name cmd
+            let usage () = Help.errorUsage cmd.Name cmd []
             let fail path reason = Error(ResponseFileError(path, reason, usage ()))
             let lines (text: string) =
                 text.Split('\n') |> Array.map (fun l -> l.TrimEnd '\r') |> Array.filter (fun l -> l <> "") |> List.ofArray
@@ -1170,8 +1165,7 @@ module Command =
     let tryParsePartialWith (env: string -> string option) (argv: string list) (cmd: Command) : Matches * ParseError list =
         match check cmd with
         | [] ->
-            let colours = coloursFor env false false cmd
-            match Parser.parseCommandCollect colours env Config.empty (programOf env cmd) cmd [] argv with
+            match Parser.parseCommandCollect env Config.empty (programOf env cmd) cmd [] argv with
             | Error e -> Matches.empty cmd.Name, [ e ]
             | Ok(m, (_ :: _ as errors)) -> m, errors
             | Ok(m, []) ->
@@ -1209,8 +1203,7 @@ module Command =
             match tryParseWithConfigTty outTty errTty env config argv cmd, configProblems with
             | (Error(DisplayHelp _ | DisplayVersion _ | DisplayOutput _ | DefinitionError _) as r), _ -> r
             | _, problem :: _ ->
-                let theme = (coloursFor env outTty errTty cmd).ErrTheme
-                Error(Custom(problem, None, Help.usageThemed theme (programOf env cmd) cmd))
+                Error(Custom(problem, None, Help.errorUsage (programOf env cmd) cmd []))
             | r, [] -> r
         match result with
         | Ok m ->
@@ -1222,7 +1215,7 @@ module Command =
                 |> List.iter (fun (key, origin) -> err ((Help.messagesOf cmd).LabelWarning + " " + (Help.messagesOf cmd).ErrUnknownConfigKey key origin + "\n"))
             m
         | Error e ->
-            let rendered = ParseError.renderMessages (Help.messagesOf cmd) (coloursFor env outTty errTty cmd).ErrTheme e
+            let rendered = renderErrorWith env outTty errTty cmd e
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then out text else err text
             exit (ParseError.exitCode e)
@@ -1400,7 +1393,8 @@ module Command =
         | None ->
             // A group without a handler of its own shows its help, like `app group --help`.
             match tryParseWithTty io.OutTty io.ErrTty io.Env (ctx.Path @ [ "--help" ]) cmd with
-            | Error(DisplayHelp text) ->
+            | Error(DisplayHelp _ as help) ->
+                let text = renderErrorWith io.Env io.OutTty io.ErrTty cmd help
                 io.Out(if text.EndsWith "\n" then text else text + "\n")
                 0
             | _ -> definitionError io theme ("no handler for '" + name + "'")
@@ -1572,7 +1566,7 @@ module Command =
             match expandResponseFiles read argv cmd with
             | Ok a -> Ok a
             | Error e ->
-                let text = ParseError.renderMessages (Help.messagesOf cmd) (coloursFor env false false cmd).ErrTheme e
+                let text = renderErrorWith env false false cmd e
                 Error(if text.EndsWith "\n" then text else text + "\n")
 
     /// `parseWithTty` that first expands `@file` words (see `Command.responseFiles`) with `read`. A file problem is

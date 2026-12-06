@@ -120,7 +120,7 @@ let ``a word is not a prefix while a positional is waiting for it`` () =
 [<Fact>]
 let ``help for an abbreviated subcommand`` () =
     match Command.tryParse [ "help"; "ins" ] app with
-    | Error(DisplayHelp t) -> Assert.Contains("install it", t)
+    | Error(DisplayHelpText t) -> Assert.Contains("install it", t)
     | _ -> failwith "expected help"
     match Command.tryParse [ "help"; "in" ] app with
     | Error(AmbiguousSubcommand("in", _, _)) -> ()

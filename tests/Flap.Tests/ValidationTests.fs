@@ -44,7 +44,7 @@ let ``withTip adds a tip line before the usage`` () =
 
 [<Fact>]
 let ``withTip leaves other errors unchanged`` () =
-    let e = MissingSubcommand "u"
+    let e = MissingSubcommand(errorUsageOf "u")
     Assert.Equal(e, ParseError.withTip "x" e)
 
 [<Fact>]
@@ -56,11 +56,13 @@ let ``renderWith colours error and tip prefixes`` () =
     Assert.False(hasEsc (ParseError.render e))
 
 [<Fact>]
-let ``Command.error usage is coloured only with ColourChoice.Always`` () =
-    let plain = Command.error app "m" |> ParseError.render
-    let coloured = Command.error (app |> Command.colour ColourChoice.Always) "m" |> ParseError.render
-    Assert.False(hasEsc plain)
-    Assert.True(hasEsc coloured)
+let ``Command.error usage is coloured when rendered for a stream that colours`` () =
+    let draw colour =
+        let cmd = app |> Command.colour colour
+        Command.renderErrorWith (fun _ -> None) false false cmd (Command.error cmd "m")
+    Assert.False(hasEsc (ParseError.render (Command.error app "m")))
+    Assert.False(hasEsc (draw ColourChoice.Never))
+    Assert.True(hasEsc (draw ColourChoice.Always))
 
 let nested =
     Command.create "app"
@@ -94,7 +96,7 @@ let ``a failing validator is a Custom error with usage and exit code 2`` () =
     match e with
     | Custom(msg, None, usage) ->
         Assert.Equal("--from must not be after --until", msg)
-        Assert.Equal("Usage: app [OPTIONS]", usage)
+        Assert.Equal("Usage: app [OPTIONS]", usageText usage)
     | _ -> failwith "expected Custom"
     Assert.Equal(2, ParseError.exitCode e)
     Assert.Equal("error: --from must not be after --until\n\nUsage: app [OPTIONS]", ParseError.render e)

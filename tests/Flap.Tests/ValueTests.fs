@@ -369,7 +369,7 @@ let ``new parsers work through Command and show their name in help`` () =
         Assert.Contains("invalid value '5' for '--timeout': missing unit (use d, h, m, s or ms, e.g. 5s)", ParseError.render e)
     | Ok _ -> failwith "expected an error"
     match Command.tryParse [ "--help" ] cmd with
-    | Error(DisplayHelp t) ->
+    | Error(DisplayHelpText t) ->
         Assert.Contains("--timeout <DURATION>", t)
         Assert.Contains("--max-size <SIZE>", t)
     | _ -> failwith "expected help"

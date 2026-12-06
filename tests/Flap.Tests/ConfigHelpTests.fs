@@ -17,7 +17,7 @@ let private app =
 
 let private help cmd args =
     match Command.tryParse args cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 [<Fact>]

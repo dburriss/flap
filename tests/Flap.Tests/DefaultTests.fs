@@ -13,7 +13,7 @@ let private noEnv (_: string) : string option = None
 
 let private help cmd =
     match Command.tryParse [ "--help" ] cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 // --- defaultTyped ---

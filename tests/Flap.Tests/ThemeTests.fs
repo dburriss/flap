@@ -39,7 +39,7 @@ let private colour16 = envOf [ "FORCE_COLOR", "1" ]
 
 let private helpWith (env: string -> string option) (cmd: Command) (argv: string list) : string =
     match Command.tryParseWithTty true true env argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelp _ as e) -> Command.renderErrorWith env true true cmd e
     | _ -> failwith "expected help"
 
 /// What `parseWithTty` writes to stderr for an error (its `exit` callback throws once the text is written).
@@ -107,7 +107,7 @@ let ``no colour is no theme`` () =
 [<Fact>]
 let ``without a terminal a theme gives plain help`` () =
     match Command.tryParse [ "--help" ] (app |> Command.theme Theme.winter) with
-    | Error(DisplayHelp t) -> assertNotContains(esc, t)
+    | Error(DisplayHelpText t) -> assertNotContains(esc, t)
     | _ -> failwith "expected help"
 
 [<Fact>]
@@ -163,21 +163,18 @@ let ``errors are plain with no colour`` () =
 
 [<Fact>]
 let ``ParseError.renderThemed with the default theme equals renderWith true`` () =
-    let e = UnknownArgument("--x", Some "--y", None, "Usage: app")
+    let e = UnknownArgument("--x", Some "--y", None, errorUsageOf "app")
     Assert.Equal(ParseError.renderWith true e, ParseError.renderThemed Theme.defaultTheme e)
     Assert.Equal(ParseError.render e, ParseError.renderThemed Theme.plain e)
 
 [<Fact>]
-let ``Command.error usage is in the theme only with ColourChoice.Always`` () =
-    let themed = app |> Command.theme Theme.winter
-    match Command.error themed "bad" with
-    | Custom(_, _, usage) -> assertNotContains(esc, usage)
-    | _ -> failwith "expected Custom"
-    match Command.error (themed |> Command.colour ColourChoice.Always) "bad" with
-    | Custom(_, _, usage) ->
-        // 16 colours, as there is no terminal to ask: winter's basic variant
-        assertContains(esc + "1;4;97mUsage:" + reset, usage)
-    | _ -> failwith "expected Custom"
+let ``Command.error usage is drawn in the theme it is rendered with, not the command's colour choice`` () =
+    let themed = app |> Command.theme Theme.winter |> Command.colour ColourChoice.Always
+    let e = Command.error themed "bad"
+    // The error holds no colour: the same value draws plain or themed.
+    assertNotContains(esc, ParseError.render e)
+    // 16 colours: winter's basic variant
+    assertContains(esc + "1;4;97mUsage:" + reset, ParseError.renderThemed (Theme.downgrade Colour16 Theme.winter) e)
 
 // ---- the end user's choice --------------------------------------------------------------------------
 

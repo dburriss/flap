@@ -59,7 +59,7 @@ let ``shell is required and validated`` () =
 [<Fact>]
 let ``help lists the shells with descriptions and the install text`` () =
     match Command.tryParse [ "completion"; "--help" ] app with
-    | Error(DisplayHelp t) ->
+    | Error(DisplayHelpText t) ->
         Assert.Contains("Usage: my-tool completion", t)
         Assert.Contains("bash", t)
         Assert.Contains("Nushell", t)
@@ -72,7 +72,7 @@ let ``help lists the shells with descriptions and the install text`` () =
 let ``help of the app lists the subcommand unless hidden`` () =
     let help c =
         match Command.tryParse [ "--help" ] c with
-        | Error(DisplayHelp t) -> t
+        | Error(DisplayHelpText t) -> t
         | _ -> failwith "expected help"
     Assert.Contains("completion", help app)
     let hid = Command.create "my-tool" |> Command.withCompletionCommandWith CompletionOptions.hidden

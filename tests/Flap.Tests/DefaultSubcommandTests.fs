@@ -72,7 +72,7 @@ let ``a word that is no subcommand is an unknown subcommand when the default tak
 [<Fact>]
 let ``an unknown flag the default does not know is the default's error`` () =
     match Command.tryParse [ "--zzz" ] app with
-    | Error(UnknownArgument("--zzz", _, _, usage)) -> Assert.Contains("app serve", usage)
+    | Error(UnknownArgument("--zzz", _, _, usage)) -> Assert.Contains("app serve", usageText usage)
     | _ -> failwith "expected UnknownArgument from serve"
 
 let withPositional =
@@ -112,7 +112,7 @@ let ``a required arg of the default is reported with the default's usage`` () =
         |> Command.subcommand (Command.create "run" |> Command.arg (Arg.create "file" |> Arg.positional 1 |> Arg.required))
         |> Command.defaultSubcommand "run"
     match Command.tryParse [] strict with
-    | Error(MissingRequired([ _ ], usage)) -> Assert.Contains("app run", usage)
+    | Error(MissingRequired([ _ ], usage)) -> Assert.Contains("app run", usageText usage)
     | _ -> failwith "expected MissingRequired"
 
 [<Fact>]
@@ -125,7 +125,7 @@ let ``help flags still show the root's help`` () =
 [<Fact>]
 let ``help marks the default and lists its options`` () =
     match Command.tryParse [ "--help" ] app with
-    | Error(DisplayHelp text) ->
+    | Error(DisplayHelpText text) ->
         Assert.Contains("serve", text)
         Assert.Contains("Start the server (default)", text)
         Assert.Contains("Options of the default command 'serve':", text)

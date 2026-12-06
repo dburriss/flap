@@ -174,7 +174,7 @@ let ``the warning label uses the theme's Warning style`` () =
 [<Fact>]
 let ``help marks deprecated args, values and commands`` () =
     match Command.tryParse [ "--help" ] app with
-    | Error(DisplayHelp text) ->
+    | Error(DisplayHelpText text) ->
         let line (needle: string) = text.Split('\n') |> Array.find (fun l -> l.Contains needle)
         Assert.Contains("[deprecated]", line "-O, --out")
         Assert.DoesNotContain("[deprecated]", line "--output")
@@ -190,7 +190,7 @@ let ``hidden leaves a deprecated item out of help but it still works`` () =
         |> Command.arg (oldArg |> Arg.hidden)
         |> Command.subcommand (Command.create "old" |> Command.deprecated "x" |> Command.hidden)
     match Command.tryParse [ "--help" ] cmd with
-    | Error(DisplayHelp text) ->
+    | Error(DisplayHelpText text) ->
         Assert.DoesNotContain("--out", text)
         Assert.DoesNotContain("old", text)
     | _ -> failwith "expected help"

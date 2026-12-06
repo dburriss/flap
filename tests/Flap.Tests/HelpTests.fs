@@ -5,7 +5,7 @@ open Flap
 
 let private helpOf argv cmd =
     match Command.tryParse argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 let private usageLine (t: string) =
@@ -43,7 +43,7 @@ let ``usage drops OPTIONS when nothing optional is left`` () =
     // no built-in help flag and no other optional option
     let c = Command.create "app" |> Command.disableHelpFlag |> Command.arg name' |> Command.arg (Arg.create "x" |> Arg.positional 1)
     match Command.tryParse [ "--bogus" ] c with
-    | Error(UnknownArgument(_, _, _, u)) -> Assert.Equal("Usage: app --name <NAME> [<X>]", u)
+    | Error(UnknownArgument(_, _, _, u)) -> Assert.Equal("Usage: app --name <NAME> [<X>]", usageText u)
     | _ -> failwith "expected UnknownArgument"
 
 [<Fact>]
@@ -52,7 +52,7 @@ let ``hidden optional options do not keep OPTIONS but the help flag does`` () =
     Assert.Equal("Usage: app --name <NAME> [OPTIONS]", usageLine (helpOf [ "-h" ] c))
     let noHelp = c |> Command.disableHelpFlag
     match Command.tryParse [ "--bogus" ] noHelp with
-    | Error(UnknownArgument(_, _, _, u)) -> Assert.Equal("Usage: app --name <NAME>", u)
+    | Error(UnknownArgument(_, _, _, u)) -> Assert.Equal("Usage: app --name <NAME>", usageText u)
     | _ -> failwith "expected UnknownArgument"
 
 [<Fact>]
@@ -287,7 +287,7 @@ let ``hiding applies to subcommand help and inherited globals`` () =
 [<Fact>]
 let ``OPTIONS in usage ignores a mode-only hidden option unless it is hidden in both`` () =
     let only h = Command.create "app" |> Command.disableHelpFlag |> Command.arg h
-    let usageOf c = match Command.tryParse [ "--bogus" ] c with Error(UnknownArgument(_, _, _, u)) -> u | _ -> failwith "x"
+    let usageOf c = match Command.tryParse [ "--bogus" ] c with Error(UnknownArgument(_, _, _, u)) -> usageText u | _ -> failwith "x"
     Assert.Equal("Usage: app [OPTIONS]", usageOf (only (Arg.create "a" |> Arg.long "a" |> Arg.hideShortHelp)))
     Assert.Equal("Usage: app", usageOf (only (Arg.create "a" |> Arg.long "a" |> Arg.hideShortHelp |> Arg.hideLongHelp)))
 

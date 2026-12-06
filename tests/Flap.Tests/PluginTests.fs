@@ -172,7 +172,7 @@ let private hostedEnv = function
 
 [<Fact>]
 let ``errors raised by the app say app foo when the host started the plugin`` () =
-    let usage (e: ParseError) = match e with Custom(_, _, u) -> u | _ -> failwith "expected Custom"
+    let usage (e: ParseError) = match e with Custom(_, _, u) -> usageText u | _ -> failwith "expected Custom"
     Assert.StartsWith("Usage: app foo ", usage (Command.errorWith hostedEnv foo "bad"))
     Assert.StartsWith("Usage: foo ", usage (Command.errorWith (fun _ -> None) foo "bad"))
     Assert.StartsWith("Usage: foo ", usage (Command.error foo "bad"))

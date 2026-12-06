@@ -227,7 +227,7 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 
 | Case | Meaning |
 |---|---|
-| `DisplayHelp` / `DisplayVersion` | Help or version requested (exit code 0) |
+| `DisplayHelp request` / `DisplayVersion text` | Help or version requested (exit code 0). `DisplayHelp` carries a `HelpRequest` (the `HelpPage` and the width), drawn when the error is rendered; `DisplayVersion` carries its plain text |
 | `DisplayOutput` | Text to print before exiting with code 0: the completion script or install instructions of the built-in `completion` subcommand, a plugin's `--flap-describe` answer |
 | `MissingRequired`, `MissingValue`, `MissingSubcommand` | Something required is absent |
 | `AmbiguousSubcommand` | An abbreviated subcommand (`Command.inferSubcommands`) that fits several subcommands, with their names |
@@ -243,13 +243,19 @@ formats, grammars and messages are in [Value parsers](value-parsers.md); to writ
 | `Custom(message, tip, usage)` | An error raised by the app (`Command.error`) or a `Command.validate` validator. `ParseError.withTip` sets the tip |
 | `DefinitionError` | The command definition is invalid |
 
-`ParseError.renderThemed theme e` is the same with the `error:` and `tip:` prefixes in a theme (`ParseError.renderWith colour e` uses the default theme).
+A `ParseError` is data: nothing in it is coloured or themed. Every case that shows usage carries an `ErrorUsage` (the usage line as a `HelpUsage` and the width to wrap to), built when the error is raised and drawn when it is rendered. `ParseError` supports `=`; two `HelpRequest`s are equal when they name the same command path, help variant and width.
 
-`ParseError.render e` gives the user-facing message. `ParseError.exitCode e` gives `0` for help/version and `2` otherwise.
+| Function | Notes |
+|---|---|
+| `ParseError.renderUsing renderer messages theme e` | Draw an error, with the usage line and requested help in `theme` (already converted to the terminal's colour level; `Theme.plain` for plain text). `renderer` is the command's `HelpRenderer` (`None` = built-in layout) |
+| `ParseError.renderMessages messages theme e` | `renderUsing None` |
+| `ParseError.renderThemed theme e` / `renderWith colour e` / `render e` | The same in English, in a theme / in the default theme or plain / plain. Help uses the built-in layout |
+| `Command.renderErrorWith env outTty errTty cmd e` | What `Command.parse` prints: the theme of the stream (stdout for help and other exit-0 output, stderr for errors) from `ColourChoice`, the environment and the terminals, with the command's messages and help renderer |
+| `ParseError.exitCode e` | `0` for help, version and other output, `2` otherwise |
 
 ## `Help`
 
-Help text is built as a string by the parser, so colour is decided when it is rendered.
+Help is drawn when it is rendered (see `ParseError`), so colour is decided then, not while parsing.
 
 | Function | Notes |
 |---|---|

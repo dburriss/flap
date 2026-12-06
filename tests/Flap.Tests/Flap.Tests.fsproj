@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="HelpText.fs" />
     <Compile Include="ParserTests.fs" />
     <Compile Include="AliasTests.fs" />
     <Compile Include="SuggestionTests.fs" />

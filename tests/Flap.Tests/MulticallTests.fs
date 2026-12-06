@@ -61,7 +61,7 @@ let ``off by default: the program name is ignored`` () =
 let ``usage and errors name the applet`` () =
     let c = Command.forProgram "cp" app
     match Command.tryParse [] c with
-    | Error(MissingRequired(_, usage)) -> Assert.Contains("Usage: cp", usage); Assert.DoesNotContain("app cp", usage)
+    | Error(MissingRequired(_, usage)) -> let usage = usageText usage in Assert.Contains("Usage: cp", usage); Assert.DoesNotContain("app cp", usage)
     | other -> failwithf "unexpected %A" (other |> Result.map (fun _ -> ()))
     match Command.tryParse [ "--bogus" ] (Command.forProgram "ls" app) with
     | Error e -> Assert.Contains("Usage: ls", ParseError.render e)
@@ -70,7 +70,7 @@ let ``usage and errors name the applet`` () =
 [<Fact>]
 let ``help is the applet's help`` () =
     match Command.tryParse [ "--help" ] (Command.forProgram "ls" app) with
-    | Error(DisplayHelp text) ->
+    | Error(DisplayHelpText text) ->
         Assert.Contains("List files", text)
         Assert.Contains("Usage: ls", text)
         Assert.Contains("--verbose", text)
@@ -105,7 +105,7 @@ let ``nested subcommands, double dash and clusters work under the applet`` () =
     let d = parse c [ "deep"; "--n"; "3" ]
     Assert.Equal(Some "3", Matches.trySubcommand "deep" d |> Option.bind (Matches.tryString "n"))
     match Command.tryParse [ "deep"; "--help" ] c with
-    | Error(DisplayHelp text) -> Assert.Contains("Usage: ls deep", text)
+    | Error(DisplayHelpText text) -> Assert.Contains("Usage: ls deep", text)
     | _ -> failwith "expected help"
 
 [<Fact>]

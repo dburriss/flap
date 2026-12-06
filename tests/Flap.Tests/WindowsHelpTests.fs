@@ -20,7 +20,7 @@ let private isHelp argv cmd =
 
 let private shortHelp cmd =
     match Command.tryParse [ "-h" ] cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelpText t) -> t
     | _ -> failwith "expected help"
 
 [<Fact>]
@@ -37,7 +37,7 @@ let ``-? and /? are not help unless enabled`` () =
 let ``-? and /? show short help like -h`` () =
     for tok in [ "-?"; "/?" ] do
         match Command.tryParse [ tok ] win with
-        | Error(DisplayHelp t) -> Assert.Equal(shortHelp win, t)
+        | Error(DisplayHelpText t) -> Assert.Equal(shortHelp win, t)
         | _ -> failwith ("expected help for " + tok)
 
 [<Fact>]

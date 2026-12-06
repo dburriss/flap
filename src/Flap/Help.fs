@@ -222,7 +222,7 @@ module Help =
             @ positionals @ sub }
 
     /// `Usage: app ...` drawn in `theme`, wrapped to `width` with continuation lines aligned after `Usage: `.
-    let private renderUsage (m: Messages) (theme: Theme) (width: int option) (u: HelpUsage) : string =
+    let renderUsage (m: Messages) (theme: Theme) (width: int option) (u: HelpUsage) : string =
         let parts = nameStyle theme u.Command :: (u.Parts |> List.map (placeholder theme))
         let label = m.HeadingUsage + m.HeadingColon
         let line = heading theme label + " " + String.concat " " parts
@@ -569,6 +569,15 @@ module Help =
     let show (theme: Theme) (path: string) (cmd: Command) (globals: Arg list) (long: bool) : string =
         let render = defaultArg cmd.HelpRenderer renderPage
         render { Theme = theme; Width = cmd.HelpWidth; Messages = messagesOf cmd } (page long path cmd globals)
+
+    /// The usage of `cmd` as an error carries it: the usage line and the width to wrap it to. Built only when
+    /// an error is raised.
+    let errorUsage (path: string) (cmd: Command) (globals: Arg list) : ErrorUsage =
+        { Usage = usageOf path cmd globals; Width = cmd.HelpWidth }
+
+    /// The help `-h` (or, with `long`, `--help`) shows for `cmd`, as a `ParseError.DisplayHelp` carries it.
+    let request (long: bool) (path: string) (cmd: Command) (globals: Arg list) : HelpRequest =
+        { Page = page long path cmd globals; Width = cmd.HelpWidth }
 
     /// Full help text for a command, in the default theme when `colour` is true. `globals` are inherited global
     /// args. See `renderThemed`.

@@ -88,7 +88,6 @@ module Parser =
         | None -> Ok None
 
     let rec parseCommandMode
-        (colours: Colours)
         (env: string -> string option)
         (config: Config)
         (section: string list)
@@ -108,7 +107,8 @@ module Parser =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let allArgs = cmd.Args @ inherited
         let builtin = Help.builtins cmd
-        let usage = Help.usageWithGlobalsThemed colours.ErrTheme path cmd inherited
+        // Built only when an error is raised: a successful parse never computes usage.
+        let usage () = Help.errorUsage path cmd inherited
         let msgs = Help.messagesOf cmd
         let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
         // Collecting mode (`tryParseAll`, `tryParsePartial`): errors go here and parsing carries on.
@@ -227,7 +227,7 @@ module Parser =
                 match pieces with
                 | [] -> Ok st
                 | v :: rest ->
-                    let bad reason = Error(InvalidValue(argDisplayName a, v, reason, suggestValue a v, usage))
+                    let bad reason = Error(InvalidValue(argDisplayName a, v, reason, suggestValue a v, (usage ())))
                     match Arg.resolveValueWith msgs a v with
                     | Error e -> bad e
                     | Ok resolved ->
@@ -298,7 +298,7 @@ module Parser =
                 splitRaw a d
                 |> List.tryPick (fun v ->
                     match checkValue a v with
-                    | Error e -> Some(InvalidValue(argDisplayName a, v, msgs.WhyDefaultMissing e, suggestValue a v, usage))
+                    | Error e -> Some(InvalidValue(argDisplayName a, v, msgs.WhyDefaultMissing e, suggestValue a v, (usage ())))
                     | Ok() -> None)
             match bad with
             | Some e -> Error e
@@ -323,7 +323,7 @@ module Parser =
                         | Error e -> Error e
                     | _ ->
                         if taken < a.MinValues then
-                            if taken = 0 then Error(MissingValue(name, usage)) else Error(TooFewValues(name, usage))
+                            if taken = 0 then Error(MissingValue(name, (usage ()))) else Error(TooFewValues(name, (usage ())))
                         elif taken = 0 && first.IsNone && a.DefaultMissing.IsSome then
                             applyMissing st a optIdx a.DefaultMissing.Value |> Result.map (fun st -> st, rest)
                         else
@@ -343,11 +343,11 @@ module Parser =
                         match rest with
                         | v :: _ when not (looksLikeFlag v) -> v
                         | _ -> "<VALUE>"
-                    Error(RequiresEquals(used, used + "=" + v, usage))
+                    Error(RequiresEquals(used, used + "=" + v, (usage ())))
             | None -> more st 0 rest
 
         let helpFor long =
-            DisplayHelp(Help.show colours.OutTheme path cmd globals long)
+            DisplayHelp(Help.request long path cmd globals)
 
         let nextSlot (st: State) =
             positionals
@@ -404,7 +404,7 @@ module Parser =
             // A synthetic leading `--` takes the place of the word before the first real one.
             let subOffset = idxOf tokens - (if st.ForcePositional then 1 else 0)
             let tokens = if st.ForcePositional then "--" :: tokens else tokens
-            match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect subOffset tokens with
+            match parseCommandMode env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect subOffset tokens with
             | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
             | Error e -> Error e
 
@@ -417,7 +417,7 @@ module Parser =
                 let p = trailing.Value
                 let n = Map.tryFind p.Id st.Vals |> Option.defaultValue [] |> List.length
                 if n >= p.MaxValues then
-                    Error(UnknownArgument(tok, None, None, usage))
+                    Error(UnknownArgument(tok, None, None, (usage ())))
                 else
                     match addValue (noteArg st p (argDisplayName p)) p CommandLine (idxOf (tok :: rest)) tok with
                     | Ok st -> loop st rest
@@ -438,14 +438,14 @@ module Parser =
                     | -1 -> body, None
                     | i -> body.Substring(0, i), Some(body.Substring(i + 1))
                 match resolveLong name with
-                | Error candidates -> Error(AmbiguousArgument("--" + name, candidates, usage))
+                | Error candidates -> Error(AmbiguousArgument("--" + name, candidates, (usage ())))
                 | Ok name ->
                 match findLong name with
                 | None ->
                     match findNegated name with
                     | Some a ->
                         match inline' with
-                        | Some v -> Error(TooManyValues("--" + name, v, usage))
+                        | Some v -> Error(TooManyValues("--" + name, v, (usage ())))
                         | None -> loop (applyNegated (noteArg st a ("--" + name)) a) rest
                     | None ->
                         let negated =
@@ -454,7 +454,7 @@ module Parser =
                             |> List.collect (fun a -> Option.toList a.Long @ a.Aliases)
                             |> List.map (fun l -> "no-" + l)
                         let candidates = ((allArgs @ builtin) |> List.choose (fun a -> a.Long)) @ negated
-                        Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), None, usage))
+                        Error(UnknownArgument("--" + name, suggest name candidates |> Option.map (fun s -> "--" + s), None, (usage ())))
                 | Some a -> handleOption (noteArg st a ("--" + name)) a ("--" + name) inline' rest (name = "help")
             | tok :: rest when not st.ForcePositional && looksLikeFlag tok ->
                 handleShort st tok (tok.Substring 1) rest
@@ -468,7 +468,7 @@ module Parser =
             | SetFalse
             | Count ->
                 match inline' with
-                | Some _ -> Error(TooManyValues(argDisplayName a, defaultArg inline' "", usage))
+                | Some _ -> Error(TooManyValues(argDisplayName a, defaultArg inline' "", (usage ())))
                 | None -> loop (applyFlag (applyOverrides st a) a) rest
             | _ ->
                 match consumeValues (applyOverrides st a) a used inline' rest with
@@ -493,7 +493,7 @@ module Parser =
                     // A positional could take it as a value, after `--`.
                     let tip =
                         if (nextSlot st).IsSome then Some(msgs.TipPassAsValue flag) else None
-                    Error(UnknownArgument(flag, suggestion, tip, usage))
+                    Error(UnknownArgument(flag, suggestion, tip, (usage ())))
                 | Some a ->
                     let st = noteArg st a ("-" + string c)
                     let tail = cluster.Substring 1
@@ -511,7 +511,7 @@ module Parser =
                             else Some tail
                         match inline' with
                         | Some _ when a.RequireEquals && tail.[0] <> '=' ->
-                            Error(RequiresEquals(used, used + "=" + tail, usage))
+                            Error(RequiresEquals(used, used + "=" + tail, (usage ())))
                         | _ ->
                             match consumeValues (applyOverrides st a) a used inline' rest with
                             | Ok(st, rest) -> loop st rest
@@ -524,12 +524,12 @@ module Parser =
                 elif cmd.InferSubcommands && (nextSlot st).IsSome then Ok(findSub tok |> Option.map (fun s -> s, tok))
                 else resolveSubIn cmd tok
             match resolved with
-            | Error names -> Error(AmbiguousSubcommand(tok, names, usage))
+            | Error names -> Error(AmbiguousSubcommand(tok, names, (usage ())))
             | Ok found ->
             match found |> Option.map fst with
             | Some sub ->
                 let st = noteSub st sub (snd found.Value)
-                match parseCommandMode colours env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect (idxOf rest) rest with
+                match parseCommandMode env config (section @ [ sub.Name ]) (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals lenient collect (idxOf rest) rest with
                 | Ok m -> Ok { st with Sub = Some(sub.Name, m) }
                 | Error e -> Error e
             | None when tok = "help" && not st.ForcePositional && not cmd.DisableHelpSubcommand && not cmd.Subcommands.IsEmpty && (positionals |> List.forall (fun p -> Map.containsKey p.Id st.Vals)) ->
@@ -537,11 +537,11 @@ module Parser =
                 // global args visible to `c`; a subcommand sees the ones `c` inherits plus `c`'s own globals.
                 let rec descend (c: Command) (p: string) (gl: Arg list) (names: string list) =
                     match names with
-                    | [] -> Error(DisplayHelp(Help.show colours.OutTheme p c gl true))
+                    | [] -> Error(DisplayHelp(Help.request true p c gl))
                     | name :: more ->
                         match resolveSubIn c name with
                         | Error names ->
-                            Error(AmbiguousSubcommand(name, names, Help.usageWithGlobalsThemed colours.ErrTheme p c gl))
+                            Error(AmbiguousSubcommand(name, names, Help.errorUsage p c gl))
                         | Ok(Some(sub, _)) ->
                             let forSub =
                                 if sub.Passthrough then
@@ -555,7 +555,7 @@ module Parser =
                                 UnknownSubcommand(
                                     name,
                                     suggest name (c.Subcommands |> List.map (fun s -> s.Name)),
-                                    Help.usageWithGlobalsThemed colours.ErrTheme p c gl
+                                    Help.errorUsage p c gl
                                 )
                             )
                 match rest with
@@ -581,9 +581,9 @@ module Parser =
                         let m = { Matches.empty tok with Values = Map.ofList [ "", rest ] }
                         Ok { st with Sub = Some(tok, m) }
                     elif not cmd.Subcommands.IsEmpty && positionals.IsEmpty then
-                        Error(UnknownSubcommand(tok, suggest tok (cmd.Subcommands |> List.map (fun s -> s.Name)), usage))
+                        Error(UnknownSubcommand(tok, suggest tok (cmd.Subcommands |> List.map (fun s -> s.Name)), (usage ())))
                     else
-                        Error(UnknownArgument(tok, None, None, usage))
+                        Error(UnknownArgument(tok, None, None, (usage ())))
 
         // Lenient parsing (for completions) skips a token that fails and goes on with the state before it.
         and loop (st: State) (tokens: string list) : Result<State, ParseError> =
@@ -640,8 +640,8 @@ module Parser =
                 groups
                 |> List.tryPick (fun g ->
                     let n = g.Members |> List.filter isPresent |> List.length
-                    if g.GroupRequired && n = 0 && not negated then Some(GroupRequired(g.GroupId, usage))
-                    elif not g.Multiple && n > 1 then Some(GroupConflict(g.GroupId, usage))
+                    if g.GroupRequired && n = 0 && not negated then Some(GroupRequired(g.GroupId, (usage ())))
+                    elif not g.Multiple && n > 1 then Some(GroupConflict(g.GroupId, (usage ())))
                     else None)
             let conflict =
                 allArgs
@@ -649,7 +649,7 @@ module Parser =
                 |> List.tryPick (fun a ->
                     expand st a.ConflictsWith
                     |> List.tryFind (fun o -> o <> a.Id && isPresent o)
-                    |> Option.map (fun o -> ArgumentConflict(argDisplayName a, nameOf o, usage)))
+                    |> Option.map (fun o -> ArgumentConflict(argDisplayName a, nameOf o, (usage ()))))
             let requiresErr =
                 allArgs
                 |> List.filter (fun a -> isPresent a.Id)
@@ -657,7 +657,7 @@ module Parser =
                     a.Requires
                     |> List.tryPick (fun r ->
                         if expand st [ r ] |> List.exists isPresent then None
-                        else Some(MissingRequiredBy(argDisplayName a, nameOf r, usage))))
+                        else Some(MissingRequiredBy(argDisplayName a, nameOf r, (usage ())))))
             let bare id =
                 match allArgs |> List.tryFind (fun a -> a.Id = id) with
                 | Some a when a.Index.IsNone ->
@@ -690,7 +690,7 @@ module Parser =
                             else
                                 None
                         Option.orElse byUnless byEq
-                        |> Option.map (fun r -> MissingRequiredIf(argDisplayName a, r, usage)))
+                        |> Option.map (fun r -> MissingRequiredIf(argDisplayName a, r, (usage ()))))
             // an arg whose value requires another arg that is missing
             let requiresIfErr =
                 allArgs
@@ -698,7 +698,7 @@ module Parser =
                     a.RequiresIf
                     |> List.tryPick (fun (v, id) ->
                         if hasValue st a.Id v && not (expand st [ id ] |> List.exists isPresent) then
-                            Some(MissingRequiredIf(nameOf id, msgs.WhyRequiredWhen(eqText [ a.Id, v ]), usage))
+                            Some(MissingRequiredIf(nameOf id, msgs.WhyRequiredWhen(eqText [ a.Id, v ]), (usage ())))
                         else
                             None))
             let tooFew =
@@ -706,7 +706,7 @@ module Parser =
                 |> List.tryPick (fun a ->
                     match Map.tryFind a.Id st.Vals, Map.tryFind a.Id st.Src with
                     | Some vs, Some CommandLine when not vs.IsEmpty && vs.Length < a.MinValues ->
-                        Some(TooFewValues(argDisplayName a, usage))
+                        Some(TooFewValues(argDisplayName a, (usage ())))
                     | _ -> None)
             // An exclusive arg given on the command line must be alone (globals do not count); then nothing
             // else is enforced.
@@ -719,7 +719,7 @@ module Parser =
                         allArgs
                         |> List.exists (fun a ->
                             a.Id <> ex.Id && not a.Global && not (inherited |> List.exists (fun g -> g.Id = a.Id)) && usedOnCommandLine a)
-                    if others || st.Sub.IsSome then Some(ExclusiveConflict(argDisplayName ex, usage)) else None)
+                    if others || st.Sub.IsSome then Some(ExclusiveConflict(argDisplayName ex, (usage ()))) else None)
             // `Command.argsConflictWithSubcommands`: an arg typed for this command cannot go with a subcommand
             // (globals, environment and default values do not count).
             let subConflict =
@@ -728,14 +728,14 @@ module Parser =
                     cmd.Args
                     |> List.filter (fun a -> not a.Global)
                     |> List.tryPick (fun a ->
-                        if usedOnCommandLine a then Some(ArgumentConflict(argDisplayName a, subName, usage)) else None)
+                        if usedOnCommandLine a then Some(ArgumentConflict(argDisplayName a, subName, (usage ()))) else None)
                 | _ -> None
             // Every problem in the order they are reported; the first is the error of a normal parse.
             let problems =
                 if exclusiveErr.IsSome then [ exclusiveErr.Value ]
                 elif exclusiveUsed.IsSome then []
                 else
-                    (if missing.IsEmpty then [] else [ MissingRequired(missing, usage) ])
+                    (if missing.IsEmpty then [] else [ MissingRequired(missing, (usage ())) ])
                     @ Option.toList requiredIf
                     @ Option.toList tooFew
                     @ Option.toList groupErr
@@ -743,7 +743,7 @@ module Parser =
                     @ Option.toList subConflict
                     @ Option.toList requiresErr
                     @ Option.toList requiresIfErr
-                    @ (if cmd.SubcommandRequired && st.Sub.IsNone && not describing then [ MissingSubcommand usage ] else [])
+                    @ (if cmd.SubcommandRequired && st.Sub.IsNone && not describing then [ MissingSubcommand (usage ()) ] else [])
             match problems with
             | [] -> Ok st
             | first :: _ when collect.IsNone -> Error first
@@ -754,7 +754,7 @@ module Parser =
         let finalize (st: State) : Result<State, ParseError> =
             // environment fallbacks, then defaults. Invalid env values are errors.
             let envErr (a: Arg) (name: string) (v: string) (reason: string) =
-                Error(InvalidValue(argDisplayName a, v, msgs.WhyFromEnv name reason, None, usage))
+                Error(InvalidValue(argDisplayName a, v, msgs.WhyFromEnv name reason, None, (usage ())))
             let applyEnv (st: State) (a: Arg) : Result<State, ParseError> =
                 if Map.containsKey a.Id st.Vals || Map.containsKey a.Id st.Src || st.Overridden.Contains a.Id then Ok st
                 else
@@ -835,7 +835,7 @@ module Parser =
                         let src = Config entry.Origin
                         let why (reason: string) = msgs.WhyFromConfig entry.Origin key reason
                         let fail (v: string) (reason: string) =
-                            Error(InvalidValue(argDisplayName a, v, why reason, None, usage))
+                            Error(InvalidValue(argDisplayName a, v, why reason, None, (usage ())))
                         let set (x: string) =
                             Ok
                                 { st with
@@ -876,7 +876,7 @@ module Parser =
                                                 | Ok r -> Ok(xs @ [ r ])
                                                 | Error reason ->
                                                     Error(
-                                                        InvalidValue(argDisplayName a, v, why reason, suggestValue a v, usage)
+                                                        InvalidValue(argDisplayName a, v, why reason, suggestValue a v, (usage ()))
                                                     ))
                                         (Ok [])
                                 resolved
@@ -904,7 +904,7 @@ module Parser =
                         splitRaw a d
                         |> List.tryPick (fun v ->
                             match checkValue a v with
-                            | Error e -> Some(InvalidValue(argDisplayName a, v, msgs.WhyDefault e, suggestValue a v, usage))
+                            | Error e -> Some(InvalidValue(argDisplayName a, v, msgs.WhyDefault e, suggestValue a v, (usage ())))
                             | Ok() -> None)
                     match bad with
                     | Some e -> Error e
@@ -944,19 +944,17 @@ module Parser =
 
     /// Parse `argv` for `cmd` (see `parseLenient` for the mode used by completions).
     let parseCommand
-        (colours: Colours)
         (env: string -> string option)
         (path: string)
         (cmd: Command)
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env Config.empty [] path (EnvPrefix.resolve cmd) globals false None 0 argv
+        parseCommandMode env Config.empty [] path (EnvPrefix.resolve cmd) globals false None 0 argv
 
     /// Like `parseCommand`, with config values layered under the environment (`config`) and `section` the
     /// subcommand names `cmd` sits under (`[]` for the root).
     let parseCommandWithConfig
-        (colours: Colours)
         (env: string -> string option)
         (config: Config)
         (path: string)
@@ -964,7 +962,7 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false None 0 argv
+        parseCommandMode env config [] path (EnvPrefix.resolve cmd) globals false None 0 argv
 
     /// Parse `argv`, carrying on after an error to find the rest: every unknown or invalid word, and every failed
     /// check of a command (missing required args, conflicts, ...), for the command and its subcommands. Help,
@@ -972,7 +970,6 @@ module Parser =
     /// `Matches` built from what did parse, with the errors in the order found (none: a normal success).
     /// `Command.validate` validators are not run here.
     let parseCommandCollect
-        (colours: Colours)
         (env: string -> string option)
         (config: Config)
         (path: string)
@@ -981,30 +978,31 @@ module Parser =
         (argv: string list)
         : Result<Matches * ParseError list, ParseError> =
         let sink = ref []
-        match parseCommandMode colours env config [] path (EnvPrefix.resolve cmd) globals false (Some sink) 0 argv with
+        match parseCommandMode env config [] path (EnvPrefix.resolve cmd) globals false (Some sink) 0 argv with
         | Ok m -> Ok(m, sink.Value)
         | Error e -> Error e
 
     /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
     /// required args, relationships and validators are not checked. Env values and defaults are applied.
     let parseLenient (env: string -> string option) (cmd: Command) (argv: string list) : Matches =
-        match parseCommandMode Colours.none env Config.empty [] cmd.Name (EnvPrefix.resolve cmd) [] true None 0 argv with
+        match parseCommandMode env Config.empty [] cmd.Name (EnvPrefix.resolve cmd) [] true None 0 argv with
         | Ok m -> m
         | Error _ -> Matches.empty cmd.Name
 
     /// Run the validators of `cmd` and of the subcommands that matched, outermost first. The first failure
     /// is a `Custom` error carrying the usage of the command that owns the validator.
-    let rec runValidators (colours: Colours) (path: string) (cmd: Command) (globals: Arg list) (m: Matches) : Result<unit, ParseError> =
+    let rec runValidators (path: string) (cmd: Command) (globals: Arg list) (m: Matches) : Result<unit, ParseError> =
         let inherited = globals |> List.filter (fun g -> not (cmd.Args |> List.exists (fun a -> a.Id = g.Id)))
         let own =
             if cmd.Validators.IsEmpty then
                 None
             else
-                let usage = Help.usageWithGlobalsThemed colours.ErrTheme path cmd inherited
+                // Built only when an error is raised: a successful parse never computes usage.
+                let usage () = Help.errorUsage path cmd inherited
                 cmd.Validators
                 |> List.tryPick (fun v ->
                     match v m with
-                    | Error msg -> Some(Custom(msg, None, usage))
+                    | Error msg -> Some(Custom(msg, None, (usage ())))
                     | Ok() -> None)
         match own with
         | Some e -> Error e
@@ -1014,6 +1012,6 @@ module Parser =
                 match cmd.Subcommands |> List.tryFind (fun s -> s.Name = name) with
                 | Some sub ->
                     let childGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
-                    runValidators colours (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals sm
+                    runValidators (path + " " + sub.Name) (Help.inheritWidth cmd sub) childGlobals sm
                 | None -> Ok()
             | None -> Ok()

@@ -70,7 +70,7 @@ let ``the parser has a value name, a path hint and reads stdin`` () =
     Assert.Equal(Some FilePath, input.Arg.ValueHint)
     Assert.True input.Arg.ReadsStdin
     match Command.tryParse [ "--help" ] optionCmd with
-    | Error(DisplayHelp t) -> Assert.Contains("--input <FILE>", t)
+    | Error(DisplayHelpText t) -> Assert.Contains("--input <FILE>", t)
     | _ -> failwith "expected help"
 
 // --- the edge ---

@@ -127,7 +127,7 @@ let ``requiredIfEq: a positional can be required`` () =
 let ``requiredIfEq: stays under [OPTIONS] in the usage line`` () =
     let cmd = app [ mode; hostIfRemote ]
     match parse [ "--help" ] cmd with
-    | Error(DisplayHelp t) -> Assert.Contains("Usage: app [OPTIONS]", t)
+    | Error(DisplayHelpText t) -> Assert.Contains("Usage: app [OPTIONS]", t)
     | _ -> failwith "expected help"
 
 [<Fact>]

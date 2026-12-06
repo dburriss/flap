@@ -36,7 +36,7 @@ let private strip (s: string) = Regex.Replace(s, "\u001b\\[[0-9;]*m", "")
 
 let private helpWith (outTty: bool) (env: string -> string option) (cmd: Command) (argv: string list) =
     match Command.tryParseWithTty outTty false env argv cmd with
-    | Error(DisplayHelp t) -> t
+    | Error(DisplayHelp _ as e) -> Command.renderErrorWith env outTty false cmd e
     | other -> failwithf "expected help, got %s" (match other with Ok _ -> "Ok" | Error e -> ParseError.render e)
 
 let private helpOf (cmd: Command) = helpWith false noEnv cmd [ "--help" ]
@@ -56,7 +56,7 @@ let ``auto without a tty is plain and has no escape codes`` () =
 [<Fact>]
 let ``tryParse stays plain under auto`` () =
     match Command.tryParse [ "--help" ] app with
-    | Error(DisplayHelp t) -> assertNotContains(esc, t)
+    | Error(DisplayHelpText t) -> assertNotContains(esc, t)
     | _ -> failwith "expected help"
 
 // --- colour on ---------------------------------------------------------------------------------
@@ -180,3 +180,23 @@ let ``parseWith keeps working and is plain under auto`` () =
     with ExitWith _ -> ()
     assertNotContains(esc, out)
     assertContains("Usage: app", out)
+
+// --- parsing is data: colour and terminal only matter when an error is drawn ---------------------
+
+[<Fact>]
+let ``the result of a parse does not depend on colour or terminal`` () =
+    let always = app |> Command.colour ColourChoice.Always
+    for argv in [ [ "--help" ]; [ "-V" ]; [ "--bogus" ]; [ "build"; "--nope" ]; [] ] do
+        let plain = Command.tryParse argv always
+        Assert.True((plain = Command.tryParseWithTty true true (envOf [ "FORCE_COLOR", "3" ]) argv always))
+        Assert.True((plain = Command.tryParseWithTty false false noEnv argv (app |> Command.colour ColourChoice.Never)))
+
+[<Fact>]
+let ``an error is plain data and draws plain or coloured later`` () =
+    let always = app |> Command.colour ColourChoice.Always
+    match Command.tryParse [ "--bogus" ] always with
+    | Error e ->
+        assertNotContains(esc, ParseError.render e)
+        assertContains(esc + "1;4;97mUsage:" + reset, ParseError.renderThemed (Flap.Console.Theme.downgrade Flap.Console.Colour16 Flap.Console.Theme.winter) e)
+        assertContains(esc, Command.renderErrorWith noEnv false true always e)
+    | Ok _ -> failwith "expected an error"

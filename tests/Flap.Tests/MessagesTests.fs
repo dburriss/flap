@@ -45,7 +45,7 @@ let private parseError (argv: string list) (cmd: Command) : string =
 
 // The parser without `Command.check` in front of it.
 let private parserError (argv: string list) (cmd: Command) : string =
-    match Parser.parseCommand Colours.none (fun _ -> None) cmd.Name cmd [] argv with
+    match Parser.parseCommand (fun _ -> None) cmd.Name cmd [] argv with
     | Error e -> errorText e
     | Ok _ -> failwithf "expected an error for %A" argv
 

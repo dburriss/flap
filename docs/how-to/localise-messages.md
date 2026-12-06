@@ -45,7 +45,7 @@ Command.create "app" |> Command.messages messages |> Command.parse argv
 
 `Messages.tryFind` takes `nl`, `nl-NL` and `nl_NL.UTF-8`, so on .NET `Messages.tryFind System.Globalization.CultureInfo.CurrentUICulture.Name` follows the culture too. `Messages.names` lists the codes, handy as the possible values of a `--lang` option. `samples/Flap.Sample` does all of this (`--lang nl`, `SAMPLE_LANG`, `LANG`).
 
-If you call `Command.tryParse` yourself, draw the error with the command's record: `ParseError.renderMessages (Command.messagesOf cmd) Flap.Console.Theme.plain error`. `Command.parse` and `run` do that for you.
+If you call `Command.tryParse` yourself, draw the error with the command's record: `ParseError.renderUsing cmd.HelpRenderer (Command.messagesOf cmd) Flap.Console.Theme.plain error`. `Command.parse` and `run` do that for you.
 
 ## Change a few messages
 

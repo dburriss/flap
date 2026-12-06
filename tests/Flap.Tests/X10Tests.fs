@@ -27,7 +27,7 @@ let private parse cmd argv =
 [<Fact>]
 let ``the help subcommand works by default`` () =
     match Command.tryParse [ "help"; "sub" ] plain with
-    | Error(DisplayHelp text) -> Assert.Contains("Usage: app sub", text)
+    | Error(DisplayHelpText text) -> Assert.Contains("Usage: app sub", text)
     | _ -> failwith "expected help"
 
 [<Fact>]
@@ -35,12 +35,12 @@ let ``disabled: help is not a subcommand and is not listed`` () =
     let c = plain |> Command.disableHelpSubcommand
     Assert.True(match Command.tryParse [ "help" ] c with Error(UnknownSubcommand("help", _, _)) | Error(UnknownArgument _) -> true | _ -> false)
     match Command.tryParse [ "--help" ] c with
-    | Error(DisplayHelp text) ->
+    | Error(DisplayHelpText text) ->
         Assert.DoesNotContain("Print this message or the help", text)
         Assert.Contains("sub", text)
     | _ -> failwith "expected help"
     match Command.tryParse [ "--help" ] plain with
-    | Error(DisplayHelp text) -> Assert.Contains("Print this message or the help", text)
+    | Error(DisplayHelpText text) -> Assert.Contains("Print this message or the help", text)
     | _ -> failwith "expected help"
 
 [<Fact>]
