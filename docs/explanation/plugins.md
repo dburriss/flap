@@ -42,15 +42,17 @@ let cmd =
 
    `command` is exactly what `Docs.spec` prints. A plugin not written with Flap can print the same JSON by hand.
 
-2. **Uses the host's name when the host started it.** When `FLAP_PLUGIN_HOST=app` is set, usage, help and errors say `app foo` instead of `app-foo`. The environment is already an input to parsing, so this stays pure. Without the variable the plugin works as a normal program.
+2. **Uses the host's name when the host started it.** When `FLAP_PLUGIN_HOST=app` and `FLAP_PLUGIN_NAME=foo` are set (see [who the variables are for](#who-the-variables-are-for)), usage, help and errors say `app foo` instead of `app-foo`. The environment is already an input to parsing, so this stays pure. Without the variables the plugin works as a normal program.
 
-3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's.
+3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's. `PluginOptions.ownTheme` keeps the plugin's own theme instead.
 
 A handler that needs to call back into the host reads the contract with:
 
 ```fsharp
-PluginHost.tryRead : (string -> string option) -> PluginHost option   // { Host; HostBin; Api }
+PluginHost.tryRead : (string -> string option) -> PluginHost option   // { Host; Name; HostBin; Api }
 ```
+
+It applies the same check as `Command.plugin`, so it returns `None` when the variables were meant for another program.
 
 ### Why a flag, and not a hidden subcommand or an environment variable
 
@@ -64,11 +66,26 @@ When the host runs a plugin, it sets these variables. They have fixed names, not
 |---|---|
 | `FLAP_PLUGIN_API` | The contract version, `1` |
 | `FLAP_PLUGIN_HOST` | The host's name, `app` |
+| `FLAP_PLUGIN_NAME` | The plugin name the host resolved, `foo` (with `multiWord`, the words joined by spaces: `remote sync`) |
 | `FLAP_PLUGIN_HOST_BIN` | The host's own path, so the plugin can call back |
-| `FLAP_PLUGIN_THEME` | The name of the host's theme, if it has one |
+| `FLAP_PLUGIN_THEME` | The name of the host's theme, when it is a named theme |
 | `NO_COLOR` / `CLICOLOR_FORCE` | The host's colour decision |
 
 A plugin never receives secrets the host holds, only the environment it already had plus these variables.
+
+These are not settings a user or a machine sets. The host puts them only in the environment of the plugin process it starts, for that one run, so several Flap CLIs on one machine never share them; each app's own configuration keeps its app-prefixed names (`APP_THEME`, `APP_NO_PLUGINS`, the `envPrefix` variables).
+
+A custom theme that is not one of the named themes cannot be passed by name; the host leaves `FLAP_PLUGIN_THEME` unset and the plugin uses its own theme.
+
+### Who the variables are for
+
+A child process inherits its parent's environment, so the variables reach more than the plugin they were set for: a program the plugin starts, the host itself when the plugin calls back through `FLAP_PLUGIN_HOST_BIN`, and the plugins of a plugin that is a host too. To keep a stray variable from changing a program it was not meant for:
+
+- `Command.plugin "app"` applies the contract only when `FLAP_PLUGIN_HOST` equals the host it declares (`app`) **and** `FLAP_PLUGIN_NAME` equals its own name. Otherwise it behaves as a standalone program.
+- A CLI that never calls `Command.plugin` ignores the variables completely. That covers the host started again by its own plugin and any unrelated Flap tool further down.
+- A plugin that is also a host (it enables plugins of its own) sets the variables again for its children, so each level sees only its direct parent.
+
+Prefixing the variables with the host's name (`APP_PLUGIN_HOST`, as git does with `GIT_*`) was considered. It avoids collisions between different hosts, but not a plugin calling back into its host or a plugin that is a host, and a plugin not written with Flap would have to build the names from the host's name. Fixed names with this check do both.
 
 ## The CLI author's side
 
