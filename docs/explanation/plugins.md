@@ -1,6 +1,6 @@
 # Plugins: `app foo` runs `app-foo`
 
-*This page is a design, not a feature. Nothing here is built.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
+*This page is a design. **Phase 1 is built**: the pure core, which is `DisplayOutput`, `Command.plugin` / `pluginWith`, `PluginHost.tryRead`, `Command.passthrough` and `Plugin.ofSpec` / `ofEnvelope` (see the [plugins reference](../reference/plugins.md)). Everything else here (`Plugins.enable` and `run`, `PluginEnv`, discovery, the index, running, the `plugin` management subcommand, installers, Windows scripts) is not built yet.* It describes how Flap could let `app foo` run a separate executable named `app-foo`, the way `git foo` runs `git-foo` and `kubectl foo` runs `kubectl-foo`, and how those plugins could show up in help, docs and shell completions. It covers both sides: the **plugin author**, who exposes a CLI as a plugin, and the **CLI author**, who lets their app run plugins.
 
 ## Decisions
 
@@ -40,19 +40,19 @@ let cmd =
    }
    ```
 
-   `command` is exactly what `Docs.spec` prints. A plugin not written with Flap can print the same JSON by hand.
+   `command` is exactly what `Docs.spec` prints. With `PluginOptions.minHostApi n` the envelope also has `"minHostApi": n`, for the host to check; the plugin itself never refuses to run. A plugin not written with Flap can print the same JSON by hand.
 
 2. **Uses the host's name when the host started it.** When `FLAP_PLUGIN_HOST=app` and `FLAP_PLUGIN_NAME=foo` are set (see [who the variables are for](#who-the-variables-are-for)), usage, help and errors say `app foo` instead of `app-foo`. The environment is already an input to parsing, so this stays pure. Without the variables the plugin works as a normal program.
 
-3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's. `PluginOptions.ownTheme` keeps the plugin's own theme instead.
+3. **Takes the host's colour choice and theme** from `NO_COLOR` / `CLICOLOR_FORCE` and `FLAP_PLUGIN_THEME`, so its output matches the host's. `PluginOptions.ownTheme` keeps the plugin's own theme instead. A theme variable the end user set with `Command.themeFromEnv` still wins over the host's.
 
 A handler that needs to call back into the host reads the contract with:
 
 ```fsharp
-PluginHost.tryRead : (string -> string option) -> PluginHost option   // { Host; Name; HostBin; Api }
+PluginHost.tryRead : string -> string -> (string -> string option) -> PluginHost option   // host, name, env -> { Host; Name; HostBin; Api }
 ```
 
-It applies the same check as `Command.plugin`, so it returns `None` when the variables were meant for another program.
+It takes the host and the plugin name it expects and applies the same check as `Command.plugin`, so it returns `None` when the variables were meant for another program.
 
 ### Why a flag, and not a hidden subcommand or an environment variable
 
@@ -159,7 +159,7 @@ type PluginEnv =
 Two pure pieces are needed in `Flap`. Both are useful outside plugins.
 
 - **`Command.passthrough`: a subcommand that is described but not parsed.** Help, docs and completions see its full definition, but the parser forwards every word after its name, untouched, to `ctx.External`. The host's global args do not apply inside it, so `Command.check` does not compare its flags with the host's globals: a flag that clashes is not an error, and help shows the plugin's own flags. Each plugin becomes such a stub. Without it, a declared stub would either reject the plugin's own arguments or validate them with rules that may differ from the plugin's. `app foo --help` is forwarded too, so the plugin prints its own help, and it already says `app foo`.
-- **`Plugin.ofSpec : string -> Result<Command, string>`: the inverse of `Docs.spec`.** It reads a spec (and the plugin envelope around it) back into a `Command`, with `Flexi.Json`, which `Flap` already depends on. It rejects schema versions it does not know.
+- **`Plugin.ofSpec : string -> Result<Command, string>`: the inverse of `Docs.spec`.** It reads a spec (and the plugin envelope around it) back into a `Command`, with `Flexi.Json`, which `Flap` already depends on. It rejects schema versions it does not know. `Plugin.ofEnvelope` returns the envelope's own fields too (`PluginInfo`: host, name, version, `minHostApi` and the command), which the host needs for its index.
 
 ## Finding plugins
 

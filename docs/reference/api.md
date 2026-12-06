@@ -27,6 +27,8 @@ All builders take the thing being built as their last argument, so they pipe: `A
 | `subcommandNegatesRequired` | When a subcommand is given, don't enforce this command's required args or required groups |
 | `argRequiredElseHelp` | Show help when no args given |
 | `allowExternalSubcommands` | Collect unknown subcommands (see `Matches.externalArgs`) |
+| `passthrough` | Describe this subcommand in full (help, docs, completions) but forward every word after its name untouched to `Matches.externalArgs` / `Context.External`; the parent's globals do not apply inside it. See [Plugins reference](plugins.md#passthrough) |
+| `plugin host` / `pluginWith f` | Make the program a plugin of `host`: a hidden `--flap-describe` prints its command tree as JSON (`DisplayOutput`), and usage says `app foo` when the host started it. `PluginOptions.forHost`, `minHostApi`, `ownTheme`. See [Plugins reference](plugins.md) |
 | `disableHelpFlag` / `disableVersionFlag` | Remove the built-in flags |
 | `hidden` | Hide from help and completions |
 | `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never`. Only the root command's setting is used |
