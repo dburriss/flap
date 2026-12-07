@@ -298,11 +298,29 @@ printfn "New Version: %s" newVersionString
 
 let isPrerelease = newVersionString.Contains('-')
 
+// nuget.org rejects PackageReleaseNotes over 35000 characters, so keep whole lines under a
+// budget and point at the changelog for the rest.
+let capReleaseNotes (notes: string) =
+    let limit = 30000
+    if notes.Length <= limit then
+        notes
+    else
+        let kept, _ =
+            notes.Split('\n')
+            |> Array.fold
+                (fun (acc, used) line ->
+                    if used + line.Length + 1 > limit then acc, limit + 1
+                    else line :: acc, used + line.Length + 1)
+                ([], 0)
+        let trimmed = kept |> List.rev |> String.concat "\n"
+        trimmed + "\n...and more: see the full CHANGELOG.md in the repository."
+
 let releaseNotes =
     unreleasedContent
     |> List.filter (fun l -> l.Trim().StartsWith("-") || l.Trim().StartsWith("*"))
     |> List.map (fun l -> l.Trim().TrimStart('-', '*').Trim())
     |> String.concat "\n"
+    |> capReleaseNotes
 
 printfn "Updating fsproj..."
 if isDryRun then

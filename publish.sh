@@ -4,8 +4,8 @@
 #
 # Usage:
 #   ./publish.sh [--dry-run]            # no package given: pick one from a menu
-#   ./publish.sh flap [--dry-run]       # release Flap       (tag flap-vX.Y.Z)
 #   ./publish.sh console [--dry-run]    # release Flap.Console (tag flap-console-vX.Y.Z)
+#   ./publish.sh flap [--dry-run]       # release Flap       (tag flap-vX.Y.Z)
 #   ./publish.sh testing [--dry-run]    # release Flap.Testing (tag flap-testing-vX.Y.Z)
 #
 # --dry-run simulates the process without making any changes to disk or git.
@@ -21,17 +21,17 @@ if [ $# -gt 0 ] && [[ "$1" != -* ]]; then
   shift
 else
   PS3="Package to release: "
-  select choice in flap console testing; do
+  select choice in console flap testing; do
     if [ -n "$choice" ]; then package="$choice"; break; fi
   done
   [ -n "$package" ] || { echo "No package selected." >&2; exit 1; }
 fi
 
 case "$package" in
-  flap)    name="Flap";         tag="flap-v" ;;
   console) name="Flap.Console"; tag="flap-console-v" ;;
+  flap)    name="Flap";         tag="flap-v" ;;
   testing) name="Flap.Testing"; tag="flap-testing-v" ;;
-  *) echo "Usage: $0 [flap|console|testing] [--dry-run]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [console|flap|testing] [--dry-run]" >&2; exit 1 ;;
 esac
 
 dotnet fsi scripts/publish.fsx \
