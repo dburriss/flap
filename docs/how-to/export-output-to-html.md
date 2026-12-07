@@ -61,7 +61,7 @@ let html = Ansi.toHtml options table
 
 ## Use it in docs and tests
 
-- **Docs:** generate the page in a build step and link or embed it. [`docs/images/output/demo-cyberpunk.html`](../images/output/demo-cyberpunk.html) is the output of `Flap.Sample --demo --theme cyberpunk --html docs/images/output/demo-cyberpunk.html`: tables, panels, charts and a calendar in the cyberpunk theme.
+- **Docs:** generate the page in a build step and link or embed it. [`docs/images/output/demo-cyberpunk.html`](../images/output/demo-cyberpunk.html) is the output of `Flap.Sample demo all --theme cyberpunk --html docs/images/output/demo-cyberpunk.html`: tables, panels, charts and a calendar in the cyberpunk theme.
 - **Snapshot tests:** compare `Recording.plain recorder` (no colour, carriage returns applied) with a stored file, and `Recording.html` when the colours matter.
 - **Sharing:** `Recording.htmlPage` is one self-contained file with no scripts or external resources.
 

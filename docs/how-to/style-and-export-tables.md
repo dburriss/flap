@@ -144,4 +144,4 @@ $ app list -o yaml
 - **YAML** is a sequence of mappings in the same shape. Text that would read back as another type (`yes`, `007`, `null`, `2024-01-01`, `a: b`) is quoted by the emitter. `Output.toYaml table` returns the `YamlValue` (from `Flexi.Yaml`).
 - **Native AOT:** an app that calls `Output` needs `<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>`; see [AOT and Fable](aot-and-fable.md#output-render-and-the-il2104--il3053-warnings).
 
-`samples/Flap.Sample` shows it: `sample --demo` draws a rounded, themed table with a title, caption and footer, and `sample --demo -o json` (or `yaml`, `csv`, `tsv`, `markdown`) prints the same rows as data.
+`samples/Flap.Sample` shows it: `sample demo table` draws a rounded, themed table with a title, caption and footer, and `sample demo table -o json` (or `yaml`, `csv`, `tsv`, `markdown`) prints the same rows as data.

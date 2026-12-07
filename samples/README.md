@@ -6,7 +6,7 @@ Run the commands from the repository root. Everything after `--` goes to the sam
 
 | Sample | Command | What it shows |
 | --- | --- | --- |
-| [Flap.Sample](#flapsample) | `sample` | A tour of most features, with a `ui` menu to try them |
+| [Flap.Sample](#flapsample) | `sample` | A tour of most features, with a menu to run them |
 | [Flap.Handlers](#flaphandlers) | `handlers` | Handlers, async, errors with exit codes, Ctrl+C, middleware |
 | [Flap.Help](#flaphelp) | `helpdemo` | Custom help renderers |
 | [Flap.Prompts](#flapprompts) | `prompts` | "Pass `--name` or answer the prompt" with Flap.Console prompts |
@@ -16,24 +16,38 @@ Run the commands from the repository root. Everything after `--` goes to the sam
 
 ## Flap.Sample
 
-The kitchen-sink sample: typed values (durations, sizes, ports, `-` for stdin), env vars and config files, themes and languages, aliases and inference, shell completions, generated docs, a multicall `hello` applet, and a `--demo` of Flap.Console's tables, layouts, charts, progress bars and spinners. It is also the project CI publishes as Native AOT.
+The kitchen-sink sample, and the project CI publishes as Native AOT. Each command shows a part of Flap:
 
-Run it with no arguments for a menu: `ui` is its default command. Pick a command, answer its questions (Esc goes back), and it runs exactly as if you had typed it; the command line is shown first, so you can see the flags. With any other option (`--name`, `--demo`, ...) the sample does that instead, and without a terminal (`sample | cat`) it skips the menu and greets as before.
+| Command | What it shows |
+| --- | --- |
+| `ui` (the default) | A menu that builds a command line from your answers and runs it |
+| `greet` | Settings from the command line, the environment (`SAMPLE_GREET_NAME`), `sample.yaml` or a default; aliases; a `--[no-]loud` flag |
+| `demo [DEMO]` | What Flap.Console draws: `table`, `links`, `layout`, `dashboard`, `charts`, `progress`, `spinners` or `all`; `--html FILE` saves it as a page |
+| `values` | Typed values: durations, byte sizes, a port in a range, a file or `-` for stdin; completion directives and context-aware completers |
+| `hello` | A multicall applet: a symlink named `hello` to the binary runs it |
+| `completion <SHELL>` | A completion script, or how to install it with `--instructions` |
+
+The global options change how everything looks: `--theme`, `--lang` (help and errors in `en`, `nl` or `de`), `--ascii`, `--hyperlinks`, `-o/--output` (`table`, `json`, `yaml`, `csv`, `tsv`, `markdown`) and `--show-sources` (where each value came from). The hidden `--generate-docs DIR` writes man pages, Markdown and a JSON spec.
+
+Run it with no arguments for the menu. Pick a command and answer its questions; it runs as if you had typed it, and the command line is shown first so you learn the flags. **Settings** changes the theme, language, ASCII, output format, hyperlinks and `--show-sources` for everything you run from the menu until you quit. Esc goes back; Esc in the main menu quits. Without a terminal, `sample` prints its help instead.
 
 ```
-dotnet run --project samples/Flap.Sample                          # the menu
-dotnet run --project samples/Flap.Sample -- --theme winter        # the menu, in another theme
-dotnet run --project samples/Flap.Sample -- --name Ada --loud     # greet, no menu
-dotnet run --project samples/Flap.Sample -- --demo                # tables, layouts, charts, progress, spinners
-dotnet run --project samples/Flap.Sample -- --demo -o json        # the demo table as JSON (or yaml, csv, tsv, markdown)
-dotnet run --project samples/Flap.Sample -- --show-sources        # where each setting came from
-dotnet run --project samples/Flap.Sample -- hello --who Ada       # the hello applet
-dotnet run --project samples/Flap.Sample -- completion zsh        # a completion script
-dotnet run --project samples/Flap.Sample -- --lang nl --help      # help in Dutch
-dotnet publish samples/Flap.Sample -c Release -r osx-arm64        # Native AOT
+dotnet run --project samples/Flap.Sample                                  # the menu
+dotnet run --project samples/Flap.Sample -- --theme winter --ascii        # the menu, starting with these settings
+dotnet run --project samples/Flap.Sample -- greet --name Ada --loud
+dotnet run --project samples/Flap.Sample -- demo                          # every demo
+dotnet run --project samples/Flap.Sample -- demo charts --theme cyberpunk
+dotnet run --project samples/Flap.Sample -- demo table -o json            # the demo table as JSON (or yaml, csv, tsv, markdown)
+dotnet run --project samples/Flap.Sample -- demo --html demo.html         # every drawing, as a standalone page
+dotnet run --project samples/Flap.Sample -- values --timeout 1h30m --max-size 1.5GiB --port 80 -o json
+echo hello | dotnet run --project samples/Flap.Sample -- values -i -
+dotnet run --project samples/Flap.Sample -- --show-sources greet          # where each value came from
+dotnet run --project samples/Flap.Sample -- --lang nl --help              # help in Dutch
+dotnet run --project samples/Flap.Sample -- completion zsh
+dotnet publish samples/Flap.Sample -c Release -r osx-arm64                # Native AOT
 ```
 
-Run from `samples/Flap.Sample` to pick up its `sample.yaml` config file (`--config FILE` reads another).
+Run from `samples/Flap.Sample` to pick up its `sample.yaml` (a `greet:` and a `values:` section); `--config FILE` reads another.
 
 ## Flap.Handlers
 

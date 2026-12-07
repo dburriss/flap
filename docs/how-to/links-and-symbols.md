@@ -102,7 +102,7 @@ Detection reads `TERM` and the locale (see the [rules](../reference/links-and-sy
 let term = if Matches.flag "ascii" m then term |> Terminal.withGlyphs GlyphSet.Ascii else term
 ```
 
-`samples/Flap.Sample` does this for `--ascii` and `--hyperlinks always|never`; run `sample --demo` and `sample --demo --ascii` to compare.
+`samples/Flap.Sample` does this for `--ascii` and `--hyperlinks always|never`; run `sample demo links` and `sample demo links --ascii` to compare.
 
 ## Know the limits
 

@@ -43,7 +43,7 @@ Driver.succeed h "Done"   // or Driver.fail h "Something broke"
 | `Spinner.ascii` | same as `line` | Named alias for "safe everywhere" |
 | `Spinner.ofFrames [ ... ]` | your own | An empty list is a blank frame |
 
-To see each one run, use the sample: `dotnet run --project samples/Flap.Sample -- --demo` runs every built-in spinner in turn after a table and a progress bar (piped, it prints static lines instead).
+To see each one run, use the sample: `dotnet run --project samples/Flap.Sample -- demo spinners` runs every built-in spinner in turn (`demo all` shows them after the tables, layouts and a progress bar) (piped, it prints static lines instead).
 
 ## Pipes and logs
 
