@@ -18,6 +18,8 @@
 
 ## What it does
 
+The highlights are below; the [feature list](docs/reference/features.md) has everything Flap, Flap.Console and Flap.Testing do, and what is not built yet.
+
 - **Flags, counts, options and positionals.** Short and long forms, repeated flags as counts, multi-value args. See the [API reference](docs/reference/api.md).
 - **Subcommands.** Nested commands, global args, aliases (visible or hidden, long or short; see [Parsing options](docs/reference/parsing-options.md)) and external subcommands. See [Structure an application](docs/how-to/structure-an-application.md).
 - **Deprecations.** `Arg.deprecated`, `Arg.deprecatedAlias`, `PossibleValue.deprecated` and `Command.deprecated` keep the old spelling working but warn on stderr (styled with the theme's warning role, never on stdout); the warnings also come back in `Matches.warnings`. See [Deprecation reference](docs/reference/deprecation.md).
@@ -94,6 +96,7 @@ Organised by [Diataxis](https://diataxis.fr/), starting at the [docs index](docs
 | --- | --- |
 | Learn Flap by doing | [Getting started](docs/tutorials/getting-started.md) |
 | Get a specific job done | [Structure an application](docs/how-to/structure-an-application.md), [Shell completions](docs/how-to/shell-completions.md), [Dynamic completions](docs/how-to/dynamic-completions.md), [Generate documentation](docs/how-to/generate-docs.md), [AOT and Fable](docs/how-to/aot-and-fable.md), [Colour output](docs/how-to/colour-output.md), [Themes](docs/how-to/themes.md), [Snapshot test a CLI](docs/how-to/snapshot-test-a-cli.md), [Localise help and errors](docs/how-to/localise-messages.md), [Write a plugin](docs/how-to/write-a-plugin.md), [Let your app run plugins](docs/how-to/run-plugins.md) |
+| See everything Flap can do | [Feature list](docs/reference/features.md) |
 | Look up a function or type | [API reference](docs/reference/api.md), [Completions reference](docs/reference/completions.md), [Documentation generation reference](docs/reference/docs.md), [Testing reference](docs/reference/testing.md), [Messages reference](docs/reference/messages.md), [Plugins reference](docs/reference/plugins.md) |
 | Understand why it works this way | [Design](docs/explanation/design.md), [Plugins](docs/explanation/plugins.md) |
 

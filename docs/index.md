@@ -4,6 +4,7 @@ The docs are split by what you are trying to do.
 
 | I want to… | Read |
 |---|---|
+| See everything Flap can do, and what is not built yet | [Feature list](reference/features.md) |
 | Build my first CLI with Flap | [Getting started](tutorials/getting-started.md) |
 | Publish as Native AOT or run under Fable | [AOT and Fable](how-to/aot-and-fable.md) |
 | Structure a larger application (domain + CLI) | [Structure an application](how-to/structure-an-application.md) |
