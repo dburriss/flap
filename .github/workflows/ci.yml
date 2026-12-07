@@ -41,6 +41,7 @@ jobs:
           dotnet pack src/Flap.Console/Flap.Console.fsproj --configuration Release --output ./artifacts
           dotnet pack src/Flap/Flap.fsproj --configuration Release --output ./artifacts
           dotnet pack src/Flap.Testing/Flap.Testing.fsproj --configuration Release --output ./artifacts
+          dotnet pack src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj --configuration Release --output ./artifacts
 
       # Fable compiles from the F# sources under fable/ in the package; fail if they go missing.
       - name: Verify packages ship F# sources

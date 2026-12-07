@@ -245,7 +245,7 @@ The host decides the name (the last path segment of the source, without `.exe`, 
 
 `Installer.localFile` copies a file the user names, sets it executable on Unix and records the absolute path of the source, so `upgrade` copies it again. It recognises any source that is not a URL (it has no `://`). `--pin` means nothing for a file on disk, so `install --pin` is an error rather than being ignored: nobody should believe they pinned something they did not. An author's own installer, for an internal store for example, fits the same record.
 
-**Still to come:** an installer for GitHub releases (pick the asset for the current OS and architecture, such as `app-foo-darwin-arm64`, like `gh extension install`; the pin would be a tag). Installers that download are the only part with real dependencies (HTTP, archives), so it may live in a separate package. It needs nothing new in the host: the `Installer` record and `--pin` are already there.
+Installers that download are the only part with real dependencies (HTTP, archives), so they are not in `Flap`, which stays free of them and keeps compiling for Fable and Native AOT. They live in the .NET-only package `Flap.Plugins.Dotnet`, which needs nothing new in the host: the `Installer` record and `--pin` are all it uses. Its `GitHub.installer` takes `gh:owner/repo`, reads the latest release (the pin is a tag), picks the asset for the current OS and architecture, such as `app-foo-osx-arm64.tar.gz`, like `gh extension install`, and unpacks it. The network and the file write are fields of its options, so its tests make no request. A NuGet installer would sit beside it.
 
 ### Windows scripts (`.cmd` and `.bat`)
 

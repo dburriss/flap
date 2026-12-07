@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarnOn>3390</WarnOn>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <NoWarn>$(NoWarn);NU1900</NoWarn>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Flap.Plugins.Dotnet</PackageId>
+    <Version>0.1.0-alpha1</Version>
+    <PackageReleaseNotes>First version. `GitHub.installer` installs a Flap plugin from a GitHub release (`app plugin install gh:owner/app-foo`).</PackageReleaseNotes>
+    <Authors>Devon Burriss</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>fsharp;cli;command-line;plugins;github;flap</PackageTags>
+    <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Description>Plugin installers for Flap command line apps that need .NET: install a plugin from a GitHub release.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Flap.Plugins.Dotnet.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="GitHub.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Flap/Flap.fsproj" />
+  </ItemGroup>
+</Project>

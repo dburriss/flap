@@ -271,7 +271,7 @@ PluginHostOptions.installers : Installer list -> PluginHostOptions -> PluginHost
 
 An installer says whether it recognises a source (pure, from the text alone) and how to fetch it. `Fetch` gets the `PluginEnv` (all its I/O goes through it, so a test passes a fake) and a request: the `Source` the user typed (or the one recorded for `upgrade`), the `Pin` (only when `SupportsPin`), the `Folder` `<managed>/<name>`, which exists, the `FileName` to give the file inside it, and the `Messages` of the running command for its own errors. It returns the `Path` it wrote and the `Source` to record in the index, which `upgrade` passes back to the first installer that recognises it. An `Error` is the reason, shown as `cannot install '<source>': <reason>`; an exception is reported the same way. The installer makes the file executable (`env.MakeExecutable`).
 
-`Installer.localFile` recognises any source without `://`, copies the file with `env.CopyFile`, makes it executable and records the **absolute** path of the source, so `upgrade` works from any folder. `SupportsPin` is false: `install --pin` is an error (`installing from a local file cannot be pinned`). A GitHub-release installer is not built yet; write your own for an internal store:
+`Installer.localFile` recognises any source without `://`, copies the file with `env.CopyFile`, makes it executable and records the **absolute** path of the source, so `upgrade` works from any folder. `SupportsPin` is false: `install --pin` is an error (`installing from a local file cannot be pinned`). Installers that download live in the [`Flap.Plugins.Dotnet`](#github-releases-flapplugindotnet) package; write your own for anything else, an internal store for example:
 
 ```fsharp
 let store: Installer =
@@ -282,3 +282,30 @@ let store: Installer =
 
 Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [ store; Installer.localFile ])
 ```
+
+### GitHub releases (`Flap.Plugins.Dotnet`)
+
+The separate .NET-only package `Flap.Plugins.Dotnet` (it downloads and unpacks, which `Flap` itself does not) has an installer for GitHub releases:
+
+```fsharp
+open Flap.Plugins.Dotnet
+
+type GitHub.Options =
+    { ApiBase: string                                              // "https://api.github.com"; GitHub Enterprise: "https://host/api/v3"
+      Arch: System.Runtime.InteropServices.Architecture            // picks the asset
+      Get: string -> (string * string) list -> Result<byte[], string>   // url and headers; may block
+      WriteBytes: string -> byte[] -> unit }
+
+GitHub.defaults                  : GitHub.Options                  // the real GitHub, this machine's CPU, files on disk
+GitHub.installer                 : GitHub.Options -> Installer
+GitHub.github                    : Installer                       // GitHub.installer GitHub.defaults
+
+Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [ GitHub.github; Installer.localFile ])
+```
+
+- **Source:** `gh:owner/repo`; the plugin name is the repo name without the `app-` prefix (`gh:acme/app-foo` is `foo`). List it before `Installer.localFile`, which recognises any source without `://`.
+- **Release:** the latest, or with `--pin TAG` the release tagged `TAG`. `SupportsPin` is true and `upgrade` reads the release again with the pin recorded in the index; the recorded source is `gh:owner/repo`.
+- **Asset:** the one whose name has the host's OS (`linux`, `osx` / `macos` / `darwin`, `win` / `windows`) and CPU (`x64` / `amd64` / `x86_64`, `arm64` / `aarch64`, `x86`) in it, as separate words (`-`, `_` and `.` split them). Checksums, signatures, `.deb`, `.msi` and the like are ignored. When several match, the one whose name contains the plugin's file name wins; otherwise or when none match, `install` fails and lists the assets.
+- **Unpacking:** a plain file is the plugin; a `.zip` or `.tar.gz` gives the file named `app-<name>` (`.exe` ignored), or the only file in it.
+- **Token:** `GITHUB_TOKEN` (or `GH_TOKEN`) is sent as a bearer token, for private repositories and the rate limit.
+- `Get` and `WriteBytes` are there for tests: pass fake ones and no request is made.

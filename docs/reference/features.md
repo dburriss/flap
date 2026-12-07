@@ -144,7 +144,7 @@ See [Shell completions](../how-to/shell-completions.md), [Dynamic completions](.
 | Run plugins with an environment contract, exit codes 126 / 127, Ctrl+C left to the plugin | `Plugins.run`, `runTask`, `runAsync` |
 | Completions inside a plugin answered by the plugin | built in |
 | Windows `.cmd` / `.bat` plugins with strict argument quoting, *opt-in* | `PluginHostOptions.windowsScripts` |
-| A `plugin` subcommand: `list`, `describe`, `exec`, `install`, `upgrade`, `remove` | `Plugins.enable`, `Installer.localFile` |
+| A `plugin` subcommand: `list`, `describe`, `exec`, `install`, `upgrade`, `remove` | `Plugins.enable`, `Installer.localFile`, `GitHub.github` (package `Flap.Plugins.Dotnet`) |
 | Every effect in one fakeable record, so plugin hosting is testable | `PluginEnv`, `PluginEnv.system` |
 
 ## Flap.Console: colour and text
@@ -231,7 +231,7 @@ A separate package that works with any test framework. See [Snapshot test a CLI]
 ## Not built yet
 
 - TOML config files (JSON and YAML are supported).
-- Plugin installers beyond a local file.
+- A NuGet plugin installer (GitHub releases are in `Flap.Plugins.Dotnet`).
 - Table column and row spans.
 - Live-updating status regions and nested task lists.
 - Markdown rendering in the terminal (planned as a separate package).

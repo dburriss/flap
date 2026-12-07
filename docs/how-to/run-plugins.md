@@ -69,7 +69,25 @@ let store: Installer =
 PluginHostOptions.create "app" |> PluginHostOptions.installers [ store; Installer.localFile ]
 ```
 
-`upgrade` calls the installer again with the `Source` and pin recorded in `index.json`. A GitHub-release installer is not built yet.
+`upgrade` calls the installer again with the `Source` and pin recorded in `index.json`.
+
+## Install from a GitHub release
+
+Add the `Flap.Plugins.Dotnet` package and list its installer before `Installer.localFile`:
+
+```fsharp
+open Flap.Plugins.Dotnet
+
+PluginHostOptions.create "app" |> PluginHostOptions.installers [ GitHub.github; Installer.localFile ]
+```
+
+```
+app plugin install gh:acme/app-foo             # the latest release
+app plugin install gh:acme/app-foo --pin v1.2  # the release tagged v1.2
+app plugin upgrade foo                         # the latest again, or v1.2 again when pinned
+```
+
+The release needs an asset with your OS and CPU in its name (`app-foo-linux-x64.tar.gz`, `app-foo-osx-arm64`, `app-foo-win-x64.zip`); a plain file, a `.zip` and a `.tar.gz` all work. Set `GITHUB_TOKEN` for a private repository. See the [reference](../reference/plugins.md#github-releases-flapplugindotnet) for how the asset is chosen.
 
 ## Test a host
 
