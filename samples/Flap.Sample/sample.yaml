@@ -1,7 +1,9 @@
 # Settings for `sample`. Read from the current directory; `--config FILE` or SAMPLE_CONFIG picks another file.
-# Command line > environment (SAMPLE_PORT, ...) > this file > defaults.
-name: Devon
-loud: true
-port: 9000
-timeout: 5s
-times: 2
+# Command line > environment (SAMPLE_GREET_NAME, ...) > this file > defaults. A section per command.
+greet:
+  name: Devon
+  loud: true
+  times: 2
+values:
+  port: 9000
+  timeout: 5s

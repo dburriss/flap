@@ -16,6 +16,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Demos.fs" />
+    <Compile Include="Menu.fs" />
     <Compile Include="Program.fs" />
     <ProjectReference Include="../../src/Flap/Flap.fsproj" />
   </ItemGroup>
