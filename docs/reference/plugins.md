@@ -330,3 +330,27 @@ Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [
 - **Unpacking:** a plain file is the plugin; a `.zip` or `.tar.gz` gives the file named `app-<name>` (`.exe` ignored), or the only file in it.
 - **Token:** `GITHUB_TOKEN` (or `GH_TOKEN`) is sent as a bearer token, for private repositories and the rate limit.
 - `Get` and `WriteBytes` are there for tests: pass fake ones and no request is made.
+
+### NuGet tools (`Flap.Plugins.Dotnet`)
+
+The same package has an installer for a plugin that is a [.NET tool](https://learn.microsoft.com/dotnet/core/tools/global-tools) on NuGet. It runs the `dotnet` CLI, so the .NET SDK must be installed on the user's machine:
+
+```fsharp
+type NuGet.Options =
+    { Dotnet: string          // "dotnet"; or the full path of one
+      DefaultFeed: string }   // "https://api.nuget.org/v3/index.json"
+
+NuGet.defaults                   : NuGet.Options                   // `dotnet` on the PATH and nuget.org
+NuGet.installer                  : NuGet.Options -> Installer
+NuGet.nuget                      : Installer                       // NuGet.installer NuGet.defaults
+
+Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [ NuGet.nuget; Installer.localFile ])
+```
+
+- **Source:** `nuget:<PackageId>` or `nuget:<PackageId>@<feed>`, id `nuget`, `SupportsPin` true (the pin is the package version). The plugin name is the package id in lower case with `.` as `-` (`nuget:Acme.Tool` is `acme-tool`; `--name` overrides it). The recorded source always names the feed: `nuget:Acme.Tool@https://api.nuget.org/v3/index.json`. An id or feed that is empty, has whitespace or starts with `-` (as does a pin) is refused, so what the user types is never read as an option of `dotnet`.
+- **Install and `upgrade`:** `dotnet tool update --tool-path <folder> <id> [--version <pin>] [--add-source <feed>]`, run through `PluginEnv.Exec` without a shell. `dotnet`'s own output is shown (a restore can take a while, and it says why it failed); a failure is reported with its exit code. `--add-source` is left out for the default feed, so the user's own `nuget.config` sources apply as usual. `upgrade` runs the same again with the recorded source and pin; an unpinned tool goes to the latest version, and a pin lower than the installed version is refused by `dotnet`.
+- **The plugin** is the shim `dotnet` puts in the folder, named after the tool's command, which is not always the package id. The installer reads it from `dotnet tool list --tool-path <folder>` (through `PluginEnv.Capture`), which also gives the installed version, recorded as the plugin's version when it does not describe one. A tool with several commands runs as the one named like the package, else the first listed. On Windows the shim is an `.exe`.
+- **State:** `feed`, `package` and `command`, in `index.json`.
+- **`remove`:** `dotnet tool uninstall --tool-path <folder> <id>`, then the host deletes the folder. If it fails nothing is deleted.
+- **No `dotnet`:** `could not run 'dotnet': ... (is the .NET SDK installed and on the PATH?)`.
+- `Dotnet` and `DefaultFeed` are there for tests (and for a `dotnet` that is not on the PATH): with a fake `PluginEnv` no process starts.

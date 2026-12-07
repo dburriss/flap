@@ -13,4 +13,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `NuGet.installer` (and `NuGet.nuget`, with `NuGet.defaults`) installs a plugin from a NuGet .NET tool package: `app plugin install nuget:Acme.Tool[@feed] [--pin VERSION]` (id `nuget`). It runs `dotnet tool update --tool-path` into the plugin's folder, so it needs the .NET SDK, finds the shim whatever the tool's command is called, reports the installed version, and `remove` runs `dotnet tool uninstall`.
 - First version. `GitHub.installer` (and `GitHub.github`, with `GitHub.defaults`) installs a plugin from a GitHub release: `app plugin install gh:owner/app-foo [--pin TAG]`. It picks the release asset built for the host's OS and CPU (a plain file, a `.zip` or a `.tar.gz`) and sends `GITHUB_TOKEN` when set.

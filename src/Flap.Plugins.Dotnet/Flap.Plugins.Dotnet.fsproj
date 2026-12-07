@@ -14,11 +14,11 @@
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>fsharp;cli;command-line;plugins;github;flap</PackageTags>
+    <PackageTags>fsharp;cli;command-line;plugins;github;nuget;flap</PackageTags>
     <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
     <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <Description>Plugin installers for Flap command line apps that need .NET: install a plugin from a GitHub release.</Description>
+    <Description>Plugin installers for Flap command line apps that need .NET: install a plugin from a GitHub release or a NuGet tool package.</Description>
   </PropertyGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
@@ -28,6 +28,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="GitHub.fs" />
+    <Compile Include="NuGet.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Flap/Flap.fsproj" />

@@ -1,13 +1,13 @@
 # Flap.Plugins.Dotnet
 
-Plugin installers for [Flap](https://github.com/dburriss/flap) apps that need .NET (they download and unpack files, which `Flap` itself does not do).
+Plugin installers for [Flap](https://github.com/dburriss/flap) apps that need .NET: from a GitHub release (it downloads and unpacks files, which `Flap` itself does not do) or from a NuGet tool package (it runs the `dotnet` CLI).
 
 ```fsharp
 open Flap.Plugins.Dotnet
 
 let host =
     PluginHostOptions.create "app"
-    |> PluginHostOptions.installers [ GitHub.github; Installer.localFile ]
+    |> PluginHostOptions.installers [ GitHub.github; NuGet.nuget; Installer.localFile ]
 ```
 
 ```
@@ -17,3 +17,15 @@ app plugin upgrade foo
 ```
 
 The installer has the id `github`, which the host records in the plugin index (`upgrade` uses it); the plugin is named after the repository without the `app-` prefix, or whatever `--name` says. The release tag is recorded as the version when the plugin does not describe one. The release asset whose name has your OS and CPU in it (`linux-x64`, `osx-arm64`, `win-x64`, ...) is used; it may be a plain file, a `.zip` or a `.tar.gz`. Set `GITHUB_TOKEN` for private repositories.
+
+## NuGet tools
+
+```
+app plugin install nuget:Acme.Tool                 # the latest version, from nuget.org
+app plugin install nuget:Acme.Tool --pin 1.2.0     # that version
+app plugin install nuget:Acme.Tool@https://feed.example/v3/index.json
+app plugin upgrade acme-tool
+app plugin remove acme-tool
+```
+
+The installer has the id `nuget`. It needs the .NET SDK: it runs `dotnet tool update --tool-path <plugin folder>` (so the tool lives in the plugin's own folder and nothing is installed globally) and the plugin is the shim `dotnet` creates, whatever the tool's command is called. The plugin is named after the package in lower case with `.` as `-` (`Acme.Tool` is `acme-tool`), or whatever `--name` says; the package version is recorded as the version when the plugin does not describe one. `--pin` is the package version. `remove` runs `dotnet tool uninstall`. `NuGet.Options` holds the `dotnet` to run and the default feed.

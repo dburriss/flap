@@ -106,6 +106,26 @@ app plugin upgrade foo                         # the latest again, or v1.2 again
 
 The release needs an asset with your OS and CPU in its name (`app-foo-linux-x64.tar.gz`, `app-foo-osx-arm64`, `app-foo-win-x64.zip`); a plain file, a `.zip` and a `.tar.gz` all work. Set `GITHUB_TOKEN` for a private repository. See the [reference](../reference/plugins.md#github-releases-flapplugindotnet) for how the asset is chosen.
 
+## Install from a NuGet package
+
+A plugin written as a .NET tool can be installed from NuGet. The user needs the .NET SDK: the installer runs `dotnet tool update` into the plugin's own folder. List it before `Installer.localFile`:
+
+```fsharp
+open Flap.Plugins.Dotnet
+
+PluginHostOptions.create "app" |> PluginHostOptions.installers [ NuGet.nuget; GitHub.github; Installer.localFile ]
+```
+
+```
+app plugin install nuget:Acme.Tool                        # the latest version, from nuget.org
+app plugin install nuget:Acme.Tool --pin 1.2.0            # that version
+app plugin install nuget:Acme.Tool@https://feed.example/v3/index.json   # from another feed
+app plugin upgrade acme-tool                              # the latest again, or 1.2.0 again when pinned
+app plugin remove acme-tool                               # uninstalls the tool, then deletes the folder
+```
+
+The plugin is named after the package (`Acme.Tool` is `acme-tool`; `--name` changes it). The tool's command may be called anything: the installer finds it. See the [reference](../reference/plugins.md#nuget-tools-flapplugindotnet) for the details.
+
 ## Test a host
 
 Pass a fake `PluginEnv` to `Plugins.runWith`: a fake file system, `Capture` for the describe answers and `Exec` for running, so no process starts and no file is touched. Pin help, `plugin list` output and errors with [`Flap.Testing` snapshots](snapshot-test-a-cli.md). Flap's own tests keep such a fake in `tests/Flap.Tests/FakePluginEnv.fs` that is a fair model to copy; `Cli.run` does not take a `PluginEnv`, so call `Plugins.runWith` directly and capture `RunIo.Out` and `Err`.
