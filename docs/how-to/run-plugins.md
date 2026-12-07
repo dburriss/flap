@@ -51,25 +51,42 @@ app plugin exec foo --some-flag          # run a plugin even if a built-in has i
 
 ## Install from somewhere other than a file
 
-An [`Installer`](../reference/plugins.md#installers) says which sources it recognises and how to fetch them into a folder. List yours before `Installer.localFile`:
+An [`Installer`](../reference/plugins.md#installers) says which sources it recognises, what plugin name a source stands for and how to fetch it. Build one with `Installer.create` and list it before `Installer.localFile`:
 
 ```fsharp
 let store: Installer =
-    { Name = "store"
-      Recognises = fun source -> source.StartsWith "store:"
-      SupportsPin = true                                    // `--pin <ref>` is passed on; false refuses it
-      Fetch =
-        fun env req ->
-            // `download` is yours: fetch the source (at the pin) to a temporary file. Then put the executable
-            // at req.Folder/req.FileName through `env` and make it executable.
-            env.CopyFile (download req.Source req.Pin) (req.Folder + "/" + req.FileName)
-            env.MakeExecutable (req.Folder + "/" + req.FileName)
-            Ok { Path = req.Folder + "/" + req.FileName; Source = req.Source } }
+    Installer.create "store" "internal store" (fun source -> source.StartsWith "store:") (fun env req ->
+        // `download` is yours: fetch the source (at the pin) to a temporary file. Then put the executable
+        // at req.Folder/req.FileName through `env` and make it executable.
+        env.CopyFile (download req.Source req.Pin) (req.Folder + "/" + req.FileName)
+        env.MakeExecutable (req.Folder + "/" + req.FileName)
+        Ok(Fetched.create (req.Folder + "/" + req.FileName) req.Source))
+    |> Installer.withPin                                    // `--pin <ref>` is passed on; without it `--pin` is refused
+    |> Installer.withPlan (fun _ source ->                   // `store:Acme.Tool` is the plugin `acme-tool`
+        Ok { Name = source.Substring(6).ToLowerInvariant().Replace('.', '-'); Source = source })
 
 PluginHostOptions.create "app" |> PluginHostOptions.installers [ store; Installer.localFile ]
 ```
 
-`upgrade` calls the installer again with the `Source` and pin recorded in `index.json`.
+The first argument of `create` is the installer's id. It is recorded in `index.json`, and `upgrade` and `remove` find the installer by it, so keep it stable and unique. Without `withPlan` the plugin is named after the last path segment of the source; with it, any source can name its plugin, and the user can still choose another name with `app plugin install <source> --name <name>`.
+
+`upgrade` calls the installer again with the `Source`, pin and `State` recorded in `index.json`.
+
+### Keep the plugin where the tool manager puts it
+
+A tool manager (npm, `dotnet tool`, mise) owns its files. Report where the plugin ended up in `Fetched.Path` instead of copying it to `req.FileName`; the host finds a managed plugin through the index, so the file can be anywhere that is executable (on Windows an `.exe`, or a `.cmd` / `.bat` with `windowsScripts`). Add `Fetched.withVersion` for the version installed and `Fetched.withState` for anything `upgrade` or `remove` needs again (a feed URL, a tool path).
+
+### Undo what an installer put elsewhere
+
+`plugin remove` deletes `<managed>/<name>` and the index entry. When the installer put something outside that folder, give it a hook that runs first:
+
+```fsharp
+|> Installer.withRemove (fun env plugin -> uninstall plugin.State)   // Error reason: nothing is deleted
+```
+
+### Migrating a custom installer
+
+Installers were record literals; they are built with `Installer.create` now (a record literal no longer compiles, which is the point: later fields will not break you). Give it an id, wrap `Fetch`'s result with `Fetched.create path source`, and add `Installer.withPin` when `SupportsPin` was `true`.
 
 ## Install from a GitHub release
 

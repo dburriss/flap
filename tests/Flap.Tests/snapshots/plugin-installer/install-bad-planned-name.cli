@@ -1,0 +1,4 @@
+$ app plugin install tool:Acme.Tool
+? 2
+--- stderr
+error: cannot make a plugin name from 'tool:Acme.Tool' (use --name)

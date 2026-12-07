@@ -184,6 +184,7 @@ Install a plugin into the managed folder
 **Options:**
 
 - `--pin <REF>` — Install this version or reference
+- `--name <NAME>` — Install it under this plugin name instead of the one the source stands for
 - `--force` — Replace a plugin that is already installed
 - `-h, --help` — Print help
 

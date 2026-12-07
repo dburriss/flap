@@ -67,7 +67,7 @@ function __app_flap_ctx
             case 'app__plugin__list,-o' 'app__plugin__list,--output'
                 set skip 1
                 continue
-            case 'app__plugin__install,--pin'
+            case 'app__plugin__install,--pin' 'app__plugin__install,--name'
                 set skip 1
                 continue
         end
@@ -115,6 +115,7 @@ complete -c app -n '__app_flap_ctx app__plugin__exec' -s h -l help -d 'Print hel
 complete -c app -n '__app_flap_ctx app__plugin__exec' -s v -l verbose -d 'Print more'
 complete -c app -n '__app_flap_ctx app__plugin__install' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c app -n '__app_flap_ctx app__plugin__install' -l pin -d 'Install this version or reference' -r
+complete -c app -n '__app_flap_ctx app__plugin__install' -l name -d 'Install it under this plugin name instead of the one the source stands for' -r
 complete -c app -n '__app_flap_ctx app__plugin__install' -l force -d 'Replace a plugin that is already installed'
 complete -c app -n '__app_flap_ctx app__plugin__install' -s v -l verbose -d 'Print more'
 complete -c app -n '__app_flap_ctx app__plugin__upgrade' -s h -l help -d 'Print help (see more with \'--help\')'

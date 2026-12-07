@@ -1,0 +1,4 @@
+$ app plugin install tool:Acme.Tool
+? 0
+--- stdout
+Installed plugin 'acme-tool' from tool:Acme.Tool@https://feed/index.json

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `GitHub.installer` is built on the reworked `Installer` (id `github`): it plans the plugin name from the repository name, reports the release tag as the version, and is recorded in the index so `upgrade` finds it by id. Behaviour is otherwise unchanged. Needs the `Flap` version with `Installer.create`.
+
 ### Added
 
 - First version. `GitHub.installer` (and `GitHub.github`, with `GitHub.defaults`) installs a plugin from a GitHub release: `app plugin install gh:owner/app-foo [--pin TAG]`. It picks the release asset built for the host's OS and CPU (a plain file, a `.zip` or a `.tar.gz`) and sends `GITHUB_TOKEN` when set.

@@ -18,6 +18,7 @@ type PluginMessages =
       ExecArgsHelp: string
       SourceHelp: string
       PinHelp: string
+      InstallNameHelp: string
       ForceHelp: string
       AllHelp: string
       // --- `plugin list` ---
@@ -51,6 +52,8 @@ type PluginMessages =
       ErrNoPin: string -> string
       /// The text a plugin name could not be made from.
       ErrName: string -> string
+      ErrBadName: string -> string
+      ErrRemove: string -> string -> string
       ErrBuiltin: string -> string
       ErrExists: string -> string
       /// Source, reason.
@@ -307,6 +310,7 @@ module Messages =
               ExecArgsHelp = "The arguments to pass to the plugin"
               SourceHelp = "Where the plugin comes from, such as the path of a file"
               PinHelp = "Install this version or reference"
+              InstallNameHelp = "Install it under this plugin name instead of the one the source stands for"
               ForceHelp = "Replace a plugin that is already installed"
               AllHelp = "Upgrade every installed plugin"
               ColName = "Name"
@@ -329,7 +333,9 @@ module Messages =
               ErrNoManaged = "there is no folder for installed plugins"
               ErrNoInstaller = fun source -> "do not know how to install '" + source + "'"
               ErrNoPin = fun installer -> "installing from a " + installer + " cannot be pinned"
-              ErrName = fun source -> "cannot make a plugin name from '" + source + "'"
+              ErrName = fun source -> "cannot make a plugin name from '" + source + "' (use --name)"
+              ErrBadName = fun name -> "'" + name + "' is not a valid plugin name (use a-z, 0-9, '_' and '-')"
+              ErrRemove = fun name reason -> "cannot remove '" + name + "': " + reason
               ErrBuiltin = fun name -> "'" + name + "' is a built-in command, so a plugin of that name would never run"
               ErrExists = fun name -> "plugin '" + name + "' is already installed (replace it with --force)"
               ErrFetch = fun source reason -> "cannot install '" + source + "': " + reason
@@ -453,6 +459,7 @@ module Messages =
               ExecArgsHelp = "De argumenten voor de plug-in"
               SourceHelp = "Waar de plug-in vandaan komt, zoals het pad van een bestand"
               PinHelp = "Installeer deze versie of referentie"
+              InstallNameHelp = "Installeer onder deze plug-innaam in plaats van de naam die de bron aangeeft"
               ForceHelp = "Vervang een plug-in die al is geïnstalleerd"
               AllHelp = "Werk elke geïnstalleerde plug-in bij"
               ColName = "Naam"
@@ -475,7 +482,9 @@ module Messages =
               ErrNoManaged = "er is geen map voor geïnstalleerde plug-ins"
               ErrNoInstaller = fun source -> "weet niet hoe '" + source + "' wordt geïnstalleerd"
               ErrNoPin = fun installer -> "installeren uit een " + installer + " kan niet worden vastgezet"
-              ErrName = fun source -> "kan geen plug-innaam maken van '" + source + "'"
+              ErrName = fun source -> "kan geen plug-innaam maken van '" + source + "' (gebruik --name)"
+              ErrBadName = fun name -> "'" + name + "' is geen geldige plug-innaam (gebruik a-z, 0-9, '_' en '-')"
+              ErrRemove = fun name reason -> "kan '" + name + "' niet verwijderen: " + reason
               ErrBuiltin = fun name -> "'" + name + "' is een ingebouwde opdracht, dus een plug-in met die naam zou nooit draaien"
               ErrExists = fun name -> "plug-in '" + name + "' is al geïnstalleerd (vervang met --force)"
               ErrFetch = fun source reason -> "kan '" + source + "' niet installeren: " + reason
@@ -596,6 +605,7 @@ module Messages =
               ExecArgsHelp = "Die Argumente für das Plugin"
               SourceHelp = "Woher das Plugin stammt, etwa der Pfad einer Datei"
               PinHelp = "Diese Version oder Referenz installieren"
+              InstallNameHelp = "Unter diesem Plugin-Namen installieren statt unter dem Namen, den die Quelle vorgibt"
               ForceHelp = "Ein bereits installiertes Plugin ersetzen"
               AllHelp = "Jedes installierte Plugin aktualisieren"
               ColName = "Name"
@@ -618,7 +628,9 @@ module Messages =
               ErrNoManaged = "es gibt keinen Ordner für installierte Plugins"
               ErrNoInstaller = fun source -> "weiß nicht, wie '" + source + "' installiert wird"
               ErrNoPin = fun installer -> "die Installation aus einer " + installer + " kann nicht festgelegt werden"
-              ErrName = fun source -> "aus '" + source + "' lässt sich kein Plugin-Name bilden"
+              ErrName = fun source -> "aus '" + source + "' lässt sich kein Plugin-Name bilden (--name verwenden)"
+              ErrBadName = fun name -> "'" + name + "' ist kein gültiger Plugin-Name (a-z, 0-9, '_' und '-' verwenden)"
+              ErrRemove = fun name reason -> "'" + name + "' kann nicht entfernt werden: " + reason
               ErrBuiltin = fun name -> "'" + name + "' ist ein eingebauter Befehl, ein Plugin dieses Namens würde nie ausgeführt"
               ErrExists = fun name -> "Plugin '" + name + "' ist bereits installiert (mit --force ersetzen)"
               ErrFetch = fun source reason -> "'" + source + "' kann nicht installiert werden: " + reason

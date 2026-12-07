@@ -1,6 +1,7 @@
 namespace Flap
 
 open System
+open Flexi.Json
 
 /// Where a plugin was found.
 type PluginSource =
@@ -50,6 +51,24 @@ module internal PluginScan =
 
     let cachePath (env: PluginEnv) (o: PluginHostOptions) : string option =
         Dirs.cacheDirWith env.Env env.Os o.App |> Option.map (fun d -> join env.Os [ d; "plugins"; "describe.json" ])
+
+    // ---------------------------------------------------------------- the index file (read here so `scan` can use it)
+
+    let indexVersion = 1
+
+    let prop (name: string) (props: (string * JsonValue) array) : JsonValue option =
+        props |> Array.tryFind (fun (k, _) -> k = name) |> Option.map snd |> Option.filter (fun v -> v <> JsonValue.Null)
+
+    let strProp name props = match prop name props with Some(JsonValue.String s) -> Some s | _ -> None
+    let intProp name props = match prop name props with Some(JsonValue.Integer n) -> Some(int64 n) | _ -> None
+    let listProp name props = match prop name props with Some(JsonValue.Array xs) -> List.ofArray xs | _ -> []
+    let records (xs: JsonValue list) = xs |> List.choose (fun x -> match x with JsonValue.Record p -> Some p | _ -> None)
+
+    /// The `plugins` records of `index.json`; empty when there is no index or it is not one this version reads.
+    let indexRecords (env: PluginEnv) (o: PluginHostOptions) : (string * JsonValue) array list =
+        match indexPath env o |> Option.bind env.ReadFile |> Option.bind (fun t -> JsonValue.TryParse t) with
+        | Some(JsonValue.Record root) when intProp "indexVersion" root = Some(int64 indexVersion) -> records (listProp "plugins" root)
+        | _ -> []
 
     let disabled (env: PluginEnv) (o: PluginHostOptions) : bool =
         match o.DisableVar |> Option.bind env.Env with
@@ -146,17 +165,43 @@ module internal PluginScan =
                       Shadowed = []
                       Script = script
                       Description = None })
+            let isScript (path: string) =
+                let lower = path.ToLowerInvariant()
+                os = Os.Windows && (lower.EndsWith ".cmd" || lower.EndsWith ".bat")
+            // What the index records for a managed plugin: its entry point may be anywhere. On Windows the
+            // same file rules apply as for the conventional name: `.exe`, and `.cmd` / `.bat` only with scripts on.
+            let indexed =
+                match managedDirectory env o with
+                | None -> []
+                | Some _ ->
+                    indexRecords env o
+                    |> List.choose (fun p ->
+                        match strProp "name" p, strProp "path" p with
+                        | Some name, Some path when validName name -> Some(name, path)
+                        | _ -> None)
+            let allowed (path: string) =
+                if os = Os.Windows then
+                    let lower = path.ToLowerInvariant()
+                    lower.EndsWith ".exe" || (o.WindowsScripts && isScript path)
+                else
+                    true
             let managed =
                 match managedDirectory env o with
                 | None -> []
                 | Some dir ->
-                    env.ListDir dir
-                    |> List.filter validName
+                    let names = (env.ListDir dir |> List.filter validName) @ (indexed |> List.map fst) |> List.distinct
+                    names
                     |> List.choose (fun name ->
-                        managedFiles os o name
-                        |> List.tryPick (fun (file, script) ->
-                            let path = join os [ dir; name; file ]
-                            if env.IsExecutable path then found name path Managed script else None))
+                        let recorded =
+                            indexed
+                            |> List.tryPick (fun (n, path) -> if n = name && allowed path && env.IsExecutable path then Some path else None)
+                        match recorded with
+                        | Some path -> found name path Managed (isScript path)
+                        | None ->
+                            managedFiles os o name
+                            |> List.tryPick (fun (file, script) ->
+                                let path = join os [ dir; name; file ]
+                                if env.IsExecutable path then found name path Managed script else None))
             let inFolder (source: PluginSource) (dir: string) =
                 env.ListDir dir
                 |> List.sort

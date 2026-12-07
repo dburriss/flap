@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Plugins: an `Installer` says what plugin name a source stands for (`Plan`, with `InstallPlan`), reports a version and state (`Fetched.Version`, `State`), and can undo what it did outside the plugin's folder (`Remove`, with `InstalledPlugin`). Build installers with `Installer.create`, `withPin`, `withPlan` and `withRemove`, and results with `Fetched.create`, `withVersion` and `withState`.
+- Plugins: `plugin install --name NAME` overrides the planned plugin name (also the way out of a name collision).
+- Plugins: `index.json` records the `Installer.Id` and the installer's `State` (still `indexVersion` 1; older files are read as before), and a managed plugin may be an index entry whose `Path` is anywhere, found by `scan` as well as `<name>/<prefix><name>`.
+- Plugins: `App.check` reports an installer with an empty id and installers that share an id.
 - Plugins: `PluginHostOptions.passEnv` and `passEnvTo` set variables for every plugin, or one by name, when it is launched; the rule gets the environment lookup.
 - Args: `Arg.typed` returns an `ArgKey<'T>` (added with `Command.argKey`, read with `Matches.get`, `tryGet`, `getAll`) so values are read without string ids.
 - Args: `Arg.parser` / `parserWith` / `typedWith` check each value with a typed parser, and `Arg.checkValue` checks one value against possible values, parser and validator.
@@ -47,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `Installer` gained fields (`Id`, `Plan`, `Remove`), and `FetchRequest` (`State`), `Fetched` (`Version`, `State`) and `IndexEntry` (`Installer`, `State`) too, so a hand-built record no longer compiles. Migrate a custom installer to `Installer.create id name recognises fetch` (plus `Installer.withPin` when `SupportsPin` was true), and return `Fetched.create path source` from `Fetch`. `Installer.localFile` is built the same way, with the id `local-file`; its behaviour is unchanged.
+- **Breaking:** `upgrade` and `remove` find an installer by the `Id` recorded in the index, not by running `Recognises` on the source again; an index entry without one (written by an older Flap) still uses `Recognises`.
+- Plugins: the plugin name comes from the installer's `Plan` (by default the last path segment, as before) instead of being derived by the host; the "cannot make a plugin name" error now suggests `--name`.
+- Plugins: `plugin remove` runs the installer's `Remove` hook first and deletes nothing when it fails. The version in the index is the one the plugin describes, else the one the installer reported.
 - **Breaking:** a program is now an `App` (a command tree with `AppOptions` and `Look`, lifted with `App.ofCommand`), and root-only settings such as colour and theme moved from `Command` to `App`, so a subcommand cannot carry them.
 - **Breaking:** the parser returns data. `ParseError` no longer carries pre-rendered usage or width, and is drawn with `ParseError.renderUsing` and a `HelpContext`; the `ParseError` module now comes after `Help`.
 - **Breaking:** the combinatorial parse and run functions are replaced by `...In` functions taking a `ParseInput`, and `Command.parseIn` returns a `Result` instead of calling `exit`; `tryParseWithTty`, `tryParseWithConfig` and similar are removed.

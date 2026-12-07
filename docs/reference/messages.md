@@ -188,6 +188,7 @@ Sample arguments are `‹1›`, `‹2›`, `‹3›`; a count is 2. Generated fr
 | `Plugin.ExecArgsHelp` | `The arguments to pass to the plugin` | `De argumenten voor de plug-in` | `Die Argumente für das Plugin` |
 | `Plugin.SourceHelp` | `Where the plugin comes from, such as the path of a file` | `Waar de plug-in vandaan komt, zoals het pad van een bestand` | `Woher das Plugin stammt, etwa der Pfad einer Datei` |
 | `Plugin.PinHelp` | `Install this version or reference` | `Installeer deze versie of referentie` | `Diese Version oder Referenz installieren` |
+| `Plugin.InstallNameHelp` | `Install it under this plugin name instead of the one the source stands for` | `Installeer onder deze plug-innaam in plaats van de naam die de bron aangeeft` | `Unter diesem Plugin-Namen installieren statt unter dem Namen, den die Quelle vorgibt` |
 | `Plugin.ForceHelp` | `Replace a plugin that is already installed` | `Vervang een plug-in die al is geïnstalleerd` | `Ein bereits installiertes Plugin ersetzen` |
 | `Plugin.AllHelp` | `Upgrade every installed plugin` | `Werk elke geïnstalleerde plug-in bij` | `Jedes installierte Plugin aktualisieren` |
 | `Plugin.ColName` | `Name` | `Naam` | `Name` |
@@ -210,7 +211,9 @@ Sample arguments are `‹1›`, `‹2›`, `‹3›`; a count is 2. Generated fr
 | `Plugin.ErrNoManaged` | `there is no folder for installed plugins` | `er is geen map voor geïnstalleerde plug-ins` | `es gibt keinen Ordner für installierte Plugins` |
 | `Plugin.ErrNoInstaller` | `do not know how to install '‹1›'` | `weet niet hoe '‹1›' wordt geïnstalleerd` | `weiß nicht, wie '‹1›' installiert wird` |
 | `Plugin.ErrNoPin` | `installing from a ‹1› cannot be pinned` | `installeren uit een ‹1› kan niet worden vastgezet` | `die Installation aus einer ‹1› kann nicht festgelegt werden` |
-| `Plugin.ErrName` | `cannot make a plugin name from '‹1›'` | `kan geen plug-innaam maken van '‹1›'` | `aus '‹1›' lässt sich kein Plugin-Name bilden` |
+| `Plugin.ErrName` | `cannot make a plugin name from '‹1›' (use --name)` | `kan geen plug-innaam maken van '‹1›' (gebruik --name)` | `aus '‹1›' lässt sich kein Plugin-Name bilden (--name verwenden)` |
+| `Plugin.ErrBadName` | `'‹1›' is not a valid plugin name (use a-z, 0-9, '_' and '-')` | `'‹1›' is geen geldige plug-innaam (gebruik a-z, 0-9, '_' en '-')` | `'‹1›' ist kein gültiger Plugin-Name (a-z, 0-9, '_' und '-' verwenden)` |
+| `Plugin.ErrRemove` | `cannot remove '‹1›': ‹2›` | `kan '‹1›' niet verwijderen: ‹2›` | `'‹1›' kann nicht entfernt werden: ‹2›` |
 | `Plugin.ErrBuiltin` | `'‹1›' is a built-in command, so a plugin of that name would never run` | `'‹1›' is een ingebouwde opdracht, dus een plug-in met die naam zou nooit draaien` | `'‹1›' ist ein eingebauter Befehl, ein Plugin dieses Namens würde nie ausgeführt` |
 | `Plugin.ErrExists` | `plugin '‹1›' is already installed (replace it with --force)` | `plug-in '‹1›' is al geïnstalleerd (vervang met --force)` | `Plugin '‹1›' ist bereits installiert (mit --force ersetzen)` |
 | `Plugin.ErrFetch` | `cannot install '‹1›': ‹2›` | `kan '‹1›' niet installeren: ‹2›` | `'‹1›' kann nicht installiert werden: ‹2›` |

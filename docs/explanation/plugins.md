@@ -175,7 +175,7 @@ Two pure pieces are needed in `Flap`. Both are useful outside plugins.
 
 **Where to look**, in order. Built-in commands always win over every plugin:
 
-1. the managed folder: `<Dirs.dataDir app>/plugins/<name>/app-<name>` (`app-<name>.exe` on Windows);
+1. the managed folder: `<Dirs.dataDir app>/plugins/<name>/app-<name>` (`app-<name>.exe` on Windows), or the file the index records for `<name>`;
 2. the folders named with `PluginHostOptions.directory`, in the order given;
 3. the PATH, only with `PluginHostOptions.searchPath`, in PATH order.
 
@@ -185,7 +185,7 @@ The first match wins. Later copies are reported as shadowed by `app plugin list`
 
 **Multi-word (`PluginHostOptions.multiWord`).** Dashes in a file name separate words and `_` stands for a literal dash: `app-remote-sync` is `app remote sync`, and `app-foo_bar` is `app foo-bar`. The longest match wins (running a plugin picks it; the stubs `Plugins.attach` builds forward `app remote sync` to `app-remote` while that exists, so `attach` is not enough on its own). A multi-word plugin under a built-in command (`app remote sync` next to a built-in `remote`) becomes a passthrough stub under that command; it can never replace a built-in subcommand. This lets separate binaries add commands to the same group.
 
-**The index.** Installing a plugin writes an entry to `<Dirs.dataDir app>/plugins/index.json`: name, path, source, version, pinned reference and the plugin's describe output. Help and completions read this one file and never start a plugin to list it.
+**The index.** Installing a plugin writes an entry to `<Dirs.dataDir app>/plugins/index.json`: name, path, source, version, pinned reference, the installer that put it there, its state and the plugin's describe output. Help and completions read this one file and never start a plugin to list it.
 
 **When describe runs.** For managed plugins, describe runs at `install`, `upgrade` and `plugin describe --refresh`. That is an explicit action by the user, with stdin closed and a timeout. Plugins found on the PATH or in named folders have no install step, so describe runs the first time help or completions need the listing, and the answer is cached in `Dirs.cacheDir`, keyed by the plugin's path, size and modification time. A plugin that gives no valid answer (not JSON, an unknown `flapPlugin` version, a timeout) is still runnable and listed by name only.
 
@@ -211,7 +211,7 @@ A .NET process cannot replace itself the way `exec` does, so the host stays aliv
 app plugin list [--output FORMAT]      name, version, source, path, describes itself?, shadowed copies, script marker
 app plugin describe <name> [--refresh] the stored envelope, or describe it again
 app plugin exec <name> [args...]       run a plugin even when a built-in has the same name
-app plugin install <source> [--pin <ref>] [--force]
+app plugin install <source> [--pin <ref>] [--name <name>] [--force]
 app plugin upgrade [<name> | --all]
 app plugin remove <name>
 ```
@@ -219,33 +219,45 @@ app plugin remove <name>
 - **`list`** prints the table in any [`Output`](../reference/api.md) format (`table`, `json`, `yaml`, `csv`, `tsv`, `markdown`; the JSON and YAML keys are always English). The source is `managed`, `directory` or `PATH`. The notes column holds `script` for a Windows script and the paths of shadowed copies. Windows scripts found while `windowsScripts` is off are named on stderr (`found but not enabled: app-foo.cmd`), so they never mix into the data.
 - **`describe`** prints the envelope that help and completions read: from the index for a managed plugin, else from the describe cache, asking the plugin once when neither has it. `--refresh` always asks again and keeps the answer in the index entry or the cache. A plugin that gives no valid answer is an error here (exit 1), where help and completions just list it by name.
 - **`exec`** is for a plugin that a built-in command hides (a plugin found on the PATH, say, named like a later built-in). It resolves the name like running does (with `multiWord`, the longest match) and goes through the same code as a normal plugin run: the environment contract, exit codes 126 and 127, script quoting, Ctrl+C. Everything after the name is passed on untouched, `--help` included.
-- **`install`, `upgrade` and `remove`** work only on the managed folder, `<managed>/<name>/app-<name>[.exe]`, and keep `index.json` in step with it.
+- **`install`, `upgrade` and `remove`** work only on the managed folder, `<managed>/<name>`, and keep `index.json` in step with it.
   - `install` takes the first installer that recognises the source and refuses a name already installed (unless `--force`) and a name a built-in command has: `app foo` would never reach the plugin. With `multiWord`, `app-build-extra` may still extend a built-in `build` group. It then runs describe (stdin closed, with the timeout) and writes the index. A plugin that does not describe itself is still installed, with a warning on stderr.
   - `upgrade <name>` and `upgrade --all` fetch again from the source and the pin recorded in the index, describe again and update the entry. `--all` goes on after a failure and reports it.
-  - `remove` deletes the plugin's folder and its index entry. A plugin that was not installed this way (found on the PATH or in a named folder) is never touched: the error says so. Names are checked against `[a-z0-9][a-z0-9_-]*` before any path is built, so `remove ../x` cannot leave the managed folder.
+  - `remove` runs the installer's `Remove` hook when it has one, then deletes the plugin's folder and its index entry. A plugin that was not installed this way (found on the PATH or in a named folder) is never touched: the error says so. Names are checked against `[a-z0-9][a-z0-9_-]*` before any path is built, so `remove ../x` cannot leave the managed folder.
 - Plugin names are completed for the commands that take one (`describe` and `exec` any plugin; `upgrade` and `remove` the installed ones).
 - Every text goes through [`Messages`](../reference/messages.md) (English, Dutch, German). Set `App.messages` before `Plugins.enable`, which words the help when it is added.
 
 ### Installers
 
-Where a plugin comes from is an `Installer`: a record that says whether it recognises a source and how to fetch it into a folder.
+Where a plugin comes from is an `Installer`: what a source stands for, how to fetch it, and how to undo that.
 
 ```fsharp
 type Installer =
-    { Name: string                                              // for messages: "local file"
+    { Id: string                                                // stable, recorded in the index
+      Name: string                                              // for messages: "local file"
       Recognises: string -> bool                                // looks at the text only
       SupportsPin: bool                                         // without it, `--pin` is refused before Fetch
-      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string> }
+      Plan: PluginEnv -> string -> Result<InstallPlan, string>  // the plugin name and the source to record; cheap
+      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string>
+      Remove: (PluginEnv -> InstalledPlugin -> Result<unit, string>) option }
 
-type FetchRequest = { Source: string; Pin: string option; Folder: string; FileName: string; Messages: Messages }
-type Fetched = { Path: string; Source: string }                // Source is what upgrade reads again
+type InstallPlan = { Name: string; Source: string }
+type FetchRequest = { Source: string; Pin: string option; Folder: string; FileName: string; State: (string * string) list; Messages: Messages }
+type Fetched = { Path: string; Source: string; Version: string option; State: (string * string) list }
 ```
 
-The host decides the name (the last path segment of the source, without `.exe`, `.cmd`, `.bat` and the prefix: `/tmp/app-foo` is `foo`), makes `<managed>/<name>`, and asks the installer to put the executable at `Folder/FileName`. The installer does its I/O through the `PluginEnv` it is given, so one is tested with a fake. `PluginHostOptions.installers` lists them, and the first whose `Recognises` accepts the source wins; the default is `[ Installer.localFile ]`.
+The installer, not the host, says what name a source stands for: the host used to take the last path segment of what was typed, which cannot work for `nuget:Acme.Tool`, `npm:@scope/x@1.2` or anything with a feed URL in it. The host strips its prefix from the planned name, checks it (valid, not a built-in command, not installed yet), makes `<managed>/<name>`, and asks the installer to fetch. `--name` overrides the plan. The installer does its I/O through the `PluginEnv` it is given, so one is tested with a fake. `PluginHostOptions.installers` lists them, and the first whose `Recognises` accepts the source wins for `install`; the default is `[ Installer.localFile ]`.
 
-`Installer.localFile` copies a file the user names, sets it executable on Unix and records the absolute path of the source, so `upgrade` copies it again. It recognises any source that is not a URL (it has no `://`). `--pin` means nothing for a file on disk, so `install --pin` is an error rather than being ignored: nobody should believe they pinned something they did not. An author's own installer, for an internal store for example, fits the same record.
+Three things make room for tool managers (npm, `dotnet tool`, mise), which own their file layout:
 
-Installers that download are the only part with real dependencies (HTTP, archives), so they are not in `Flap`, which stays free of them and keeps compiling for Fable and Native AOT. They live in the .NET-only package `Flap.Plugins.Dotnet`, which needs nothing new in the host: the `Installer` record and `--pin` are all it uses. Its `GitHub.installer` takes `gh:owner/repo`, reads the latest release (the pin is a tag), picks the asset for the current OS and architecture, such as `app-foo-osx-arm64.tar.gz`, like `gh extension install`, and unpacks it. The network and the file write are fields of its options, so its tests make no request. A NuGet installer would sit beside it.
+- `Fetched.Path` may be anywhere. `scan` finds a managed plugin through the convention `<name>/<prefix><name>` *and* through the `path` in the index, so the installer does not fake a file at the conventional name.
+- The index records which installer put a plugin there (`Id`) and what it wants back later (`State`, a string map). `upgrade` uses that installer, not whichever one recognises the source text first, and passes the state back; an index from before ids falls back to `Recognises`.
+- `Remove` lets the installer undo what it did outside the plugin's folder; `remove` runs it first and deletes nothing when it fails.
+
+The record is built with `Installer.create` and `with...` functions rather than a literal, so a new field is not a breaking change for authors.
+
+`Installer.localFile` copies a file the user names, sets it executable on Unix and records the absolute path of the source, so `upgrade` copies it again. It recognises any source that is not a URL (it has no `://`). `--pin` means nothing for a file on disk, so `install --pin` is an error rather than being ignored: nobody should believe they pinned something they did not. An author's own installer, for an internal store for example, is built the same way.
+
+Installers that download are the only part with real dependencies (HTTP, archives), so they are not in `Flap`, which stays free of them and keeps compiling for Fable and Native AOT. They live in the .NET-only package `Flap.Plugins.Dotnet`, which needs nothing new in the host: the `Installer` type and `--pin` are all it uses. Its `GitHub.installer` takes `gh:owner/repo`, reads the latest release (the pin is a tag), picks the asset for the current OS and architecture, such as `app-foo-osx-arm64.tar.gz`, like `gh extension install`, and unpacks it. The network and the file write are fields of its options, so its tests make no request. A NuGet installer would sit beside it.
 
 ### Windows scripts (`.cmd` and `.bat`)
 

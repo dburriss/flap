@@ -61,6 +61,15 @@ module GitHub =
                 )
             | _ -> Error "the release lists no assets"
 
+    /// The tag of a release (`v1.2.0`), when it has one.
+    let internal parseTag (json: string) : string option =
+        match JsonValue.TryParse json with
+        | Some(JsonValue.Record props) ->
+            match props |> Array.tryFind (fun (k, _) -> k = "tag_name") with
+            | Some(_, JsonValue.String tag) when tag <> "" -> Some tag
+            | _ -> None
+        | _ -> None
+
     // ---- choosing the asset for this machine ----
 
     type internal Kind =
@@ -207,38 +216,46 @@ module GitHub =
     /// was installed with `--pin`. A `GITHUB_TOKEN` (or `GH_TOKEN`) variable is sent along, for private repositories
     /// and the rate limit. List it before `Installer.localFile` in `PluginHostOptions.installers`.
     let installer (o: Options) : Installer =
-        { Name = "GitHub release"
-          Recognises = fun source -> source.StartsWith(prefix, StringComparison.Ordinal)
-          SupportsPin = true
-          Fetch =
-            fun env req ->
-                match parseSource req.Source with
-                | None -> Error $"'{req.Source}' is not gh:owner/repo"
-                | Some(owner, repo) ->
-                    let token = env.Env "GITHUB_TOKEN" |> Option.orElse (env.Env "GH_TOKEN")
-                    let auth = match token with Some t when t <> "" -> [ "Authorization", "Bearer " + t ] | _ -> []
-                    let api = o.ApiBase.TrimEnd '/'
-                    let releaseUrl =
-                        match req.Pin with
-                        | Some tag -> $"{api}/repos/{owner}/{repo}/releases/tags/{Uri.EscapeDataString tag}"
-                        | None -> $"{api}/repos/{owner}/{repo}/releases/latest"
-                    let target = join env.Os req.Folder req.FileName
-                    let result =
-                        o.Get releaseUrl (("Accept", "application/vnd.github+json") :: auth)
-                        |> Result.bind (fun body -> parseRelease (Text.Encoding.UTF8.GetString body))
+        let plan (_: PluginEnv) (source: string) : Result<InstallPlan, string> =
+            match parseSource source with
+            | Some(_, repo) -> Ok { Name = repo; Source = source }
+            | None -> Error $"'{source}' is not gh:owner/repo"
+        let fetch (env: PluginEnv) (req: FetchRequest) : Result<Fetched, string> =
+            match parseSource req.Source with
+            | None -> Error $"'{req.Source}' is not gh:owner/repo"
+            | Some(owner, repo) ->
+                let token = env.Env "GITHUB_TOKEN" |> Option.orElse (env.Env "GH_TOKEN")
+                let auth = match token with Some t when t <> "" -> [ "Authorization", "Bearer " + t ] | _ -> []
+                let api = o.ApiBase.TrimEnd '/'
+                let releaseUrl =
+                    match req.Pin with
+                    | Some tag -> $"{api}/repos/{owner}/{repo}/releases/tags/{Uri.EscapeDataString tag}"
+                    | None -> $"{api}/repos/{owner}/{repo}/releases/latest"
+                let target = join env.Os req.Folder req.FileName
+                let result =
+                    o.Get releaseUrl (("Accept", "application/vnd.github+json") :: auth)
+                    |> Result.bind (fun body ->
+                        let json = Text.Encoding.UTF8.GetString body
+                        parseRelease json
                         |> Result.bind (pickAsset env.Os o.Arch (stemOf req.FileName))
-                        |> Result.bind (fun (asset, kind) ->
-                            o.Get asset.Url (("Accept", "application/octet-stream") :: auth)
-                            |> Result.bind (unpack kind req.FileName))
-                    match result with
-                    | Error e -> Error e
-                    | Ok bytes ->
-                        try
-                            o.WriteBytes target bytes
-                            env.MakeExecutable target
-                            Ok { Path = target; Source = req.Source }
-                        with ex ->
-                            Error ex.Message }
+                        |> Result.map (fun picked -> picked, parseTag json))
+                    |> Result.bind (fun ((asset, kind), tag) ->
+                        o.Get asset.Url (("Accept", "application/octet-stream") :: auth)
+                        |> Result.bind (unpack kind req.FileName)
+                        |> Result.map (fun bytes -> bytes, tag))
+                match result with
+                | Error e -> Error e
+                | Ok(bytes, tag) ->
+                    try
+                        o.WriteBytes target bytes
+                        env.MakeExecutable target
+                        let fetched = Fetched.create target req.Source
+                        Ok(match tag with Some t -> Fetched.withVersion t fetched | None -> fetched)
+                    with ex ->
+                        Error ex.Message
+        Installer.create "github" "GitHub release" (fun source -> source.StartsWith(prefix, StringComparison.Ordinal)) fetch
+        |> Installer.withPin
+        |> Installer.withPlan plan
 
     /// `GitHub.installer GitHub.defaults`.
     let github : Installer = installer defaults

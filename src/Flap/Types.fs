@@ -103,69 +103,159 @@ type PluginEnv =
       HostBin: string option
       Os: Os }
 
+/// What an installer says a source stands for, before anything is fetched (`Installer.Plan`).
+type InstallPlan =
+    { /// The plugin name it proposes. The host strips its prefix (`app-foo` is `foo`), then checks it like any other
+      /// name: `[a-z0-9][a-z0-9_-]*`, not a built-in command, not installed yet (unless `--force`). `--name` replaces it.
+      Name: string
+      /// The source to fetch and, when the fetch says nothing else, to record: the text typed, with whatever the
+      /// installer fills in (a default feed, an absolute path).
+      Source: string }
+
 /// What an installer is asked to fetch (`Installer.Fetch`).
 type FetchRequest =
-    { /// What the user typed after `app plugin install` (or the source recorded for `upgrade`).
+    { /// What `Installer.Plan` gave as the source (or the source recorded for `upgrade`).
       Source: string
       /// `--pin`, or the reference recorded for `upgrade`. Only given to an installer with `SupportsPin`.
       Pin: string option
       /// The folder to put the plugin in: `<managed>/<name>`. It exists.
       Folder: string
-      /// The file name to give it inside `Folder`: `app-<name>` (`app-<name>.exe` on Windows).
+      /// The file name to give it inside `Folder`: `app-<name>` (`app-<name>.exe` on Windows). An installer that
+      /// lays out its own files may ignore it and report the entry point in `Fetched.Path`.
       FileName: string
+      /// What the installer recorded in `Fetched.State` the last time (empty for a first install).
+      State: (string * string) list
       /// The texts of the running command, for the installer's own error messages.
       Messages: Messages }
 
-/// What an installer put in the folder.
+/// What an installer put in place.
 type Fetched =
-    { /// The file that now runs: `Folder` joined with `FileName`.
+    { /// The file that runs (executable). Normally `Folder` joined with `FileName`, but it may be anywhere the
+      /// installer keeps it: `scan` finds a managed plugin through the index.
       Path: string
       /// Where it came from, as `upgrade` will read it again: written to `index.json` (`IndexEntry.Source`).
-      Source: string }
+      Source: string
+      /// The version it installed (a release tag, a package version), when the installer knows it. What the plugin
+      /// says in `--flap-describe` wins over it.
+      Version: string option
+      /// What the installer wants back for `upgrade` and `Remove` (a feed, a tool path): written to `index.json`
+      /// and given back in `FetchRequest.State` and `InstalledPlugin.State`.
+      State: (string * string) list }
 
-/// Where a plugin comes from, for `app plugin install` and `upgrade`: whether this installer recognises a source and
-/// how to fetch it into a folder. `PluginHostOptions.installers` lists them, first recogniser wins. All I/O goes
-/// through the `PluginEnv`, so an installer is tested with a fake one. See `Installer.localFile`.
+module Fetched =
+    /// The file that runs and where it came from; no version, no state. Add them with `withVersion` and `withState`.
+    let create (path: string) (source: string) : Fetched = { Path = path; Source = source; Version = None; State = [] }
+    /// Report the version that was installed.
+    let withVersion (version: string) (f: Fetched) : Fetched = { f with Version = Some version }
+    /// Keep this for `upgrade` and `Remove`.
+    let withState (state: (string * string) list) (f: Fetched) : Fetched = { f with State = state }
+
+/// An installed plugin as `index.json` records it, for `Installer.Remove`.
+type InstalledPlugin =
+    { /// The plugin name (the folder name).
+      Name: string
+      /// `<managed>/<name>`: deleted after `Remove` ran.
+      Folder: string
+      /// The file that runs.
+      Path: string
+      /// The source `Fetched.Source` recorded.
+      Source: string
+      /// What the installer reported, or the plugin described.
+      Version: string option
+      /// The reference it is pinned to.
+      Pin: string option
+      /// What the installer recorded in `Fetched.State`.
+      State: (string * string) list }
+
+/// Where a plugin comes from, for `app plugin install` and `upgrade`: what a source stands for, how to fetch it into
+/// a folder and how to undo that. `PluginHostOptions.installers` lists them, first recogniser wins for `install`;
+/// `upgrade` and `remove` use the one whose `Id` the index recorded. All I/O goes through the `PluginEnv`, so an
+/// installer is tested with a fake one. Build one with `Installer.create` and the `with...` functions, not as a
+/// literal: fields are added over time, and the functions keep working. See `Installer.localFile`.
 type Installer =
-    { /// A short name for messages: `local file`.
+    { /// A stable identifier (`local-file`, `github`), recorded in the index: `upgrade` and `remove` find the installer
+      /// by it, so never change it once plugins were installed. Unique within `PluginHostOptions.installers`.
+      Id: string
+      /// A short name for messages: `local file`.
       Name: string
       /// Whether this installer handles the source the user typed. Pure: look at the text only.
       Recognises: string -> bool
       /// Whether `--pin` means something to it. Without it `install --pin` is refused before `Fetch` runs.
       SupportsPin: bool
-      /// Put the plugin at `Folder/FileName` and make it executable. An `Error` is the reason, shown after
+      /// What the source stands for: the plugin name and the source to record. Cheap, no network (it may look
+      /// at the file system). An `Error` is the reason, shown after `cannot install '<source>':`. By default the
+      /// name is the last path segment of the source, without `.exe`, `.cmd` or `.bat`.
+      Plan: PluginEnv -> string -> Result<InstallPlan, string>
+      /// Put the plugin in place and make it executable. An `Error` is the reason, shown after
       /// `cannot install '<source>':`.
-      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string> }
+      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string>
+      /// Undo what `Fetch` did outside the plugin's folder (the host deletes the folder and the index entry itself,
+      /// after this succeeded). `None`: nothing to undo. An `Error` is the reason: nothing is deleted then.
+      Remove: (PluginEnv -> InstalledPlugin -> Result<unit, string>) option }
 
 module Installer =
 
     let private join (os: Os) (dir: string) (file: string) : string =
         dir.TrimEnd([| '/'; '\\' |]) + (if os = Os.Windows then "\\" else "/") + file
 
-    /// The installer for a file on disk: it copies the file the user names to `<folder>/<file name>`, makes it
-    /// executable on Unix and records the source path (made absolute), so `upgrade` copies it again. It recognises
-    /// any source that is not a URL (it does not contain `://`). `--pin` is meaningless for it, so it is refused.
-    let localFile : Installer =
-        { Name = "local file"
-          Recognises = fun source -> not (source.Contains "://")
+    // The default `Plan`: the last path segment of the source without `.exe` / `.cmd` / `.bat`, the source as typed.
+    let private planFromSource (_: PluginEnv) (source: string) : Result<InstallPlan, string> =
+        let last = source.TrimEnd([| '/'; '\\' |]).Split([| '/'; '\\' |]) |> Array.last
+        let lower = last.ToLowerInvariant()
+        let name =
+            match [ ".exe"; ".cmd"; ".bat" ] |> List.tryFind (fun e -> lower.EndsWith e) with
+            | Some e -> last.Substring(0, last.Length - e.Length)
+            | None -> last
+        Ok { Name = name; Source = source }
+
+    /// An installer from its id, its name for messages, what it recognises and how it fetches. It has no pin, plans
+    /// the name from the last path segment of the source and has nothing to undo; change that with `withPin`,
+    /// `withPlan` and `withRemove`.
+    let create
+        (id: string)
+        (name: string)
+        (recognises: string -> bool)
+        (fetch: PluginEnv -> FetchRequest -> Result<Fetched, string>)
+        : Installer =
+        { Id = id
+          Name = name
+          Recognises = recognises
           SupportsPin = false
-          Fetch =
-            fun env req ->
-                match env.Stat req.Source with
-                | None -> Error(req.Messages.Plugin.ErrNoFile req.Source)
-                | Some _ ->
-                    let target = join env.Os req.Folder req.FileName
-                    try
-                        env.CopyFile req.Source target
-                        env.MakeExecutable target
+          Plan = planFromSource
+          Fetch = fetch
+          Remove = None }
+
+    /// `--pin` means something to this installer.
+    let withPin (i: Installer) : Installer = { i with SupportsPin = true }
+
+    /// Say what a source stands for instead of the last path segment rule.
+    let withPlan (plan: PluginEnv -> string -> Result<InstallPlan, string>) (i: Installer) : Installer = { i with Plan = plan }
+
+    /// Undo what the installer did outside the plugin's folder when the plugin is removed.
+    let withRemove (remove: PluginEnv -> InstalledPlugin -> Result<unit, string>) (i: Installer) : Installer =
+        { i with Remove = Some remove }
+
+    /// The installer for a file on disk (id `local-file`): it copies the file the user names to
+    /// `<folder>/<file name>`, makes it executable on Unix and records the source path (made absolute), so `upgrade`
+    /// copies it again. It recognises any source that is not a URL (it does not contain `://`). `--pin` is
+    /// meaningless for it, so it is refused.
+    let localFile : Installer =
+        create "local-file" "local file" (fun source -> not (source.Contains "://")) (fun env req ->
+            match env.Stat req.Source with
+            | None -> Error(req.Messages.Plugin.ErrNoFile req.Source)
+            | Some _ ->
+                let target = join env.Os req.Folder req.FileName
+                try
+                    env.CopyFile req.Source target
+                    env.MakeExecutable target
 #if FABLE_COMPILER
-                        let source = req.Source
+                    let source = req.Source
 #else
-                        let source = try System.IO.Path.GetFullPath req.Source with _ -> req.Source
+                    let source = try System.IO.Path.GetFullPath req.Source with _ -> req.Source
 #endif
-                        Ok { Path = target; Source = source }
-                    with ex ->
-                        Error ex.Message }
+                    Ok(Fetched.create target source)
+                with ex ->
+                    Error ex.Message)
 
 /// How a host finds plugins (`Plugins.enable`), the other side of `PluginOptions`: see `PluginHostOptions.create`.
 type PluginHostOptions =

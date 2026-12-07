@@ -47,6 +47,7 @@ module internal PluginManage =
             sub "install" m.Plugin.InstallAbout
             |> Command.arg (Arg.create "source" |> Arg.positional 1 |> Arg.required |> Arg.valueName "SOURCE" |> Arg.help m.Plugin.SourceHelp)
             |> Command.arg (Arg.create "pin" |> Arg.long "pin" |> Arg.valueName "REF" |> Arg.noEnv |> Arg.noConfig |> Arg.help m.Plugin.PinHelp)
+            |> Command.arg (Arg.create "name" |> Arg.long "name" |> Arg.valueName "NAME" |> Arg.noEnv |> Arg.noConfig |> Arg.help m.Plugin.InstallNameHelp)
             |> Command.arg (flag "force" m.Plugin.ForceHelp)
         let upgrade =
             sub "upgrade" m.Plugin.UpgradeAbout
@@ -97,15 +98,9 @@ module internal PluginManage =
         | Some v -> v.ToString true
         | None -> text
 
-    // The plugin name a source stands for: its last path segment without `.exe` / `.cmd` / `.bat` and the prefix.
-    let private nameFromSource (o: PluginHostOptions) (source: string) : string option =
-        let last = lastSegment (source.TrimEnd([| '/'; '\\' |]))
-        let lower = last.ToLowerInvariant()
-        let stem =
-            match [ ".exe"; ".cmd"; ".bat" ] |> List.tryFind (fun e -> lower.EndsWith e) with
-            | Some e -> last.Substring(0, last.Length - e.Length)
-            | None -> last
-        let name = if stem.StartsWith(o.NamePrefix, StringComparison.Ordinal) then stem.Substring o.NamePrefix.Length else stem
+    // A plugin name the host accepts: without the prefix, valid, and splittable into words.
+    let private acceptName (o: PluginHostOptions) (proposed: string) : string option =
+        let name = if proposed.StartsWith(o.NamePrefix, StringComparison.Ordinal) then proposed.Substring o.NamePrefix.Length else proposed
         if validName name && (wordsOf o name).IsSome then Some name else None
 
     // Whether a built-in command is where a plugin of these words would be.
@@ -147,6 +142,7 @@ module internal PluginManage =
         (fileName: string)
         (source: string)
         (pin: string option)
+        (state: (string * string) list)
         : Result<Fetched, HandlerError> =
         match managedDirectory env o with
         | None -> Error(failure 1 m.Plugin.ErrNoManaged)
@@ -154,14 +150,21 @@ module internal PluginManage =
             let folder = join env.Os [ managed; name ]
             try
                 env.CreateDirectory folder
-                match installer.Fetch env { Source = source; Pin = pin; Folder = folder; FileName = fileName; Messages = m } with
+                match installer.Fetch env { Source = source; Pin = pin; Folder = folder; FileName = fileName; State = state; Messages = m } with
                 | Ok f -> Ok f
                 | Error reason -> Error(failure 1 (m.Plugin.ErrFetch source reason))
             with ex ->
                 Error(failure 1 (m.Plugin.ErrFetch source ex.Message))
 
     // What was just put in place, described, as its index entry; and whether it described itself.
-    let private entryFor (env: PluginEnv) (o: PluginHostOptions) (name: string) (fetched: Fetched) (pin: string option) : IndexEntry * bool =
+    let private entryFor
+        (env: PluginEnv)
+        (o: PluginHostOptions)
+        (installer: Installer)
+        (name: string)
+        (fetched: Fetched)
+        (pin: string option)
+        : IndexEntry * bool =
         let words = defaultArg (wordsOf o name) [ name ]
         let p: DiscoveredPlugin =
             { Name = String.concat " " words
@@ -172,14 +175,17 @@ module internal PluginManage =
               Script = isScriptFile env fetched.Path
               Description = None }
         let text = ask env o p
-        let version = text |> Option.bind (accept o) |> Option.bind (fun i -> i.Version)
+        // What the plugin says about itself wins over what the installer reported.
+        let version = text |> Option.bind (accept o) |> Option.bind (fun i -> i.Version) |> Option.orElse fetched.Version
         let entry: IndexEntry =
             { Name = name
               Path = fetched.Path
               Source = fetched.Source
               Version = version
               Pin = pin
-              Describe = text }
+              Describe = text
+              Installer = Some installer.Id
+              State = fetched.State }
         entry, text.IsSome
 
     // Add or replace an entry in `index.json`.
@@ -191,6 +197,13 @@ module internal PluginManage =
     let private installerFor (o: PluginHostOptions) (source: string) : Installer option =
         o.Installers |> List.tryFind (fun i -> i.Recognises source)
 
+    // The installer an index entry was installed with: the one with its recorded id; for an entry written before
+    // ids existed, the one that recognises its source.
+    let private installerOf (o: PluginHostOptions) (e: IndexEntry) : Installer option =
+        match e.Installer with
+        | Some id -> o.Installers |> List.tryFind (fun i -> i.Id = id)
+        | None -> installerFor o e.Source
+
     let private install
         (env: PluginEnv)
         (o: PluginHostOptions)
@@ -198,21 +211,26 @@ module internal PluginManage =
         (m: Messages)
         (source: string)
         (pin: string option)
+        (nameOverride: string option)
         (force: bool)
         : Result<IndexEntry * bool, HandlerError> =
         result {
             let! _ = managedOrFail env o m
             let! installer = installerFor o source |> orFail (failure 1 (m.Plugin.ErrNoInstaller source))
             do! guard (pin.IsNone || installer.SupportsPin) (failure 2 (m.Plugin.ErrNoPin installer.Name))
-            let! name = nameFromSource o source |> orFail (failure 2 (m.Plugin.ErrName source))
+            let! plan = installer.Plan env source |> Result.mapError (fun reason -> failure 1 (m.Plugin.ErrFetch source reason))
+            let! name =
+                match nameOverride with
+                | Some n -> acceptName o n |> orFail (failure 2 (m.Plugin.ErrBadName n))
+                | None -> acceptName o plan.Name |> orFail (failure 2 (m.Plugin.ErrName source))
             do! guard (not (builtinNamed root.Command o (defaultArg (wordsOf o name) [ name ]))) (failure 1 (m.Plugin.ErrBuiltin name))
             let installed =
                 readIndex env o |> List.exists (fun e -> e.Name = name)
                 || scan env o |> List.exists (fun p -> p.Source = Managed && isNamed p name)
             do! guard (force || not installed) (failure 1 (m.Plugin.ErrExists name))
-            let! fileName = installedFileName env o m name source |> Result.mapError (failure 1)
-            let! fetched = fetchInto env o m installer name fileName source pin
-            let entry, described = entryFor env o name fetched pin
+            let! fileName = installedFileName env o m name plan.Source |> Result.mapError (failure 1)
+            let! fetched = fetchInto env o m installer name fileName plan.Source pin []
+            let entry, described = entryFor env o installer name fetched pin
             do! putEntry env o m entry
             return entry, described
         }
@@ -222,10 +240,10 @@ module internal PluginManage =
         result {
             do! guard (validName e.Name) (failure 1 (m.Plugin.ErrNotFound e.Name))
             do! guard (e.Source <> "") (failure 1 (m.Plugin.ErrNoSource e.Name))
-            let! installer = installerFor o e.Source |> orFail (failure 1 (m.Plugin.ErrNoInstaller e.Source))
+            let! installer = installerOf o e |> orFail (failure 1 (m.Plugin.ErrNoInstaller e.Source))
             let pin = if installer.SupportsPin then e.Pin else None
-            let! fetched = fetchInto env o m installer e.Name (lastSegment e.Path) e.Source pin
-            let entry, described = entryFor env o e.Name fetched pin
+            let! fetched = fetchInto env o m installer e.Name (lastSegment e.Path) e.Source pin e.State
+            let entry, described = entryFor env o installer e.Name fetched pin
             do! putEntry env o m entry
             return entry, described
         }
@@ -247,9 +265,24 @@ module internal PluginManage =
                 | Some _ -> Error(failure 1 (m.Plugin.ErrNotFound arg))
                 | None when scanned |> List.exists (fun p -> isNamed p arg) -> Error(failure 1 (m.Plugin.ErrNotManaged arg))
                 | None -> Error(failure 1 (m.Plugin.ErrNotFound arg))
+            // What the installer put elsewhere goes first: when it cannot undo it, nothing is deleted.
+            let target = join env.Os [ managed; folder ]
+            do!
+                match index |> List.tryFind (fun e -> e.Name = folder) with
+                | Some e ->
+                    match installerOf o e |> Option.bind (fun i -> i.Remove) with
+                    | Some hook ->
+                        let installed: InstalledPlugin =
+                            { Name = e.Name; Folder = target; Path = e.Path; Source = e.Source; Version = e.Version; Pin = e.Pin; State = e.State }
+                        try
+                            hook env installed |> Result.mapError (fun reason -> failure 1 (m.Plugin.ErrRemove e.Name reason))
+                        with ex ->
+                            Error(failure 1 (m.Plugin.ErrRemove e.Name ex.Message))
+                    | None -> Ok()
+                | None -> Ok()
             do!
                 try
-                    env.DeleteDirectory(join env.Os [ managed; folder ])
+                    env.DeleteDirectory target
                     Ok()
                 with ex ->
                     Error(failure 1 (m.Plugin.ErrIo ex.Message))
@@ -278,7 +311,7 @@ module internal PluginManage =
         let index = readIndex env o
         match p.Source, index |> List.tryFind (fun e -> e.Path = p.Path) with
         | Managed, Some entry ->
-            let entry = { entry with Describe = Some text; Version = version }
+            let entry = { entry with Describe = Some text; Version = version |> Option.orElse entry.Version }
             putEntry env o m entry
         | _ ->
             match env.Stat p.Path with
@@ -375,7 +408,7 @@ module internal PluginManage =
         Ok 0
 
     let private installCommand (env: PluginEnv) (o: PluginHostOptions) (root: App) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
-        match install env o root m (Context.getString "source" ctx) (Context.tryString "pin" ctx) (Context.flag "force" ctx) with
+        match install env o root m (Context.getString "source" ctx) (Context.tryString "pin" ctx) (Context.tryString "name" ctx) (Context.flag "force" ctx) with
         | Error e -> Error e
         | Ok(entry, described) ->
             ctx.Out(m.Plugin.Installed entry.Name entry.Source + "\n")

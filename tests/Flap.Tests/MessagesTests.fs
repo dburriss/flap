@@ -101,6 +101,9 @@ let private pluginTexts () : string list =
     let _ = go installed opts [ "install"; "/src/app-foo" ]
     let failing = fresh ()
     failing.FailWrites <- true
+    let hooked = opts |> PluginHostOptions.installers [ Installer.localFile |> Installer.withRemove (fun _ _ -> Error "busy") ]
+    let hookedFake = fresh ()
+    let _ = go hookedFake hooked [ "install"; "/src/app-foo" ]
     help
     @ [ go onPath (opts |> PluginHostOptions.searchPath) [ "list" ]
         go (Fake(Os.Linux, [])) opts [ "list" ]
@@ -112,6 +115,8 @@ let private pluginTexts () : string list =
         go (fresh ()) opts [ "install"; "/src/app-foo"; "--pin"; "v1" ]
         go (fresh ()) opts [ "install"; "/src/APP" ]
         go (fresh ()) opts [ "install"; "/src/app-build" ]
+        go (fresh ()) opts [ "install"; "/src/app-foo"; "--name"; "Not Valid" ]
+        go hookedFake hooked [ "remove"; "foo" ]
         go (fresh ()) (opts |> PluginHostOptions.noManagedDirectory) [ "install"; "/src/app-foo" ]
         go failing opts [ "install"; "/src/app-foo" ]
         go installed opts [ "upgrade"; "foo" ]
@@ -306,7 +311,7 @@ let private englishPhrases =
       "response file"; "includes itself"; "nested"; "cannot be read"; "not an accepted"; "Installing"; "Generate the"
       "The shell to generate"; "how to install"; "unknown key"; "to pass '"; "a subcommand is"
       "Manage plugins"; "No plugins found"; "Installed plugin"; "is already installed"; "built-in command, so"
-      "found but not enabled"; "describe itself"; "no plugin named" ]
+      "found but not enabled"; "describe itself"; "no plugin named"; "cannot remove"; "not a valid plugin name" ]
 
 [<Fact>]
 let ``no built-in message bypasses the record`` () =

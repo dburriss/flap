@@ -83,6 +83,7 @@
     <Compile Include="PluginsCompletionTests.fs" />
     <Compile Include="InstallerTests.fs" />
     <Compile Include="PluginsManageTests.fs" />
+    <Compile Include="PluginInstallerTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,4 @@
+$ app plugin remove acme-tool
+? 1
+--- stderr
+error: cannot remove 'acme-tool': the manager is busy

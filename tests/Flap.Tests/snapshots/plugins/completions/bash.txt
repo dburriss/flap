@@ -24,6 +24,7 @@ _app() {
         case "$cmd,$w" in
         'app__plugin__list,-o'|'app__plugin__list,--output') skip=1; lastopt="$w"; continue ;;
         'app__plugin__install,--pin') skip=1; lastopt="$w"; continue ;;
+        'app__plugin__install,--name') skip=1; lastopt="$w"; continue ;;
         esac
         [[ "$w" == -* ]] || pos=$((pos+1))
     done
@@ -66,7 +67,7 @@ _app() {
             subs=()
             ;;
         'app__plugin__install')
-            opts=('-h' '--help' '--pin' '--force' '-v' '--verbose')
+            opts=('-h' '--help' '--pin' '--name' '--force' '-v' '--verbose')
             subs=()
             ;;
         'app__plugin__upgrade')

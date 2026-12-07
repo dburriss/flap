@@ -1,0 +1,4 @@
+$ app plugin install tool:Acme.Tool --name 'Not Valid'
+? 2
+--- stderr
+error: 'Not Valid' is not a valid plugin name (use a-z, 0-9, '_' and '-')

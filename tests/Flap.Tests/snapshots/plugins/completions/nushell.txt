@@ -57,6 +57,7 @@ export extern "app plugin exec" [
 export extern "app plugin install" [
     --help (-h) # Print help (see more with '--help')
     --pin: string # Install this version or reference
+    --name: string # Install it under this plugin name instead of the one the source stands for
     --force # Replace a plugin that is already installed
     --verbose (-v) # Print more
     source: string # Where the plugin comes from, such as the path of a file

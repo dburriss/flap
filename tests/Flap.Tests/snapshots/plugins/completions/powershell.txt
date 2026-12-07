@@ -32,6 +32,7 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
             'app__plugin__list,-o' { $true }
             'app__plugin__list,--output' { $true }
             'app__plugin__install,--pin' { $true }
+            'app__plugin__install,--name' { $true }
             default { $false }
         }
         if ($isOpt) { $skip = $true; $lastopt = $v; continue }
@@ -85,7 +86,7 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
                 $subs = @()
             }
             'app__plugin__install' {
-                $opts = @('-h', '--help', '--pin', '--force', '-v', '--verbose')
+                $opts = @('-h', '--help', '--pin', '--name', '--force', '-v', '--verbose')
                 $subs = @()
             }
             'app__plugin__upgrade' {

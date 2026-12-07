@@ -67,7 +67,7 @@ let ``a managed plugin takes its description from the index without starting it`
     f.Exe "/data/plugins/foo/app-foo"
     let entry: Plugins.IndexEntry =
         { Name = "foo"; Path = "/data/plugins/foo/app-foo"; Source = "/tmp/app-foo"; Version = Some "1.0.0"; Pin = None
-          Describe = Some(envelope "app" "foo" "From the index") }
+          Describe = Some(envelope "app" "foo" "From the index"); Installer = None; State = [] }
     Assert.Equal(Ok(), Plugins.writeIndex f.Env opts [ entry ])
     let p = Plugins.discoverWith f.Env opts |> List.exactlyOne
     Assert.Equal("From the index", p.Description.Value.Command.About.Value)
@@ -87,14 +87,18 @@ let ``the index round-trips`` () =
     let f = env ()
     let entries: Plugins.IndexEntry list =
         [ { Name = "foo"; Path = "/data/plugins/foo/app-foo"; Source = "https://x/y"; Version = Some "1.2.3"; Pin = Some "v1.2.3"
-            Describe = Some(envelope "app" "foo" "Foo") }
-          { Name = "bar"; Path = "/data/plugins/bar/app-bar"; Source = "local"; Version = None; Pin = None; Describe = None } ]
+            Describe = Some(envelope "app" "foo" "Foo"); Installer = Some "github"; State = [ "feed", "https://f/index.json" ] }
+          { Name = "bar"; Path = "/data/plugins/bar/app-bar"; Source = "local"; Version = None; Pin = None; Describe = None; Installer = None; State = [] } ]
     Assert.Equal(Ok(), Plugins.writeIndex f.Env opts entries)
     Assert.Equal("/data/plugins/index.json", f.Writes |> Seq.last |> fst)
     let back = Plugins.readIndex f.Env opts
     Assert.Equal(2, back.Length)
     Assert.Equal(entries.[0].Source, back.[0].Source)
     Assert.Equal(Some "v1.2.3", back.[0].Pin)
+    Assert.Equal(Some "github", back.[0].Installer)
+    Assert.Equal<(string * string) list>([ "feed", "https://f/index.json" ], back.[0].State)
+    Assert.Equal(None, back.[1].Installer)
+    Assert.Equal<(string * string) list>([], back.[1].State)
     Assert.Equal(None, back.[1].Version)
     Assert.Equal(None, back.[1].Describe)
     Assert.True(Plugin.ofEnvelope back.[0].Describe.Value |> Result.isOk)

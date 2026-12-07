@@ -63,6 +63,7 @@ let private request source pin : FetchRequest =
       Pin = pin
       Folder = "/data/plugins/foo"
       FileName = "app-foo"
+      State = []
       Messages = Messages.english }
 
 let private linux () = Fake(Os.Linux, [ "HOME", "/home/u" ])
@@ -172,7 +173,7 @@ let ``fetch downloads the asset for this machine and makes it executable`` () =
         Net [ latest, Ok(bytes (release [ "app-foo-linux-x64"; "app-foo-osx-arm64" ]))
               "https://api/assets/app-foo-linux-x64", Ok(bytes "binary") ]
     let r = (GitHub.installer (net.Options f)).Fetch f.Env (request "gh:acme/app-foo" None)
-    Assert.Equal(Ok { Path = "/data/plugins/foo/app-foo"; Source = "gh:acme/app-foo" }, r)
+    Assert.Equal(Ok(Fetched.create "/data/plugins/foo/app-foo" "gh:acme/app-foo" |> Fetched.withVersion "v1"), r)
     Assert.Equal<string>("binary", f.Content "/data/plugins/foo/app-foo" |> Option.get)
     Assert.True(f.Env.IsExecutable "/data/plugins/foo/app-foo")
     Assert.Equal<string list>([ latest; "https://api/assets/app-foo-linux-x64" ], net.Asked |> Seq.map fst |> List.ofSeq)
@@ -229,7 +230,7 @@ let ``fetch on Windows writes the .exe`` () =
     let net = Net [ latest, Ok(bytes (release [ "app-foo-win-x64.zip" ])); "https://api/assets/app-foo-win-x64.zip", Ok(zipOf [ "app-foo.exe", "win" ]) ]
     let req = { request "gh:acme/app-foo" None with Folder = "C:\\plugins\\foo"; FileName = "app-foo.exe" }
     let r = (GitHub.installer (net.Options f)).Fetch f.Env req
-    Assert.Equal(Ok { Path = "C:\\plugins\\foo\\app-foo.exe"; Source = "gh:acme/app-foo" }, r)
+    Assert.Equal(Ok(Fetched.create "C:\\plugins\\foo\\app-foo.exe" "gh:acme/app-foo" |> Fetched.withVersion "v1"), r)
 
 // ---------------------------------------------------------------- through `plugin install` and `upgrade`
 
@@ -255,6 +256,7 @@ let ``plugin install gh: installs, records the source and pin, and upgrade fetch
     let entry = Plugins.readIndex f.Env o |> List.exactlyOne
     Assert.Equal("gh:acme/app-foo", entry.Source)
     Assert.Equal(Some "v1", entry.Pin)
+    Assert.Equal(Some "github", entry.Installer)
     let up = runPlugins f.Env [] [ "plugin"; "upgrade"; "foo" ] (app o)
     Assert.Equal(0, up.ExitCode)
     Assert.Equal(2, net.Asked |> Seq.filter (fun (u, _) -> u.EndsWith "/releases/tags/v1") |> Seq.length)
@@ -266,3 +268,23 @@ let ``plugin install gh: shows why a release cannot be installed`` () =
     let r = runPlugins f.Env [] [ "plugin"; "install"; "gh:acme/app-foo" ] (app (host f net))
     Assert.Equal(1, r.ExitCode)
     Assert.Contains("cannot install 'gh:acme/app-foo': https://api/... answered 404 Not Found", r.Stderr)
+
+[<Fact>]
+let ``the release tag is the version when the plugin does not describe one`` () =
+    let f = linux ()
+    f.Answer("/data/plugins/foo/app-foo", Error "no answer")
+    let net =
+        Net [ "https://api/repos/acme/app-foo/releases/latest", Ok(bytes (release [ "app-foo-linux-x64" ]))
+              "https://api/assets/app-foo-linux-x64", Ok(bytes "binary") ]
+    let o = host f net
+    Assert.Equal(0, (runPlugins f.Env [] [ "plugin"; "install"; "gh:acme/app-foo" ] (app o)).ExitCode)
+    Assert.Equal(Some "v1", (Plugins.readIndex f.Env o |> List.exactlyOne).Version)
+
+[<Fact>]
+let ``plan names the plugin after the repository`` () =
+    let f = linux ()
+    let i = GitHub.installer (Net([]).Options f)
+    Assert.Equal(Ok { Name = "app-foo"; Source = "gh:acme/app-foo" }, i.Plan f.Env "gh:acme/app-foo")
+    Assert.True(Result.isError (i.Plan f.Env "gh:acme"))
+    Assert.Equal("github", i.Id)
+    Assert.True(i.SupportsPin)

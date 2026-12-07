@@ -339,16 +339,13 @@ let ``install with no installer that knows the source says so`` () =
 [<Fact>]
 let ``install uses the first installer that recognises the source and passes the pin`` () =
     let seen = Collections.Generic.List<FetchRequest>()
-    let store: Installer =
-        { Name = "store"
-          Recognises = fun s -> s.StartsWith "store:"
-          SupportsPin = true
-          Fetch =
-            fun env req ->
-                seen.Add req
-                env.WriteFile (req.Folder + "/" + req.FileName) "x"
-                env.MakeExecutable (req.Folder + "/" + req.FileName)
-                Ok { Path = req.Folder + "/" + req.FileName; Source = req.Source } }
+    let store =
+        Installer.create "store" "store" (fun s -> s.StartsWith "store:") (fun env req ->
+            seen.Add req
+            env.WriteFile (req.Folder + "/" + req.FileName) "x"
+            env.MakeExecutable (req.Folder + "/" + req.FileName)
+            Ok(Fetched.create (req.Folder + "/" + req.FileName) req.Source))
+        |> Installer.withPin
     let o = opts |> PluginHostOptions.installers [ store; Installer.localFile ]
     let f = Fake(Os.Linux, [ "HOME", "/home/u" ])
     f.Answer("/data/plugins/foo/app-foo", Ok(envelope "app" "foo" "Do foo"))

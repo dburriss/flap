@@ -9,6 +9,7 @@ let private request source : FetchRequest =
       Pin = None
       Folder = "/data/plugins/foo"
       FileName = "app-foo"
+      State = []
       Messages = Messages.english }
 
 [<Fact>]

@@ -44,7 +44,7 @@ module Plugins =
     let scriptCommandLine (script: string) (args: string list) : Result<string, string> = PluginScan.scriptCommandLine script args
 
     /// Find plugins by name and path, without describing them (nothing is run). Folders are searched in order:
-    /// the managed one (`<name>/<prefix><name>`), the named ones, then the PATH when asked for. The first file
+    /// the managed one (`<name>/<prefix><name>`, or the `path` an index entry records), the named ones, then the PATH when asked for. The first file
     /// found for a name wins; later ones are in `Shadowed`. A name must look like `[a-z0-9][a-z0-9_-]*` and the file
     /// must be executable. Sorted by name. Nothing is found when the end user turned plugins off.
     let scan (env: PluginEnv) (o: PluginHostOptions) : DiscoveredPlugin list = PluginScan.scan env o

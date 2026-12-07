@@ -400,4 +400,15 @@ module internal CommandCheck =
                        [ c.Name + ": an arg reads " + Complete.envVarName c + ", which is the shell completion variable; use Arg.noEnv or Arg.env" ]
                    else
                        [])
-        describeClash @ responseFileErrors @ multicallErrors @ tree c @ envClashes
+        let installerErrors =
+            match o.HostPlugins with
+            | None -> []
+            | Some h ->
+                (h.Installers |> List.filter (fun i -> i.Id = "") |> List.map (fun _ -> c.Name + ": an installer has an empty id"))
+                @ (h.Installers
+                   |> List.map (fun i -> i.Id)
+                   |> List.filter (fun id -> id <> "")
+                   |> List.countBy id
+                   |> List.filter (fun (_, n) -> n > 1)
+                   |> List.map (fun (id, _) -> c.Name + ": more than one installer has the id '" + id + "'"))
+        describeClash @ installerErrors @ responseFileErrors @ multicallErrors @ tree c @ envClashes

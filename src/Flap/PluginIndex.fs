@@ -21,18 +21,15 @@ module PluginIndex =
           /// The reference it is pinned to (`--pin`), when it is.
           Pin: string option
           /// What `--flap-describe` printed when it was installed: the envelope text.
-          Describe: string option }
+          Describe: string option
+          /// The `Installer.Id` that put it there: `upgrade` and `remove` use that installer. `None` in an index
+          /// written before installers had ids; the installer that recognises `Source` is used then.
+          Installer: string option
+          /// What the installer recorded in `Fetched.State`.
+          State: (string * string) list }
 
-    let private indexVersion = 1
     let private cacheVersion = 1
 
-    let private prop (name: string) (props: (string * JsonValue) array) : JsonValue option =
-        props |> Array.tryFind (fun (k, _) -> k = name) |> Option.map snd |> Option.filter (fun v -> v <> JsonValue.Null)
-
-    let private strProp name props = match prop name props with Some(JsonValue.String s) -> Some s | _ -> None
-    let private intProp name props = match prop name props with Some(JsonValue.Integer n) -> Some(int64 n) | _ -> None
-    let private listProp name props = match prop name props with Some(JsonValue.Array xs) -> List.ofArray xs | _ -> []
-    let private records (xs: JsonValue list) = xs |> List.choose (fun x -> match x with JsonValue.Record p -> Some p | _ -> None)
     let private strOpt (s: string option) = match s with Some s -> JsonValue.String s | None -> JsonValue.Null
 
     // A describe answer embedded as JSON (or null when it is not JSON), and back to text.
@@ -44,21 +41,24 @@ module PluginIndex =
         prop "describe" props |> Option.map (fun v -> v.ToString false)
 
     let internal readIndex (env: PluginEnv) (o: PluginHostOptions) : IndexEntry list =
-        match indexPath env o |> Option.bind env.ReadFile |> Option.bind (fun t -> JsonValue.TryParse t) with
-        | Some(JsonValue.Record root) when intProp "indexVersion" root = Some(int64 indexVersion) ->
-            records (listProp "plugins" root)
-            |> List.choose (fun p ->
-                match strProp "name" p, strProp "path" p with
-                | Some name, Some path ->
-                    Some
-                        { Name = name
-                          Path = path
-                          Source = defaultArg (strProp "source" p) ""
-                          Version = strProp "version" p
-                          Pin = strProp "pin" p
-                          Describe = unembed p }
-                | _ -> None)
-        | _ -> []
+        indexRecords env o
+        |> List.choose (fun p ->
+            match strProp "name" p, strProp "path" p with
+            | Some name, Some path ->
+                let state =
+                    match prop "state" p with
+                    | Some(JsonValue.Record kvs) -> kvs |> Array.choose (fun (k, v) -> match v with JsonValue.String s -> Some(k, s) | _ -> None) |> List.ofArray
+                    | _ -> []
+                Some
+                    { Name = name
+                      Path = path
+                      Source = defaultArg (strProp "source" p) ""
+                      Version = strProp "version" p
+                      Pin = strProp "pin" p
+                      Describe = unembed p
+                      Installer = strProp "installer" p
+                      State = state }
+            | _ -> None)
 
     let internal writeIndex (env: PluginEnv) (o: PluginHostOptions) (entries: IndexEntry list) : Result<unit, string> =
         match indexPath env o with
@@ -71,6 +71,8 @@ module PluginIndex =
                        "source", JsonValue.String e.Source
                        "version", strOpt e.Version
                        "pin", strOpt e.Pin
+                       "installer", strOpt e.Installer
+                       "state", (if e.State.IsEmpty then JsonValue.Null else JsonValue.Record(e.State |> List.map (fun (k, v) -> k, JsonValue.String v) |> Array.ofList))
                        "describe", embed e.Describe |]
             let doc =
                 JsonValue.Record

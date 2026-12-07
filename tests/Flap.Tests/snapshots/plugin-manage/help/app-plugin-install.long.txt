@@ -6,6 +6,8 @@ Arguments:
   <SOURCE>  Where the plugin comes from, such as the path of a file
 
 Options:
-      --pin <REF>  Install this version or reference
-      --force      Replace a plugin that is already installed
-  -h, --help       Print help (see a summary with '-h')
+      --pin <REF>    Install this version or reference
+      --name <NAME>  Install it under this plugin name instead of the one the
+                     source stands for
+      --force        Replace a plugin that is already installed
+  -h, --help         Print help (see a summary with '-h')

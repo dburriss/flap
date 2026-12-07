@@ -161,7 +161,7 @@ Plugins.describe     : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list -
 Plugins.discoverWith : PluginEnv -> PluginHostOptions -> DiscoveredPlugin list   // scan, then describe
 ```
 
-`scan` searches the managed folder (`<name>/<prefix><name>`), then the named folders, then the PATH when asked for. The first file for a name wins; later ones are in `Shadowed`. A name must look like `[a-z0-9][a-z0-9_-]*` and the file must be executable (on Windows `.exe`, plus `.cmd` and `.bat` with `windowsScripts`). The result is sorted by name, and empty when the end user turned plugins off.
+`scan` searches the managed folder, then the named folders, then the PATH when asked for. In the managed folder a plugin is either `<name>/<prefix><name>` (the convention) or the `path` an `index.json` entry records, so an installer may keep the entry point anywhere; the index wins when its file is executable, else the convention is tried. An entry whose file is gone is not listed. On Windows an indexed file is accepted by the same rules as a conventional one: `.exe`, and `.cmd` / `.bat` only with `windowsScripts`. The first file for a name wins; later ones are in `Shadowed`. A name must look like `[a-z0-9][a-z0-9_-]*` and the file must be executable (on Windows `.exe`, plus `.cmd` and `.bat` with `windowsScripts`). The result is sorted by name, and empty when the end user turned plugins off.
 
 `describe` fills `Description` (a `PluginInfo`):
 
@@ -180,7 +180,7 @@ Plugins.readIndex  : PluginEnv -> PluginHostOptions -> IndexEntry list
 Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result<unit, string>
 ```
 
-`index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "describe": <the envelope> } ] }`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written by `plugin install` and `upgrade` and updated by `plugin describe --refresh`, so help and completions never start a managed plugin. A plugin copied into the managed folder by hand has no entry; it is described like any other (cache first).
+`index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "installer", "state": { <string>: <string> }, "describe": <the envelope> } ] }`. `installer` (the `Installer.Id`) and `state` are optional: an index written before they existed is read as is, and its entries upgrade through `Recognises` on `source`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written by `plugin install` and `upgrade` and updated by `plugin describe --refresh`, so help and completions never start a managed plugin. A plugin copied into the managed folder by hand has no entry; it is described like any other (cache first).
 
 ### Attaching
 
@@ -235,9 +235,9 @@ On Windows only `app-<name>.exe` is a plugin (`PATHEXT` is not followed). `Plugi
 | `plugin list [-o, --output FORMAT]` | One row per plugin found: name, version, source (`managed`, `directory`, `PATH`), path, whether it describes itself, notes (`script`, `shadows <paths>`). `FORMAT` is any [`Output`](api.md) format, default `table`; the JSON and YAML keys are `name`, `version`, `source`, `path`, `describes`, `notes`. Prints `No plugins found.` for an empty table. Windows scripts skipped because `windowsScripts` is off go to stderr as `found but not enabled: app-foo.cmd`. |
 | `plugin describe <name> [--refresh]` | The describe envelope, pretty-printed: from the index (managed) or the describe cache, asking the plugin once when neither has it. `--refresh` asks again and keeps the answer. Exit 1 when the plugin does not exist or gives no valid answer. |
 | `plugin exec <name> [args...]` | Run a plugin even when a built-in command has its name: the same run path as a normal plugin (contract, 126 and 127, script quoting, Ctrl+C). Everything after the name is passed on untouched. With `multiWord` the longest matching plugin runs. Exit 127 when there is none. |
-| `plugin install <source> [--pin <ref>] [--force]` | Fetch a plugin into `<managed>/<name>/app-<name>[.exe]`, describe it and write the index. |
-| `plugin upgrade [<name> \| --all]` | Fetch again from the recorded source and pin, describe, update the entry. `<name>` and `--all` conflict; one is needed (exit 2). `--all` goes on after a failure, reports it and exits 1. |
-| `plugin remove <name>` | Delete the plugin's folder and index entry. |
+| `plugin install <source> [--pin <ref>] [--name <name>] [--force]` | Fetch a plugin into `<managed>/<name>`, describe it and write the index. |
+| `plugin upgrade [<name> \| --all]` | Fetch again, with the installer the index recorded, from the recorded source, pin and state; describe, update the entry. `<name>` and `--all` conflict; one is needed (exit 2). `--all` goes on after a failure, reports it and exits 1. |
+| `plugin remove <name>` | Run the installer's `Remove` hook (when it has one), then delete the plugin's folder and index entry. A hook that fails stops the removal: nothing is deleted. |
 
 A name is what `list` shows (`remote sync`) or the plugin's folder (`remote-sync`). Plugin names are completed for `describe` and `exec` (every plugin) and for `upgrade` and `remove` (installed ones).
 
@@ -245,40 +245,61 @@ A name is what `list` shows (`remote sync`) or the plugin's folder (`remote-sync
 
 1. picks the first installer whose `Recognises` accepts the source (`do not know how to install '...'` when none does);
 2. refuses `--pin` when the installer does not support one (exit 2);
-3. takes the name from the source: the last path segment without `.exe`, `.cmd`, `.bat` and the prefix, which must match `[a-z0-9][a-z0-9_-]*` (exit 2 otherwise);
+3. asks the installer's `Plan` what the source stands for (`cannot install '<source>': <reason>` on an `Error`) and takes the name from it, without the prefix, or the name given with `--name`; it must match `[a-z0-9][a-z0-9_-]*` (exit 2 otherwise);
 4. refuses a name a built-in command (or `help`, or the management command) already has, since `app foo` would never reach the plugin; with `multiWord` a plugin may sit under a built-in group but not replace one of its subcommands;
 5. refuses a name already installed unless `--force`;
-6. creates `<managed>/<name>` and lets the installer fill it (`cannot install '<source>': <reason>` when it fails);
-7. runs `<plugin> --flap-describe` (stdin closed, `describeTimeout`) and writes the index entry: name, path, source, version, pin and the envelope. A plugin that gives no valid answer is installed anyway, with a warning on stderr.
+6. creates `<managed>/<name>` and lets the installer fill it, with the `Source` the plan gave (`cannot install '<source>': <reason>` when it fails);
+7. runs `<plugin> --flap-describe` (stdin closed, `describeTimeout`) and writes the index entry: name, the path the installer reported, source, version (what the plugin describes, else what the installer reported), pin, installer id, state and the envelope. A plugin that gives no valid answer is installed anyway, with a warning on stderr.
 
-On Windows the installed file is `app-<name>.exe`; a `.cmd` or `.bat` source keeps its extension and is accepted only with `windowsScripts`. Exit codes: 0 on success, 1 for a failure, 2 for a usage problem.
+On Windows the file an installer is asked to write is `app-<name>.exe`; a `.cmd` or `.bat` source keeps its extension and is accepted only with `windowsScripts`. Exit codes: 0 on success, 1 for a failure, 2 for a usage problem.
 
 ## Installers
 
 ```fsharp
 type Installer =
-    { Name: string
+    { Id: string                      // stable, recorded in the index; unique in `installers`
+      Name: string
       Recognises: string -> bool
       SupportsPin: bool
-      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string> }
+      Plan: PluginEnv -> string -> Result<InstallPlan, string>
+      Fetch: PluginEnv -> FetchRequest -> Result<Fetched, string>
+      Remove: (PluginEnv -> InstalledPlugin -> Result<unit, string>) option }
 
-type FetchRequest = { Source: string; Pin: string option; Folder: string; FileName: string; Messages: Messages }
-type Fetched = { Path: string; Source: string }
+type InstallPlan = { Name: string; Source: string }
+type FetchRequest =
+    { Source: string; Pin: string option; Folder: string; FileName: string; State: (string * string) list; Messages: Messages }
+type Fetched = { Path: string; Source: string; Version: string option; State: (string * string) list }
+type InstalledPlugin =
+    { Name: string; Folder: string; Path: string; Source: string; Version: string option; Pin: string option; State: (string * string) list }
 
-Installer.localFile                                           : Installer
+Installer.create     : id: string -> name: string -> recognises: (string -> bool) -> fetch: (PluginEnv -> FetchRequest -> Result<Fetched, string>) -> Installer
+Installer.withPin    : Installer -> Installer
+Installer.withPlan   : (PluginEnv -> string -> Result<InstallPlan, string>) -> Installer -> Installer
+Installer.withRemove : (PluginEnv -> InstalledPlugin -> Result<unit, string>) -> Installer -> Installer
+Installer.localFile  : Installer
+Fetched.create       : path: string -> source: string -> Fetched
+Fetched.withVersion  : string -> Fetched -> Fetched
+Fetched.withState    : (string * string) list -> Fetched -> Fetched
 PluginHostOptions.installers : Installer list -> PluginHostOptions -> PluginHostOptions
 ```
 
-An installer says whether it recognises a source (pure, from the text alone) and how to fetch it. `Fetch` gets the `PluginEnv` (all its I/O goes through it, so a test passes a fake) and a request: the `Source` the user typed (or the one recorded for `upgrade`), the `Pin` (only when `SupportsPin`), the `Folder` `<managed>/<name>`, which exists, the `FileName` to give the file inside it, and the `Messages` of the running command for its own errors. It returns the `Path` it wrote and the `Source` to record in the index, which `upgrade` passes back to the first installer that recognises it. An `Error` is the reason, shown as `cannot install '<source>': <reason>`; an exception is reported the same way. The installer makes the file executable (`env.MakeExecutable`).
+Build an installer with `Installer.create` and the `with...` functions, not as a record literal: fields are added over time and the functions keep working. `Plugins.enable` plus `App.check` report an installer with an empty id and two with the same id.
 
-`Installer.localFile` recognises any source without `://`, copies the file with `env.CopyFile`, makes it executable and records the **absolute** path of the source, so `upgrade` works from any folder. `SupportsPin` is false: `install --pin` is an error (`installing from a local file cannot be pinned`). Installers that download live in the [`Flap.Plugins.Dotnet`](#github-releases-flapplugindotnet) package; write your own for anything else, an internal store for example:
+An installer says whether it recognises a source (pure, from the text alone), what the source stands for and how to fetch it.
+
+- **`Plan`** is cheap and starts nothing slow (no network): it returns the plugin `Name` it proposes and the `Source` to fetch and record (a default feed filled in, say). The host strips its prefix from the name (`app-foo` is `foo`), then checks it like any name: `[a-z0-9][a-z0-9_-]*`, not a built-in command, not installed yet (unless `--force`). `--name <name>` replaces the planned name (and is the way out of a collision), but `Plan` still runs, for its `Source`. Without `withPlan` the name is the last path segment of the source without `.exe`, `.cmd` and `.bat`. `Plan` does not see `--pin`.
+- **`Fetch`** gets the `PluginEnv` (all its I/O goes through it, so a test passes a fake) and a request: the `Source` (from `Plan`, or the one recorded for `upgrade`), the `Pin` (only when `SupportsPin`), the `Folder` `<managed>/<name>`, which exists, the `FileName` to give the file inside it (a suggestion for an installer that lays out its own files), the `State` it recorded last time and the `Messages` of the running command for its own errors. It returns the `Path` of the executable that now runs, which may be outside `Folder` (`scan` finds it through the index), the `Source` to record, the `Version` it installed and the `State` it wants back. An `Error` is the reason, shown as `cannot install '<source>': <reason>`; an exception is reported the same way. The installer makes the file executable (`env.MakeExecutable`).
+- **`Remove`** undoes what `Fetch` put outside the plugin's `Folder`. It runs before the host deletes the folder and the index entry; an `Error` (or exception) is reported as `cannot remove '<name>': <reason>` and nothing is deleted, so the plugin can be removed again later.
+- **`upgrade` and `remove` find the installer by `Id`**, the one the index recorded. An entry written before ids existed uses the first installer whose `Recognises` accepts its source. An id that is no longer in `installers` cannot upgrade (`do not know how to install '<source>'`); `remove` then only deletes the folder and the entry.
+
+`Installer.localFile` (id `local-file`) recognises any source without `://`, copies the file with `env.CopyFile`, makes it executable and records the **absolute** path of the source, so `upgrade` works from any folder. `SupportsPin` is false: `install --pin` is an error (`installing from a local file cannot be pinned`). Installers that download live in the [`Flap.Plugins.Dotnet`](#github-releases-flapplugindotnet) package; write your own for anything else, an internal store for example:
 
 ```fsharp
 let store: Installer =
-    { Name = "store"
-      Recognises = fun s -> s.StartsWith "store:"
-      SupportsPin = true
-      Fetch = fun env req -> (* download req.Source at req.Pin to req.Folder/req.FileName *) ... }
+    Installer.create "store" "store" (fun s -> s.StartsWith "store:") (fun env req ->
+        (* download req.Source at req.Pin to req.Folder/req.FileName *)
+        Ok(Fetched.create (req.Folder + "/" + req.FileName) req.Source))
+    |> Installer.withPin
 
 Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [ store; Installer.localFile ])
 ```
@@ -303,7 +324,7 @@ GitHub.github                    : Installer                       // GitHub.ins
 Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [ GitHub.github; Installer.localFile ])
 ```
 
-- **Source:** `gh:owner/repo`; the plugin name is the repo name without the `app-` prefix (`gh:acme/app-foo` is `foo`). List it before `Installer.localFile`, which recognises any source without `://`.
+- **Source:** `gh:owner/repo`, id `github`; the plugin name is the repo name without the `app-` prefix (`gh:acme/app-foo` is `foo`), and the index records the release tag as the version when the plugin does not describe one. List it before `Installer.localFile`, which recognises any source without `://`.
 - **Release:** the latest, or with `--pin TAG` the release tagged `TAG`. `SupportsPin` is true and `upgrade` reads the release again with the pin recorded in the index; the recorded source is `gh:owner/repo`.
 - **Asset:** the one whose name has the host's OS (`linux`, `osx` / `macos` / `darwin`, `win` / `windows`) and CPU (`x64` / `amd64` / `x86_64`, `arm64` / `aarch64`, `x86`) in it, as separate words (`-`, `_` and `.` split them). Checksums, signatures, `.deb`, `.msi` and the like are ignored. When several match, the one whose name contains the plugin's file name wins; otherwise or when none match, `install` fails and lists the assets.
 - **Unpacking:** a plain file is the plugin; a `.zip` or `.tar.gz` gives the file named `app-<name>` (`.exe` ignored), or the only file in it.
