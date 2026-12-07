@@ -194,7 +194,10 @@ type PluginHostOptions =
       /// How long a plugin gets to answer `--flap-describe`.
       DescribeTimeout: System.TimeSpan
       /// Where `app plugin install` can get a plugin from, first recogniser wins (default `Installer.localFile`).
-      Installers: Installer list }
+      Installers: Installer list
+      /// Variables the host sets for plugins (see `PluginHostOptions.passEnv` and `passEnvTo`): the plugin name each
+      /// rule is for (`None` = every plugin) and the rule, which gets the environment lookup.
+      PassEnv: (string option * ((string -> string option) -> (string * string) list)) list }
 
 module PluginHostOptions =
     /// The defaults for host `app`: prefix `app-`, the managed folder `<Dirs.dataDir app>/plugins`, no PATH,
@@ -212,7 +215,8 @@ module PluginHostOptions =
           DisableVar = None
           Heading = "Plugins:"
           DescribeTimeout = System.TimeSpan.FromSeconds 2.
-          Installers = [ Installer.localFile ] }
+          Installers = [ Installer.localFile ]
+          PassEnv = [] }
     /// What a plugin's file name starts with (default `app-`).
     let prefix (p: string) (o: PluginHostOptions) = { o with NamePrefix = p }
     /// Also look on the PATH, after the managed and named folders.
@@ -240,6 +244,14 @@ module PluginHostOptions =
     /// Where `app plugin install` gets plugins from, replacing the default `[ Installer.localFile ]`. Installers
     /// are tried in order and the first whose `Recognises` accepts the source is used.
     let installers (xs: Installer list) (o: PluginHostOptions) = { o with Installers = xs }
+    /// Set these variables for every plugin that is started. The rule gets the environment lookup (so values can
+    /// come from existing variables) and runs only when a plugin is launched, not for help, completion or describe.
+    /// Rules apply in the order added, later ones winning; `FLAP_PLUGIN_*` names are ignored.
+    let passEnv (rule: (string -> string option) -> (string * string) list) (o: PluginHostOptions) =
+        { o with PassEnv = o.PassEnv @ [ None, rule ] }
+    /// Like `passEnv`, for the plugin of this name only (`foo` for `app-foo`, `remote sync` for `app-remote-sync`).
+    let passEnvTo (plugin: string) (rule: (string -> string option) -> (string * string) list) (o: PluginHostOptions) =
+        { o with PassEnv = o.PassEnv @ [ Some plugin, rule ] }
 
 /// What a host tells a plugin about itself through the environment (the plugin contract, version 1): read it with
 /// `PluginHost.tryRead`.

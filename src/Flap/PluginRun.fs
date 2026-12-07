@@ -57,13 +57,17 @@ module internal PluginRun =
                     else insert heading p.Words (stubOf heading (handlerFor p) p) acc)
                 c)
 
-    // The environment contract for one run (`FLAP_PLUGIN_API/HOST/NAME/HOST_BIN`, the theme and the colour choice).
+    // The environment contract for one run (`FLAP_PLUGIN_API/HOST/NAME/HOST_BIN`, the theme and the colour choice, then the host's `passEnv` rules).
     let contract (env: PluginEnv) (io: RunIo) (o: PluginHostOptions) (root: App) (p: DiscoveredPlugin) : (string * string) list =
         [ "FLAP_PLUGIN_API", string PluginHost.version
           "FLAP_PLUGIN_HOST", o.App
           "FLAP_PLUGIN_NAME", p.Name ]
         @ (env.HostBin |> Option.map (fun b -> "FLAP_PLUGIN_HOST_BIN", b) |> Option.toList)
         @ App.pluginDisplayVars io.Env root
+        @ (o.PassEnv
+           |> List.filter (fun (only, _) -> only |> Option.forall (fun n -> n = p.Name))
+           |> List.collect (fun (_, rule) -> rule io.Env)
+           |> List.filter (fun (k, _) -> not (k.StartsWith("FLAP_PLUGIN_", System.StringComparison.Ordinal))))
 
     let failure (code: int) (message: string) : HandlerError = { Message = message; Tip = None; Code = code }
 

@@ -251,3 +251,51 @@ let ``a command without Plugins.enable runs as Command.runWith`` () =
     let r = run f.Env [] [ "foo" ] (Command.create "app" |> Command.subcommand (Command.create "build" |> Command.handler (fun _ -> 0)) |> App.ofCommand)
     Assert.Equal(2, r.Code)
     Assert.Empty f.Executed
+
+[<Fact>]
+let ``passEnv sets variables for every plugin, read from the environment`` () =
+    let f = fake ()
+    let o =
+        opts
+        |> PluginHostOptions.passEnv (fun env -> [ "APP_REGION", env "REGION" |> Option.defaultValue "none" ])
+    run f.Env [ "REGION", "eu" ] [ "foo" ] (root o) |> ignore
+    let (_, _, vars) = f.Executed |> Seq.exactlyOne
+    Assert.Contains(("APP_REGION", "eu"), vars)
+
+[<Fact>]
+let ``passEnvTo sets variables for the named plugin only`` () =
+    let f = fake ()
+    f.Plugin("/data/plugins/bar/app-bar", Ok(envelope "app" "bar" "Do bar"))
+    let o = opts |> PluginHostOptions.passEnvTo "foo" (fun _ -> [ "ONLY_FOO", "1" ])
+    run f.Env [] [ "foo" ] (root o) |> ignore
+    run f.Env [] [ "bar" ] (root o) |> ignore
+    let runs = f.Executed |> Seq.toList
+    let (_, _, fooVars) = runs.[0]
+    let (_, _, barVars) = runs.[1]
+    Assert.Contains(("ONLY_FOO", "1"), fooVars)
+    Assert.DoesNotContain(("ONLY_FOO", "1"), barVars)
+
+[<Fact>]
+let ``passEnv rules cannot set FLAP_PLUGIN variables and later rules win`` () =
+    let f = fake ()
+    let o =
+        opts
+        |> PluginHostOptions.passEnv (fun _ -> [ "FLAP_PLUGIN_NAME", "evil"; "X", "1" ])
+        |> PluginHostOptions.passEnvTo "foo" (fun _ -> [ "X", "2" ])
+    run f.Env [] [ "foo" ] (root o) |> ignore
+    let (_, _, vars) = f.Executed |> Seq.exactlyOne
+    Assert.Contains(("FLAP_PLUGIN_NAME", "foo"), vars)
+    Assert.DoesNotContain(("FLAP_PLUGIN_NAME", "evil"), vars)
+    // the last value for a key is the one the process sees (`psi.Environment.[k] <- v` in order)
+    Assert.Equal("2", vars |> List.filter (fun (k, _) -> k = "X") |> List.last |> snd)
+
+[<Fact>]
+let ``passEnv rules run only when a plugin is launched`` () =
+    let f = fake ()
+    let calls = ref 0
+    let o = opts |> PluginHostOptions.passEnv (fun _ -> calls.Value <- calls.Value + 1; [])
+    run f.Env [] [ "--help" ] (root o) |> ignore
+    run f.Env [] [ "build" ] (root o) |> ignore
+    Assert.Equal(0, calls.Value)
+    run f.Env [] [ "foo" ] (root o) |> ignore
+    Assert.Equal(1, calls.Value)

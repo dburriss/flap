@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Plugins: `PluginHostOptions.passEnv` and `passEnvTo` set variables for every plugin, or one by name, when it is launched; the rule gets the environment lookup.
 - Args: `Arg.typed` returns an `ArgKey<'T>` (added with `Command.argKey`, read with `Matches.get`, `tryGet`, `getAll`) so values are read without string ids.
 - Args: `Arg.parser` / `parserWith` / `typedWith` check each value with a typed parser, and `Arg.checkValue` checks one value against possible values, parser and validator.
 - Args: typed and computed defaults with `Arg.defaultTyped` and `Arg.defaultWith`, and conditional defaults with `Arg.defaultValueIf`, `defaultValueIfPresent` and `defaultValueIfs`.
