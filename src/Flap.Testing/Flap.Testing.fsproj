@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
@@ -8,8 +8,9 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Testing</PackageId>
-    <Version>0.0.1</Version>
-    <PackageReleaseNotes>Initial release of Flap.Testing: test helpers for Flap command line apps that work with any test framework. `Cli.run` runs a command in memory with env, width, colour level and theme fixed and returns exit code, stdout, stderr and the parse; `Snapshot` compares help for every command, errors, completion scripts and generated docs with files on disk (readable diff, `FLAP_UPDATE_SNAPSHOTS=1` to update); `Cases` runs trycmd-style `*.cli` files.</PackageReleaseNotes>
+    <Version>0.1.0-beta1</Version>
+    <PackageReleaseNotes>**Breaking** (with the `App` type of `Flap`): `Cli.run`, `Cli.parse`, `Cli.parseWith`, `Snapshot.help`, `errors`, `completions`, `docs`, `runFiles`, `helpFiles`, `completionFiles`, `docFiles`, `Cases.check` and `Cases.verify` take an `App` instead of a `Command` (lift one with `App.ofCommand`). The colour, theme and width of a run are now set on the app's `Look` for that run instead of rewriting the command.
+First version. `Cli.run` runs a Flap command in memory (env, width, colour level and theme fixed; exit code, stdout, stderr and the parse back), `Cli.parse` / `parseWith` give the pure parse. `Snapshot` compares text with files and rewrites them with `FLAP_UPDATE_SNAPSHOTS=1`, with a readable line diff, colour stripped or shown as `\e` markers, stale-file detection, and ready-made snapshots of `-h` / `--help` for every command (`Snapshot.help`), errors (`Snapshot.errors`), completions and generated docs. `Cases` runs trycmd-style `*.cli` files (a command line and its expected output in one file). No test framework dependency: a failure is a `SnapshotMismatch` exception whose message is the diff.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
