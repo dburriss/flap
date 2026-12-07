@@ -296,13 +296,109 @@ let maxSize = Arg.create "max-size" |> Arg.long "max-size" |> Arg.help "Largest 
 let port = Arg.create "port" |> Arg.long "port" |> Arg.valueName "PORT" |> Arg.defaultTyped string 8080 |> Arg.help "Port to listen on" |> Arg.typed (Value.uint |> Value.map int |> Value.range 1 65535)
 let input = Arg.create "input" |> Arg.short 'i' |> Arg.long "input" |> Arg.help "Read this file, or - for standard input" |> Arg.typedWith Value.Described.fileOrStdin
 
-[<EntryPoint>]
-let main argv =
+/// The commands `sample ui` offers.
+type MenuItem =
+    | Greet
+    | Demo
+    | HelloApplet
+    | Sources
+    | CompletionScript
+    | Help
+    | Quit
+
+let menuLabel (item: MenuItem) : string =
+    match item with
+    | Greet -> "Greet someone"
+    | Demo -> "Show the Flap.Console demo (--demo)"
+    | HelloApplet -> "Run the hello applet (hello)"
+    | Sources -> "Show where settings come from (--show-sources)"
+    | CompletionScript -> "Print a shell completion script (completion)"
+    | Help -> "Show help (--help)"
+    | Quit -> "Quit"
+
+/// What `sample ui` did: the exit code of the last command it ran, or that there was no terminal to show the menu on.
+[<RequireQualifiedAccess>]
+type UiOutcome =
+    | Exited of int
+    | NoTerminal
+
+/// `sample ui`: pick a command from a menu, answer its questions, and it runs as if it had been typed (`run` is the
+/// whole program, so the menu goes through the same parse, config and env as the command line). The command line
+/// it runs is shown on stderr, so you learn the flags as you go. Esc in a question goes back to the menu; Esc in the
+/// menu quits. Prompts are drawn on stderr, so stdout carries only the commands' output.
+let ui (theme: Theme) (run: string list -> int) : UiOutcome =
+    // `Fail`, not `UseDefault`: without a terminal there is no menu, and the caller decides what to do instead.
+    let env =
+        Ask.system ()
+        |> Ask.withNonInteractive NonInteractive.Fail
+        |> fun e -> { e with Output = e.Output |> Terminal.withTheme theme }
+
+    let ( >>= ) r f = Result.bind f r
+    let shells = [ "bash"; "zsh"; "fish"; "powershell"; "nushell"; "elvish" ]
+
+    let argsFor (item: MenuItem) : Result<string list, PromptError> =
+        match item with
+        | Greet ->
+            Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world")
+            >>= fun name ->
+                Ask.text env (Ask.Text.config "How many times" |> Ask.Text.withDefault "1" |> Ask.Text.withParser Value.int)
+                >>= fun times ->
+                    Ask.confirm env (Ask.Confirm.config "Shout?" false)
+                    |> Result.map (fun loud -> [ "--name"; name; "--times"; string times ] @ (if loud then [ "--loud" ] else []))
+        | Demo ->
+            Ask.select env (Ask.Select.config "Output format" id Output.names)
+            >>= fun format ->
+                Ask.confirm env (Ask.Confirm.config "ASCII symbols and borders?" false)
+                |> Result.map (fun ascii -> [ "--demo"; "--output"; format ] @ (if ascii then [ "--ascii" ] else []))
+        | HelloApplet ->
+            Ask.text env (Ask.Text.config "Whom to greet" |> Ask.Text.withDefault "world")
+            |> Result.map (fun who -> [ "hello"; "--who"; who ])
+        | Sources -> Ok [ "--show-sources" ]
+        | CompletionScript ->
+            Ask.select env (Ask.Select.config "Shell" id shells)
+            |> Result.map (fun shell -> [ "completion"; shell ])
+        | Help -> Ok [ "--help" ]
+        | Quit -> Ok []
+
+    let menu =
+        Ask.Select.config "What would you like to run?" menuLabel [ Greet; Demo; HelloApplet; Sources; CompletionScript; Help; Quit ]
+        |> Ask.Select.withPageSize 7
+
+    let rec loop (last: int) =
+        match Ask.select env menu with
+        | Ok Quit
+        | Error PromptError.Cancelled
+        | Error PromptError.EndOfInput -> UiOutcome.Exited last
+        | Error(PromptError.NotInteractive _) -> UiOutcome.NoTerminal
+        | Error e ->
+            System.Console.Error.WriteLine("ui: " + Ask.describe e)
+            UiOutcome.Exited 1
+        | Ok item ->
+            match argsFor item with
+            | Ok args ->
+                let shown = args |> List.map (fun a -> if a.Contains " " then "\"" + a + "\"" else a)
+                System.Console.Error.WriteLine("$ sample " + String.concat " " shown)
+                // `--help` and `completion` end the program, as they would from the command line.
+                let code = run args
+                System.Console.Error.WriteLine()
+                loop code
+            // Esc in a question: back to the menu.
+            | Error PromptError.Cancelled -> loop last
+            | Error e ->
+                System.Console.Error.WriteLine("ui: " + Ask.describe e)
+                UiOutcome.Exited 1
+
+    loop 0
+
+/// Root args that only change how things look; given alone they still open the menu (`sample --theme winter`).
+let lookArgs = set [ "theme"; "lang"; "ascii"; "hyperlinks"; "config" ]
+
+let rec run (argv: string list) : int =
     // The language of Flap's own text (help headings, errors, tips): `--lang nl`, then `SAMPLE_LANG`, then the
     // locale (LC_ALL, LC_MESSAGES, LANG), then English. Chosen here, at the edge, never inside the parse.
     let env (name: string) = match System.Environment.GetEnvironmentVariable name with null -> None | v -> Some v
     let messages =
-        langFromArgs (List.ofArray argv)
+        langFromArgs argv
         |> Option.orElse (env "SAMPLE_LANG" |> Option.bind Messages.tryFind)
         |> Option.defaultWith (fun () -> Messages.fromLocale env)
 
@@ -352,6 +448,10 @@ let main argv =
         |> Command.inferSubcommands
         // `hello` is also a program of its own: a symlink called `hello` to this binary runs `sample hello` (busybox style)
         |> Command.subcommand (Command.create "hello" |> Command.about "Say hello (also runs as a program called hello)" |> Command.arg (Arg.create "who" |> Arg.long "who" |> Arg.defaultValue "world" |> Arg.help "Whom to greet"))
+        // `sample ui` picks a command from a menu; it is the default, so plain `sample` opens it too (see `run` below
+        // for when the root's own options win instead)
+        |> Command.subcommand (Command.create "ui" |> Command.about "Pick a command from a menu and run it")
+        |> Command.defaultSubcommand "ui"
 
     // The settings only the whole program has go on the `App`, once the tree is complete.
     let app =
@@ -371,7 +471,7 @@ let main argv =
         |> App.multicall
 
     // `--theme` wins over `SAMPLE_THEME`, which `App.themeFromEnv` reads for help and errors.
-    let fromArgs = themeFromArgs (List.ofArray argv)
+    let fromArgs = themeFromArgs argv
     let app =
         match fromArgs with
         | Some t -> app |> App.theme t
@@ -383,13 +483,33 @@ let main argv =
 
     // The layers: /etc/sample, ~/.config/sample, then `.sample.yaml` in the current directory; `--config FILE` is read last.
     let search = ConfigSearch.defaultFor "sample" |> ConfigSearch.layer [ "sample.yaml"; "sample.json" ]
-    let m = app |> App.parseWithConfigFiles search (List.ofArray argv)
+    let m = app |> App.parseWithConfigFiles search argv
     // Called as `hello` the matches are those of the applet (its own root); `sample hello` has them under `Sub`.
     let hello = if m.CommandName = "hello" then Some m else Matches.trySubcommand "hello" m
     if hello.IsSome then
         System.Console.WriteLine("Hello from the hello applet, " + Matches.getString "who" hello.Value + "!")
         0
     else
+    // `ui` is the default subcommand, so it is chosen whenever no other one is named. The menu opens only when the
+    // command line asked for nothing else: `sample`, `sample ui` and `sample --theme winter` open it, while
+    // `sample --demo` or `sample --name Ada` do what they say, as before.
+    let askedForSomething =
+        cmd.Args
+        |> List.exists (fun a -> not (lookArgs.Contains a.Id) && Matches.valueSource a.Id m = Some CommandLine)
+    let menuResult =
+        if Matches.trySubcommand "ui" m |> Option.isSome && not askedForSomething then
+            // The commands the menu runs keep the look options of this run (`--theme`, `--lang`, ...).
+            let look = argv |> List.filter (fun a -> a <> "ui")
+            Some(ui theme (fun args -> run (look @ args)))
+        else
+            None
+    match menuResult with
+    | Some(UiOutcome.Exited code) -> code
+    | Some UiOutcome.NoTerminal when List.contains "ui" argv ->
+        System.Console.Error.WriteLine "error: 'sample ui' needs a terminal; run a command instead (see 'sample --help')"
+        2
+    | _ ->
+    // No menu (or no terminal for it, as in `sample | cat`): the root greets, as it always has.
     let name = Matches.getString "name" m
     let sourceText (id: string) =
         match Matches.valueSource id m with
@@ -428,3 +548,6 @@ let main argv =
         let msg = "Hello, " + name + "!"
         System.Console.WriteLine(if Matches.flag "loud" m then msg.ToUpperInvariant() else msg)
     0
+
+[<EntryPoint>]
+let main argv = run (List.ofArray argv)
