@@ -434,55 +434,6 @@ module Ask =
 
     // ---- lists -------------------------------------------------------------------------------------------
 
-    // Plain substring search, ordinal and case-insensitive (the text is lower-cased with the invariant culture).
-    let private indexOfText (needle: string) (haystack: string) : int =
-        let last = haystack.Length - needle.Length
-
-        let rec go i =
-            if i > last then -1
-            elif haystack.Substring(i, needle.Length) = needle then i
-            else go (i + 1)
-
-        go 0
-
-    /// The items (with their position in the full list) whose label contains `query`, case-insensitively.
-    /// Labels that start with the query come first; otherwise the order is kept. An empty query keeps all.
-    let private visible (label: 'a -> string) (items: 'a list) (query: string) : (int * 'a) list =
-        let indexed = items |> List.mapi (fun i item -> i, item)
-
-        if query = "" then
-            indexed
-        else
-            let q = query.ToLowerInvariant()
-
-            indexed
-            |> List.choose (fun (i, item) ->
-                match indexOfText q ((label item).ToLowerInvariant()) with
-                | -1 -> None
-                | pos -> Some((if pos = 0 then 0 else 1), (i, item)))
-            |> List.sortBy fst
-            |> List.map snd
-
-    let private clampTo (lo: int) (hi: int) (v: int) : int = max lo (min hi v)
-
-    /// The first row of the window of `page` rows that keeps `cursor` in view, roughly centred.
-    let private windowStart (count: int) (page: int) (cursor: int) : int =
-        if count <= page then 0 else clampTo 0 (count - page) (cursor - page / 2)
-
-    /// Move the cursor for a navigation key over `count` rows, or None when the key is not navigation.
-    let private navigate (page: int) (count: int) (cursor: int) (key: Key) : int option =
-        if count = 0 then
-            None
-        else
-            match key with
-            | Key.Up -> Some((cursor - 1 + count) % count)
-            | Key.Down -> Some((cursor + 1) % count)
-            | Key.PageUp -> Some(max 0 (cursor - page))
-            | Key.PageDown -> Some(min (count - 1) (cursor + page))
-            | Key.Home -> Some 0
-            | Key.End -> Some(count - 1)
-            | _ -> None
-
     /// The header line (`? message hint › query`), the visible window of rows (the cursor row marked with
     /// `❯`), and a position footer when the list is longer than a page.
     let private listView
@@ -496,7 +447,7 @@ module Ask =
         (page: int)
         : string list =
         let count = List.length rows
-        let start = windowStart count page cursor
+        let start = Viewport.windowStart count page cursor
         let room = max 1 (width - 3)
 
         let body =
@@ -566,16 +517,16 @@ module Ask =
 
         let init (cfg: Config<'a>) : State =
             { Query = ""
-              Cursor = clampTo 0 (max 0 (List.length cfg.Items - 1)) (defaultArg cfg.Default 0) }
+              Cursor = Viewport.clamp 0 (max 0 (List.length cfg.Items - 1)) (defaultArg cfg.Default 0) }
 
         /// Up and Down (wrapping), PageUp, PageDown, Home and End move; Enter chooses (nothing when no item
         /// matches the filter); with a filter, typing, Backspace and Ctrl+U edit it; Ctrl+C and Escape
         /// cancel. Pure.
         let update (cfg: Config<'a>) (key: Key) (state: State) : PromptStep<State, 'a> =
-            let rows = visible cfg.Label cfg.Items state.Query
+            let rows = Viewport.filter cfg.Label cfg.Items state.Query
             let page = max 1 cfg.PageSize
 
-            match navigate page (List.length rows) state.Cursor key with
+            match Viewport.navigate page (List.length rows) state.Cursor key with
             | Some cursor -> PromptStep.Continue { state with Cursor = cursor }
             | None ->
                 match key with
@@ -594,7 +545,7 @@ module Ask =
                 | _ -> PromptStep.Continue state
 
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
-            let rows = visible cfg.Label cfg.Items state.Query |> List.map (snd >> cfg.Label)
+            let rows = Viewport.filter cfg.Label cfg.Items state.Query |> List.map (snd >> cfg.Label)
 
             let hint =
                 if state.Query <> "" then ""
@@ -685,10 +636,10 @@ module Ask =
         /// item (or clears them when all are selected), Enter finishes with the selection in list order.
         /// Pure.
         let update (cfg: Config<'a>) (key: Key) (state: State) : PromptStep<State, 'a list> =
-            let rows = visible cfg.Label cfg.Items state.Query
+            let rows = Viewport.filter cfg.Label cfg.Items state.Query
             let page = max 1 cfg.PageSize
 
-            match navigate page (List.length rows) state.Cursor key with
+            match Viewport.navigate page (List.length rows) state.Cursor key with
             | Some cursor -> PromptStep.Continue { state with Cursor = cursor }
             | None ->
                 match key with
@@ -727,7 +678,7 @@ module Ask =
 
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows =
-                visible cfg.Label cfg.Items state.Query
+                Viewport.filter cfg.Label cfg.Items state.Query
                 |> List.map (fun (i, item) -> (if state.Chosen.Contains i then sym look Symbol.Checked else sym look Symbol.Unchecked) + " " + cfg.Label item)
 
             let hint =

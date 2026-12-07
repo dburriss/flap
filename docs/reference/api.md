@@ -490,6 +490,10 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Editor.command lookup isWindows` / `split command` / `edit launcher command cfg` / `askWith launcher command env cfg` | | .NET only. Pick the editor command, split it into program and arguments, edit a file through a `Launcher`, or run the whole prompt with one (tests) |
 | `Ask.Password.init` / `update` / `view` / `machine` | | The pure state machine: validation, then the confirmation step |
 | `Ask.Confirm.config`, `hint`, `update`, `view` | | `[Y/n]` / `[y/N]`; `y`/`n` answer at once |
+| `Viewport.windowStart count page cursor` | `int` | The first row of the `page`-row window that keeps `cursor` in view, roughly centred; 0 when everything fits. Pure, shared by the select prompts and reusable by other list widgets |
+| `Viewport.navigate page count cursor key` | `int option` | The new cursor for Up/Down (wrapping), PageUp/PageDown (clamped), Home or End; `None` for any other key or an empty list |
+| `Viewport.filter label items query` | `(int * 'a) list` | Items (with their index in the full list) whose label contains `query`, case-insensitively, prefix matches first; empty query keeps all |
+| `Viewport.clamp lo hi v` | `int` | `v` limited to `lo`..`hi` |
 
 | Type | Cases |
 |---|---|
