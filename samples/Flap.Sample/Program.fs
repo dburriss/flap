@@ -175,27 +175,17 @@ let generateDocs (dir: string) (app: App) =
         write ("md-" + name) doc
     System.Console.Error.WriteLine("wrote the docs to " + dir)
 
-/// The matches that hold a global option: the command it was given on. A global given before the subcommand
-/// (`sample -o json values`) is kept in the root's matches, while the subcommand only has its default.
-let globalIn (root: Matches) (sub: Matches) (id: string) : Matches =
-    let given (m: Matches) =
-        match Matches.valueSource id m with
-        | Some DefaultValue
-        | None -> false
-        | Some _ -> true
-    if given sub then sub elif given root then root else sub
-
-/// How to draw, from the global options of the command line.
-let lookOf (theme: Theme) (root: Matches) (sub: Matches) : Demos.Look =
-    let at = globalIn root sub
+/// How to draw, from the global options. A global given before the subcommand (`sample -o json values`) is in the
+/// subcommand's matches too.
+let lookOf (theme: Theme) (m: Matches) : Demos.Look =
     { Theme = theme
-      Glyphs = if Matches.flag "ascii" (at "ascii") then Some GlyphSet.Ascii else None
+      Glyphs = if Matches.flag "ascii" m then Some GlyphSet.Ascii else None
       Links =
-        match Matches.getString "hyperlinks" (at "hyperlinks") with
+        match Matches.getString "hyperlinks" m with
         | "always" -> Some true
         | "never" -> Some false
         | _ -> None
-      Format = Matches.get output (at "output") }
+      Format = Matches.get output m }
 
 /// Rows of data in the `--output` format: a table on screen, or JSON (highlighted on a terminal), YAML, CSV, ...
 let printData (look: Demos.Look) (table: Flap.Console.Table) =
@@ -334,14 +324,13 @@ let rec run (argv: string list) : int =
     | Ok m ->
         match Matches.subcommand m with
         | Some("ui", sub) ->
-            let at = globalIn m sub
             let initial: Menu.Settings =
-                { Theme = Matches.tryString "theme" (at "theme")
-                  Lang = Matches.tryString "lang" (at "lang")
-                  Ascii = Matches.flag "ascii" (at "ascii")
-                  Output = Matches.getString "output" (at "output")
-                  Hyperlinks = Matches.getString "hyperlinks" (at "hyperlinks")
-                  ShowSources = Matches.flag "show-sources" (at "show-sources") }
+                { Theme = Matches.tryString "theme" sub
+                  Lang = Matches.tryString "lang" sub
+                  Ascii = Matches.flag "ascii" sub
+                  Output = Matches.getString "output" sub
+                  Hyperlinks = Matches.getString "hyperlinks" sub
+                  ShowSources = Matches.flag "show-sources" sub }
 
             match Menu.run initial theme run with
             | Menu.Outcome.Exited code -> code
@@ -355,13 +344,13 @@ let rec run (argv: string list) : int =
                 match name with
                 | "greet" -> runGreet sub
                 | "demo" ->
-                    Demos.run (lookOf theme m sub) (Matches.getString "which" sub) (Matches.tryString "html" sub)
+                    Demos.run (lookOf theme sub) (Matches.getString "which" sub) (Matches.tryString "html" sub)
                     0
-                | "values" -> runValues (lookOf theme m sub) sub
+                | "values" -> runValues (lookOf theme sub) sub
                 | _ ->
                     System.Console.WriteLine("Hello from the hello applet, " + Matches.getString "who" sub + "!")
                     0
-            if Matches.flag "show-sources" (globalIn m sub "show-sources") then printSources sub
+            if Matches.flag "show-sources" sub then printSources sub
             code
         | None -> 0
 

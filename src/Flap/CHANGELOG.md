@@ -173,6 +173,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A global arg with a default (or an environment variable or config value) given on the command line before a subcommand (`app --output json values`) is now that subcommand's value too. The subcommand used to fill in its own default, environment or config value, so `Matches` of the subcommand and a handler's `Context.getString "output"` read `table` instead of `json`. The value counts as given on the command line there (`Matches.valueSource` is `CommandLine`), and so do its checks (`requires`, `conflictsWith`, validators). Typing the global again in the subcommand still wins, and a subcommand that redefines the arg keeps its own.
 - Help, usage, error and example text wraps on grapheme clusters (through `Flap.Console` `Width`): a ZWJ emoji sequence, a flag, an emoji with a skin tone or a letter with combining marks is never split across lines, and the columns stay aligned for them. Plain ASCII and CJK help is unchanged
 - A default value on an arg with `Arg.delimiter` is now split into separate values, like command-line and environment values. It was stored as one unsplit string.
 - Option aliases (`Arg.alias`) now appear in help output after the long name, e.g. `-c, --colour, --color <WHEN>`.

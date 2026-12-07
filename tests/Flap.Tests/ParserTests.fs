@@ -2,6 +2,7 @@ module Flap.Tests.ParserTests
 
 open Xunit
 open Flap
+open Flap.Testing
 
 let app =
     Command.create "app"
@@ -973,6 +974,81 @@ let ``a global typed key is read from the subcommand's matches`` () =
     match Matches.trySubcommand "run" m with
     | Some sm -> Assert.Equal(Some true, Matches.tryGet verbose sm)
     | None -> failwith "expected the run subcommand"
+
+// --- a global with a default, typed before the subcommand ---
+
+let private output = Arg.create "output" |> Arg.long "output" |> Arg.env "APP_OUTPUT" |> Arg.defaultValue "table" |> Arg.global'
+
+let private outputApp =
+    Command.create "app"
+    |> Command.arg output
+    |> Command.subcommand (
+        Command.create "values"
+        |> Command.handler (fun ctx ->
+            ctx.Out("output=" + Context.getString "output" ctx + "\n")
+            0)
+        |> Command.subcommand (Command.create "list")
+    )
+
+let private outputOf (env: string -> string option) (config: Config) (argv: string list) : string * ValueSource option =
+    match App.tryParseIn (inputOf env config) argv (App.ofCommand outputApp) with
+    | Ok m ->
+        let rec leaf (m: Matches) = match m.Sub with Some(_, sm) -> leaf sm | None -> m
+        let sm = leaf m
+        Matches.getString "output" sm, Matches.valueSource "output" sm
+    | Error e -> failwith (ParseError.render e)
+
+[<Fact>]
+let ``a global typed before the subcommand is the subcommand's value, not its default`` () =
+    Assert.Equal(("json", Some CommandLine), outputOf (fun _ -> None) Config.empty [ "--output"; "json"; "values" ])
+    Assert.Equal(("json", Some CommandLine), outputOf (fun _ -> None) Config.empty [ "values"; "--output"; "json" ])
+    Assert.Equal(("table", Some DefaultValue), outputOf (fun _ -> None) Config.empty [ "values" ])
+
+[<Fact>]
+let ``a global typed before the subcommand reaches the subcommands below it`` () =
+    Assert.Equal(("json", Some CommandLine), outputOf (fun _ -> None) Config.empty [ "--output"; "json"; "values"; "list" ])
+    Assert.Equal(("yaml", Some CommandLine), outputOf (fun _ -> None) Config.empty [ "--output"; "json"; "values"; "--output"; "yaml"; "list" ])
+
+[<Fact>]
+let ``a global typed again in the subcommand wins over the one typed before it`` () =
+    Assert.Equal(("yaml", Some CommandLine), outputOf (fun _ -> None) Config.empty [ "--output"; "json"; "values"; "--output"; "yaml" ])
+
+[<Fact>]
+let ``a global typed before the subcommand beats the environment and config there`` () =
+    let config = Config.ofList "app.yaml" [ "values.output", [ "csv" ] ]
+    Assert.Equal(("json", Some CommandLine), outputOf (envOf "APP_OUTPUT" "tsv") config [ "--output"; "json"; "values" ])
+    Assert.Equal(("tsv", Some EnvVar), outputOf (envOf "APP_OUTPUT" "tsv") config [ "values" ])
+    Assert.Equal(("csv", Some(Config "app.yaml")), outputOf (fun _ -> None) config [ "values" ])
+
+[<Fact>]
+let ``a handler's Context sees a global typed before the subcommand`` () =
+    let r = Cli.run Cli.defaults [ "--output"; "json"; "values" ] (App.ofCommand outputApp)
+    Assert.Equal("output=json\n", r.Stdout)
+
+[<Fact>]
+let ``a subcommand's validator sees a global typed before the subcommand`` () =
+    let app =
+        Command.create "app"
+        |> Command.arg output
+        |> Command.subcommand (
+            Command.create "values"
+            |> Command.validate (fun m -> if Matches.getString "output" m = "json" then Error "no json here" else Ok())
+        )
+    match Command.tryParse [ "--output"; "json"; "values" ] app with
+    | Error(Custom(msg, _, _)) -> Assert.Equal("no json here", msg)
+    | _ -> failwith "expected the validator to fail"
+
+[<Fact>]
+let ``a subcommand that redefines a global does not take the value typed above`` () =
+    let app =
+        Command.create "app"
+        |> Command.arg output
+        |> Command.subcommand (Command.create "own" |> Command.arg (Arg.create "output" |> Arg.long "output" |> Arg.defaultValue "mine"))
+    match Command.tryParse [ "--output"; "json"; "own" ] app with
+    | Ok m ->
+        Assert.Equal(Some "json", Matches.tryString "output" m)
+        Assert.Equal(Some "mine", Matches.trySubcommand "own" m |> Option.bind (Matches.tryString "output"))
+    | Error e -> failwith (ParseError.render e)
 
 [<Fact>]
 let ``Matches.get throws when a required value is absent`` () =

@@ -114,6 +114,10 @@ module Parser =
           Inherited: Arg list
           /// What this command's subcommands inherit.
           ChildGlobals: Arg list
+          /// The values of inherited globals typed on the command line above this command (`app --output json sub`),
+          /// by arg id. They count as typed here unless typed again here, so the environment, config and defaults do
+          /// not fill them in and hide what the user gave.
+          Given: Map<string, string list>
           /// The command's own args, then the inherited ones.
           AllArgs: Arg list
           /// The args with an index, in order.
@@ -158,6 +162,7 @@ module Parser =
           Globals = globals
           Inherited = inherited
           ChildGlobals = inherited @ (cmd.Args |> List.filter (fun a -> a.Global))
+          Given = Map.empty
           AllArgs = allArgs
           Positionals = positionals
           Builtin = Help.builtins msgs cmd
@@ -772,6 +777,7 @@ module Parser =
         (path: string)
         (cmd: Command)
         (globals: Arg list)
+        (given: Map<string, string list>)
         (mode: Mode)
         (offset: int)
         (argv: string list)
@@ -780,7 +786,7 @@ module Parser =
         if cmd.Passthrough then
             Ok({ Matches.empty cmd.Name with External = argv }, [])
         else
-            let ctx = contextOf env config opts section path cmd globals mode offset argv
+            let ctx = { contextOf env config opts section path cmd globals mode offset argv with Given = given }
             if cmd.ArgRequiredElseHelp && argv.IsEmpty && mode <> Lenient then
                 Error(helpFor ctx false)
             else
@@ -798,7 +804,19 @@ module Parser =
                     match ctx.DefaultSub with
                     | Some sub when st.Sub.IsNone && mode <> Lenient -> intoDefault ctx st sub []
                     | _ -> Ok st
-                match loop ctx init argv |> Result.bind withDefault with
+                // Globals typed above and not again here keep the value typed above, before env, config and defaults.
+                let inheritGiven (st: State) : State =
+                    ctx.Inherited
+                    |> List.fold
+                        (fun (st: State) a ->
+                            match Map.tryFind a.Id ctx.Given with
+                            | Some values when Map.tryFind a.Id st.Src <> Some CommandLine ->
+                                { st with
+                                    Vals = Map.add a.Id values st.Vals
+                                    Src = Map.add a.Id CommandLine st.Src }
+                            | _ -> st)
+                        st
+                match loop ctx init argv |> Result.bind withDefault |> Result.map inheritGiven with
                 | Error e -> Error e
                 | Ok st ->
                     match (if mode = Lenient then Ok(finalize ctx st |> Result.defaultValue st) else finalize ctx st |> Result.bind (validate ctx)) with
@@ -1025,7 +1043,16 @@ module Parser =
 
     // Parse the words of a subcommand and keep its matches (and the problems it collected) in the state.
     and private enterSub (ctx: Ctx) (st: State) (sub: Command) (offset: int) (tokens: string list) : Result<State, ParseError> =
-        match parseLevel ctx.Env ctx.Config ctx.Opts (ctx.Section @ [ sub.Name ]) (ctx.Path + " " + sub.Name) (Help.inheritFrom ctx.Cmd sub) ctx.ChildGlobals ctx.Mode offset tokens with
+        // The globals the subcommand inherits that were typed so far: here, or (when not redefined here) above.
+        let given =
+            ctx.ChildGlobals
+            |> List.choose (fun g ->
+                match Map.tryFind g.Id st.Src, Map.tryFind g.Id st.Vals with
+                | Some CommandLine, Some values -> Some(g.Id, values)
+                | _ when ctx.Inherited |> List.exists (fun i -> i.Id = g.Id) -> Map.tryFind g.Id ctx.Given |> Option.map (fun v -> g.Id, v)
+                | _ -> None)
+            |> Map.ofList
+        match parseLevel ctx.Env ctx.Config ctx.Opts (ctx.Section @ [ sub.Name ]) (ctx.Path + " " + sub.Name) (Help.inheritFrom ctx.Cmd sub) ctx.ChildGlobals given ctx.Mode offset tokens with
         | Ok(m, errors) -> Ok { st with Sub = Some(sub.Name, m); Errors = st.Errors @ errors }
         | Error e -> Error e
 
@@ -1038,7 +1065,7 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseLevel env Config.empty opts [] path cmd globals Strict 0 argv |> Result.map fst
+        parseLevel env Config.empty opts [] path cmd globals Map.empty Strict 0 argv |> Result.map fst
 
     /// Like `parseCommand`, with config values layered under the environment (`config`) and `section` the
     /// subcommand names `cmd` sits under (`[]` for the root).
@@ -1051,7 +1078,7 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches, ParseError> =
-        parseLevel env config opts [] path cmd globals Strict 0 argv |> Result.map fst
+        parseLevel env config opts [] path cmd globals Map.empty Strict 0 argv |> Result.map fst
 
     /// Parse `argv`, carrying on after an error to find the rest: every unknown or invalid word, and every failed
     /// check of a command (missing required args, conflicts, ...), for the command and its subcommands. Help,
@@ -1067,12 +1094,12 @@ module Parser =
         (globals: Arg list)
         (argv: string list)
         : Result<Matches * ParseError list, ParseError> =
-        parseLevel env config opts [] path cmd globals Collect 0 argv
+        parseLevel env config opts [] path cmd globals Map.empty Collect 0 argv
 
     /// A best-effort parse of `argv` that never fails, for completions: a word that does not parse is skipped, and
     /// required args, relationships and validators are not checked. Env values and defaults are applied.
     let parseLenient (env: string -> string option) (opts: AppOptions) (cmd: Command) (argv: string list) : Matches =
-        match parseLevel env Config.empty opts [] cmd.Name cmd [] Lenient 0 argv with
+        match parseLevel env Config.empty opts [] cmd.Name cmd [] Map.empty Lenient 0 argv with
         | Ok(m, _) -> m
         | Error _ -> Matches.empty cmd.Name
 

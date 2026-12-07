@@ -34,7 +34,7 @@ Usage: app [OPTIONS]
 
 A validator belongs to the command it is added to and gets that command's own `Matches`, including `Matches.subcommand`. Validators run outermost first: the root's, then the matched subcommand's, and so on down. A validator on a subcommand that was not used does not run. The usage line in the error is the one of the command that owns the validator (`Usage: app deploy [OPTIONS]`).
 
-A global arg given before the subcommand (`app --verbose deploy`) is stored in the parent's `Matches`, so a validator on `deploy` cannot see it. Put a rule that needs it on the command that declares the global.
+A global arg given before the subcommand (`app --verbose deploy`) is in the subcommand's `Matches` too, so a validator on `deploy` sees it.
 
 Subcommands taken by `allowExternalSubcommands` have no definition, so no validators run for them.
 

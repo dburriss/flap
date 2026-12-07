@@ -144,7 +144,7 @@ All of these are pure. `Complete.candidates` takes the words after the program n
 - Required args, relationships (`requires`, `conflictsWith`, `requiredIfEq`, `exclusive`, groups), `subcommandRequired` and `Command.validate` are not checked.
 - Environment values (`Complete.respond`, `candidatesWith`) and defaults are applied. `Complete.candidates` has no environment.
 - A word that follows a skipped option is read on its own, so it may count as a positional.
-- Subcommands nest as in a normal parse: `Matches.subcommand`, `CompletionContext.local`. Values are stored where the parser stores them, so a global given before the subcommand is in the root's `Matches`; `CompletionContext.values` and `tryString` search from the deepest command outwards.
+- Subcommands nest as in a normal parse: `Matches.subcommand`, `CompletionContext.local`. Values are stored where the parser stores them: a global given before the subcommand is in the root's `Matches` and in the subcommand's; `CompletionContext.values` and `tryString` search from the deepest command outwards.
 
 ### Protocol
 
