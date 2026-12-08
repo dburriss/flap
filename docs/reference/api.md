@@ -549,7 +549,7 @@ Pure renderers that return strings and take the width, all ANSI-aware and wide-c
 | `Panel` | `create text` / `contentWith (fun innerWidth -> string)`, `title`, `subtitle` (with `titleAlign`, `subtitleAlign`), `border`, `ascii`, `padding`, `margin`, `width`, `fit`, `expand` (`PanelWidth`), `noWrap`, `render`, `renderStyled` (`PanelStyle`), `renderThemed` |
 | `Tree` | `node`, `leaf`, `collapsed`, `withRoot`, `ofRecursive`, `ofFlat id parent label items`, `render`, `renderWith`, `renderAll`, `renderStyled` (`TreeStyle`), `renderThemed`, `size`; `TreeGuides` (`unicode`, `rounded`, `heavy`, `double`, `compact`, `ascii`, `toAscii`), `TreeOptions` (`guides`, `ascii`, `marks`) |
 | `Divider` | `create`, `titled`, `title`, `titleAlign`, `border`, `glyph`, `ascii`, `render`, `renderStyled` (`DividerStyle`), `renderThemed` |
-| `Region` | `leaf name size draw`, `row gap regions`, `column gap regions`, `sized`, `render region width`, `renderIn region width height`, `measure`; `RegionSize` (`Fixed`, `Ratio`, `Fill`; used qualified) |
+| `Region` | `leaf name size draw`, `leafIn name size draw` (width, height), `unboundedHeight`, `row gap regions`, `column gap regions`, `sized`, `render region width`, `renderIn region width height`, `measure`; `RegionSize` (`Fixed`, `Ratio`, `Fill`; used qualified) |
 | `Bullets` | `item`, `leaf`, `ofStrings`, `render`, `renderWith`, `renderStyled` (`BulletStyle`), `renderThemed`; `BulletOptions` (`symbols`, `numbered`, `numberedBy`, `custom`, `startAt`, `gap`, `ascii`), `NumberStyle` (`Decimal`, `Paren`, `Alpha`, `Roman`, `Dotted`), `BulletMarker` |
 
 ### `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight` (charts)

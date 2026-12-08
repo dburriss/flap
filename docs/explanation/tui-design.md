@@ -1,6 +1,6 @@
 # Design sketch: full-screen terminal UIs
 
-Status: proposal, partly built. The input parser (build step 2) and the program loop (build step 3: the program types, `step`, the frame diff, the scripted runner, the no-terminal decision and the real driver, `Tui.run`) are built in the new `Flap.Tui` package, which is not packable yet. `samples/Flap.TuiSpike` began as the throwaway Screen spike and now runs on `Tui.run`. Not built: height-aware `Region`, the components, and the Windows and Linux terminal sides. It records the decisions to settle before writing code.
+Status: proposal, partly built. The input parser (build step 2) and the program loop (build step 3: the program types, `step`, the frame diff, the scripted runner, the no-terminal decision and the real driver, `Tui.run`) are built in the new `Flap.Tui` package, which is not packable yet. `samples/Flap.TuiSpike` began as the throwaway Screen spike and now runs on `Tui.run`. Height-aware `Region` (`Region.leafIn`, build step 4) is built. Not built: the components, and the Windows and Linux terminal sides. It records the decisions to settle before writing code.
 
 ## Where we start
 
@@ -99,7 +99,7 @@ Stateful pieces are plain records with their own `update` and `view`, composed b
 
 ### Height-aware layout
 
-`Region.render` takes a width. Add a height-aware render (`Region.renderIn width height`) so vertical `Fill` and `Ratio` work, and make leaves `Size -> string` or give them a height-taking variant. This is the one change to existing public API and should be additive.
+**Built.** `Region.renderIn width height` shares a column's height, and `Region.leafIn name size (draw: width -> height -> string)` tells a leaf the height `Region.measure` reports for it (a row's children get the row's height). `Region.leaf` is unchanged and ignores the height. With no height a `leafIn` is told `Region.unboundedHeight` (`Int32.MaxValue`). It adds one union case, `RegionLeafIn`. Key handling cannot see a leaf's height, so a program still keeps a page size in its model for PageUp and PageDown.
 
 ### No terminal
 
@@ -139,7 +139,7 @@ The loop's decisions are pure and shared with `Scripted.run`: `Timers` (when `Af
 1. `Screen`: alternate screen, raw mode, restore guard, line diff. A throwaway demo to find AOT and platform problems early.
 2. Input parser with timeout read, `KeyPress`, scripted input for tests.
 3. `Program` loop with `Cmd` and `Sub`, plus the scripted test runner. **Built**: the types, `Program.step`, `Render`, `Scripted.run`, `NoTerminal.decide`, `Timers`, `Screen` and the real driver `Tui.run` (see "The driver"). Checked on macOS arm64 with the published Native AOT binary (below). Not done: Windows (`RawMode` has no implementation), Linux and a real terminal emulator are unverified.
-4. Height-aware `Region`.
+4. Height-aware `Region`. **Built**: `Region.leafIn` (see "Height-aware layout").
 5. Components, one at a time: list, text input, scroll, tabs.
 6. A first real client: a subcommand that opens a filterable, scrollable table.
 
@@ -150,7 +150,7 @@ Checked on macOS arm64 with the published Native AOT binary, driven through a pt
 - `Console.OpenStandardInput()` on a terminal is a line reader: reads only complete on Enter, whatever the termios flags say. The raw reader must read fd 0 itself (`FileStream` over `SafeFileHandle 0`). This cost most of the debugging time; the real input parser must not use `Console.In` or `OpenStandardInput`.
 - A `finally` is not enough: an unhandled exception terminates the process without running it (exit by SIGABRT). Restore from `AppDomain.UnhandledException` too, and make `Leave` idempotent and lock-guarded.
 - In raw mode Ctrl+C is byte 3, not a signal, so the loop handles it. An outside SIGINT/SIGTERM needs `Console.CancelKeyPress` / `PosixSignalRegistration`.
-- `Region.renderIn` already exists and fits the header, list and footer layout. A leaf only gets a width, so the list had to compute its own page size from the height. This supports the height-aware leaf in build step 4.
+- `Region.renderIn` already exists and fits the header, list and footer layout. A leaf only got a width, so the list had to compute its own page size from the height. This led to the height-aware leaf in build step 4 (`Region.leafIn`), which the spike now uses for drawing.
 - The spike does not split a read that holds several keys (`jjj` in one read is ignored) and has no lone-Escape timeout. The input parser (build step 2) must do both.
 - No `sprintf` anywhere; no AOT or trim warnings with `--reflectionfree`.
 

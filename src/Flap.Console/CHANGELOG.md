@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Region.leafIn name size draw`: a leaf whose draw function takes the width and the height it gets, so a list, viewport or table can page without recomputing the height. With no height it is told `Region.unboundedHeight` (`Int32.MaxValue`). `Region.leaf` is unchanged. This adds a union case, `RegionLeafIn`, so an exhaustive match on `Region` outside the library needs a new arm.
 - `Viewport` module: the pure parts of a scrolling list, public so other list widgets can reuse them: `Viewport.windowStart` (first visible row for a cursor), `Viewport.navigate` (cursor move for Up, Down, PageUp, PageDown, Home and End), `Viewport.filter` (case-insensitive substring filter, prefix matches first) and `Viewport.clamp`. `Ask.select` and `Ask.multiSelect` now use it; their behaviour is unchanged.
 - Prompts in the `Ask` module: `Ask.text`, `Ask.confirm`, `Ask.select`, `Ask.multiSelect`, `Ask.password` and `Ask.editor` (.NET only), each a pure state machine (`update` / `view`) run against a fakeable `TerminalInput` (`Key`, `TerminalInput.scripted`), with defaults, validation, filtering and paging.
 - Non-interactive fallback for prompts: with no terminal or `CI` set, a prompt follows `NonInteractive` (`UseDefault`, `Fail` or `Ask`), set with `Ask.withNonInteractive`; a password never takes a default and fails with `PromptError.NotInteractive`.

@@ -547,6 +547,8 @@ v1.4.0  ·  last run 12:04
 | Function | Meaning |
 |---|---|
 | `Region.leaf name size draw` | a named region drawn by `draw` for the width it gets |
+| `Region.leafIn name size draw` | the same, but `draw` takes the width and then the height the region gets (`int -> int -> string`), so a list or table can page and keep its cursor in view; `leaf` is `leafIn` ignoring the height |
+| `Region.unboundedHeight` | the height a `leafIn` is told when its region has no height (`Int32.MaxValue`) |
 | `Region.row gap regions` / `Region.column gap regions` | side by side (sharing the width) / one above the other (sharing the height, when there is one); gaps are spaces / empty lines |
 | `Region.sized size region` | the size of a nested row or column within its parent (default `Fill`) |
 | `Region.render region width` | draw with natural heights |
@@ -583,6 +585,8 @@ Rows and columns nest, and a nested one is sized like any region with `Region.si
            │ x       │ │ y       │
            └─────────┘ └─────────┘
 ```
+
+A `leafIn` is told the height `Region.measure` reports for it: the slot of its column, or the height of its row (a row's children all get the row's height, and a row in a column gets its slot). When the region has no height (`render`, or a `Fill` or `Ratio` region of a column that has none) it is told `Region.unboundedHeight`, `Int32.MaxValue`, and `measure` reports `None`; a list then draws every row, and arithmetic on the height should allow for the large value. A `Fixed` region always has its height. What a `leafIn` returns is still wrapped to the width and cut to the height, so drawing too many lines is harmless. A navigation key handler cannot see a leaf's height (only drawing does), so a program that pages with PageUp and PageDown still keeps its own page size.
 
 The layout is plain text placement, so colour in the content never changes it: panels drawn with `renderThemed` at any colour level give the same layout as at `NoColour`.
 

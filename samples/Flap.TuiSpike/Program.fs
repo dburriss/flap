@@ -41,12 +41,12 @@ let isChar (c: char) (e: Event) =
     | _ -> false
 
 let view (width: int) (height: int) (cursor: int) (stats: string) : string list =
-    let page = max 1 (height - 2)
-    let start = Viewport.windowStart items.Length page cursor
-
     let header = "\u001b[1;7m" + Width.pad Align.Left width (" Flap TUI spike  " + width.ToString() + "x" + height.ToString()) + "\u001b[0m"
 
-    let list (w: int) =
+    let list (w: int) (page: int) =
+        let page = max 1 page
+        let start = Viewport.windowStart items.Length page cursor
+
         items
         |> List.skip start
         |> List.truncate page
@@ -63,7 +63,7 @@ let view (width: int) (height: int) (cursor: int) (stats: string) : string list 
         Region.column
             0
             [ Region.leaf "header" (RegionSize.Fixed 1) (fun _ -> header)
-              Region.leaf "list" RegionSize.Fill list
+              Region.leafIn "list" RegionSize.Fill list
               Region.leaf "footer" (RegionSize.Fixed 1) footer ]
 
     (Region.renderIn region width height).Split('\n') |> List.ofArray

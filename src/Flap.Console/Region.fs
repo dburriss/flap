@@ -10,11 +10,13 @@ type RegionSize =
     /// A share of what is left, the same as `Ratio 1`.
     | Fill
 
-/// A tree of named regions. Build with `Region.leaf`, `Region.row` and `Region.column`, draw with
+/// A tree of named regions. Build with `Region.leaf`, `Region.leafIn`, `Region.row` and `Region.column`, draw with
 /// `Region.render`.
 type Region =
     /// A named region drawn by a function of the width it gets.
     | RegionLeaf of name: string * size: RegionSize * draw: (int -> string)
+    /// A named region drawn by a function of the width and the height it gets (see `Region.leafIn`).
+    | RegionLeafIn of name: string * size: RegionSize * draw: (int -> int -> string)
     /// Regions side by side, sharing the width.
     | RegionRow of gap: int * size: RegionSize * children: Region list
     /// Regions one above the other, sharing the height when there is one.
@@ -34,6 +36,17 @@ module Region =
     /// is wrapped, so a region never overflows.
     let leaf (name: string) (size: RegionSize) (draw: int -> string) : Region = RegionLeaf(name, size, draw)
 
+    /// The height a `leafIn` is told when its region has no height (`render`, or a `Fill` or `Ratio` region of a
+    /// column that has none): `Int32.MaxValue`, so a list draws every row and a region takes what its content
+    /// needs. `measure` reports such a height as `None`.
+    let unboundedHeight: int = System.Int32.MaxValue
+
+    /// A region named `name`, of `size`, drawn by `draw` for the width and then the height it gets, so a list,
+    /// a viewport or a table can page, keep its cursor in view or fill the last row. With no height the leaf is
+    /// told `unboundedHeight`. A block with more lines than the height is still cut, and a wider one wrapped.
+    /// `leaf` is the same for a region that ignores the height.
+    let leafIn (name: string) (size: RegionSize) (draw: int -> int -> string) : Region = RegionLeafIn(name, size, draw)
+
     /// Regions side by side with `gap` spaces between them. A row is itself a region that shares its
     /// parent's space as `Fill` (see `sized`).
     let row (gap: int) (children: Region list) : Region = RegionRow(max 0 gap, RegionSize.Fill, children)
@@ -45,12 +58,14 @@ module Region =
     let sized (size: RegionSize) (region: Region) : Region =
         match region with
         | RegionLeaf(n, _, d) -> RegionLeaf(n, size, d)
+        | RegionLeafIn(n, _, d) -> RegionLeafIn(n, size, d)
         | RegionRow(g, _, cs) -> RegionRow(g, size, cs)
         | RegionColumn(g, _, cs) -> RegionColumn(g, size, cs)
 
     let private sizeOf (region: Region) : RegionSize =
         match region with
         | RegionLeaf(_, s, _)
+        | RegionLeafIn(_, s, _)
         | RegionRow(_, s, _)
         | RegionColumn(_, s, _) -> s
 
@@ -168,16 +183,19 @@ module Region =
         elif n >= h then ls |> List.truncate h |> Block.unlines
         else ls @ List.replicate (h - n) "" |> Block.unlines
 
+    let private fitLeaf (width: int) (height: int option) (text: string) : string =
+        let block = Block.fit true width text
+        match height with
+        | Some h -> heightOf h block
+        | None -> block
+
     let rec private draw (region: Region) (width: int) (height: int option) : string =
         if width <= 0 then
             ""
         else
             match region with
-            | RegionLeaf(_, _, f) ->
-                let block = Block.fit true width (f width)
-                match height with
-                | Some h -> heightOf h block
-                | None -> block
+            | RegionLeaf(_, _, f) -> fitLeaf width height (f width)
+            | RegionLeafIn(_, _, f) -> fitLeaf width height (f width (Option.defaultValue unboundedHeight height))
             | RegionRow(gap, _, children) ->
                 rowSlots width gap children
                 |> List.map (fun (c, w) -> draw c w height |> Block.padTo Left w)
@@ -201,7 +219,8 @@ module Region =
     let measure (region: Region) (width: int) (height: int option) : (string * int * int option) list =
         let rec go (r: Region) (w: int) (h: int option) =
             match r with
-            | RegionLeaf(n, _, _) -> [ n, w, h ]
+            | RegionLeaf(n, _, _)
+            | RegionLeafIn(n, _, _) -> [ n, w, h ]
             | RegionRow(gap, _, cs) -> rowSlots w gap cs |> List.collect (fun (c, cw) -> go c cw h)
             | RegionColumn(gap, _, cs) -> columnSlots h gap cs |> List.collect (fun (c, ch) -> go c w ch)
 

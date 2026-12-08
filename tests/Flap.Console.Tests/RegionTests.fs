@@ -242,3 +242,89 @@ let ``a region of nothing`` () =
 let ``no trailing spaces`` () =
     let r = Region.row 2 [ Region.leaf "a" (RegionSize.Fixed 8) (text "ab\ncd"); Region.leaf "b" RegionSize.Fill (text "x") ]
     Assert.True(Region.render r 30 |> split |> List.forall (fun l -> l = l.TrimEnd(' ')))
+
+// ---- Height-aware leaves (`Region.leafIn`) ----
+
+// A leaf that records the (width, height) it is drawn with.
+let private spy (seen: ResizeArray<string * int * int>) (name: string) (size: RegionSize) =
+    Region.leafIn name size (fun w h ->
+        seen.Add((name, w, h))
+        "x")
+
+let private told (seen: ResizeArray<string * int * int>) = seen |> List.ofSeq
+
+let private measured (r: Region) (w: int) (h: int) =
+    Region.measure r w (Some h) |> List.map (fun (n, w, h) -> n, w, Option.get h)
+
+[<Fact>]
+let ``a leafIn in a column gets the width and height measure reports, with Fixed, Ratio and Fill`` () =
+    let seen = ResizeArray()
+    let r =
+        Region.column 1 [ spy seen "a" (RegionSize.Fixed 3); spy seen "b" (RegionSize.Ratio 1); spy seen "c" (RegionSize.Ratio 2); spy seen "d" RegionSize.Fill ]
+    Region.renderIn r 20 24 |> ignore
+    Assert.Equal<(string * int * int) list>(measured r 20 24, told seen)
+    Assert.Equal<(string * int * int) list>([ "a", 20, 3; "b", 20, 5; "c", 20, 9; "d", 20, 4 ] |> List.sortBy (fun (n, _, _) -> n), told seen |> List.sortBy (fun (n, _, _) -> n))
+
+[<Fact>]
+let ``a leafIn in a row gets the row's height`` () =
+    let seen = ResizeArray()
+    let r = Region.row 1 [ spy seen "a" (RegionSize.Fixed 10); spy seen "b" RegionSize.Fill ]
+    Region.renderIn r 31 7 |> ignore
+    Assert.Equal<(string * int * int) list>([ "a", 10, 7; "b", 20, 7 ], told seen)
+    Assert.Equal<(string * int * int) list>(measured r 31 7, told seen)
+
+[<Fact>]
+let ``a leafIn nested in a row in a column gets the row's slot`` () =
+    let seen = ResizeArray()
+    let inner = Region.row 0 [ spy seen "l" (RegionSize.Fixed 4); spy seen "r" RegionSize.Fill ]
+    let r = Region.column 0 [ Region.leaf "top" (RegionSize.Fixed 2) (fun _ -> "t"); inner |> Region.sized (RegionSize.Ratio 1); Region.leaf "bot" (RegionSize.Fixed 1) (fun _ -> "b") ]
+    Region.renderIn r 10 10 |> ignore
+    Assert.Equal<(string * int * int) list>([ "l", 4, 7; "r", 6, 7 ], told seen)
+    Assert.Equal<(string * int * int) list>([ "top", 10, 2; "l", 4, 7; "r", 6, 7; "bot", 10, 1 ], measured r 10 10)
+
+[<Fact>]
+let ``a leafIn with no height is told unboundedHeight, and measure reports None`` () =
+    let seen = ResizeArray()
+    let r = Region.column 0 [ spy seen "fixed" (RegionSize.Fixed 2); spy seen "fill" RegionSize.Fill ]
+    Region.render r 10 |> ignore
+    Assert.Equal<(string * int * int) list>([ "fixed", 10, 2; "fill", 10, Region.unboundedHeight ], told seen)
+    Assert.Equal<(string * int * int option) list>([ "fixed", 10, Some 2; "fill", 10, None ], Region.measure r 10 None)
+    // arithmetic on the unbounded height does not overflow
+    let list = Region.leafIn "l" RegionSize.Fill (fun _ h -> [ 1..5 ] |> List.truncate (max 1 (h - 2)) |> List.map string |> String.concat "\n")
+    Assert.Equal("1\n2\n3\n4\n5", Region.render list 10)
+
+[<Fact>]
+let ``a leafIn that draws more lines than it has is cut`` () =
+    let r = Region.column 0 [ Region.leafIn "a" (RegionSize.Fixed 2) (fun _ _ -> "1\n2\n3\n4"); Region.leaf "b" RegionSize.Fill (fun _ -> "z") ]
+    Assert.Equal("1\n2\nz", Region.renderIn r 5 3)
+
+[<Fact>]
+let ``leaf behaves the same as a leafIn that ignores the height`` () =
+    let build mk =
+        Region.column 1 [ mk "a" (RegionSize.Fixed 2); mk "b" RegionSize.Fill; Region.row 1 [ mk "c" RegionSize.Fill; mk "d" (RegionSize.Ratio 2) ] ]
+    let old = build (fun n s -> Region.leaf n s (fun w -> String.replicate w n))
+    let nu = build (fun n s -> Region.leafIn n s (fun w _ -> String.replicate w n))
+    for (w, h) in [ 20, 12; 7, 3; 1, 1 ] do
+        Assert.Equal(Region.renderIn old w h, Region.renderIn nu w h)
+    Assert.Equal(Region.render old 20, Region.render nu 20)
+
+[<Fact>]
+let ``sized changes the size of a leafIn`` () =
+    let seen = ResizeArray()
+    let r = Region.column 0 [ spy seen "a" RegionSize.Fill |> Region.sized (RegionSize.Fixed 2); spy seen "b" RegionSize.Fill ]
+    Region.renderIn r 5 6 |> ignore
+    Assert.Equal<(string * int * int) list>([ "a", 5, 2; "b", 5, 4 ], told seen)
+
+[<Fact>]
+let ``a Viewport-driven list leaf shows the cursor row when its height changes`` () =
+    let items = [ 0..29 ] |> List.map (fun i -> "item" + string i)
+    let list cursor =
+        Region.leafIn "list" RegionSize.Fill (fun w h ->
+            let start = Viewport.windowStart items.Length h cursor
+            items |> List.skip start |> List.truncate h |> List.mapi (fun i t -> (if start + i = cursor then "> " else "  ") + t) |> String.concat "\n")
+    for h in [ 3; 5; 10; 40 ] do
+        for cursor in [ 0; 12; 29 ] do
+            let lines = Region.renderIn (Region.column 0 [ list cursor; Region.leaf "f" (RegionSize.Fixed 1) (fun _ -> "foot") ]) 20 (h + 1) |> fun s -> s.Split('\n')
+            Assert.Equal(h + 1, lines.Length)
+            Assert.Equal(1, lines |> Array.filter (fun l -> l = "> item" + string cursor) |> Array.length)
+            Assert.Equal("foot", lines[h])

@@ -137,6 +137,17 @@ v1.4.0  ·  last run 12:04
 
 `Fixed n` is exactly `n` columns (or lines, in a column), `Ratio w` shares what is left by weight and `Fill` is `Ratio 1`. The shares always add up to the width, so ten columns in three equal parts are 4, 3 and 3. Rows and columns nest to any depth; give a nested one a size with `Region.sized (RegionSize.Ratio 2)`. When the whole thing has a height (a full-screen view), use `Region.renderIn layout width height`: the regions that are not fixed share the height and content is padded or cut to it. `Region.measure` lists each region's width and height without drawing, which is handy in tests.
 
+When a region needs to know how many lines it has, for a scrolling list that keeps its cursor in view, use `Region.leafIn`, whose function takes the width and then the height:
+
+```fsharp
+let list (cursor: int) =
+    Region.leafIn "list" RegionSize.Fill (fun width height ->
+        let start = Viewport.windowStart items.Length height cursor
+        items |> List.skip start |> List.truncate height |> String.concat "\n")
+```
+
+Under `Region.render` there is no height and the leaf is told `Region.unboundedHeight`, so it draws every row.
+
 A grid is a good region: `Region.leaf "main" RegionSize.Fill (fun w -> Block.grid GridOptions.defaults cards w)` lays the cards out for whatever width the main area ends up with.
 
 ## Fit the terminal
