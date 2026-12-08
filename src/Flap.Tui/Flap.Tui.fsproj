@@ -26,12 +26,16 @@
     <Compile Include="Decoder.fs" />
     <Compile Include="Input.fs" />
     <Compile Include="Program.fs" />
+    <Compile Include="Timers.fs" />
     <Compile Include="Render.fs" />
+    <Compile Include="Screen.fs" />
     <Compile Include="Scripted.fs" />
     <Compile Include="NoTerminal.fs" />
     <!-- Real terminal, .NET only (each file is empty under Fable) -->
     <Compile Include="RawMode.fs" />
     <Compile Include="Stdin.fs" />
+    <Compile Include="Host.fs" />
+    <Compile Include="Tui.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />

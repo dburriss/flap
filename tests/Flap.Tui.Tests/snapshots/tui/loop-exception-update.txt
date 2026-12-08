@@ -1,0 +1,5 @@
+raw on
+> \e[?1049h\e[?25l\e[2J\e[H\e[?2004h
+> \e[1;1H\e[0m\e[2Kx\e[0m
+> \e[?2004l\e[0m\e[?25h\e[?1049l
+raw off

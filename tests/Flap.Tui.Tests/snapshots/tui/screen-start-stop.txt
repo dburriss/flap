@@ -1,0 +1,12 @@
+alternate start:
+\e[?1049h\e[?25l\e[2J\e[H\e[?2004h
+
+alternate stop:
+\e[?2004l\e[0m\e[?25h\e[?1049l
+
+inline start:
+\e[?25l\e[?2004h
+
+inline stop:
+\e[?2004l\r\n
+\e[0m\e[?25h

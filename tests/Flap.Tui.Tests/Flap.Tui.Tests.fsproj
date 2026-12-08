@@ -25,6 +25,10 @@
     <Compile Include="RenderSnapshotTests.fs" />
     <Compile Include="ScriptedTests.fs" />
     <Compile Include="NoTerminalTests.fs" />
+    <Compile Include="TimersTests.fs" />
+    <Compile Include="ScreenTests.fs" />
+    <Compile Include="FakeHost.fs" />
+    <Compile Include="TuiTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

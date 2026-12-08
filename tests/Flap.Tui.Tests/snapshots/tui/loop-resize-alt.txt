@@ -1,0 +1,7 @@
+raw on
+> \e[?1049h\e[?25l\e[2J\e[H\e[?2004h
+> \e[1;1H\e[0m\e[2KFilter: \e[0m\e[2;1H\e[0m\e[2K> a\e[0m\e[3;1H\e[0m\e[2K  b\e[0m\e[4;1H\e[0m\e[2K  c\e[0m\e[5;1H\e[0m\e[2K  d\e[0m\e[6;1H\e[0m\e[2K  e\e[0m\e[1;9H\e[?25h
+> \e[?25l\e[2J\e[H\e[1;1H\e[0m\e[2KFilter: \e[0m\e[2;1H\e[0m\e[2K> a\e[0m\e[3;1H\e[0m\e[2K  b\e[0m\e[4;1H\e[0m\e[2K  c\e[0m\e[5;1H\e[0m\e[2K  d\e[0m\e[6;1H\e[0m\e[2K  e\e[0m\e[7;1H\e[0m\e[2K  f\e[0m\e[8;1H\e[0m\e[2K  g\e[0m\e[1;9H\e[?25h
+> \e[?25l\e[1;1H\e[0m\e[2KFilter: q\e[0m\e[2;1H\e[J\e[1;10H\e[?25h
+> \e[?2004l\e[0m\e[?25h\e[?1049l
+raw off

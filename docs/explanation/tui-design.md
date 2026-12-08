@@ -1,6 +1,6 @@
 # Design sketch: full-screen terminal UIs
 
-Status: proposal, partly built. A throwaway spike exists (`samples/Flap.TuiSpike`). The input parser (build step 2) and the pure half of the program loop (build step 3: the program types, `step`, the frame diff, the scripted runner and the no-terminal decision) are built in the new `Flap.Tui` package, which is not packable yet. Not built: the real loop (threads, raw mode, the terminal driver), height-aware `Region`, and the components. It records the decisions to settle before writing code.
+Status: proposal, partly built. The input parser (build step 2) and the program loop (build step 3: the program types, `step`, the frame diff, the scripted runner, the no-terminal decision and the real driver, `Tui.run`) are built in the new `Flap.Tui` package, which is not packable yet. `samples/Flap.TuiSpike` began as the throwaway Screen spike and now runs on `Tui.run`. Not built: height-aware `Region`, the components, and the Windows and Linux terminal sides. It records the decisions to settle before writing code.
 
 ## Where we start
 
@@ -109,6 +109,19 @@ When stdin or the output is not a terminal, `CI` is set, or `TERM` is `dumb`, a 
 
 `Scripted.run options program cues` (in `Flap.Tui`, built) feeds a list of cues to a program with no terminal, no threads and no waiting, and returns the final model, the frame after `Init` and after every input, the text the loop would have written (`Output`), the text that hands the terminal back (`Leave`), every flattened command seen, and whether it quit. A cue is `Send input` or `Advance span`; time is virtual, so `After` messages and ticks fall due when the clock reaches them (`After` before ticks when they fall due together). `Run` functions are called in place with a token that is never cancelled and their result is delivered next; a closure cannot be matched to a scripted result, so a test that wants another result builds the program with another function. The run stops at `Quit` after drawing that update's frame, and an endless chain of zero-delay `After`s is stopped with an error rather than hanging. `Flap.Tui`'s own tests pin frames and `Output` with `Snapshot.verify`. It stays out of `Flap.Testing` until the shape is proven; check with the owner before adding it (see AGENTS.md).
 
+### The driver
+
+`Tui.run options program` (`Tui.runWith host options program` for tests) returns an `Outcome`: `Quit model`, `Failed message`, `Printed` (a static view was written) or `UseCustom` (nothing ran; the caller runs its own handler). The caller decides what to print and exit with. `Options` holds the `Mode`, the `NoTerminal` fallback, the escape timeout and `CtrlCQuits` (default true: in raw mode Ctrl+C is the byte 3, so a program that ignored it would trap the user; false delivers it as a key).
+
+`Host` is a record of functions: `Environment`, `Write`, `Size`, `Now`, `Await` (the one place the loop blocks), `Post`, `Spawn` and `Start` (enter raw mode and feed input, resizes and signals; it is given the loop's idempotent hand-back to call from an unhandled exception). `Host.system ()` is the real one: a `BlockingCollection` is the queue, a reader thread runs `EventReader` over `Stdin.source`, and `Terminal.OnResize`, `Console.CancelKeyPress` and SIGTERM post into it. A test host has a fake clock that moves only when the loop waits, scripted signals and a log, so the loop is tested with no threads and no sleeping (`FakeHost.fs`).
+
+The loop's decisions are pure and shared with `Scripted.run`: `Timers` (when `After` messages and ticks fall due, and in which order), `Screen.start` and `Screen.stop` (the text), `NoTerminal.decide`, `Program.step` and `Render`. What is left in `Tui` is the plumbing: a `while` over `Await`.
+
+- `Init`, `Update`, `View` and `Subscribe` run on the calling thread, one at a time. A `Run` function runs on the pool; its result, or its exception, is posted back as a call on the loop thread. An exception is rethrown there, after the terminal is handed back, so the caller sees it. A result after `Quit` is dropped, the token is cancelled and the loop does not wait.
+- Every way out goes through one lock-guarded `leave` that writes `Screen.stop` and restores raw mode once. Writes after it are dropped, so an unhandled exception on another thread cannot draw over a restored terminal.
+- A timer that falls due is delivered, then the queue is polled once without waiting, so a program that keeps asking for zero-delay work does not starve input. A tick that missed whole intervals carries on from the latest one instead of firing them back to back. `Event.Tick` carries the nominal interval.
+- `Scripted.run` does not write bracketed paste on and off (`Screen` does, in the real loop), so its `Output` and `Leave` are what `Render` writes.
+
 ## Open decisions
 
 1. ~~Package: new `Flap.Tui`, or inside `Flap.Console`?~~ **Settled: a new package, `Flap.Tui`, depending on `Flap.Console` and not on `Flap`.** It keeps `Flap.Console` free of the loop and raw input. It lives in `src/Flap.Tui` with `tests/Flap.Tui.Tests`; it is not packable, and not in `publish.sh` or the release workflow, until it is ready to ship.
@@ -125,7 +138,7 @@ When stdin or the output is not a terminal, `CI` is set, or `TERM` is `dumb`, a 
 
 1. `Screen`: alternate screen, raw mode, restore guard, line diff. A throwaway demo to find AOT and platform problems early.
 2. Input parser with timeout read, `KeyPress`, scripted input for tests.
-3. `Program` loop with `Cmd` and `Sub`, plus the scripted test runner. **Pure half built**: the types, `Program.step`, `Render`, `Scripted.run` and `NoTerminal.decide`. Still to do: the real loop (reader thread and queue, `Cmd.Run` on the thread pool, timers for `After` and `Sub.Tick`, `Resize` from SIGWINCH, cancelling on quit), the `Screen` that writes `Render`'s text and restores the terminal, enabling bracketed paste, and building the `Environment` from the process.
+3. `Program` loop with `Cmd` and `Sub`, plus the scripted test runner. **Built**: the types, `Program.step`, `Render`, `Scripted.run`, `NoTerminal.decide`, `Timers`, `Screen` and the real driver `Tui.run` (see "The driver"). Checked on macOS arm64 with the published Native AOT binary (below). Not done: Windows (`RawMode` has no implementation), Linux and a real terminal emulator are unverified.
 4. Height-aware `Region`.
 5. Components, one at a time: list, text input, scroll, tabs.
 6. A first real client: a subcommand that opens a filterable, scrollable table.
@@ -140,3 +153,13 @@ Checked on macOS arm64 with the published Native AOT binary, driven through a pt
 - `Region.renderIn` already exists and fits the header, list and footer layout. A leaf only gets a width, so the list had to compute its own page size from the height. This supports the height-aware leaf in build step 4.
 - The spike does not split a read that holds several keys (`jjj` in one read is ignored) and has no lone-Escape timeout. The input parser (build step 2) must do both.
 - No `sprintf` anywhere; no AOT or trim warnings with `--reflectionfree`.
+
+## Driver findings (`Tui.run`, `samples/Flap.TuiSpike`)
+
+The sample now runs on `Tui.run` and the spike's own `Screen`, `RawMode` and reader are gone. Checked on macOS arm64 with the published Native AOT binary (`dotnet publish -c Release -r osx-arm64`, no trim or AOT warnings, no `sprintf`), driven through a pty, in the alternate screen and with `--inline`. After each run the pty is in cooked mode with echo, the cursor is shown, bracketed paste is off, and (alternate screen) the main screen is back:
+
+- `q`, Ctrl+C as the byte 3, an external SIGINT, an external SIGTERM: exit 0.
+- An exception in `Update`, an exception in a `Run` function (rethrown on the loop thread) and an exception nobody catches on a pool thread: the terminal is restored, then the process ends by SIGABRT with the runtime's message printed on the restored screen.
+- A resize (the view redraws at the new size, inline too), `Cmd.Print` (a line in the scrollback inline, nothing in the alternate screen), a bracketed paste (one event), a lone Escape followed by a key (decoded as two keys), and one-second ticks.
+
+Not verified: Linux (`cfmakeraw` and the `termios` size are the unknowns), Windows (no raw mode), a real terminal emulator (a pty shows what is written, not how it looks), SIGKILL (cannot be handled), and an inline UI taller than the window while it scrolls. The Fable build compiles the pure files (`Timers`, `Screen` included); `Host`, `Tui`, `RawMode` and `Stdin` are empty under Fable.

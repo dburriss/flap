@@ -1,16 +1,8 @@
 module Flap.TuiSpike.Program
 
 open System
-open System.Collections.Concurrent
-open System.Text
 open Flap.Console
 open Flap.Tui
-
-type Ev =
-    | Input of Event
-    | Resized of int * int
-    | Quit
-    | Crash
 
 let items =
     [ for i in 1..200 ->
@@ -48,12 +40,7 @@ let isChar (c: char) (e: Event) =
     | Event.Key p -> p = KeyPress.ofChar (string c)
     | _ -> false
 
-let isCtrlC (e: Event) =
-    match e with
-    | Event.Key p -> p = KeyPress.withCtrl (KeyPress.ofChar "c")
-    | _ -> false
-
-let view (width: int) (height: int) (cursor: int) (stats: string) : string[] =
+let view (width: int) (height: int) (cursor: int) (stats: string) : string list =
     let page = max 1 (height - 2)
     let start = Viewport.windowStart items.Length page cursor
 
@@ -79,122 +66,71 @@ let view (width: int) (height: int) (cursor: int) (stats: string) : string[] =
               Region.leaf "list" RegionSize.Fill list
               Region.leaf "footer" (RegionSize.Fixed 1) footer ]
 
-    (Region.renderIn region width height).Split('\n')
+    (Region.renderIn region width height).Split('\n') |> List.ofArray
+
+type Msg = Done
+
+type Model =
+    { Cursor: int
+      Last: string
+      Size: Size
+      Ticks: int }
+
+let program: Program<Model, Msg> =
+    let page (m: Model) = max 1 (m.Size.Height - 2)
+
+    { Init = fun size -> { Cursor = 0; Last = "-"; Size = size; Ticks = 0 }, Cmd.none
+      Update =
+        fun input m ->
+            match input with
+            | Input.Msg Done -> m, Cmd.none
+            | Input.Event(Event.Resize s) -> { m with Size = s }, Cmd.none
+            | Input.Event(Event.Tick _) -> { m with Ticks = m.Ticks + 1 }, Cmd.none
+            | Input.Event e ->
+                let m = { m with Last = describe e }
+
+                if isChar 'q' e then
+                    m, Cmd.Quit
+                elif isChar 'c' e then
+                    failwith "spike crash in update (the loop thread)"
+                elif isChar 'e' e then
+                    // an exception in a Cmd.Run function comes back to the loop thread
+                    m, Cmd.Run(fun _ -> failwith "spike crash in a Run function")
+                elif isChar 't' e then
+                    // an exception nobody catches, on a pool thread: only the unhandled-exception hook can restore
+                    m,
+                    Cmd.Run(fun _ ->
+                        Threading.ThreadPool.QueueUserWorkItem(fun _ -> failwith "spike crash on a pool thread") |> ignore
+                        Done)
+                elif isChar 'p' e then
+                    m, Cmd.Print("printed above the UI at tick " + m.Ticks.ToString())
+                else
+                    match e with
+                    | Event.Key p ->
+                        let key =
+                            match KeyPress.toKey p with
+                            | Some(Key.Character 'j') -> Some Key.Down
+                            | Some(Key.Character 'k') -> Some Key.Up
+                            | other -> other
+
+                        match key |> Option.bind (Viewport.navigate (page m) items.Length m.Cursor) with
+                        | Some c -> { m with Cursor = c }, Cmd.none
+                        | None -> m, Cmd.none
+                    | _ -> m, Cmd.none
+      View =
+        fun size m ->
+            let stats = "last " + m.Last + " ticks " + m.Ticks.ToString()
+            Frame.ofLines (view size.Width size.Height m.Cursor stats)
+      Subscribe = fun _ -> [ Sub.Tick(TimeSpan.FromSeconds 1.0) ] }
 
 [<EntryPoint>]
 let main argv =
-    let useStty = argv |> Array.contains "--stty"
-    let term = Terminal.system ()
+    let mode = if argv |> Array.contains "--inline" then Mode.Inline else Mode.AlternateScreen
 
-    if not term.IsTty || Console.IsInputRedirected then
-        Console.Error.WriteLine "flap-tui-spike: needs an interactive terminal"
+    match Tui.run { Tui.options with Mode = mode } program with
+    | Outcome.Quit _
+    | Outcome.Printed
+    | Outcome.UseCustom -> 0
+    | Outcome.Failed message ->
+        Console.Error.WriteLine("flap-tui-spike: " + message)
         2
-    else
-        let enter = if useStty then RawMode.enterStty else Flap.Tui.RawMode.enter
-
-        match enter () with
-        | Error e ->
-            Console.Error.WriteLine("raw mode failed: " + e)
-            1
-        | Ok restore ->
-            let screen = Screen((fun s -> term.Write s), restore)
-            let events = new BlockingCollection<Ev>()
-
-            // every way out goes through screen.Leave
-            AppDomain.CurrentDomain.UnhandledException.Add(fun e ->
-                screen.Leave()
-                Console.Error.WriteLine("unhandled: " + (e.ExceptionObject.ToString())))
-
-            Console.CancelKeyPress.Add(fun e ->
-                // SIGINT from outside (kill -INT); raw mode has ISIG off, so a typed Ctrl+C is byte 3 below
-                e.Cancel <- true
-                events.Add Quit)
-
-            use _term =
-                System.Runtime.InteropServices.PosixSignalRegistration.Create(
-                    System.Runtime.InteropServices.PosixSignal.SIGTERM,
-                    fun ctx ->
-                        ctx.Cancel <- true
-                        events.Add Quit
-                )
-
-            let unsubscribe = term.OnResize(fun (w, h) -> events.Add(Resized(w, h)))
-
-            let reader =
-                Threading.Thread(
-                    (fun () ->
-                        // Flap.Tui reads fd 0 itself (never Console.In) and decodes keys, with an escape timeout
-                        let next = EventReader.create EventReader.defaultEscapeTimeoutMs (Stdin.source ())
-
-                        try
-                            let mutable go = true
-
-                            while go do
-                                match next () with
-                                | Some e -> events.Add(Input e)
-                                | None ->
-                                    go <- false
-                                    events.Add Quit
-                        with _ ->
-                            events.Add Quit),
-                    IsBackground = true
-                )
-
-            try
-                screen.Enter()
-                reader.Start()
-                let mutable cursor = 0
-                let mutable width = term.Width()
-                let mutable height = term.Height()
-                let mutable running = true
-
-                let mutable last = "-"
-
-                let stats () =
-                    "last " + last + " frames " + screen.FramesDrawn.ToString() + " lines " + screen.LinesWritten.ToString() + " bytes " + screen.BytesWritten.ToString()
-
-                let draw () = screen.Draw(view width height cursor (stats ()))
-                draw ()
-
-                while running do
-                    match events.Take() with
-                    | Quit -> running <- false
-                    | Crash -> failwith "spike crash on the loop thread"
-                    | Resized(w, h) ->
-                        width <- w
-                        height <- h
-                        screen.Invalidate()
-                        draw ()
-                    | Input e ->
-                        last <- describe e
-
-                        if isCtrlC e || isChar 'q' e then
-                            running <- false // Ctrl+C (byte 3 in raw mode) or q
-                        elif isChar 'c' e then
-                            events.Add Crash // c: crash on the loop thread
-                        elif isChar 't' e then
-                            // t: crash on a thread-pool thread (never reaches the loop's try/finally)
-                            Threading.ThreadPool.QueueUserWorkItem(fun _ -> failwith "spike crash on a pool thread")
-                            |> ignore
-                        else
-                            match e with
-                            | Event.Key p ->
-                                let key =
-                                    match KeyPress.toKey p with
-                                    | Some(Key.Character 'j') -> Some Key.Down
-                                    | Some(Key.Character 'k') -> Some Key.Up
-                                    | other -> other
-
-                                match key |> Option.bind (Viewport.navigate (max 1 (height - 2)) items.Length cursor) with
-                                | Some c -> cursor <- c
-                                | None -> ()
-                            | Event.Paste _
-                            | Event.Resize _
-                            | Event.Tick _ -> ()
-
-                        draw ()
-
-                0
-            finally
-                unsubscribe ()
-                screen.Leave()

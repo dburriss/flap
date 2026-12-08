@@ -1,0 +1,13 @@
+raw on
+> \e[?25l\e[?2004h
+> \r\e[0m\e[2KCount: 0\e[0m\r\n
+\e[0m\e[2KTicks: 0\e[0m
+> \e[1A\r\e[0m\e[2KCount: 1\e[0m
+> \r\e[Jcount is 1\e[0m\r\n
+
+> \r\e[0m\e[2KCount: 1\e[0m\r\n
+\e[0m\e[2KTicks: 0\e[0m
+> \e[1A\r\e[0m\e[2KCount: 2\e[0m
+> \e[?2004l\e[1B\r\n
+\e[0m\e[?25h
+raw off

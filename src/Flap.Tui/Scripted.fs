@@ -64,21 +64,17 @@ module Scripted =
         let mode = options.Mode
         let size = ref options.ScreenSize
         let clock = ref TimeSpan.Zero
-        let sequence = ref 0
         let deliveries = ref 0
         let quit = ref false
         let state = ref (Render.initial options.ScreenSize)
-        let pending = ResizeArray<TimeSpan * int * 'msg>()
-        // running tick subscriptions: the interval and when it last fired
-        let timers = ref ([]: (TimeSpan * TimeSpan) list)
+        let timers = ref Timers.empty<'msg>
         let frames = ResizeArray<Frame>()
         let output = ResizeArray<string>()
         let cmds = ResizeArray<Cmd<'msg>>()
         output.Add(Render.enter mode)
 
-        let schedule (due: TimeSpan) (msg: 'msg) =
-            sequence.Value <- sequence.Value + 1
-            pending.Add((due, sequence.Value, msg))
+        let schedule (delay: TimeSpan) (msg: 'msg) =
+            timers.Value <- Timers.after clock.Value delay msg timers.Value
 
         let write (text: string) = if text <> "" then output.Add text
 
@@ -90,20 +86,7 @@ module Scripted =
             write text
 
         let syncTimers (model: 'model) =
-            let wanted =
-                program.Subscribe model
-                |> List.choose (fun s ->
-                    match s with
-                    | Sub.Tick interval when interval > TimeSpan.Zero -> Some interval
-                    | Sub.Tick _ -> None)
-                |> List.distinct
-
-            timers.Value <-
-                wanted
-                |> List.map (fun interval ->
-                    match timers.Value |> List.tryFind (fun (i, _) -> i = interval) with
-                    | Some running -> running
-                    | None -> interval, clock.Value)
+            timers.Value <- Timers.sync clock.Value (program.Subscribe model) timers.Value
 
         // act on what an update (or Init) asked for, then draw
         let settle (model: 'model) (asked: Cmd<'msg> list) =
@@ -113,8 +96,8 @@ module Scripted =
                 if not quit.Value then
                     match cmd with
                     | Cmd.Quit -> quit.Value <- true
-                    | Cmd.After(delay, msg) -> schedule (clock.Value + (if delay > TimeSpan.Zero then delay else TimeSpan.Zero)) msg
-                    | Cmd.Run work -> schedule clock.Value (work CancellationToken.None)
+                    | Cmd.After(delay, msg) -> schedule delay msg
+                    | Cmd.Run work -> schedule TimeSpan.Zero (work CancellationToken.None)
                     | Cmd.Print text ->
                         let written, next = Render.print mode state.Value text
                         state.Value <- next
@@ -148,41 +131,12 @@ module Scripted =
             let moving = ref true
 
             while moving.Value && not quit.Value do
-                let nextAfter =
-                    if pending.Count = 0 then
-                        None
-                    else
-                        let mutable best = 0
-
-                        for i in 1 .. pending.Count - 1 do
-                            let (d, s, _) = pending.[i]
-                            let (bd, bs, _) = pending.[best]
-                            if d < bd || (d = bd && s < bs) then best <- i
-
-                        let (d, _, _) = pending.[best]
-                        Some(best, d)
-
-                let nextTick =
-                    match timers.Value with
-                    | [] -> None
-                    | ts -> Some(ts |> List.map (fun (interval, last) -> last + interval, interval) |> List.min)
-
-                match nextAfter, nextTick with
-                | Some(index, due), Some(tickDue, _) when due <= target && due <= tickDue ->
-                    let (_, _, msg) = pending.[index]
-                    pending.RemoveAt index
+                match Timers.take target timers.Value with
+                | Some(due, input, rest) ->
+                    timers.Value <- rest
                     clock.Value <- due
-                    deliver (Input.Msg msg)
-                | Some(index, due), None when due <= target ->
-                    let (_, _, msg) = pending.[index]
-                    pending.RemoveAt index
-                    clock.Value <- due
-                    deliver (Input.Msg msg)
-                | _, Some(tickDue, interval) when tickDue <= target ->
-                    clock.Value <- tickDue
-                    timers.Value <- timers.Value |> List.map (fun (i, last) -> if i = interval then i, tickDue else i, last)
-                    deliver (Input.Event(Event.Tick interval))
-                | _ ->
+                    deliver input
+                | None ->
                     clock.Value <- target
                     moving.Value <- false
 
