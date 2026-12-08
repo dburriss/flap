@@ -28,6 +28,8 @@
     <Compile Include="Program.fs" />
     <Compile Include="Timers.fs" />
     <Compile Include="Render.fs" />
+    <Compile Include="Component.fs" />
+    <Compile Include="TextInput.fs" />
     <Compile Include="Screen.fs" />
     <Compile Include="Scripted.fs" />
     <Compile Include="NoTerminal.fs" />

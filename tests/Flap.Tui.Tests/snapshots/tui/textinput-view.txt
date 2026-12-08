@@ -1,0 +1,83 @@
+focused
+|> hello|
+cursor 0,7
+
+unfocused, no colour
+|  hello|
+no cursor
+
+focused, colour
+|\e[36m> \e[0mhello|
+cursor 0,7
+
+unfocused, colour
+|\e[2m> \e[0mhello|
+no cursor
+
+cursor in the middle
+|> hello|
+cursor 0,5
+
+placeholder, focused
+|> type here|
+cursor 0,2
+
+placeholder, unfocused, colour
+|\e[2m> \e[0m\e[2mtype here\e[0m|
+no cursor
+
+placeholder cut to the width
+|> a very l|
+cursor 0,2
+
+long text, cursor at the end
+|> fox jumps|
+cursor 0,11
+
+long text, cursor at the start
+|> the quick |
+cursor 0,2
+
+long text, cursor in the middle (no stored start)
+|> he quick b|
+cursor 0,11
+
+wide characters
+|> 日本語|
+cursor 0,8
+
+wide character under the cursor
+|> 日本語|
+cursor 0,6
+
+masked
+|> ••••••|
+cursor 0,8
+
+masked, ascii glyphs
+|> ******|
+cursor 0,8
+
+masked with your own mask
+|> ######|
+cursor 0,8
+
+silent
+|> |
+cursor 0,2
+
+no prompt
+|abc|
+cursor 0,3
+
+width 3 drops a prompt that leaves no room
+|cd|
+cursor 0,2
+
+width 1
+||
+cursor 0,0
+
+width 0
+||
+no cursor

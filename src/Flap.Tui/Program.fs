@@ -64,6 +64,14 @@ module Frame =
     let withCursor (row: int) (column: int) (frame: Frame) : Frame =
         { frame with Cursor = Some { Row = row; Column = column } }
 
+    /// `frame` with its cursor moved down by `rows` and right by `columns`, for placing a component's frame (whose
+    /// cursor is relative to the component) in a bigger one. The lines are not changed. No cursor stays none.
+    let shiftCursor (rows: int) (columns: int) (frame: Frame) : Frame =
+        { frame with
+            Cursor =
+                frame.Cursor
+                |> Option.map (fun c -> { Row = c.Row + rows; Column = c.Column + columns }) }
+
 /// What an update receives: something the terminal or loop reports, or a message the program sent itself
 /// (with `Cmd.After` or `Cmd.Run`).
 [<RequireQualifiedAccess>]

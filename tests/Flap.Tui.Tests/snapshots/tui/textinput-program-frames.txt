@@ -1,0 +1,54 @@
+frame 1
+|Search|
+|Filter: type to filt|
+cursor 1,8
+
+frame 2
+|Search|
+|Filter: f|
+cursor 1,9
+
+frame 3
+|Search|
+|Filter: fo|
+cursor 1,10
+
+frame 4
+|Search|
+|Filter: fo|
+cursor 1,8
+
+frame 5
+|Search|
+|Filter: xfo|
+cursor 1,9
+
+frame 6
+|Search|
+|Filter: xbar bazfo|
+cursor 1,16
+
+frame 7
+|Search|
+|Filter: type to filt|
+cursor 1,8
+
+frame 8
+|Search|
+|Filter: o|
+cursor 1,9
+
+frame 9
+|Search|
+|Filter: ok|
+cursor 1,10
+
+frame 10
+|Search|
+|Filter: ok|
+cursor 1,9
+
+frame 11
+|Search|
+|Filter: ok|
+cursor 1,9

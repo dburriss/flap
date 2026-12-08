@@ -24,6 +24,7 @@
     <Compile Include="RenderTests.fs" />
     <Compile Include="RenderSnapshotTests.fs" />
     <Compile Include="ScriptedTests.fs" />
+    <Compile Include="TextInputTests.fs" />
     <Compile Include="NoTerminalTests.fs" />
     <Compile Include="TimersTests.fs" />
     <Compile Include="ScreenTests.fs" />

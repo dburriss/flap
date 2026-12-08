@@ -40,14 +40,16 @@ let isChar (c: char) (e: Event) =
     | Event.Key p -> p = KeyPress.ofChar (string c)
     | _ -> false
 
-let view (width: int) (height: int) (cursor: int) (stats: string) : string list =
+let filterOptions = { TextInput.options with Prompt = "/ "; Placeholder = "type to filter, Tab for the list" }
+
+let view (width: int) (height: int) (cursor: int) (stats: string) (rows: string list) (filter: Frame) : string list =
     let header = "\u001b[1;7m" + Width.pad Align.Left width (" Flap TUI spike  " + width.ToString() + "x" + height.ToString()) + "\u001b[0m"
 
     let list (w: int) (page: int) =
         let page = max 1 page
-        let start = Viewport.windowStart items.Length page cursor
+        let start = Viewport.windowStart rows.Length page cursor
 
-        items
+        rows
         |> List.skip start
         |> List.truncate page
         |> List.mapi (fun i text ->
@@ -57,12 +59,13 @@ let view (width: int) (height: int) (cursor: int) (stats: string) : string list 
         |> String.concat "\n"
 
     let footer w =
-        "\u001b[2m" + Width.pad Align.Left w (Width.truncate w (" j/k arrows PgUp/PgDn Home/End, q quit. " + stats)) + "\u001b[0m"
+        "\u001b[2m" + Width.pad Align.Left w (Width.truncate w (" Tab list/filter, arrows PgUp/PgDn Home/End, Esc clears, Ctrl+C quits. " + stats)) + "\u001b[0m"
 
     let region =
         Region.column
             0
             [ Region.leaf "header" (RegionSize.Fixed 1) (fun _ -> header)
+              Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
               Region.leafIn "list" RegionSize.Fill list
               Region.leaf "footer" (RegionSize.Fixed 1) footer ]
 
@@ -71,25 +74,53 @@ let view (width: int) (height: int) (cursor: int) (stats: string) : string list 
 type Msg = Done
 
 type Model =
-    { Cursor: int
+    { Filter: TextInput
+      FilterFocused: bool
+      Cursor: int
       Last: string
       Size: Size
       Ticks: int }
 
-let program: Program<Model, Msg> =
-    let page (m: Model) = max 1 (m.Size.Height - 2)
+let look = Ask.defaultLook ColourLevel.Colour16
 
-    { Init = fun size -> { Cursor = 0; Last = "-"; Size = size; Ticks = 0 }, Cmd.none
+let program: Program<Model, Msg> =
+    let page (m: Model) = max 1 (m.Size.Height - 3)
+    let rows (m: Model) = Viewport.filter id items (TextInput.text m.Filter) |> List.map snd
+
+    // keys the list uses: arrows, PageUp/PageDown, Home/End
+    let navigate (m: Model) (p: KeyPress) =
+        match KeyPress.toKey p |> Option.bind (Viewport.navigate (page m) (List.length (rows m)) m.Cursor) with
+        | Some c -> { m with Cursor = c }
+        | None -> m
+
+    { Init = fun size -> { Filter = TextInput.empty; FilterFocused = true; Cursor = 0; Last = "-"; Size = size; Ticks = 0 }, Cmd.none
       Update =
         fun input m ->
             match input with
             | Input.Msg Done -> m, Cmd.none
             | Input.Event(Event.Resize s) -> { m with Size = s }, Cmd.none
             | Input.Event(Event.Tick _) -> { m with Ticks = m.Ticks + 1 }, Cmd.none
+            | Input.Event(Event.Paste _ as e) when m.FilterFocused ->
+                let text = match e with Event.Paste t -> t | _ -> ""
+                let u = TextInput.updatePaste filterOptions text m.Filter
+                { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Cursor = 0; Last = describe e }, Cmd.none
+            | Input.Event(Event.Key p as e) when m.FilterFocused ->
+                let m = { m with Last = describe e }
+                let u = TextInput.update filterOptions p m.Filter
+
+                match u.Outcome with
+                | KeyOutcome.Edited -> { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Cursor = 0 }, Cmd.none
+                | KeyOutcome.Moved -> { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }, Cmd.none
+                | KeyOutcome.Cancelled -> { m with Filter = TextInput.clear m.Filter; Cursor = 0 }, Cmd.none
+                | KeyOutcome.Submitted -> { m with FilterFocused = false }, Cmd.none
+                | KeyOutcome.Ignored ->
+                    if p = KeyPress.plain KeyCode.Tab then { m with FilterFocused = false }, Cmd.none else navigate m p, Cmd.none
             | Input.Event e ->
                 let m = { m with Last = describe e }
 
-                if isChar 'q' e then
+                if isChar '/' e || (match e with Event.Key p -> p = KeyPress.plain KeyCode.Tab | _ -> false) then
+                    { m with FilterFocused = true }, Cmd.none
+                elif isChar 'q' e then
                     m, Cmd.Quit
                 elif isChar 'c' e then
                     failwith "spike crash in update (the loop thread)"
@@ -107,20 +138,16 @@ let program: Program<Model, Msg> =
                 else
                     match e with
                     | Event.Key p ->
-                        let key =
-                            match KeyPress.toKey p with
-                            | Some(Key.Character 'j') -> Some Key.Down
-                            | Some(Key.Character 'k') -> Some Key.Up
-                            | other -> other
-
-                        match key |> Option.bind (Viewport.navigate (page m) items.Length m.Cursor) with
-                        | Some c -> { m with Cursor = c }, Cmd.none
-                        | None -> m, Cmd.none
+                        let p = if p = KeyPress.ofChar "j" then KeyPress.plain KeyCode.Down elif p = KeyPress.ofChar "k" then KeyPress.plain KeyCode.Up else p
+                        navigate m p, Cmd.none
                     | _ -> m, Cmd.none
       View =
         fun size m ->
             let stats = "last " + m.Last + " ticks " + m.Ticks.ToString()
-            Frame.ofLines (view size.Width size.Height m.Cursor stats)
+            let filter = TextInput.view filterOptions look m.FilterFocused size.Width m.Filter
+            let lines = view size.Width size.Height m.Cursor stats (rows m) filter
+            // the filter row is the second row of the screen: the field's cursor moves down by one
+            { Frame.shiftCursor 1 0 filter with Lines = lines }
       Subscribe = fun _ -> [ Sub.Tick(TimeSpan.FromSeconds 1.0) ] }
 
 [<EntryPoint>]
