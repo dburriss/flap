@@ -61,6 +61,7 @@
     <Compile Include="PromptTests.fs" />
     <Compile Include="ThemedOutputTests.fs" />
     <Compile Include="ViewportTests.fs" />
+    <Compile Include="EditBufferTests.fs" />
     <Compile Include="SelectPromptTests.fs" />
     <Compile Include="PasswordPromptTests.fs" />
     <Compile Include="SymbolTests.fs" />

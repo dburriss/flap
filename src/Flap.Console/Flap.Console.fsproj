@@ -98,6 +98,7 @@ A spinner no longer leaves the cursor hidden when the process is interrupted (Ct
     <Compile Include="Recording.fs" />
     <Compile Include="Input.fs" />
     <Compile Include="Viewport.fs" />
+    <Compile Include="EditBuffer.fs" />
     <Compile Include="Prompt.fs" />
     <Compile Include="Driver.fs" />
   </ItemGroup>

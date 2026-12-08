@@ -95,7 +95,7 @@ The loop merges input, resize, timers and command results into one queue. A read
 
 ### Components
 
-Stateful pieces are plain records with their own `update` and `view`, composed by the parent: `ListState` (on `Viewport`), `TextInput` (cursor, editing, optional mask), `Scroll`/viewport for long text and tables, `Tabs`. Focus is a field in the parent's model, not a framework feature. Overlays (modals) are drawn by the parent over the base frame at first; true z-order waits for a cell buffer.
+Stateful pieces are plain records with their own `update` and `view`, composed by the parent: `ListState` (on `Viewport`), `TextInput` (cursor, editing, optional mask; built on the pure `EditBuffer` in `Flap.Console`, which holds the text and a grapheme cursor and does the edits and the scrolling window, while the component maps keys to them), `Scroll`/viewport for long text and tables, `Tabs`. Focus is a field in the parent's model, not a framework feature. Overlays (modals) are drawn by the parent over the base frame at first; true z-order waits for a cell buffer.
 
 ### Height-aware layout
 

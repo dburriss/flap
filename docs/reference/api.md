@@ -494,6 +494,16 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Viewport.navigate page count cursor key` | `int option` | The new cursor for Up/Down (wrapping), PageUp/PageDown (clamped), Home or End; `None` for any other key or an empty list |
 | `Viewport.filter label items query` | `(int * 'a) list` | Items (with their index in the full list) whose label contains `query`, case-insensitively, prefix matches first; empty query keeps all |
 | `Viewport.clamp lo hi v` | `int` | `v` limited to `lo`..`hi` |
+| `EditBuffer` (`{ Text; Cursor }`) | record | One line of text being edited. `Cursor` is a grapheme index (`0`..number of graphemes), so it is never inside an emoji sequence or a letter with its combining marks, and does not depend on UTF-16 length or column width. Every function clamps an out-of-range cursor |
+| `EditBuffer.empty` / `ofText text` / `clear` / `length` / `clamp` | | A new buffer (`ofText` puts the cursor at the end), its number of graphemes, and the cursor limited to range |
+| `EditBuffer.insert text buffer` | `EditBuffer` | Insert at the cursor (a typed character or a paste) and move after it. Line breaks and tabs become a space; escape sequences and other control characters are dropped |
+| `EditBuffer.backspace` / `delete` | `EditBuffer` | Delete the grapheme before or after the cursor |
+| `EditBuffer.left` / `right` / `toStart` / `toEnd` | `EditBuffer` | Move the cursor by a grapheme, or to either end |
+| `EditBuffer.wordLeft` / `wordRight` / `deleteWordLeft` / `deleteWordRight` | `EditBuffer` | Move over or delete a word: a run of letters and digits; spaces, punctuation, symbols and emoji separate words, however many in a row |
+| `EditBuffer.killToEnd` / `killToStart` | `EditBuffer` | Delete from the cursor to the end, or from the start to the cursor |
+| `EditBuffer.cursorColumn buffer` | `int` | The display column of the cursor (a wide character is two columns) |
+| `EditBuffer.window room buffer` | `string * int` | The text to draw in a field `room` columns wide with the cursor in view, and the cursor's column in it. Never cuts a wide character |
+| `EditBuffer.windowFrom start room buffer` | `int * string * int` | The same, but scrolls only as far as it must from the grapheme `start` the last window began with, and returns the new start to keep in the model |
 
 | Type | Cases |
 |---|---|
