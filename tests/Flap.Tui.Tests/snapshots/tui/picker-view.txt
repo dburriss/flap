@@ -1,0 +1,167 @@
+start, 5 rows
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+no cursor
+
+middle
+|  item 13|
+|  item 14|
+|❯ item 15|
+|  item 16|
+|  (15/30)|
+no cursor
+
+end
+|  item 27|
+|  item 28|
+|  item 29|
+|❯ item 30|
+|  (30/30)|
+no cursor
+
+height 10
+|  item 1|
+|  item 2|
+|  item 3|
+|❯ item 4|
+|  item 5|
+|  item 6|
+|  item 7|
+|  item 8|
+|  item 9|
+|  (4/30)|
+no cursor
+
+height 2 (no footer)
+|  item 14|
+|❯ item 15|
+no cursor
+
+height 1
+|❯ item 15|
+no cursor
+
+height 0
+no cursor
+
+fits: no footer
+|  a|
+|❯ b|
+|  c|
+no cursor
+
+no footer option
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  item 5|
+no cursor
+
+filtered
+|  item 2|
+|❯ item 20|
+|  item 21|
+|  item 22|
+|  (2/11)|
+no cursor
+
+no matches
+|no matches|
+no cursor
+
+no items
+|no items|
+no cursor
+
+multi
+|  ◉ item 1|
+|  ◯ item 2|
+|❯ ◉ item 3|
+|  ◯ item 4|
+|  ◯ item 5|
+|  (3/30)|
+no cursor
+
+multi, ascii
+|  (x) item 1|
+|  ( ) item 2|
+|> (x) item 3|
+|  ( ) item 4|
+|  ( ) item 5|
+|  (3/30)|
+no cursor
+
+single, ascii
+|  item 1|
+|> item 2|
+|  (2/30)|
+no cursor
+
+focused, colour
+|  ◯ item 2|
+|\e[36m❯ ◉ item 3\e[0m|
+|  ◯ item 4|
+|\e[2m  (3/30)\e[0m|
+no cursor
+
+unfocused, colour
+|  ◯ item 2|
+|\e[2m❯ ◉ item 3\e[0m|
+|  ◯ item 4|
+|\e[2m  (3/30)\e[0m|
+no cursor
+
+unfocused, no colour keeps the pointer
+|  item 1|
+|❯ item 2|
+|  (2/30)|
+no cursor
+
+cut label
+|❯ item 1|
+|  item 2|
+|  (1/30)|
+no cursor
+
+wide characters, width 9
+|❯ 日本語…|
+|  short|
+|  😀 emo…|
+no cursor
+
+wide characters, width 6 (cut never splits)
+|❯ 日…|
+|  sho…|
+|  😀 …|
+no cursor
+
+width 3 (multi drops the box)
+|  …|
+|❯ …|
+|(3…|
+no cursor
+
+width 2 (no room for the pointer)
+|i…|
+|i…|
+|(…|
+no cursor
+
+width 1
+|…|
+|…|
+|…|
+no cursor
+
+width 0
+no cursor
+
+cursor past the end is clamped
+|  item 28|
+|❯ item 29|
+|  (11/11)|
+no cursor

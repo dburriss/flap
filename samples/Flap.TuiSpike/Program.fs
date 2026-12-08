@@ -42,24 +42,18 @@ let isChar (c: char) (e: Event) =
 
 let filterOptions = { TextInput.options with Prompt = "/ "; Placeholder = "type to filter, Tab for the list" }
 
-let view (width: int) (height: int) (cursor: int) (stats: string) (rows: string list) (filter: Frame) : string list =
+let look = Ask.defaultLook ColourLevel.Colour16
+
+let listOptions = { Picker.options id with ShowPosition = true; Multi = false }
+
+let view (width: int) (height: int) (picker: Picker) (focused: bool) (query: string) (stats: string) (filter: Frame) : string list =
     let header = "\u001b[1;7m" + Width.pad Align.Left width (" Flap TUI spike  " + width.ToString() + "x" + height.ToString()) + "\u001b[0m"
 
-    let list (w: int) (page: int) =
-        let page = max 1 page
-        let start = Viewport.windowStart rows.Length page cursor
-
-        rows
-        |> List.skip start
-        |> List.truncate page
-        |> List.mapi (fun i text ->
-            let row = start + i
-            let line = Width.pad Align.Left w (Width.truncate w ((if row = cursor then "> " else "  ") + text))
-            if row = cursor then "\u001b[7m" + line + "\u001b[0m" else line)
-        |> String.concat "\n"
+    let list (w: int) (h: int) =
+        String.concat "\n" (Picker.view listOptions look focused w h items query picker).Lines
 
     let footer w =
-        "\u001b[2m" + Width.pad Align.Left w (Width.truncate w (" Tab list/filter, arrows PgUp/PgDn Home/End, Esc clears, Ctrl+C quits. " + stats)) + "\u001b[0m"
+        "\u001b[2m" + Width.pad Align.Left w (Width.truncate w (" " + stats + "  Tab, arrows, PgUp/PgDn, Home/End, Enter selects, Esc clears, Ctrl+C quits.")) + "\u001b[0m"
 
     let region =
         Region.column
@@ -76,45 +70,42 @@ type Msg = Done
 type Model =
     { Filter: TextInput
       FilterFocused: bool
-      Cursor: int
+      List: Picker
       Last: string
       Size: Size
       Ticks: int }
 
-let look = Ask.defaultLook ColourLevel.Colour16
-
 let program: Program<Model, Msg> =
-    let page (m: Model) = max 1 (m.Size.Height - 3)
-    let rows (m: Model) = Viewport.filter id items (TextInput.text m.Filter) |> List.map snd
+    // the list is the three rows of chrome (header, filter, footer) short of the screen
+    let listHeight (size: Size) = max 1 (size.Height - 3)
+    let withPage (size: Size) (l: Picker) = Picker.withPage (Picker.pageOf listOptions (listHeight size)) l
+    let query (m: Model) = TextInput.text m.Filter
+    // j and k move the list only when the filter box does not have the keys
+    let optionsFor (m: Model) = { listOptions with ViKeys = not m.FilterFocused }
+    let updateList (m: Model) (p: KeyPress) = Picker.update (optionsFor m) items (query m) p m.List
 
-    // keys the list uses: arrows, PageUp/PageDown, Home/End
-    let navigate (m: Model) (p: KeyPress) =
-        match KeyPress.toKey p |> Option.bind (Viewport.navigate (page m) (List.length (rows m)) m.Cursor) with
-        | Some c -> { m with Cursor = c }
-        | None -> m
-
-    { Init = fun size -> { Filter = TextInput.empty; FilterFocused = true; Cursor = 0; Last = "-"; Size = size; Ticks = 0 }, Cmd.none
+    { Init = fun size -> { Filter = TextInput.empty; FilterFocused = true; List = withPage size Picker.empty; Last = "-"; Size = size; Ticks = 0 }, Cmd.none
       Update =
         fun input m ->
             match input with
             | Input.Msg Done -> m, Cmd.none
-            | Input.Event(Event.Resize s) -> { m with Size = s }, Cmd.none
+            | Input.Event(Event.Resize s) -> { m with Size = s; List = withPage s m.List }, Cmd.none
             | Input.Event(Event.Tick _) -> { m with Ticks = m.Ticks + 1 }, Cmd.none
             | Input.Event(Event.Paste _ as e) when m.FilterFocused ->
                 let text = match e with Event.Paste t -> t | _ -> ""
                 let u = TextInput.updatePaste filterOptions text m.Filter
-                { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Cursor = 0; Last = describe e }, Cmd.none
+                { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; List = Picker.reset m.List; Last = describe e }, Cmd.none
             | Input.Event(Event.Key p as e) when m.FilterFocused ->
                 let m = { m with Last = describe e }
                 let u = TextInput.update filterOptions p m.Filter
 
                 match u.Outcome with
-                | KeyOutcome.Edited -> { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Cursor = 0 }, Cmd.none
+                | KeyOutcome.Edited -> { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; List = Picker.reset m.List }, Cmd.none
                 | KeyOutcome.Moved -> { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }, Cmd.none
-                | KeyOutcome.Cancelled -> { m with Filter = TextInput.clear m.Filter; Cursor = 0 }, Cmd.none
+                | KeyOutcome.Cancelled -> { m with Filter = TextInput.clear m.Filter; List = Picker.reset m.List }, Cmd.none
                 | KeyOutcome.Submitted -> { m with FilterFocused = false }, Cmd.none
                 | KeyOutcome.Ignored ->
-                    if p = KeyPress.plain KeyCode.Tab then { m with FilterFocused = false }, Cmd.none else navigate m p, Cmd.none
+                    if p = KeyPress.plain KeyCode.Tab then { m with FilterFocused = false }, Cmd.none else { m with List = (updateList m p).State }, Cmd.none
             | Input.Event e ->
                 let m = { m with Last = describe e }
 
@@ -138,14 +129,20 @@ let program: Program<Model, Msg> =
                 else
                     match e with
                     | Event.Key p ->
-                        let p = if p = KeyPress.ofChar "j" then KeyPress.plain KeyCode.Down elif p = KeyPress.ofChar "k" then KeyPress.plain KeyCode.Up else p
-                        navigate m p, Cmd.none
+                        let u = updateList m p
+
+                        match u.Outcome with
+                        | KeyOutcome.Submitted ->
+                            let picked = match Picker.current listOptions items (query m) u.State with Some(_, item) -> item | None -> "nothing"
+                            { m with List = u.State; Last = "selected " + picked }, Cmd.none
+                        | KeyOutcome.Cancelled -> { m with Filter = TextInput.clear m.Filter; List = Picker.reset u.State }, Cmd.none
+                        | _ -> { m with List = u.State }, Cmd.none
                     | _ -> m, Cmd.none
       View =
         fun size m ->
             let stats = "last " + m.Last + " ticks " + m.Ticks.ToString()
             let filter = TextInput.view filterOptions look m.FilterFocused size.Width m.Filter
-            let lines = view size.Width size.Height m.Cursor stats (rows m) filter
+            let lines = view size.Width size.Height m.List (not m.FilterFocused) (TextInput.text m.Filter) stats filter
             // the filter row is the second row of the screen: the field's cursor moves down by one
             { Frame.shiftCursor 1 0 filter with Lines = lines }
       Subscribe = fun _ -> [ Sub.Tick(TimeSpan.FromSeconds 1.0) ] }

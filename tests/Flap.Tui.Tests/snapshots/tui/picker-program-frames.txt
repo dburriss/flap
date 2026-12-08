@@ -1,0 +1,141 @@
+frame 1
+|/ |
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+cursor 1,2
+
+frame 2
+|/ |
+|  item 1|
+|❯ item 2|
+|  item 3|
+|  item 4|
+|  (2/30)|
+cursor 1,2
+
+frame 3
+|/ |
+|  item 4|
+|  item 5|
+|❯ item 6|
+|  item 7|
+|  (6/30)|
+cursor 1,2
+
+frame 4
+|/ i|
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+cursor 1,3
+
+frame 5
+|/ it|
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+cursor 1,4
+
+frame 6
+|/ ite|
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+cursor 1,5
+
+frame 7
+|/ item|
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+cursor 1,6
+
+frame 8
+|/ item |
+|❯ item 1|
+|  item 2|
+|  item 3|
+|  item 4|
+|  (1/30)|
+cursor 1,7
+
+frame 9
+|/ item 2|
+|❯ item 2|
+|  item 20|
+|  item 21|
+|  item 22|
+|  (1/11)|
+cursor 1,8
+
+frame 10
+|/ item 2|
+|  item 2|
+|❯ item 20|
+|  item 21|
+|  item 22|
+|  (2/11)|
+cursor 1,8
+
+frame 11
+|/ item 2|
+|  item 2|
+|❯ item 20|
+|  (2/11)|
+cursor 1,8
+
+frame 12
+|/ item 2|
+|  item 21|
+|❯ item 22|
+|  (4/11)|
+cursor 1,8
+
+frame 13
+|  item 2|
+|  item 21|
+|❯ item 22|
+|  (4/11)|
+no cursor
+
+frame 14
+|  item 2|
+|  item 28|
+|❯ item 29|
+|  (11/11)|
+no cursor
+
+frame 15
+|  item 2|
+|  item 23|
+|  item 24|
+|  item 25|
+|  item 26|
+|  item 27|
+|  item 28|
+|❯ item 29|
+|  (11/11)|
+no cursor
+
+frame 16
+|  item 2|
+|  item 23|
+|  item 24|
+|  item 25|
+|  item 26|
+|  item 27|
+|  item 28|
+|❯ item 29|
+|  (11/11)|
+no cursor
