@@ -1,0 +1,28 @@
+write 1:
+\e[?25l
+write 2:
+\r\e[0m\e[2KFilter: \e[0m\r\n
+\e[0m\e[2K> apple\e[0m\r\n
+\e[0m\e[2K  apricot\e[0m\r\n
+\e[0m\e[2K  banana\e[0m\r\n
+\e[0m\e[2K  blueberry\e[0m\e[4A\e[9G\e[?25h
+write 3:
+\e[?25l\e[1B\r\e[0m\e[2K  apple\e[0m\e[1B\r\e[0m\e[2K> apricot\e[0m\e[2A\e[9G\e[?25h
+write 4:
+\e[?25l\e[2B\r\e[0m\e[2K  apricot\e[0m\e[1B\r\e[0m\e[2K> banana\e[0m\e[3A\e[9G\e[?25h
+write 5:
+\e[?25l\e[1B\r\e[0m\e[2K  cherry\e[0m\e[1B\r\e[0m\e[2K  date\e[0m\e[1B\r\e[0m\e[2K> elderberry\e[0m\e[1B\r\e[0m\e[2K  fig\e[0m\e[4A\e[9G\e[?25h
+write 6:
+\e[?25l\r\e[0m\e[2KFilter: a\e[0m\e[1B\r\e[0m\e[2K> apple\e[0m\e[1B\r\e[0m\e[2K  apricot\e[0m\e[1B\r\e[0m\e[2K  banana\e[0m\e[1B\r\e[0m\e[2K  date\e[0m\e[4A\e[10G\e[?25h
+write 7:
+\e[?25l\r\e[0m\e[2KFilter: an\e[0m\e[1B\r\e[0m\e[2K> banana\e[0m\e[1B\r\e[J\e[2A\e[11G\e[?25h
+write 8:
+\e[?25l\r\e[0m\e[2KFilter: a\e[0m\e[1B\r\e[0m\e[2K> apple\e[0m\r\n
+\e[0m\e[2K  apricot\e[0m\r\n
+\e[0m\e[2K  banana\e[0m\r\n
+\e[0m\e[2K  date\e[0m\e[4A\e[10G\e[?25h
+write 9:
+\e[?25l\r\e[0m\e[2KFilter: \e[0m\e[4B\r\e[0m\e[2K  blueberry\e[0m\e[4A\e[9G\e[?25h
+write 10:
+\e[4B\r\n
+\e[0m\e[?25h

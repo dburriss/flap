@@ -1,0 +1,22 @@
+write 1:
+\e[?25l
+write 2:
+\r\e[0m\e[2KCount: 0\e[0m\r\n
+\e[0m\e[2KTicks: 0\e[0m
+write 3:
+\e[1A\r\e[0m\e[2KCount: 1\e[0m
+write 4:
+\r\e[0m\e[2KCount: 2\e[0m
+write 5:
+\r\e[0m\e[2KCount: 1\e[0m
+write 6:
+\r\e[Jcount is 1\e[0m\r\n
+
+write 7:
+\r\e[0m\e[2KCount: 1\e[0m\r\n
+\e[0m\e[2KTicks: 0\e[0m
+write 8:
+\e[1A\r\e[0m\e[2KCount: 2\e[0m
+write 9:
+\e[1B\r\n
+\e[0m\e[?25h

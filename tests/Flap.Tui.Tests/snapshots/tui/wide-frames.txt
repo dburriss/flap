@@ -1,0 +1,11 @@
+frame 1
+|日本語のテキスト|
+|ab日本cd|
+|emoji 👍🏽 ok|
+|赤い文字|
+no cursor
+
+write 1:
+\e[?1049h\e[?25l\e[2J\e[H
+write 2:
+\e[1;1H\e[0m\e[2K日本語の\e[0m\e[2;1H\e[0m\e[2Kab日本cd\e[0m\e[3;1H\e[0m\e[2Kemoji 👍🏽 \e[0m\e[4;1H\e[0m\e[2K\e[31m赤い\e[0m文字\e[0m

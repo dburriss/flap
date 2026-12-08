@@ -21,9 +21,14 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Pure core (compiles under Fable) -->
+    <Compile Include="Size.fs" />
     <Compile Include="KeyPress.fs" />
     <Compile Include="Decoder.fs" />
     <Compile Include="Input.fs" />
+    <Compile Include="Program.fs" />
+    <Compile Include="Render.fs" />
+    <Compile Include="Scripted.fs" />
+    <Compile Include="NoTerminal.fs" />
     <!-- Real terminal, .NET only (each file is empty under Fable) -->
     <Compile Include="RawMode.fs" />
     <Compile Include="Stdin.fs" />

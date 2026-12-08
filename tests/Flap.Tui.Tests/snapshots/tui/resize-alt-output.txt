@@ -1,0 +1,10 @@
+write 1:
+\e[?1049h\e[?25l\e[2J\e[H
+write 2:
+\e[1;1H\e[0m\e[2KFilter: \e[0m\e[2;1H\e[0m\e[2K> apple\e[0m\e[3;1H\e[0m\e[2K  apricot\e[0m\e[4;1H\e[0m\e[2K  banana\e[0m\e[5;1H\e[0m\e[2K  blueberry\e[0m\e[6;1H\e[0m\e[2K  cherry\e[0m\e[1;9H\e[?25h
+write 3:
+\e[?25l\e[2J\e[H\e[1;1H\e[0m\e[2KFilter: \e[0m\e[2;1H\e[0m\e[2K> apple\e[0m\e[3;1H\e[0m\e[2K  apricot\e[0m\e[1;9H\e[?25h
+write 4:
+\e[?25l\e[2;1H\e[0m\e[2K  apple\e[0m\e[3;1H\e[0m\e[2K> apricot\e[0m\e[1;9H\e[?25h
+write 5:
+\e[0m\e[?25h\e[?1049l

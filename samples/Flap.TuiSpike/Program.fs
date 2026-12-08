@@ -19,6 +19,8 @@ let items =
 let describe (e: Event) : string =
     match e with
     | Event.Paste t -> "paste " + t.Length.ToString() + " chars"
+    | Event.Resize _
+    | Event.Tick _ -> "loop event" // the spike's reader never produces these
     | Event.Key p ->
         (if p.Ctrl then "Ctrl+" else "")
         + (if p.Alt then "Alt+" else "")
@@ -186,7 +188,9 @@ let main argv =
                                 match key |> Option.bind (Viewport.navigate (max 1 (height - 2)) items.Length cursor) with
                                 | Some c -> cursor <- c
                                 | None -> ()
-                            | Event.Paste _ -> ()
+                            | Event.Paste _
+                            | Event.Resize _
+                            | Event.Tick _ -> ()
 
                         draw ()
 

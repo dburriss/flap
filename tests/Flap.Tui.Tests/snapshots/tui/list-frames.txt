@@ -1,0 +1,68 @@
+frame 1
+|Filter: |
+|> apple|
+|  apricot|
+|  banana|
+|  blueberry|
+cursor 0,8
+
+frame 2
+|Filter: |
+|  apple|
+|> apricot|
+|  banana|
+|  blueberry|
+cursor 0,8
+
+frame 3
+|Filter: |
+|  apple|
+|  apricot|
+|> banana|
+|  blueberry|
+cursor 0,8
+
+frame 4
+|Filter: |
+|  cherry|
+|  date|
+|> elderberry|
+|  fig|
+cursor 0,8
+
+frame 5
+|Filter: a|
+|> apple|
+|  apricot|
+|  banana|
+|  date|
+cursor 0,9
+
+frame 6
+|Filter: an|
+|> banana|
+cursor 0,10
+
+frame 7
+|Filter: a|
+|> apple|
+|  apricot|
+|  banana|
+|  date|
+cursor 0,9
+
+frame 8
+|Filter: |
+|> apple|
+|  apricot|
+|  banana|
+|  blueberry|
+cursor 0,8
+
+frame 9
+|Filter: |
+|> apple|
+|  apricot|
+|  banana|
+|  blueberry|
+cursor 0,8

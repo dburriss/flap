@@ -41,6 +41,8 @@ let show (e: Event) : string =
     match e with
     | Event.Key p -> showPress p
     | Event.Paste text -> "paste[" + text + "]"
+    | Event.Resize size -> "resize[" + string size.Width + "x" + string size.Height + "]"
+    | Event.Tick elapsed -> "tick[" + string elapsed.TotalMilliseconds + "ms]"
 
 /// Events as one line, separated by spaces.
 let showAll (events: Event list) : string = events |> List.map show |> String.concat " "

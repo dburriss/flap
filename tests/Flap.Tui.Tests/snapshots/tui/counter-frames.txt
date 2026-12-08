@@ -1,0 +1,39 @@
+frame 1
+|Count: 0|
+|Ticks: 0|
+no cursor
+
+frame 2
+|Count: 1|
+|Ticks: 0|
+no cursor
+
+frame 3
+|Count: 2|
+|Ticks: 0|
+no cursor
+
+frame 4
+|Count: 2|
+|Ticks: 0|
+no cursor
+
+frame 5
+|Count: 1|
+|Ticks: 0|
+no cursor
+
+frame 6
+|Count: 1|
+|Ticks: 0|
+no cursor
+
+frame 7
+|Count: 2|
+|Ticks: 0|
+no cursor
+
+frame 8
+|Count: 2|
+|Ticks: 0|
+no cursor

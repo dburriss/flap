@@ -34,12 +34,17 @@ type KeyPress =
       Alt: bool
       Shift: bool }
 
-/// What the terminal reports. Only keys and pastes for now; resize and timer events come with the program loop.
+/// What the terminal and the loop report to a program. The decoder produces `Key` and `Paste`; the loop adds
+/// `Resize` (the terminal changed size) and `Tick` (a `Sub.Tick` subscription fired).
 [<RequireQualifiedAccess>]
 type Event =
     | Key of KeyPress
     /// Text from a bracketed paste (`ESC [ 200 ~` ... `ESC [ 201 ~`), delivered as one event, unmodified.
     | Paste of string
+    /// The terminal now has this size.
+    | Resize of Size
+    /// A tick subscription fired; the time since the previous tick (or since the subscription started).
+    | Tick of System.TimeSpan
 
 module KeyPress =
 
