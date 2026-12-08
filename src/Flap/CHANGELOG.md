@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `plugin list` shows the version recorded in `index.json` for a managed plugin that does not describe itself (the describe version still wins), instead of an empty cell.
 - A global arg given before a subcommand (`app --output json values`) is now that subcommand's value, not its default.
 - Help, usage and error text wraps on grapheme clusters, so emoji sequences and combining marks are never split.
 - A default on an arg with `Arg.delimiter` is split into separate values.

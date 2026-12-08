@@ -102,6 +102,45 @@ let ``list marks scripts and reports the ones that are not enabled`` () =
     verify "list-windows-scripts" argv (run f.Env [] argv (root on))
     verify "list-windows-not-enabled" argv (run f.Env [] argv (root off))
 
+let private listedVersions (f: Fake) (o: PluginHostOptions) : (string * string option) list =
+    let r = run f.Env [ "PATH", "/usr/local/bin" ] [ "plugin"; "list"; "--output"; "json" ] (root o)
+    match Flexi.Json.JsonValue.TryParse r.Stdout with
+    | Some(Flexi.Json.JsonValue.Array rows) ->
+        rows
+        |> Array.choose (fun row ->
+            match row with
+            | Flexi.Json.JsonValue.Record props ->
+                let get k = props |> Array.tryFind (fun (n, _) -> n = k) |> Option.map snd
+                match get "name", get "version" with
+                | Some(Flexi.Json.JsonValue.String n), Some(Flexi.Json.JsonValue.String v) -> Some(n, Some v)
+                | Some(Flexi.Json.JsonValue.String n), _ -> Some(n, None)
+                | _ -> None
+            | _ -> None)
+        |> List.ofArray
+    | _ -> failwithf "not JSON: %s" r.Stdout
+
+[<Fact>]
+let ``list falls back to the index version for a managed plugin that does not describe itself`` () =
+    let f = Fake(Os.Linux, [ "HOME", "/home/u" ])
+    f.Exe "/data/plugins/tool/app-tool"
+    f.File("/data/plugins/index.json", """{ "indexVersion": 1, "plugins": [ { "name": "tool", "path": "/data/plugins/tool/app-tool", "source": "nuget:Tool", "version": "0.1.0", "describe": null } ] }""")
+    Assert.Equal<(string * string option) list>([ "tool", Some "0.1.0" ], listedVersions f opts)
+
+[<Fact>]
+let ``list prefers the describe version over the index version`` () =
+    let f = Fake(Os.Linux, [ "HOME", "/home/u" ])
+    f.Plugin(foo, Ok(envelope "app" "foo" "Do foo"))
+    f.File("/data/plugins/index.json", """{ "indexVersion": 1, "plugins": [ { "name": "foo", "path": "/data/plugins/foo/app-foo", "source": "x", "version": "0.1.0", "describe": null } ] }""")
+    Assert.Equal<(string * string option) list>([ "foo", Some "1.0.0" ], listedVersions f opts)
+
+[<Fact>]
+let ``list leaves the version empty for a plugin on the PATH`` () =
+    let f = Fake(Os.Linux, [ "HOME", "/home/u" ])
+    f.Exe "/usr/local/bin/app-bar"
+    f.Vars.["PATH"] <- "/usr/local/bin"
+    let o = opts |> PluginHostOptions.searchPath
+    Assert.Equal<(string * string option) list>([ "bar", None ], listedVersions f o)
+
 [<Fact>]
 let ``list starts a plugin only to describe it`` () =
     let f = fake ()

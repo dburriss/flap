@@ -359,7 +359,7 @@ module internal PluginManage =
         | OnPath -> "PATH"
 
     // One row per plugin; JSON and YAML keys stay English whatever the language of the headings.
-    let private listTable (m: Messages) (plugins: DiscoveredPlugin list) : Flap.Console.Table =
+    let private listTable (m: Messages) (index: IndexEntry list) (plugins: DiscoveredPlugin list) : Flap.Console.Table =
         let t =
             Flap.Console.Table.empty
             |> Flap.Console.Table.column m.Plugin.ColName
@@ -382,9 +382,15 @@ module internal PluginManage =
                 let notes =
                     (if p.Script then [ "script" ] else [])
                     @ (if p.Shadowed.IsEmpty then [] else [ m.Plugin.NoteShadows p.Shadowed ])
+                // The describe version wins; a managed plugin that does not describe itself falls back to the index.
+                let indexVersion () =
+                    match p.Source with
+                    | Managed -> index |> List.tryFind (fun e -> e.Path = p.Path) |> Option.bind (fun e -> e.Version)
+                    | _ -> None
+                let version = p.Description |> Option.bind (fun i -> i.Version) |> Option.orElseWith indexVersion
                 Flap.Console.Table.rowOf
                     [ Flap.Console.Cell.text p.Name
-                      orNull (p.Description |> Option.bind (fun i -> i.Version) |> Option.defaultValue "")
+                      orNull (defaultArg version "")
                       Flap.Console.Cell.text (sourceName p)
                       Flap.Console.Cell.text p.Path
                       Flap.Console.Cell.bool p.Description.IsSome
@@ -404,7 +410,7 @@ module internal PluginManage =
         if plugins.IsEmpty && format = OutputFormat.Table then
             ctx.Out(m.Plugin.NoneFound + "\n")
         else
-            ctx.Out(Output.render format width (listTable m plugins) + "\n")
+            ctx.Out(Output.render format width (listTable m (readIndex env o) plugins) + "\n")
         Ok 0
 
     let private installCommand (env: PluginEnv) (o: PluginHostOptions) (root: App) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
