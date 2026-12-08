@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Full-screen terminal UIs (docs/explanation/tui-design.md). Not ready to ship: not packable, and not wired into
+       publish.sh or the release workflow. Packaging (README, fable/ sources, version, release notes) is added with the
+       first release. -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarnOn>3390</WarnOn>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <NoWarn>$(NoWarn);NU1900</NoWarn>
+    <PackageId>Flap.Tui</PackageId>
+    <Authors>Devon Burriss</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>Full-screen terminal UIs for F#. Native AOT and Fable compatible (except the real terminal driver). Depends on Flap.Console, not on Flap.</Description>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pure core (compiles under Fable) -->
+    <Compile Include="KeyPress.fs" />
+    <Compile Include="Decoder.fs" />
+    <Compile Include="Input.fs" />
+    <!-- Real terminal, .NET only (each file is empty under Fable) -->
+    <Compile Include="RawMode.fs" />
+    <Compile Include="Stdin.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
+  </ItemGroup>
+</Project>

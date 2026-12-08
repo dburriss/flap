@@ -4,9 +4,10 @@ open System
 open System.Collections.Concurrent
 open System.Text
 open Flap.Console
+open Flap.Tui
 
 type Ev =
-    | Bytes of int[]
+    | Input of Event
     | Resized of int * int
     | Quit
     | Crash
@@ -15,18 +16,40 @@ let items =
     [ for i in 1..200 ->
           "item " + i.ToString("000") + (if i % 7 = 0 then "  日本語 wide text" elif i % 11 = 0 then "  ✔ glyphs" else "  plain row") ]
 
-// Decode the few keys the spike needs from raw bytes (no lone-Escape timeout yet: that is build step 2).
-let decode (b: int[]) : Key option =
-    match b with
-    | [| 27; 91; 65 |] -> Some Key.Up
-    | [| 27; 91; 66 |] -> Some Key.Down
-    | [| 27; 91; 53; 126 |] -> Some Key.PageUp
-    | [| 27; 91; 54; 126 |] -> Some Key.PageDown
-    | [| 27; 91; 72 |] -> Some Key.Home
-    | [| 27; 91; 70 |] -> Some Key.End
-    | [| 107 |] -> Some Key.Up // k
-    | [| 106 |] -> Some Key.Down // j
-    | _ -> None
+let describe (e: Event) : string =
+    match e with
+    | Event.Paste t -> "paste " + t.Length.ToString() + " chars"
+    | Event.Key p ->
+        (if p.Ctrl then "Ctrl+" else "")
+        + (if p.Alt then "Alt+" else "")
+        + (if p.Shift then "Shift+" else "")
+        + (match p.Code with
+           | KeyCode.Char s -> s
+           | KeyCode.F n -> "F" + n.ToString()
+           | KeyCode.Enter -> "Enter"
+           | KeyCode.Escape -> "Escape"
+           | KeyCode.Backspace -> "Backspace"
+           | KeyCode.Tab -> "Tab"
+           | KeyCode.Up -> "Up"
+           | KeyCode.Down -> "Down"
+           | KeyCode.Left -> "Left"
+           | KeyCode.Right -> "Right"
+           | KeyCode.Home -> "Home"
+           | KeyCode.End -> "End"
+           | KeyCode.PageUp -> "PageUp"
+           | KeyCode.PageDown -> "PageDown"
+           | KeyCode.Insert -> "Insert"
+           | KeyCode.Delete -> "Delete")
+
+let isChar (c: char) (e: Event) =
+    match e with
+    | Event.Key p -> p = KeyPress.ofChar (string c)
+    | _ -> false
+
+let isCtrlC (e: Event) =
+    match e with
+    | Event.Key p -> p = KeyPress.withCtrl (KeyPress.ofChar "c")
+    | _ -> false
 
 let view (width: int) (height: int) (cursor: int) (stats: string) : string[] =
     let page = max 1 (height - 2)
@@ -65,7 +88,7 @@ let main argv =
         Console.Error.WriteLine "flap-tui-spike: needs an interactive terminal"
         2
     else
-        let enter = if useStty then RawMode.enterStty else RawMode.enterPInvoke
+        let enter = if useStty then RawMode.enterStty else Flap.Tui.RawMode.enter
 
         match enter () with
         | Error e ->
@@ -98,22 +121,18 @@ let main argv =
             let reader =
                 Threading.Thread(
                     (fun () ->
-                        // NOT Console.OpenStandardInput(): on a terminal that is a line reader (reads complete on Enter).
-                        // Read fd 0 directly instead.
-                        use stdin = new IO.FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(nativeint 0, false), IO.FileAccess.Read, 1, false)
-                        let buf: byte[] = Array.zeroCreate 64
+                        // Flap.Tui reads fd 0 itself (never Console.In) and decodes keys, with an escape timeout
+                        let next = EventReader.create EventReader.defaultEscapeTimeoutMs (Stdin.source ())
 
                         try
                             let mutable go = true
 
                             while go do
-                                let n = stdin.Read(buf, 0, buf.Length)
-
-                                if n <= 0 then
+                                match next () with
+                                | Some e -> events.Add(Input e)
+                                | None ->
                                     go <- false
                                     events.Add Quit
-                                else
-                                    events.Add(Bytes(Array.init n (fun i -> int buf[i])))
                         with _ ->
                             events.Add Quit),
                     IsBackground = true
@@ -127,8 +146,10 @@ let main argv =
                 let mutable height = term.Height()
                 let mutable running = true
 
+                let mutable last = "-"
+
                 let stats () =
-                    "frames " + screen.FramesDrawn.ToString() + " lines " + screen.LinesWritten.ToString() + " bytes " + screen.BytesWritten.ToString()
+                    "last " + last + " frames " + screen.FramesDrawn.ToString() + " lines " + screen.LinesWritten.ToString() + " bytes " + screen.BytesWritten.ToString()
 
                 let draw () = screen.Draw(view width height cursor (stats ()))
                 draw ()
@@ -142,24 +163,32 @@ let main argv =
                         height <- h
                         screen.Invalidate()
                         draw ()
-                    | Bytes b ->
-                        if Array.contains 3 b || b = [| 113 |] then
+                    | Input e ->
+                        last <- describe e
+
+                        if isCtrlC e || isChar 'q' e then
                             running <- false // Ctrl+C (byte 3 in raw mode) or q
-                        elif b = [| 99 |] then
+                        elif isChar 'c' e then
                             events.Add Crash // c: crash on the loop thread
-                        elif b = [| 116 |] then
+                        elif isChar 't' e then
                             // t: crash on a thread-pool thread (never reaches the loop's try/finally)
                             Threading.ThreadPool.QueueUserWorkItem(fun _ -> failwith "spike crash on a pool thread")
                             |> ignore
                         else
-                            match decode b with
-                            | Some key ->
-                                match Viewport.navigate (max 1 (height - 2)) items.Length cursor key with
-                                | Some c ->
-                                    cursor <- c
-                                    draw ()
+                            match e with
+                            | Event.Key p ->
+                                let key =
+                                    match KeyPress.toKey p with
+                                    | Some(Key.Character 'j') -> Some Key.Down
+                                    | Some(Key.Character 'k') -> Some Key.Up
+                                    | other -> other
+
+                                match key |> Option.bind (Viewport.navigate (max 1 (height - 2)) items.Length cursor) with
+                                | Some c -> cursor <- c
                                 | None -> ()
-                            | None -> ()
+                            | Event.Paste _ -> ()
+
+                        draw ()
 
                 0
             finally
