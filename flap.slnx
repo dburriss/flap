@@ -8,6 +8,7 @@
     <Project Path="samples/Flap.Help/Flap.Help.fsproj" />
     <Project Path="samples/Flap.Prompts/Flap.Prompts.fsproj" />
     <Project Path="samples/Flap.Sample/Flap.Sample.fsproj" />
+    <Project Path="samples/Flap.TuiSpike/Flap.TuiSpike.fsproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Flap.Console/Flap.Console.fsproj" />

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Throwaway spike for Screen (docs/explanation/tui-design.md, build order 1). Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <PublishAot>true</PublishAot>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="RawMode.fs" />
+    <Compile Include="Screen.fs" />
+    <Compile Include="Program.fs" />
+    <ProjectReference Include="../../src/Flap.Console/Flap.Console.fsproj" />
+  </ItemGroup>
+
+</Project>
