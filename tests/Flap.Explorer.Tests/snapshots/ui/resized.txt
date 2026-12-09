@@ -2,8 +2,8 @@
 |[Logs 240] Services 5 |
 |────────────────────────────────────────|
 |/ type to filter, / to come back here|
-|❯ all      ❯ │   1 │ 0… │ e… │ a… │ r… │|
-|  debug      │   2 │ 0… │ i… │ s… │ i… │|
-|  info       │   3 │ 0… │ w… │ a… │ r… │|
+|❯ all          #  Time  Lev…  Ser…  Mes…|
+|  debug      ───  ────  ────  ────  ────|
+|  info     ❯   1  08:…  err…  api   req…|
 | ready  |  filter        q quit  ? help |
 cursor 3,2

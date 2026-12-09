@@ -55,8 +55,8 @@ let private serviceTable =
     |> Table.column "Errors"
     |> Table.alignAs 2 Align.Right
 
-let private logOptions = TableView.options logTable cells
-let private serviceOptions = TableView.options serviceTable (fun (s: ServiceRow) -> [ s.Service; string s.Total; string s.Errors ])
+let private logOptions = TableView.options (TableView.compact logTable) cells
+let private serviceOptions = TableView.options (TableView.compact serviceTable) (fun (s: ServiceRow) -> [ s.Service; string s.Total; string s.Errors ])
 
 let private levelItems: Level option list = None :: (Level.all |> List.map Some)
 let private levelLabel (l: Level option) = match l with None -> "all" | Some l -> Level.name l

@@ -2,14 +2,14 @@
 |[Logs 240] Services 5 |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
-|  all        ┌─────┬──────────┬───────┬─────────┬──────────────────────────────┐|
-|  debug      │   # │ Time     │ Level │ Service │ Message                      │|
-|  info       ├─────┼──────────┼───────┼─────────┼──────────────────────────────┤|
-|  warn     ❯ │   1 │ 08:00:00 │ error │ api     │ request handled in 12 ms     │|
-|❯ error      │  15 │ 08:03:02 │ error │ worker  │ token refreshed              │|
-|             │  18 │ 08:03:41 │ error │ search  │ index rebuilt: 5 shards      │|
-|             │  21 │ 08:04:20 │ error │ billing │ réindexation terminée ✔      │|
-|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|  all          #  Time      Level  Service  Message|
+|  debug      ───  ────────  ─────  ───────  ───────────────────────────────|
+|  info     ❯   1  08:00:00  error  api      request handled in 12 ms|
+|  warn        15  08:03:02  error  worker   token refreshed|
+|❯ error       18  08:03:41  error  search   index rebuilt: 5 shards|
+|              21  08:04:20  error  billing  réindexation terminée ✔|
+|              24  08:04:59  error  billing  token refreshed|
+|              27  08:05:38  error  auth     index rebuilt: 5 shards|
 |             (1/43)|
 | ready  |  levels                           q quit  ? help  / filter  Tab focus |
 no cursor

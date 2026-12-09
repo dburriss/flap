@@ -231,6 +231,26 @@ let ``pageOf measures the header and border lines rather than assuming them`` ()
     Assert.Equal(1, TableView.pageOf options 0)
 
 [<Fact>]
+let ``compact: no frame, the header and one rule, so more data rows fit than in a boxed table`` () =
+    let compact = TableView.options (TableView.compact definition) cells
+    Assert.Equal(Border.minimal, (TableView.compact definition).Border)
+    // pageOf at 14 rows: boxed 4 chrome + footer = 9 rows, compact 2 chrome + footer = 11 rows
+    Assert.Equal(9, TableView.pageOf options 14)
+    Assert.Equal(11, TableView.pageOf compact 14)
+    Assert.Equal(11, (TableView.withHeight compact 14 TableView.empty).Page)
+
+    // and the view draws exactly that many data rows, the header, one rule and the footer
+    for opts, rowsShown in [ options, 9; compact, 11 ] do
+        let f = TableView.view opts plain true 40 14 rows "" (at 0)
+        Assert.Equal(14, f.Lines.Length)
+        Assert.Equal(rowsShown, f.Lines |> List.filter (fun l -> l.Contains "name ") |> List.length)
+
+    let lines = (TableView.view compact plain true 40 14 rows "" (at 0)).Lines
+    Assert.Contains("Name", lines.[0])
+    Assert.True(lines.[1] |> Seq.forall (fun c -> c = '─' || c = ' '))
+    Assert.Equal("(1/30)", lines.[13].Trim())
+
+[<Fact>]
 let ``the window is as tall as pageOf says, for every border, with and without a header, at every height`` () =
     for border in [ Unicode; Ascii; NoBorder; Border.rounded; Border.minimal; Border.horizontal ] do
         for header in [ true; false ] do

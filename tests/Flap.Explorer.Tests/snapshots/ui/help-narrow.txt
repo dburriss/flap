@@ -2,10 +2,10 @@
 |[│ Keys                               │|
 |─│                                    │─|
 |/│   Tab        move the focus        │|
-|❯│              (Shift+Tab goes back) │┐|
-| │   /          go to the filter      ││|
-| │   Esc        clear the filter      │┤|
-| │   1 2        Logs, Services        ││|
-| │   ?          this help             │┘|
+|❯│              (Shift+Tab goes back) │…|
+| │   /          go to the filter      │─|
+| │   Esc        clear the filter      │…|
+| │   1 2        Logs, Services        │…|
+| │   ?          this help             │|
 | │   Up Down    move in a list or     │ |
 no cursor

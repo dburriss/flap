@@ -2,14 +2,14 @@
 | Logs 240 [Services 5]|
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
-|  ┌─────────┬─────────┬────────┐|
-|  │ Service │ Entries │ Errors │|
-|  ├─────────┼─────────┼────────┤|
-|❯ │ api     │      48 │     10 │|
-|  │ auth    │      48 │      7 │|
-|  │ billing │      48 │      9 │|
-|  │ search  │      48 │      8 │|
-|  │ worker  │      48 │      9 │|
-|  └─────────┴─────────┴────────┘|
+|  Service  Entries  Errors|
+|  ───────  ───────  ──────|
+|❯ api           48      10|
+|  auth          48       7|
+|  billing       48       9|
+|  search        48       8|
+|  worker        48       9|
+||
+||
 | Services  |  tabs                          q quit  ? help  / filter  Tab focus |
 no cursor

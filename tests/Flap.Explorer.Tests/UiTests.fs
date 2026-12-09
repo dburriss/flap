@@ -190,16 +190,17 @@ let ``a tab switch that hides the focused list moves the focus to the tabs`` () 
     let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; key "2" ]
     Assert.Equal(Bar, r.Model.Focus)
 
-// A data row of the log table in a frame line: its "#" cell, when the line has one.
-let private rowId (line: string) : int option =
-    let cells = line.Split('│')
+// A data row of the log table in a frame line: its "#" cell (the number before the time), with its column.
+let private rowId (line: string) : (int * int) option =
+    let m = System.Text.RegularExpressions.Regex.Match(line, @"(\d+)\s+\d\d:\d\d:\d\d")
+    if m.Success then Some(int m.Groups.[1].Value, m.Groups.[1].Index) else None
 
-    if cells.Length > 2 then
-        match System.Int32.TryParse(cells.[1].Trim()) with
-        | true, n -> Some n
-        | _ -> None
-    else
-        None
+[<Fact>]
+let ``the compact table shows more data rows: 6 at 14 rows where the boxed one showed 4`` () =
+    let r = run 80 14 []
+    let shown = (last r).Lines |> List.filter (fun l -> (rowId l).IsSome)
+    Assert.Equal(6, shown.Length)
+    Assert.Equal(6, r.Model.Logs.Page)
 
 [<Fact>]
 let ``view and mouse agree on the table's box at every height: a click lands on the row drawn there`` () =
@@ -207,13 +208,12 @@ let ``view and mouse agree on the table's box at every height: a click lands on 
         // Tab x3: the table; End: the cursor on the last row, so the window is the last page
         let r = run 80 h ([ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.End ])
         let frame = last r
-        let rows = frame.Lines |> List.mapi (fun i l -> i, rowId l) |> List.choose (fun (i, id) -> id |> Option.map (fun id -> i, id))
+        let rows = frame.Lines |> List.mapi (fun i l -> i, rowId l) |> List.choose (fun (i, id) -> id |> Option.map (fun (id, column) -> i, id, column))
         Assert.NotEmpty rows
         // the page the model pages by is the number of rows the view draws
         Assert.Equal(rows.Length, r.Model.Logs.Page)
 
-        for line, id in rows do
-            let column = (List.item line frame.Lines).IndexOf('│') + 4
+        for line, id, column in rows do
             let clicked = run 80 h ([ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.End; click column line ])
             Assert.True((id - 1 = clicked.Model.Logs.Cursor), $"height {h}: clicked row {line} showing #{id}, cursor is {clicked.Model.Logs.Cursor}")
 

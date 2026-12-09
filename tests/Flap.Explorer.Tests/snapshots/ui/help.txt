@@ -2,24 +2,24 @@
 |[Logs 240] Services 5 |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ ╭─ Help ───────────────────────────────────────────────────────────────────╮|
-|❯ │ Keys                                                                     │─┐|
-|  │                                                                          │ │|
-|  │   Tab        move the focus (Shift+Tab goes back)                        │─┤|
-|  │   /          go to the filter                                            │ │|
-|  │   Esc        clear the filter                                            │ │|
-|  │   1 2        Logs, Services                                              │ │|
-|  │   ?          this help                                                   │ │|
-|  │   Up Down    move in a list or table (j k as well)                       │ │|
-|  │   PgUp PgDn  a page at a time                                            │ │|
-|  │   Home End   first, last                                                 │ │|
-|  │   Enter      Logs: select a row. Services: show its logs                 │ │|
-|  │   q          quit (Ctrl+C works too)                                     │ │|
-|  │   Esc or ?   close this help                                             │ │|
-|  │                                                                          │ │|
-|  │ The mouse works too: click a tab, the filter, a level or a row; turn the │ │|
-|  │ wheel over a list.                                                       │ │|
-|  ╰──────────────────────────────────────────────────────────────────────────╯ │|
-|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|❯ │ Keys                                                                     │|
+|  │                                                                          │|
+|  │   Tab        move the focus (Shift+Tab goes back)                        │|
+|  │   /          go to the filter                                            │|
+|  │   Esc        clear the filter                                            │|
+|  │   1 2        Logs, Services                                              │|
+|  │   ?          this help                                                   │|
+|  │   Up Down    move in a list or table (j k as well)                       │|
+|  │   PgUp PgDn  a page at a time                                            │|
+|  │   Home End   first, last                                                 │|
+|  │   Enter      Logs: select a row. Services: show its logs                 │|
+|  │   q          quit (Ctrl+C works too)                                     │|
+|  │   Esc or ?   close this help                                             │|
+|  │                                                                          │|
+|  │ The mouse works too: click a tab, the filter, a level or a row; turn the │|
+|  │ wheel over a list.                                                       │|
+|  ╰──────────────────────────────────────────────────────────────────────────╯|
+|              16  08:03:15  debug  billing  rate limit reached for 10.0.0.7|
 |             (1/240)|
 | ready  |  help                                              Esc close  ? close |
 no cursor

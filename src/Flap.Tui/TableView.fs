@@ -9,7 +9,8 @@ type TableViewOptions<'a> =
         /// The table's columns, alignment, widths, border, header and padding. The view owns the rest: it sets the
         /// rows, and clears the title, caption, footer and row separators and makes every column `Truncate`, so a
         /// row is always one line. A parent that wants a title or caption draws it as its own `Region` leaf.
-        /// `Border.markdown` is not meaningful here.
+        /// `Border.markdown` is not meaningful here. A boxed border spends 4 lines on chrome; a TUI table is usually
+        /// better off with `TableView.compact` (2 lines) or `Border.none` (1).
         Table: Table
         /// The display text of each cell of a row, in column order (missing cells are empty, extra ones dropped).
         Cells: 'a -> string list
@@ -52,6 +53,13 @@ type TableState = Picker
 /// rows, a title, caption or totals row inside the component, highlighting the matched text, clicking a checkbox. Mouse input is `updateMouse`.
 [<RequireQualifiedAccess>]
 module TableView =
+
+    /// The table with the chrome a TUI can afford: no frame, the header in the theme's `Header` style and one rule
+    /// under it (`Border.minimal`), so the table spends 2 lines above its rows instead of the 4 a boxed border
+    /// takes (top border, header, rule, bottom border). The rule keeps the header distinct without colour. Pass
+    /// the result to `options`: `TableView.options (TableView.compact table) cells`. The columns, alignment and
+    /// widths are the table's own; `Border.none` (1 line, header only) is one `Table.border` away.
+    let compact (table: Table) : Table = table |> Table.border Border.minimal
 
     /// Single choice, clamped at the ends, no vi keys, with a position footer, Escape always cancels. The filter
     /// matches any cell.

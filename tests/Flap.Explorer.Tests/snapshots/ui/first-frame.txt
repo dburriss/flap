@@ -2,14 +2,14 @@
 |[Logs 240] Services 5 |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
-|❯ all        ┌─────┬──────────┬───────┬─────────┬──────────────────────────────┐|
-|  debug      │   # │ Time     │ Level │ Service │ Message                      │|
-|  info       ├─────┼──────────┼───────┼─────────┼──────────────────────────────┤|
-|  warn     ❯ │   1 │ 08:00:00 │ error │ api     │ request handled in 12 ms     │|
-|  error      │   2 │ 08:00:13 │ info  │ search  │ invoice 1042 created         │|
-|             │   3 │ 08:00:26 │ warn  │ auth    │ réindexation terminée ✔      │|
-|             │   4 │ 08:00:39 │ debug │ worker  │ connection pool at 80%       │|
-|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|❯ all          #  Time      Level  Service  Message|
+|  debug      ───  ────────  ─────  ───────  ───────────────────────────────|
+|  info     ❯   1  08:00:00  error  api      request handled in 12 ms|
+|  warn         2  08:00:13  info   search   invoice 1042 created|
+|  error        3  08:00:26  warn   auth     réindexation terminée ✔|
+|               4  08:00:39  debug  worker   connection pool at 80%|
+|               5  08:00:52  info   billing  payment declined (card expired)|
+|               6  08:01:05  warn   api      token refreshed|
 |             (1/240)|
 | ready  |  filter                           q quit  ? help  / filter  Tab focus |
 cursor 3,2

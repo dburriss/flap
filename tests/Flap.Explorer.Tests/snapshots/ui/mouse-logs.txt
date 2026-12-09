@@ -2,14 +2,14 @@
 |[Logs 240] Services 5 |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
-|  all        ┌─────┬──────────┬───────┬─────────┬──────────────────────────────┐|
-|  debug      │   # │ Time     │ Level │ Service │ Message                      │|
-|❯ info       ├─────┼──────────┼───────┼─────────┼──────────────────────────────┤|
-|  warn       │   5 │ 08:00:52 │ info  │ billing │ payment declined (card expi… │|
-|  error    ❯ │   8 │ 08:01:31 │ info  │ billing │ cache miss for key user:42   │|
-|             │  11 │ 08:02:10 │ info  │ auth    │ invoice 1042 created         │|
-|             │  14 │ 08:02:49 │ info  │ api     │ payment declined (card expi… │|
-|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|  all          #  Time      Level  Service  Message|
+|  debug      ───  ────────  ─────  ───────  ───────────────────────────────|
+|❯ info         2  08:00:13  info   search   invoice 1042 created|
+|  warn         5  08:00:52  info   billing  payment declined (card expired)|
+|  error    ❯   8  08:01:31  info   billing  cache miss for key user:42|
+|              11  08:02:10  info   auth     invoice 1042 created|
+|              14  08:02:49  info   api      payment declined (card expired)|
+|              17  08:03:28  info   api      cache miss for key user:42|
 |             (3/87)|
 | ready  |  table                            q quit  ? help  / filter  Tab focus |
 no cursor

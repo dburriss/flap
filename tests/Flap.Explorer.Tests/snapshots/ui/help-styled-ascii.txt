@@ -2,18 +2,18 @@
 |\e[36m[\e[0m\e[2m|\e[0m Keys                                         \e[2m|\e[0m|
 |\e[2m-\e[0m\e[2m|\e[0m                                              \e[2m|\e[0m\e[2m-\e[0m|
 |\e[2m/\e[0m\e[2m|\e[0m   Tab        move the focus (Shift+Tab goes  \e[2m|\e[0m|
-|\e[2m>\e[0m\e[2m|\e[0m              back)                           \e[2m|\e[0m\e[2m+\e[0m|
-| \e[2m|\e[0m   /          go to the filter                \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   Esc        clear the filter                \e[2m|\e[0m\e[2m+\e[0m|
-| \e[2m|\e[0m   1 2        Logs, Services                  \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   ?          this help                       \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   Up Down    move in a list or table (j k as \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m              well)                           \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   PgUp PgDn  a page at a time                \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   Home End   first, last                     \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   Enter      Logs: select a row. Services:   \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m              show its logs                   \e[2m|\e[0m\e[2m|\e[0m|
-| \e[2m|\e[0m   q          quit (Ctrl+C works too)         \e[2m|\e[0m\e[2m+\e[0m|
+|\e[2m>\e[0m\e[2m|\e[0m              back)                           \e[2m|\e[0m\e[1;4me\e[0m|
+| \e[2m|\e[0m   /          go to the filter                \e[2m|\e[0m\e[2m-\e[0m|
+| \e[2m|\e[0m   Esc        clear the filter                \e[2m|\e[0m\e[2m.\e[0m|
+| \e[2m|\e[0m   1 2        Logs, Services                  \e[2m|\e[0m.|
+| \e[2m|\e[0m   ?          this help                       \e[2m|\e[0m.|
+| \e[2m|\e[0m   Up Down    move in a list or table (j k as \e[2m|\e[0m.|
+| \e[2m|\e[0m              well)                           \e[2m|\e[0m.|
+| \e[2m|\e[0m   PgUp PgDn  a page at a time                \e[2m|\e[0m.|
+| \e[2m|\e[0m   Home End   first, last                     \e[2m|\e[0m.|
+| \e[2m|\e[0m   Enter      Logs: select a row. Services:   \e[2m|\e[0m.|
+| \e[2m|\e[0m              show its logs                   \e[2m|\e[0m.|
+| \e[2m|\e[0m   q          quit (Ctrl+C works too)         \e[2m|\e[0m.|
 | \e[2m|\e[0m   Esc or ?   close this help                 \e[2m|\e[0m|
 |\e[7;36m \e[0m\e[2m|\e[0m                                              \e[2m|\e[0m\e[7;36m \e[0m|
 no cursor
