@@ -1,0 +1,117 @@
+fits, first active
+|[Inbox] Sent  Drafts  Archive  Spam |
+no cursor
+
+fits, last active
+| Inbox  Sent  Drafts  Archive [Spam]|
+no cursor
+
+unfocused, no colour: still bracketed
+| Inbox [Sent] Drafts  Archive  Spam |
+no cursor
+
+focused, colour
+|\e[2m Inbox \e[0m\e[36m[Sent]\e[0m\e[2m Drafts \e[0m\e[2m Archive \e[0m\e[2m Spam \e[0m|
+no cursor
+
+unfocused, colour
+|\e[2m Inbox \e[0m[Sent]\e[2m Drafts \e[0m\e[2m Archive \e[0m\e[2m Spam \e[0m|
+no cursor
+
+ascii, with rule
+|[Inbox 12] Sent  Drafts  Archive  Spam 3 |
+|------------------------------------------------------------|
+no cursor
+
+unicode, with rule
+| Inbox  Sent [Drafts] Archive  Spam |
+|────────────────────────────────────────|
+no cursor
+
+badges
+|[Inbox 12] Sent  Drafts  Archive  Spam 3 |
+no cursor
+
+does not fit, active at the start
+|[Tab 1] Tab 2  Tab 3  Tab 4 ›|
+no cursor
+
+does not fit, active in the middle
+|‹ Tab 6 [Tab 7] Tab 8  Tab 9 ›|
+no cursor
+
+does not fit, active at the end
+|‹ Tab 10  Tab 11 [Tab 12]|
+no cursor
+
+does not fit, ascii
+|< Tab 6 [Tab 7] Tab 8  Tab 9 >|
+no cursor
+
+does not fit, colour
+|\e[2m‹\e[0m\e[2m Tab 6 \e[0m\e[36m[Tab 7]\e[0m\e[2m Tab 8 \e[0m\e[2m Tab 9 \e[0m\e[2m›\e[0m|
+no cursor
+
+wide characters fit
+| 日本語 [ファイル] 😀 emoji  plain |
+no cursor
+
+wide characters, width 22 (whole tabs only)
+|‹[ファイル] 😀 emoji ›|
+no cursor
+
+wide characters, width 9 (the active tab is cut, never split)
+|[ファイ…]|
+no cursor
+
+long label, width 12
+|[a very lo…]|
+no cursor
+
+long label with a badge keeps the badge
+|[a very l… 42]|
+no cursor
+
+width 5
+|[Se…]|
+no cursor
+
+width 4
+|[S…]|
+no cursor
+
+width 3
+|[…]|
+no cursor
+
+width 2
+|S…|
+no cursor
+
+width 1
+|…|
+no cursor
+
+width 1, ascii
+|.|
+no cursor
+
+width 0
+no cursor
+
+no tabs
+||
+no cursor
+
+no tabs, with rule
+||
+|────────────────────|
+no cursor
+
+one tab
+|[Only]|
+no cursor
+
+active past the end is the last tab
+| Inbox  Sent  Drafts  Archive [Spam]|
+no cursor

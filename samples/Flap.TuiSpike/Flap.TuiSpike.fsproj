@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Compile Include="TableScreen.fs" />
+    <Compile Include="TabsScreen.fs" />
     <Compile Include="Program.fs" />
     <ProjectReference Include="../../src/Flap.Console/Flap.Console.fsproj" />
     <ProjectReference Include="../../src/Flap.Tui/Flap.Tui.fsproj" />

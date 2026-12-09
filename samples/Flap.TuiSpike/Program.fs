@@ -161,8 +161,10 @@ let main argv =
     let mode = if argv |> Array.contains "--inline" then Mode.Inline else Mode.AlternateScreen
     let options = { Tui.options with Mode = mode }
 
-    // --table runs the table screen (TableView) instead of the list screen (Picker)
-    if argv |> Array.contains "--table" then
+    // --table runs the table screen (TableView) instead of the list screen (Picker); --tabs both, under a Tabs bar
+    if argv |> Array.contains "--tabs" then
+        exitCode (Tui.run options TabsScreen.program)
+    elif argv |> Array.contains "--table" then
         exitCode (Tui.run options TableScreen.program)
     else
         exitCode (Tui.run options program)
