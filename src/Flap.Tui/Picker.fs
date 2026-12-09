@@ -83,6 +83,10 @@ module Picker =
     let pageOf (options: PickerOptions<'a>) (height: int) : int =
         if options.ShowPosition && height >= 3 then height - 1 else max 1 height
 
+    /// The state paging by what a list `height` tall shows: `withPage (pageOf options height)`. Pass the height of
+    /// the list's own box (`Layout.heightOf`), so the page and the drawing come from the one layout.
+    let withHeight (options: PickerOptions<'a>) (height: int) (state: Picker) : Picker = withPage (pageOf options height) state
+
     /// The state with nothing chosen.
     let clearChosen (state: Picker) : Picker = { state with Chosen = Set.empty }
 

@@ -131,3 +131,30 @@ let ``the shortcut keys are letters while the filter has the focus and shortcuts
 let ``a tab switch that hides the focused list moves the focus to the tabs`` () =
     let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; key "3" ]
     Assert.Equal(Bar, r.Model.Focus)
+
+// A data row of the log table in a frame line: its "#" cell, when the line has one.
+let private rowId (line: string) : int option =
+    let cells = line.Split('│')
+
+    if cells.Length > 2 then
+        match System.Int32.TryParse(cells.[1].Trim()) with
+        | true, n -> Some n
+        | _ -> None
+    else
+        None
+
+[<Fact>]
+let ``view and mouse agree on the table's box at every height: a click lands on the row drawn there`` () =
+    for h in 8..30 do
+        // Tab x3: the table; End: the cursor on the last row, so the window is the last page
+        let r = run 80 h ([ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.End ])
+        let frame = last r
+        let rows = frame.Lines |> List.mapi (fun i l -> i, rowId l) |> List.choose (fun (i, id) -> id |> Option.map (fun id -> i, id))
+        Assert.NotEmpty rows
+        // the page the model pages by is the number of rows the view draws
+        Assert.Equal(rows.Length, r.Model.Logs.Page)
+
+        for line, id in rows do
+            let column = (List.item line frame.Lines).IndexOf('│') + 4
+            let clicked = run 80 h ([ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.End; click column line ])
+            Assert.True((id - 1 = clicked.Model.Logs.Cursor), $"height {h}: clicked row {line} showing #{id}, cursor is {clicked.Model.Logs.Cursor}")

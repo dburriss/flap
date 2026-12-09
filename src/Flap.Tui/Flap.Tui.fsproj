@@ -23,6 +23,7 @@
     <!-- Pure core (compiles under Fable) -->
     <Compile Include="Size.fs" />
     <Compile Include="Mouse.fs" />
+    <Compile Include="Layout.fs" />
     <Compile Include="KeyPress.fs" />
     <Compile Include="Focus.fs" />
     <Compile Include="Decoder.fs" />

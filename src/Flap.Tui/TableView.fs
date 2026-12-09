@@ -175,6 +175,11 @@ module TableView =
         elif options.ShowPosition && room >= 2 then room - 1
         else room
 
+    /// The state paging by what a table `height` tall shows: `withPage (pageOf options height)`. Pass the height of
+    /// the table's own box (`Layout.heightOf`), so the page and the drawing come from the one layout.
+    let withHeight (options: TableViewOptions<'a>) (height: int) (state: TableState) : TableState =
+        withPage (pageOf options height) state
+
     // The layout of a table `height` tall with `count` rows and the cursor at `cursor`: whether the header and
     // borders show, the lines above the rows, whether the position footer shows, how many rows the window holds
     // and the first row in it. `view` and `updateMouse` both use it, so a click lands on the row drawn there.
