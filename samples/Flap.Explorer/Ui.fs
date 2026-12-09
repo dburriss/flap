@@ -83,20 +83,29 @@ let private filterOptions =
 
 let private levelWidth = 10
 
-let helpLines =
-    [ "Keys"
-      ""
-      "  Tab        move the focus (Shift+Tab goes back)"
-      "  /          go to the filter       Esc  clear it"
-      "  1 2        Logs, Services         ?    this help"
-      "  Up Down    move in a list or table (j k as well)"
-      "  PgUp PgDn  a page at a time       Home End  first, last"
-      "  Enter      Logs: select a row. Services: show its logs"
-      "  q          quit (Ctrl+C works too)"
-      "  Esc or ?   close this help"
-      ""
-      "The mouse works too: click a tab, the filter, a level or a row;"
-      "turn the wheel over a list." ]
+/// The help text: each entry is the indent its continuation lines hang at, and the text. One key per line, so
+/// a narrow terminal wraps a description under itself instead of cutting it.
+let private helpEntries =
+    [ 0, "Keys"
+      0, ""
+      13, "  Tab        move the focus (Shift+Tab goes back)"
+      13, "  /          go to the filter"
+      13, "  Esc        clear the filter"
+      13, "  1 2        Logs, Services"
+      13, "  ?          this help"
+      13, "  Up Down    move in a list or table (j k as well)"
+      13, "  PgUp PgDn  a page at a time"
+      13, "  Home End   first, last"
+      13, "  Enter      Logs: select a row. Services: show its logs"
+      13, "  q          quit (Ctrl+C works too)"
+      13, "  Esc or ?   close this help"
+      0, ""
+      0, "The mouse works too: click a tab, the filter, a level or a row; turn the wheel over a list." ]
+
+/// The help text wrapped to `width` columns (text only, no border).
+let helpLines (width: int) : string list =
+    helpEntries
+    |> List.collect (fun (hang, text) -> Width.wrapIndented "" (String.replicate hang " ") width text)
 
 // --- model -------------------------------------------------------------------------------------------------------
 
@@ -327,7 +336,7 @@ let program (look: Look) (start: Start) : Program<Model, unit> =
 
             if m.Help then
                 // a modal: the box goes over the finished screen, and the cursor is hidden behind it
-                Frame.ofLines (Overlay.centre size (Overlay.dialog look "Help" (size.Width - 2) helpLines) lines)
+                Frame.ofLines (Overlay.centre size (Overlay.dialog look "Help" (size.Width - 2) (helpLines (size.Width - 6))) lines)
             else
                 { Frame.shiftCursor filterRow 0 filter with Lines = lines }
       Subscribe = fun _ -> [] }

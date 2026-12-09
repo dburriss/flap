@@ -1,11 +1,11 @@
 | ╭─ Help ─────────────────────────────╮ |
 |[│ Keys                               │|
 |─│                                    │─|
-|/│   Tab        move the focus (Shif… │|
-|❯│   /          go to the filter    … │┐|
-| │   1 2        Logs, Services      … ││|
-| │   Up Down    move in a list or ta… │┤|
-| │   PgUp PgDn  a page at a time    … ││|
-| │   Enter      Logs: select a row. … │┘|
-| │   q          quit (Ctrl+C works t… │ |
+|/│   Tab        move the focus        │|
+|❯│              (Shift+Tab goes back) │┐|
+| │   /          go to the filter      ││|
+| │   Esc        clear the filter      │┤|
+| │   1 2        Logs, Services        ││|
+| │   ?          this help             │┘|
+| │   Up Down    move in a list or     │ |
 no cursor

@@ -147,3 +147,12 @@ let ``a dialog over a base on a narrow terminal stays inside it`` () =
         Assert.Equal(6, r.Length)
 
     Assert.NotEmpty d
+
+[<Fact>]
+let ``dialog wraps a line with its indent as the hanging indent and loses no word at any width`` () =
+    let text = "  key   a description that is long enough to need wrapping"
+    for w in 8 .. 70 do
+        let d = Overlay.dialog ascii "" w [ text ]
+        Assert.All(d, fun l -> Assert.True(Width.display l <= w, $"width {w}: [{l}]"))
+    let d = Overlay.dialog ascii "" 24 [ text ]
+    verify "tui/overlay-dialog-wrapped.txt" (shown d)

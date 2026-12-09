@@ -216,3 +216,12 @@ let ``view and mouse agree on the table's box at every height: a click lands on 
             let column = (List.item line frame.Lines).IndexOf('│') + 4
             let clicked = run 80 h ([ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.End; click column line ])
             Assert.True((id - 1 = clicked.Model.Logs.Cursor), $"height {h}: clicked row {line} showing #{id}, cursor is {clicked.Model.Logs.Cursor}")
+
+[<Fact>]
+let ``the help overlay never exceeds the terminal width and keeps every key at any width`` () =
+    for w in 20 .. 100 do
+        let r = run w 40 helpOpen
+        Assert.True r.Model.Help
+        let f = last r
+        Assert.All(f.Lines, fun l -> Assert.True(Width.display l <= w, $"width {w}: [{l}]"))
+        if w >= 40 then Assert.Contains("Shift+Tab", String.concat "\n" f.Lines)

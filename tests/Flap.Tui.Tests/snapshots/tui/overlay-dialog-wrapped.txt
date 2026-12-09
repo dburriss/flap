@@ -1,0 +1,6 @@
+[+---------------------+] 23
+[|   key   a           |] 23
+[|   description that  |] 23
+[|   is long enough to |] 23
+[|   need wrapping     |] 23
+[+---------------------+] 23

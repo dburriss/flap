@@ -118,12 +118,18 @@ module Overlay =
 
     /// A bordered, titled block of `lines` for `at` or `centre`, in the look's theme and glyph set (an ASCII
     /// border with `GlyphSet.Ascii`). As wide as its longest line plus the border and one column of padding, but
-    /// never wider than `width`; lines that do not fit are cut with the glyph set's ellipsis. An empty `title`
-    /// draws no title.
+    /// never wider than `width`; a line that does not fit is word-wrapped (`Width.wrap`) with its own leading
+    /// spaces as the hanging indent, so the box grows taller instead of cutting text. An empty `title` draws no
+    /// title.
     let dialog (look: Look) (title: string) (width: int) (lines: string list) : string list =
-        let ellipsis = Symbols.glyph look.Glyphs Symbol.Ellipsis
         // inside the border and its one column of padding each side
-        let fitted = lines |> List.map (Width.truncateWith ellipsis (max 1 (width - 4)))
+        let inner = max 1 (width - 4)
+
+        let fitted =
+            lines
+            |> List.collect (fun l ->
+                let hang = l.Length - l.TrimStart(' ').Length
+                Width.wrapIndented "" (String.replicate hang " ") inner l)
 
         Panel.create (String.concat "\n" fitted)
         |> Panel.title title
