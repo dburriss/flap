@@ -34,6 +34,7 @@
     <Compile Include="ScreenTests.fs" />
     <Compile Include="FakeHost.fs" />
     <Compile Include="TuiTests.fs" />
+    <Compile Include="TuiCommandTests.fs" />
     <Compile Include="MouseLoopTests.fs" />
     <Compile Include="MouseHitTests.fs" />
     <Compile Include="ComponentMouseTests.fs" />

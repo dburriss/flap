@@ -14,7 +14,7 @@
     <PackageId>Flap.Tui</PackageId>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Description>Full-screen terminal UIs for F#. Native AOT and Fable compatible (except the real terminal driver). Depends on Flap.Console, not on Flap.</Description>
+    <Description>Full-screen terminal UIs for F#. Native AOT and Fable compatible (except the real terminal driver). Depends on Flap.Console, and on Flap for the command integration (TuiCommand).</Description>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <IsAotCompatible>true</IsAotCompatible>
@@ -42,8 +42,10 @@
     <Compile Include="Stdin.fs" />
     <Compile Include="Host.fs" />
     <Compile Include="Tui.fs" />
+    <Compile Include="TuiCommand.fs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Flap/Flap.fsproj" />
     <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
   </ItemGroup>
 </Project>
