@@ -10,6 +10,14 @@ type RegionSize =
     /// A share of what is left, the same as `Ratio 1`.
     | Fill
 
+/// Where a named region sits in a layout: its top-left cell (zero-based, from the top-left of the whole layout) and
+/// its size in cells. See `Region.place`.
+type RegionBox =
+    { Column: int
+      Row: int
+      Width: int
+      Height: int }
+
 /// A tree of named regions. Build with `Region.leaf`, `Region.leafIn`, `Region.row` and `Region.column`, draw with
 /// `Region.render`.
 type Region =
@@ -225,3 +233,27 @@ module Region =
             | RegionColumn(gap, _, cs) -> columnSlots h gap cs |> List.collect (fun (c, ch) -> go c w ch)
 
         if width <= 0 then [] else go region width height
+
+    /// The named regions with where they are and what size they get when drawn by `renderIn` in `width` columns
+    /// and `height` lines, in drawing order: the top-left cell is zero-based from the layout's own top-left corner,
+    /// and gaps are counted. Like `measure` but with positions, so a position (a mouse click) can be turned into
+    /// the region it falls in. A region with no room is left out, as in `measure`. Pure.
+    let place (region: Region) (width: int) (height: int) : (string * RegionBox) list =
+        let rec go (r: Region) (col: int) (row: int) (w: int) (h: int) : (string * RegionBox) list =
+            match r with
+            | RegionLeaf(n, _, _)
+            | RegionLeafIn(n, _, _) ->
+                [ n, { Column = col; Row = row; Width = w; Height = h } ]
+            | RegionRow(gap, _, cs) ->
+                let mutable at = col
+                [ for c, cw in rowSlots w gap cs do
+                      yield! go c at row cw h
+                      at <- at + cw + gap ]
+            | RegionColumn(gap, _, cs) ->
+                let mutable at = row
+                [ for c, ch in columnSlots (Some h) gap cs do
+                      let chv = Option.defaultValue 0 ch
+                      yield! go c col at w chv
+                      at <- at + chv + gap ]
+
+        if width <= 0 || height <= 0 then [] else go region 0 0 width height

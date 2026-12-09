@@ -328,3 +328,42 @@ let ``a Viewport-driven list leaf shows the cursor row when its height changes``
             Assert.Equal(h + 1, lines.Length)
             Assert.Equal(1, lines |> Array.filter (fun l -> l = "> item" + string cursor) |> Array.length)
             Assert.Equal("foot", lines[h])
+
+let private box c r w h : RegionBox = { Column = c; Row = r; Width = w; Height = h }
+
+[<Fact>]
+let ``place gives each leaf its cell, counting gaps`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let r =
+        Region.column 1 [ leaf "head" (RegionSize.Fixed 2)
+                          Region.row 2 [ leaf "side" (RegionSize.Fixed 10); leaf "main" RegionSize.Fill ]
+                          leaf "foot" (RegionSize.Fixed 1) ]
+    let placed = Region.place r 40 20 |> Map.ofList
+    Assert.Equal(box 0 0 40 2, placed.["head"])
+    Assert.Equal(box 0 3 10 15, placed.["side"])
+    Assert.Equal(box 12 3 28 15, placed.["main"])
+    Assert.Equal(box 0 19 40 1, placed.["foot"]) // 2 + gap 1 + 15 + gap 1
+
+[<Fact>]
+let ``place nests rows in columns in rows`` () =
+    let leaf n s = Region.leafIn n s (fun _ _ -> "x")
+    let r =
+        Region.row 0 [ leaf "a" (RegionSize.Fixed 5)
+                       Region.column 0 [ leaf "b" (RegionSize.Fixed 3); Region.row 1 [ leaf "c" RegionSize.Fill; leaf "d" RegionSize.Fill ] ] ]
+    let placed = Region.place r 25 10 |> Map.ofList
+    Assert.Equal(box 0 0 5 10, placed.["a"])
+    Assert.Equal(box 5 0 20 3, placed.["b"])
+    Assert.Equal(box 5 3 10 7, placed.["c"])
+    Assert.Equal(box 16 3 9 7, placed.["d"])
+
+[<Fact>]
+let ``place leaves out regions with no room and agrees with measure`` () =
+    let leaf n s = Region.leaf n s (fill "x")
+    let r = Region.column 0 [ leaf "a" (RegionSize.Fixed 4); leaf "b" (RegionSize.Fixed 4); leaf "c" RegionSize.Fill ]
+    let placed = Region.place r 10 6
+    Assert.Equal<string list>([ "a"; "b" ], placed |> List.map fst)
+    let measured = Region.measure r 10 (Some 6) |> List.map (fun (n, w, h) -> n, w, h.Value)
+    Assert.Equal<(string * int * int) list>(measured, placed |> List.map (fun (n, b) -> n, b.Width, b.Height))
+    Assert.Empty(Region.place r 0 6)
+    Assert.Empty(Region.place r 10 0)
+
