@@ -24,10 +24,16 @@ function __explorer_flap_ctx
                 continue
         end
         switch "$cmd,$w"
-            case 'explorer__tui,-f' 'explorer__tui,--filter' 'explorer__tui,-l' 'explorer__tui,--level'
+            case 'explorer,--theme'
                 set skip 1
                 continue
-            case 'explorer__list,-f' 'explorer__list,--filter' 'explorer__list,-l' 'explorer__list,--level'
+            case 'explorer__tui,-f' 'explorer__tui,--filter' 'explorer__tui,-l' 'explorer__tui,--level' 'explorer__tui,--theme'
+                set skip 1
+                continue
+            case 'explorer__list,-f' 'explorer__list,--filter' 'explorer__list,-l' 'explorer__list,--level' 'explorer__list,--theme'
+                set skip 1
+                continue
+            case 'explorer__completion,--theme'
                 set skip 1
                 continue
         end
@@ -44,6 +50,8 @@ function __explorer_flap_ctx
 end
 complete -c explorer -n '__explorer_flap_ctx explorer' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c explorer -n '__explorer_flap_ctx explorer' -s V -l version -d 'Print version'
+complete -c explorer -n '__explorer_flap_ctx explorer' -l theme -d 'Colour theme (or set EXPLORER_THEME)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest")'
+complete -c explorer -n '__explorer_flap_ctx explorer' -l ascii -d 'Draw with ASCII symbols and borders'
 complete -c explorer -n '__explorer_flap_ctx explorer' -f -a 'tui' -d 'Browse the log entries in a full-screen UI'
 complete -c explorer -n '__explorer_flap_ctx explorer' -f -a 'list' -d 'Print the log entries that match'
 complete -c explorer -n '__explorer_flap_ctx explorer' -f -a 'completion' -d 'Generate the autocompletion script for the specified shell'
@@ -51,10 +59,16 @@ complete -c explorer -n '__explorer_flap_ctx explorer__tui' -s h -l help -d 'Pri
 complete -c explorer -n '__explorer_flap_ctx explorer__tui' -s f -l filter -d 'Only entries with TEXT in any column (the UI starts with it in the filter box)' -r
 complete -c explorer -n '__explorer_flap_ctx explorer__tui' -s l -l level -d 'Only entries at this level' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error")'
 complete -c explorer -n '__explorer_flap_ctx explorer__tui' -l json -d 'Print JSON instead of a table'
+complete -c explorer -n '__explorer_flap_ctx explorer__tui' -l theme -d 'Colour theme (or set EXPLORER_THEME)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest")'
+complete -c explorer -n '__explorer_flap_ctx explorer__tui' -l ascii -d 'Draw with ASCII symbols and borders'
 complete -c explorer -n '__explorer_flap_ctx explorer__list' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c explorer -n '__explorer_flap_ctx explorer__list' -s f -l filter -d 'Only entries with TEXT in any column (the UI starts with it in the filter box)' -r
 complete -c explorer -n '__explorer_flap_ctx explorer__list' -s l -l level -d 'Only entries at this level' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error")'
 complete -c explorer -n '__explorer_flap_ctx explorer__list' -l json -d 'Print JSON instead of a table'
+complete -c explorer -n '__explorer_flap_ctx explorer__list' -l theme -d 'Colour theme (or set EXPLORER_THEME)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest")'
+complete -c explorer -n '__explorer_flap_ctx explorer__list' -l ascii -d 'Draw with ASCII symbols and borders'
 complete -c explorer -n '__explorer_flap_ctx explorer__completion' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c explorer -n '__explorer_flap_ctx explorer__completion' -l instructions -d 'Print how to install the script instead of the script'
+complete -c explorer -n '__explorer_flap_ctx explorer__completion' -l theme -d 'Colour theme (or set EXPLORER_THEME)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest")'
+complete -c explorer -n '__explorer_flap_ctx explorer__completion' -l ascii -d 'Draw with ASCII symbols and borders'
 complete -c explorer -n '__explorer_flap_ctx explorer__completion 0 0' -f -a '(printf "%s\\t%s\\n" "bash" "Bash 4.1 or newer" "zsh" "Zsh" "fish" "Fish" "powershell" "PowerShell 5.1 or newer, and pwsh" "nushell" "Nushell" "elvish" "Elvish 0.18 or newer")'

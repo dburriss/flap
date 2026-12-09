@@ -294,13 +294,9 @@ let private onMouse (look: Look) (e: MouseEvent) (m: Model) : Model =
 
 // --- program -----------------------------------------------------------------------------------------------------
 
-/// The look the components draw with: the app's theme (`Context.Theme`, already at the colour level stdout can show).
-let lookOf (theme: Theme) : Look =
-    { Ask.defaultLook ColourLevel.TrueColour with Theme = theme }
-
-/// The explorer as a program, drawn in `theme` and starting from `start`.
-let program (theme: Theme) (start: Start) : Program<Model, unit> =
-    let look = lookOf theme
+/// The explorer as a program, drawn with `look` (`Context.Look`: the colour level, theme and glyphs of the run) and
+/// starting from `start`.
+let program (look: Look) (start: Start) : Program<Model, unit> =
 
     { Init = fun size -> init start size, Cmd.none
       Update =

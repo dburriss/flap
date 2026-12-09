@@ -105,7 +105,7 @@ Command.create "app" |> Command.arg ... |> Command.subcommand ...
 |> App.ofCommand |> App.theme Theme.winter |> App.envPrefix "APP" |> App.run argv
 ```
 
-`App = { Command; Options: AppOptions; Look: Look }`. `Options` is what the author fixes (`EnvPrefix`, `ConfigUnknown`, `ResponseFiles`, `Multicall`, `Completion`, `Plugin`, `HostPlugins`, `Messages`); `Look` is how it is drawn (`Theme`, `ThemeEnv`, `Colour`, `HelpWidth`, `HelpRenderer`) and can change for a single run (`App.withLook`, as `Flap.Testing` and the terminal's width do). Parsing never reads the look, so `tryParse` gives the same `Matches` and `ParseError` whatever it is.
+`App = { Command; Options: AppOptions; Look: Look }`. `Options` is what the author fixes (`EnvPrefix`, `ConfigUnknown`, `ResponseFiles`, `Multicall`, `Completion`, `Plugin`, `HostPlugins`, `Messages`); `Look` is how it is drawn (`Theme`, `ThemeEnv`, `ThemeFlag`, `Colour`, `HelpWidth`, `HelpRenderer`) and can change for a single run (`App.withLook`, as `Flap.Testing` and the terminal's width do). Parsing never reads the look, so `tryParse` gives the same `Matches` and `ParseError` whatever it is.
 
 | Function | Purpose |
 |---|---|
@@ -115,6 +115,7 @@ Command.create "app" |> Command.arg ... |> Command.subcommand ...
 | `colour c` | When help and errors are coloured: `ColourChoice.Auto` (default), `Always` or `Never` |
 | `theme t` | The colours of help, usage and errors: a `Flap.Console.Theme` such as `Theme.winter`. Subcommands show their help in it. Default `Theme.defaultTheme`. See [Themes](themes.md) |
 | `themeFromEnv name` | Let the end user choose the theme by name in the environment variable `name` (`MYAPP_THEME=winter`). It wins over `theme`; an unknown name is ignored |
+| `themeFlag id` | Let the end user choose the theme with the option whose id is `id` (`--theme winter`). It is found on the command line before parsing, so help and errors follow it; it wins over `themeFromEnv` and `theme`. `App.check` reports an id that is not an option of the root |
 | `helpWidth n` | Wrap help to `n` columns. Without it, `parse` wraps to the terminal width (at most 100) when stdout is a terminal; other parse functions don't wrap |
 | `helpRenderer r` | Draw `-h`, `--help` and `help <sub>` with `r: HelpRenderer` (a function from a `HelpContext` and a `HelpPage` to text). See [Draw help yourself](../how-to/custom-help-renderer.md) |
 | `messages m` / `messagesOf app` | The text Flap writes itself, from a `Messages` record (see [Messages](messages.md)) / the record an app uses |

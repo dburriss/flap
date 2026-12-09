@@ -62,6 +62,14 @@ module App =
     /// variable wins over `theme`.
     let themeFromEnv (name: string) (app: App) : App = withLook (fun l -> { l with ThemeEnv = Some name }) app
 
+    /// Let the end user choose the theme with the option whose id is `id`, for example `--theme winter`
+    /// (the author defines the option, with `Arg.possibleValues Theme.names` to list the themes; see `Theme.names`,
+    /// case-insensitive). It wins over `themeFromEnv` and `theme`, and it applies to help and errors too: the command
+    /// line is searched for the option's names before it is parsed (up to a `--`; the last use wins, and a name that
+    /// is not a theme is ignored). `Context.Theme` and `Context.Look` follow it. `App.check` reports an id that is
+    /// not an option of the app.
+    let themeFlag (id: string) (app: App) : App = withLook (fun l -> { l with ThemeFlag = Some id }) app
+
     /// Wrap help text to `width` columns. Without it, `parse` wraps to the terminal width (at most 100) when
     /// stdout is a terminal, and the other parse functions do not wrap.
     let helpWidth (width: int) (app: App) : App = withLook (fun l -> { l with HelpWidth = Some width }) app

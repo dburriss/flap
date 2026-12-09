@@ -19,14 +19,18 @@ Register-ArgumentCompleter -Native -CommandName 'explorer' -ScriptBlock {
         }
         if ($next) { $cmd = $next; $pos = 0; continue }
         $isOpt = switch -casesensitive ("$cmd,$v") {
+            'explorer,--theme' { $true }
             'explorer__tui,-f' { $true }
             'explorer__tui,--filter' { $true }
             'explorer__tui,-l' { $true }
             'explorer__tui,--level' { $true }
+            'explorer__tui,--theme' { $true }
             'explorer__list,-f' { $true }
             'explorer__list,--filter' { $true }
             'explorer__list,-l' { $true }
             'explorer__list,--level' { $true }
+            'explorer__list,--theme' { $true }
+            'explorer__completion,--theme' { $true }
             default { $false }
         }
         if ($isOpt) { $skip = $true; $lastopt = $v; continue }
@@ -41,28 +45,32 @@ Register-ArgumentCompleter -Native -CommandName 'explorer' -ScriptBlock {
     $vals = @(); $vdesc = @(); $hint = ''; $opts = @(); $subs = @(); $dyn = $false
     if ($skip) {
         switch -casesensitive ("$cmd,$lastopt") {
+            'explorer,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest') }
             'explorer__tui,-l' { $vals = @('debug', 'info', 'warn', 'error') }
             'explorer__tui,--level' { $vals = @('debug', 'info', 'warn', 'error') }
+            'explorer__tui,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest') }
             'explorer__list,-l' { $vals = @('debug', 'info', 'warn', 'error') }
             'explorer__list,--level' { $vals = @('debug', 'info', 'warn', 'error') }
+            'explorer__list,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest') }
+            'explorer__completion,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest') }
             default { }
         }
     } else {
         switch -casesensitive ($cmd) {
             'explorer' {
-                $opts = @('-h', '--help', '-V', '--version')
+                $opts = @('-h', '--help', '-V', '--version', '--theme', '--ascii')
                 $subs = @('tui', 'list', 'completion')
             }
             'explorer__tui' {
-                $opts = @('-h', '--help', '-f', '--filter', '-l', '--level', '--json')
+                $opts = @('-h', '--help', '-f', '--filter', '-l', '--level', '--json', '--theme', '--ascii')
                 $subs = @()
             }
             'explorer__list' {
-                $opts = @('-h', '--help', '-f', '--filter', '-l', '--level', '--json')
+                $opts = @('-h', '--help', '-f', '--filter', '-l', '--level', '--json', '--theme', '--ascii')
                 $subs = @()
             }
             'explorer__completion' {
-                $opts = @('-h', '--help', '--instructions')
+                $opts = @('-h', '--help', '--instructions', '--theme', '--ascii')
                 $subs = @()
                 if (-not $cur.StartsWith('-')) {
                     if ($pos -eq 0) { $vals = @('bash', 'zsh', 'fish', 'powershell', 'nushell', 'elvish'); $vdesc = @('Bash 4.1 or newer', 'Zsh', 'Fish', 'PowerShell 5.1 or newer, and pwsh', 'Nushell', 'Elvish 0.18 or newer') }

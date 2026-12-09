@@ -176,6 +176,7 @@ module internal AppParse =
 
     let parseIn (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Result<Matches, int> =
         let input = { input with Env = io.Env }
+        let app = withThemeFlag argv app
         // Completion mode: a generated script calls the program with `<NAME>_COMPLETE=<shell>`
         // and the words typed so far. Print candidates and stop instead of parsing.
         match Complete.respond io.Env argv app with

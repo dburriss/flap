@@ -935,7 +935,12 @@ and Context =
       /// The theme of the run as stdout can show it: the app's theme (`--theme`, `App.themeFromEnv`) already
       /// downgraded to stdout's colour level, `Theme.plain` when stdout is not coloured. What a handler that draws
       /// on stdout (a table, a full-screen UI) uses so it looks like help and errors do.
-      Theme: Flap.Console.Theme }
+      Theme: Flap.Console.Theme
+      /// How the components of a full-screen UI draw: stdout's colour level (`NoColour` when it is not coloured),
+      /// `Theme` (the same value), and the glyph set the terminal can show (`Capability.glyphSet`: Unicode unless
+      /// the locale, `TERM` or Windows say ASCII). The glyphs follow the environment, not a flag of yours: set
+      /// `Glyphs` from your own `--ascii` with `{ ctx.Look with Glyphs = GlyphSet.Ascii }`.
+      Look: Flap.Console.Look }
 
 /// A handler: returns an exit code, or a `Task` of one. Either can fail with a `HandlerError`.
 and Handler =
@@ -1072,6 +1077,8 @@ type Look =
       Theme: Theme
       /// The environment variable the end user can name a theme in (`App.themeFromEnv`); it wins over `Theme`.
       ThemeEnv: string option
+      /// The id of an option whose value names a theme (`App.themeFlag`); it wins over `ThemeEnv` and `Theme`.
+      ThemeFlag: string option
       /// When help and errors are coloured (`App.colour`).
       Colour: ColourChoice
       /// Wrap help to this many columns (`App.helpWidth`; `None` = no wrapping, unless `App.parse` detects a
@@ -1182,6 +1189,7 @@ module internal Defaults =
     let look: Look =
         { Theme = Flap.Console.Theme.defaultTheme
           ThemeEnv = None
+          ThemeFlag = None
           Colour = ColourChoice.Auto
           HelpWidth = None
           HelpRenderer = None }

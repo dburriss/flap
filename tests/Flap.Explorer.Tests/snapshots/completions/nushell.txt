@@ -1,31 +1,43 @@
+def "nu-complete explorer theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" ] }
 # A log explorer: the first client of Flap.Tui
 export extern "explorer" [
     --help (-h) # Print help (see more with '--help')
     --version (-V) # Print version
+    --theme: string@"nu-complete explorer theme" # Colour theme (or set EXPLORER_THEME)
+    --ascii # Draw with ASCII symbols and borders
 ]
 
 def "nu-complete explorer tui level" [] { [ "debug" "info" "warn" "error" ] }
+def "nu-complete explorer tui theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" ] }
 # Browse the log entries in a full-screen UI
 export extern "explorer tui" [
     --help (-h) # Print help (see more with '--help')
     --filter (-f): string # Only entries with TEXT in any column (the UI starts with it in the filter box)
     --level (-l): string@"nu-complete explorer tui level" # Only entries at this level
     --json # Print JSON instead of a table
+    --theme: string@"nu-complete explorer tui theme" # Colour theme (or set EXPLORER_THEME)
+    --ascii # Draw with ASCII symbols and borders
 ]
 
 def "nu-complete explorer list level" [] { [ "debug" "info" "warn" "error" ] }
+def "nu-complete explorer list theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" ] }
 # Print the log entries that match
 export extern "explorer list" [
     --help (-h) # Print help (see more with '--help')
     --filter (-f): string # Only entries with TEXT in any column (the UI starts with it in the filter box)
     --level (-l): string@"nu-complete explorer list level" # Only entries at this level
     --json # Print JSON instead of a table
+    --theme: string@"nu-complete explorer list theme" # Colour theme (or set EXPLORER_THEME)
+    --ascii # Draw with ASCII symbols and borders
 ]
 
+def "nu-complete explorer completion theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" ] }
 def "nu-complete explorer completion shell" [] { [ { value: "bash", description: "Bash 4.1 or newer" } { value: "zsh", description: "Zsh" } { value: "fish", description: "Fish" } { value: "powershell", description: "PowerShell 5.1 or newer, and pwsh" } { value: "nushell", description: "Nushell" } { value: "elvish", description: "Elvish 0.18 or newer" } ] }
 # Generate the autocompletion script for the specified shell
 export extern "explorer completion" [
     --help (-h) # Print help (see more with '--help')
     --instructions # Print how to install the script instead of the script
+    --theme: string@"nu-complete explorer completion theme" # Colour theme (or set EXPLORER_THEME)
+    --ascii # Draw with ASCII symbols and borders
     shell: string@"nu-complete explorer completion shell" # The shell to generate the script for
 ]

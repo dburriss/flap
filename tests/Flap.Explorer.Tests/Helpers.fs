@@ -27,5 +27,5 @@ let frameText (frame: Frame) : string =
         | None -> "no cursor"
     String.concat "\n" (rows @ [ cursor ]) + "\n"
 
-/// The theme the tests draw with: plain, so the snapshots are text.
-let plain: Theme = Theme.plain
+/// The look the tests draw with: plain, so the snapshots are text.
+let plain: Look = { Ask.defaultLook ColourLevel.TrueColour with Theme = Theme.plain }

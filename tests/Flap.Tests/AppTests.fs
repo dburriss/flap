@@ -8,7 +8,7 @@ open Microsoft.FSharp.Reflection
 // The settings only the root of a program has. They used to be fields of `Command`, accepted on any subcommand and
 // silently ignored there. Now they live on `App` (`Options` and `Look`), so a subcommand cannot express them.
 let private rootOnly =
-    [ "Colour"; "Theme"; "ThemeEnv"; "HelpWidth"; "HelpRenderer"; "Messages"; "EnvPrefix"; "ConfigUnknown"
+    [ "Colour"; "Theme"; "ThemeEnv"; "ThemeFlag"; "HelpWidth"; "HelpRenderer"; "Messages"; "EnvPrefix"; "ConfigUnknown"
       "ResponseFiles"; "Multicall"; "Completion"; "Plugin"; "HostPlugins" ]
 
 let private fieldNames (t: System.Type) : Set<string> =
@@ -52,7 +52,7 @@ let ``options are what the author fixes and the look is how it is drawn`` () =
         [ "Completion"; "ConfigUnknown"; "EnvPrefix"; "HostPlugins"; "Messages"; "Multicall"; "Plugin"; "ResponseFiles" ],
         fieldNames typeof<AppOptions> |> Set.toList
     )
-    Assert.Equal<string list>([ "Colour"; "HelpRenderer"; "HelpWidth"; "Theme"; "ThemeEnv" ], fieldNames typeof<Flap.Look> |> Set.toList)
+    Assert.Equal<string list>([ "Colour"; "HelpRenderer"; "HelpWidth"; "Theme"; "ThemeEnv"; "ThemeFlag" ], fieldNames typeof<Flap.Look> |> Set.toList)
 
 [<Fact>]
 let ``ofCommand gives the defaults`` () =
@@ -74,6 +74,7 @@ let ``each setter sets its own field and leaves the tree alone`` () =
     Assert.Equal(ColourChoice.Always, (app |> App.colour ColourChoice.Always).Look.Colour)
     Assert.Equal("winter", (app |> App.theme Theme.winter).Look.Theme.Name)
     Assert.Equal(Some "APP_THEME", (app |> App.themeFromEnv "APP_THEME").Look.ThemeEnv)
+    Assert.Equal(Some "theme", (app |> App.themeFlag "theme").Look.ThemeFlag)
     Assert.Equal(Some 60, (app |> App.helpWidth 60).Look.HelpWidth)
     Assert.True((app |> App.helpRenderer Help.renderPage).Look.HelpRenderer.IsSome)
     Assert.Equal(Some "APP", (app |> App.envPrefix "APP").Options.EnvPrefix)

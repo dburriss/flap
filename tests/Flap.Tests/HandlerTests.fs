@@ -233,3 +233,79 @@ let ``Context.Theme is the run's theme at stdout's colour level`` () =
         |> Flap.Testing.Cli.withTheme Flap.Console.Theme.winter
     Assert.Equal(Flap.Console.Theme.winter, go coloured)
     Assert.Equal(Flap.Console.Style.empty, (go Flap.Testing.Cli.defaults).Header)
+
+let private lookApp () =
+    let seen = ref (Unchecked.defaultof<Flap.Console.Look>)
+    let theme = Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME" |> Arg.global'
+    let app =
+        Command.create "t"
+        |> Command.arg theme
+        |> Command.handler (fun ctx -> seen.Value <- ctx.Look; 0)
+        |> App.ofCommand
+    app, seen
+
+[<Fact>]
+let ``Context.Look has the colour level, the theme and the glyphs of the run`` () =
+    let app, seen = lookApp ()
+    let coloured =
+        Flap.Testing.Cli.defaults
+        |> Flap.Testing.Cli.withColour Flap.Console.Colour256
+        |> Flap.Testing.Cli.withTheme Flap.Console.Theme.winter
+    Flap.Testing.Cli.run coloured [] app |> ignore
+    Assert.Equal(Flap.Console.Colour256, seen.Value.Level)
+    Assert.Equal(Flap.Console.Theme.downgrade Flap.Console.Colour256 Flap.Console.Theme.winter, seen.Value.Theme)
+    Assert.Equal(Flap.Console.GlyphSet.Unicode, seen.Value.Glyphs)
+    Flap.Testing.Cli.run Flap.Testing.Cli.defaults [] app |> ignore
+    Assert.Equal(Flap.Console.NoColour, seen.Value.Level)
+    Assert.Equal(Flap.Console.Style.empty, seen.Value.Theme.Header)
+
+[<Fact>]
+let ``Context.Look has ASCII glyphs when the terminal cannot show Unicode`` () =
+    let app, seen = lookApp ()
+    Flap.Testing.Cli.run (Flap.Testing.Cli.defaults |> Flap.Testing.Cli.withEnv [ "TERM", "dumb" ]) [] app |> ignore
+    Assert.Equal(Flap.Console.GlyphSet.Ascii, seen.Value.Glyphs)
+
+[<Fact>]
+let ``App.themeFlag makes the theme flag win over the app's theme, for the handler too`` () =
+    let app, seen = lookApp ()
+    let app = app |> App.theme Flap.Console.Theme.defaultTheme |> App.themeFlag "theme"
+    let coloured = Flap.Testing.Cli.defaults |> Flap.Testing.Cli.withColour Flap.Console.TrueColour
+    let theme (argv: string list) =
+        Flap.Testing.Cli.run coloured argv app |> ignore
+        seen.Value.Theme.Name
+    Assert.Equal("winter", theme [ "--theme"; "winter" ])
+    Assert.Equal("winter", theme [ "--theme=Winter" ])
+    Assert.Equal("cyberpunk", theme [ "--theme"; "winter"; "--theme"; "cyberpunk" ])
+    // a name that is not a theme, and anything after `--`, is ignored by the scan
+    Assert.Equal(Flap.Console.Theme.defaultTheme.Name, theme [ "--theme"; "nope" ])
+    Assert.Equal(Flap.Console.Theme.defaultTheme.Name, theme [ "--"; "--theme"; "winter" ])
+
+[<Fact>]
+let ``App.themeFlag colours help in the theme the command line names`` () =
+    let app, _ = lookApp ()
+    let coloured = Flap.Testing.Cli.defaults |> Flap.Testing.Cli.withColour Flap.Console.TrueColour
+    let help (app: App) argv = (Flap.Testing.Cli.run coloured argv app).Stdout
+    let plain = help (app |> App.theme Flap.Console.Theme.defaultTheme) [ "--help" ]
+    let flagged = help (app |> App.theme Flap.Console.Theme.defaultTheme |> App.themeFlag "theme") [ "--theme"; "winter"; "--help" ]
+    let winter = help (app |> App.theme Flap.Console.Theme.winter) [ "--help" ]
+    Assert.NotEqual<string>(plain, flagged)
+    Assert.Equal<string>(winter, flagged)
+
+[<Fact>]
+let ``App.themeFlag beats the theme environment variable`` () =
+    let app, seen = lookApp ()
+    let app = app |> App.themeFromEnv "T_THEME" |> App.themeFlag "theme"
+    let opts =
+        Flap.Testing.Cli.defaults
+        |> Flap.Testing.Cli.withColour Flap.Console.TrueColour
+        |> Flap.Testing.Cli.withEnv [ "T_THEME", "winter" ]
+    Flap.Testing.Cli.run opts [] app |> ignore
+    Assert.Equal("winter", seen.Value.Theme.Name)
+    Flap.Testing.Cli.run opts [ "--theme"; "cyberpunk" ] app |> ignore
+    Assert.Equal("cyberpunk", seen.Value.Theme.Name)
+
+[<Fact>]
+let ``App.check rejects a theme flag that is not an option of the root`` () =
+    let app, _ = lookApp ()
+    Assert.Empty(App.check (app |> App.themeFlag "theme"))
+    Assert.Contains("theme flag 'colours'", String.concat "\n" (App.check (app |> App.themeFlag "colours")))

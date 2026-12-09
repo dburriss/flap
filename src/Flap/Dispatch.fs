@@ -35,7 +35,8 @@ module internal Dispatch =
               Cancel = CancellationToken.None
               Out = ignore
               Err = ignore
-              Theme = Flap.Console.Theme.plain }
+              Theme = Flap.Console.Theme.plain
+              Look = { Level = Flap.Console.NoColour; Theme = Flap.Console.Theme.plain; Glyphs = Flap.Console.GlyphSet.Unicode } }
         { Context = ctx; Handler = cmd.Handler; Middleware = wraps }
 
     // What the run writes to stderr is drawn with: the error theme at the stream's colour level, and the messages.
@@ -53,12 +54,13 @@ module internal Dispatch =
     // Parse and pick the handler. `Error code`: help, version, a parse error or a completion request was printed
     // and the run is over.
     let private prepare (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Result<Context * Handler option * Middleware list * Rendering, int> =
+        let app = withThemeFlag argv app
         match AppParse.parseIn io input argv app with
         | Error code -> Error code
         | Ok m ->
             let inv = resolve app.Command m
             let colours = coloursFor io.Env io.OutTty io.ErrTty app
-            let ctx = { inv.Context with Out = io.Out; Err = io.Err; Theme = colours.OutTheme }
+            let ctx = { inv.Context with Out = io.Out; Err = io.Err; Theme = colours.OutTheme; Look = lookFor io.Env io.OutTty app }
             Ok(ctx, inv.Handler, inv.Middleware, { LookTheme = colours.ErrTheme; LookMessages = messagesOf app })
 
     let private definitionError (io: RunIo) (theme: Rendering) (message: string) : int =

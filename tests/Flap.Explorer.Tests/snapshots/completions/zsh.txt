@@ -11,34 +11,42 @@ _explorer() {
         'explorer,completion') cmd='explorer__completion'; pos=0; continue ;;
         esac
         case "$cmd,$w" in
+        'explorer,--theme') skip=1; lastopt="$w"; continue ;;
         'explorer__tui,-f'|'explorer__tui,--filter') skip=1; lastopt="$w"; continue ;;
         'explorer__tui,-l'|'explorer__tui,--level') skip=1; lastopt="$w"; continue ;;
+        'explorer__tui,--theme') skip=1; lastopt="$w"; continue ;;
         'explorer__list,-f'|'explorer__list,--filter') skip=1; lastopt="$w"; continue ;;
         'explorer__list,-l'|'explorer__list,--level') skip=1; lastopt="$w"; continue ;;
+        'explorer__list,--theme') skip=1; lastopt="$w"; continue ;;
+        'explorer__completion,--theme') skip=1; lastopt="$w"; continue ;;
         esac
         [[ "$w" == -* ]] || pos=$((pos+1))
     done
     if (( skip )); then
         case "$cmd,$lastopt" in
+        'explorer,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
         'explorer__tui,-l'|'explorer__tui,--level') vals=('debug' 'info' 'warn' 'error') ;;
+        'explorer__tui,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
         'explorer__list,-l'|'explorer__list,--level') vals=('debug' 'info' 'warn' 'error') ;;
+        'explorer__list,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
+        'explorer__completion,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
         esac
     else
         case "$cmd" in
         'explorer')
-            opts=('-h' '--help' '-V' '--version')
+            opts=('-h' '--help' '-V' '--version' '--theme' '--ascii')
             subs=('tui' 'list' 'completion')
             ;;
         'explorer__tui')
-            opts=('-h' '--help' '-f' '--filter' '-l' '--level' '--json')
+            opts=('-h' '--help' '-f' '--filter' '-l' '--level' '--json' '--theme' '--ascii')
             subs=()
             ;;
         'explorer__list')
-            opts=('-h' '--help' '-f' '--filter' '-l' '--level' '--json')
+            opts=('-h' '--help' '-f' '--filter' '-l' '--level' '--json' '--theme' '--ascii')
             subs=()
             ;;
         'explorer__completion')
-            opts=('-h' '--help' '--instructions')
+            opts=('-h' '--help' '--instructions' '--theme' '--ascii')
             subs=()
             if [[ "$cur" != -* ]]; then
                 if (( pos == 0 )); then vals=('bash' 'zsh' 'fish' 'powershell' 'nushell' 'elvish'); vdesc=('bash -- Bash 4.1 or newer' 'zsh -- Zsh' 'fish -- Fish' 'powershell -- PowerShell 5.1 or newer, and pwsh' 'nushell -- Nushell' 'elvish -- Elvish 0.18 or newer'); fi
@@ -50,8 +58,12 @@ _explorer() {
         lastopt="${cur%%=*}"; skip=1; vals=(); vdesc=(); hint=""; dyn=0
         compset -P '*='
         case "$cmd,$lastopt" in
+            'explorer,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
             'explorer__tui,-l'|'explorer__tui,--level') vals=('debug' 'info' 'warn' 'error') ;;
+            'explorer__tui,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
             'explorer__list,-l'|'explorer__list,--level') vals=('debug' 'info' 'warn' 'error') ;;
+            'explorer__list,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
+            'explorer__completion,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
         esac
     fi
     if (( skip || ${#vals} )) || [[ -n "$hint" ]]; then

@@ -115,7 +115,7 @@ More in its [README](Flap.Progress/README.md); see [Report progress and ask from
 
 ## Flap.Explorer
 
-The first real client of `Flap.Tui`: a log explorer over 240 entries the sample ships with (no files, no network). `explorer tui` opens a full-screen UI through `TuiCommand.handlerWith`: tabs (Logs, Services, Help), a filter box, a table with selection, a level list, a status line of key hints, the mouse, and a clean quit. `explorer list` prints the same entries as a table or JSON and works anywhere; `tui` does what `list` does when stdin or stdout is not a terminal, so `explorer tui --json | jq` works. Everything else (parsing, help, completions, the theme) is Flap's.
+The first real client of `Flap.Tui`: a log explorer over 240 entries the sample ships with (no files, no network). `explorer tui` opens a full-screen UI through `TuiCommand.handlerWith`: tabs (Logs, Services, Help), a filter box, a table with selection, a level list, a status line of key hints, the mouse, and a clean quit. `explorer list` prints the same entries as a table or JSON and works anywhere; `tui` does what `list` does when stdin or stdout is not a terminal, so `explorer tui --json | jq` works. `--theme NAME` (or `EXPLORER_THEME`) and `--ascii` are global: help, errors and the UI follow them (`App.themeFlag`, `Context.Look`). Everything else (parsing, help, completions, the theme) is Flap's.
 
 ```
 dotnet run --project samples/Flap.Explorer -- tui                      # the UI (needs a terminal)

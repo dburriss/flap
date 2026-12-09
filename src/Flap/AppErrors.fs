@@ -57,6 +57,33 @@ module internal AppErrors =
         |> Option.orElseWith fromHost
         |> Option.defaultValue app.Look.Theme
 
+    // The app with the theme the command line names (`App.themeFlag`): the last `--theme NAME` or `--theme=NAME`
+    // (or the short name) before a `--`. A name that is not a theme is left to the parser. The flag wins over the
+    // environment variable, so that is dropped.
+    let withThemeFlag (argv: string list) (app: App) : App =
+        match app.Look.ThemeFlag |> Option.bind (fun id -> app.Command.Args |> List.tryFind (fun a -> a.Id = id)) with
+        | None -> app
+        | Some arg ->
+            let longs = Arg.longNames arg |> List.map (fun l -> "--" + l)
+            let shorts = Arg.shortNames arg |> List.map (fun c -> "-" + string c)
+            let isName (word: string) = List.contains word longs || List.contains word shorts
+            let named (found: Flap.Console.Theme option) (value: string) =
+                match Flap.Console.Theme.tryFind value with
+                | Some t -> Some t
+                | None -> found
+            let rec scan (found: Flap.Console.Theme option) (words: string list) =
+                match words with
+                | []
+                | "--" :: _ -> found
+                | w :: v :: rest when isName w -> scan (named found v) rest
+                | w :: rest ->
+                    match longs |> List.tryFind (fun l -> w.StartsWith(l + "=")) with
+                    | Some l -> scan (named found (w.Substring(l.Length + 1))) rest
+                    | None -> scan found rest
+            match scan None argv with
+            | Some t -> { app with Look = { app.Look with Theme = t; ThemeEnv = None } }
+            | None -> app
+
     // What a host tells a plugin about how to draw, as environment variables: the host's theme by name when it is a
     // named one (a custom theme cannot be passed), and its colour choice when it overrides the environment
     // (`App.colour Never` or `Always`; with `Auto` the plugin decides from the same environment and terminal).
@@ -82,6 +109,19 @@ module internal AppErrors =
           Err = err <> Flap.Console.NoColour
           OutTheme = Flap.Console.Theme.downgrade out theme
           ErrTheme = Flap.Console.Theme.downgrade err theme }
+
+    // How a full-screen UI draws on stdout: its colour level, its theme and its glyphs.
+    let lookFor (env: string -> string option) (outTty: bool) (app: App) : Flap.Console.Look =
+        let level = resolveLevel env outTty app.Look.Colour
+#if FABLE_COMPILER
+        let isWindows = false
+#else
+        let isWindows =
+            System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform System.Runtime.InteropServices.OSPlatform.Windows
+#endif
+        { Level = level
+          Theme = Flap.Console.Theme.downgrade level (chosenTheme env app)
+          Glyphs = Flap.Console.Capability.glyphSet env isWindows }
 
     let renderErrorWith (env: string -> string option) (outTty: bool) (errTty: bool) (app: App) (e: ParseError) : string =
         let colours = coloursFor env outTty errTty app

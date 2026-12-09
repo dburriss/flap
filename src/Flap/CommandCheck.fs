@@ -411,4 +411,9 @@ module internal CommandCheck =
                    |> List.countBy id
                    |> List.filter (fun (_, n) -> n > 1)
                    |> List.map (fun (id, _) -> c.Name + ": more than one installer has the id '" + id + "'"))
-        describeClash @ installerErrors @ responseFileErrors @ multicallErrors @ tree c @ envClashes
+        let themeFlagErrors =
+            match app.Look.ThemeFlag with
+            | Some id when not (c.Args |> List.exists (fun a -> a.Id = id && (a.Long.IsSome || a.Short.IsSome))) ->
+                [ c.Name + ": the theme flag '" + id + "' is not an option (an arg with a long or short name) of the root command" ]
+            | _ -> []
+        describeClash @ themeFlagErrors @ installerErrors @ responseFileErrors @ multicallErrors @ tree c @ envClashes

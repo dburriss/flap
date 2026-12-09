@@ -55,26 +55,21 @@ cmd
 
 The variable wins over `App.theme`; a name that is not a theme is ignored.
 
-A `--theme` option cannot style the help or errors of the same run, because help is drawn while the command line is parsed. Look for it in `argv` before building the command, and offer `Theme.names` as its possible values. `samples/Flap.Sample` does both:
+To let users pick it with an option, define the option and name it with `App.themeFlag`. Flap looks for the option on the command line before parsing, so help and errors of the same run use it too; it wins over the environment variable and `App.theme`. `samples/Flap.Sample` does this:
 
 ```fsharp
-let themeFromArgs (argv: string list) : Theme option =
-    let rec go args =
-        match args with
-        | "--theme" :: name :: _ -> Theme.tryFind name
-        | a :: rest -> if a.StartsWith "--theme=" then Theme.tryFind (a.Substring 8) else go rest
-        | [] -> None
-    go argv
+let theme =
+    Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME"
+    |> Arg.possibleValues Theme.names |> Arg.ignoreCase |> Arg.global'
 
-let cmd =
-    base
-    |> Command.arg (Arg.create "theme" |> Arg.long "theme" |> Arg.possibleValues Theme.names |> Arg.ignoreCase)
-
-let cmd' =
-    match themeFromArgs argv with
-    | Some t -> cmd |> App.ofCommand |> App.theme t
-    | None -> cmd |> App.ofCommand |> App.themeFromEnv "MYAPP_THEME"
+cmd
+|> Command.arg theme
+|> App.ofCommand
+|> App.themeFlag "theme"              // --theme winter, also for help and errors
+|> App.themeFromEnv "MYAPP_THEME"     // used when the option is not given
 ```
+
+The scan reads the option's long names (and `--name=value`) up to a `--`; the last use wins and a name that is not a theme is left to the parser, which rejects it when `possibleValues` is set. `App.check` reports an id that is not an option of the root command. A handler gets the result in `Context.Theme`, and `Context.Look` (colour level, theme and glyphs) for the components of a full-screen UI.
 
 ## Make your own theme
 

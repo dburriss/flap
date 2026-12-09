@@ -10,17 +10,6 @@ module Sample.Program
 open Flap
 open Flap.Console
 
-/// The theme named by `--theme NAME` or `--theme=NAME` in the arguments. Help and errors are drawn while the
-/// command line is parsed, so the theme has to be known before parsing: look for it in `argv` first.
-let themeFromArgs (argv: string list) : Theme option =
-    let rec go (args: string list) =
-        match args with
-        | "--theme" :: name :: _ -> Theme.tryFind name
-        | a :: rest ->
-            if a.StartsWith "--theme=" then Theme.tryFind (a.Substring 8) else go rest
-        | [] -> None
-    go argv
-
 /// The language named by `--lang CODE` or `--lang=CODE` in the arguments (`en`, `nl`, `de`). Like the theme, it has
 /// to be known before parsing: help and errors are worded while the command line is parsed.
 let langFromArgs (argv: string list) : Messages option =
@@ -175,6 +164,10 @@ let generateDocs (dir: string) (app: App) =
         write ("md-" + name) doc
     System.Console.Error.WriteLine("wrote the docs to " + dir)
 
+/// The theme the matches name: `--theme`, or `SAMPLE_THEME` (the arg reads it through `App.envPrefix`).
+let themeOf (m: Matches) : Theme =
+    Matches.tryString "theme" m |> Option.bind Theme.tryFind |> Option.defaultValue Theme.defaultTheme
+
 /// How to draw, from the global options. A global given before the subcommand (`sample -o json values`) is in the
 /// subcommand's matches too.
 let lookOf (theme: Theme) (m: Matches) : Demos.Look =
@@ -300,16 +293,8 @@ let rec run (argv: string list) : int =
         // a symlink called `hello` to this binary runs `sample hello`
         |> App.multicall
 
-    // `--theme` wins over `SAMPLE_THEME`, which `App.themeFromEnv` reads for help and errors.
-    let fromArgs = themeFromArgs argv
-    let app =
-        match fromArgs with
-        | Some t -> app |> App.theme t
-        | None -> app |> App.themeFromEnv "SAMPLE_THEME"
-    let theme =
-        fromArgs
-        |> Option.orElse (env "SAMPLE_THEME" |> Option.bind Theme.tryFind)
-        |> Option.defaultValue Theme.defaultTheme
+    // `--theme` wins over `SAMPLE_THEME`, for help and errors too: Flap looks for it before parsing.
+    let app = app |> App.themeFlag "theme" |> App.themeFromEnv "SAMPLE_THEME"
 
     match parseArgs app argv with
     // help, version, a completion script or an error was printed
@@ -332,7 +317,7 @@ let rec run (argv: string list) : int =
                   Hyperlinks = Matches.getString "hyperlinks" sub
                   ShowSources = Matches.flag "show-sources" sub }
 
-            match Menu.run initial theme run with
+            match Menu.run initial (themeOf sub) run with
             | Menu.Outcome.Exited code -> code
             // `sample ui` asked for the menu, so no terminal is an error; plain `sample` (as in `sample | cat`) prints help.
             | Menu.Outcome.NoTerminal when List.contains "ui" argv ->
@@ -344,9 +329,9 @@ let rec run (argv: string list) : int =
                 match name with
                 | "greet" -> runGreet sub
                 | "demo" ->
-                    Demos.run (lookOf theme sub) (Matches.getString "which" sub) (Matches.tryString "html" sub)
+                    Demos.run (lookOf (themeOf sub) sub) (Matches.getString "which" sub) (Matches.tryString "html" sub)
                     0
-                | "values" -> runValues (lookOf theme sub) sub
+                | "values" -> runValues (lookOf (themeOf sub) sub) sub
                 | _ ->
                     System.Console.WriteLine("Hello from the hello applet, " + Matches.getString "who" sub + "!")
                     0

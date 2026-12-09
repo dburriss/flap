@@ -15,6 +15,14 @@ let private level =
     Arg.create "level" |> Arg.long "level" |> Arg.short 'l' |> Arg.noConfig
     |> Arg.possibleValues Level.names |> Arg.ignoreCase |> Arg.help "Only entries at this level"
 
+// `--theme NAME` (or EXPLORER_THEME) and `--ascii` are global: help, errors and the UI follow them.
+let private theme =
+    Arg.create "theme" |> Arg.long "theme" |> Arg.valueName "NAME" |> Arg.noConfig |> Arg.possibleValues Theme.names |> Arg.ignoreCase
+    |> Arg.global' |> Arg.help "Colour theme (or set EXPLORER_THEME)"
+
+let private ascii =
+    Arg.create "ascii" |> Arg.long "ascii" |> Arg.flag |> Arg.global' |> Arg.help "Draw with ASCII symbols and borders"
+
 let private json = Arg.create "json" |> Arg.long "json" |> Arg.flag |> Arg.help "Print JSON instead of a table"
 
 let private selected (ctx: Context) : Level option * string =
@@ -44,6 +52,11 @@ let listEntries (ctx: Context) : Result<int, HandlerError> =
         ctx.Out(Output.render OutputFormat.Table 100 (table items) + "\n")
 
     Ok 0
+
+/// How the UI draws: the run's look (`Context.Look`: colour level, `--theme` and `EXPLORER_THEME`, glyphs from the
+/// locale), with ASCII glyphs when `--ascii` is given, which is the app's own choice, not Flap's.
+let lookOf (ctx: Context) : Look =
+    if Context.flag "ascii" ctx then { ctx.Look with Glyphs = GlyphSet.Ascii } else ctx.Look
 
 let private common (c: Command) : Command =
     c |> Command.arg filter |> Command.arg level |> Command.arg json
@@ -88,15 +101,18 @@ let tui: Command =
         { Tui.options with Mouse = MouseMode.Buttons }
         (fun ctx ->
             let lvl, text = selected ctx
-            Ui.program ctx.Theme { Filter = text; Level = lvl } |> withCrashHook)
+            Ui.program (lookOf ctx) { Filter = text; Level = lvl } |> withCrashHook)
         (fun _ -> 0)
 
 let app: App =
     Command.create "explorer"
     |> Command.about "A log explorer: the first client of Flap.Tui"
     |> Command.version "0.1.0"
+    |> Command.arg theme
+    |> Command.arg ascii
     |> Command.subcommand tui
     |> Command.subcommand list
     |> App.ofCommand
+    |> App.themeFlag "theme"
     |> App.themeFromEnv "EXPLORER_THEME"
     |> App.withCompletionCommand

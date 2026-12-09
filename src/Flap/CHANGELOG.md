@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Handlers: `Context.Look` is a `Flap.Console.Look` for the run (stdout's colour level, `Theme`, and the glyph set the terminal can show), so the components of a full-screen UI draw as help and errors do. Code that builds a `Context` by hand needs the new field.
+- App: `App.themeFlag id` names an option the end user can choose the theme with (`--theme winter`). It is read from the command line before parsing, so help and errors use it too, and it wins over `App.themeFromEnv` and `App.theme`; `Look.ThemeFlag` holds it and `App.check` rejects an id that is not an option of the root command.
 - Handlers: `Context.Theme` is the run's theme as stdout can show it (the app's theme, `--theme` and `App.themeFromEnv` included, downgraded to stdout's colour level), so a handler that draws on stdout matches help and errors. Code that builds a `Context` by hand needs the new field.
 - Plugins: an `Installer` says what plugin name a source stands for (`Plan`, with `InstallPlan`), reports a version and state (`Fetched.Version`, `State`), and can undo what it did outside the plugin's folder (`Remove`, with `InstalledPlugin`). Build installers with `Installer.create`, `withPin`, `withPlan` and `withRemove`, and results with `Fetched.create`, `withVersion` and `withState`.
 - Plugins: `plugin install --name NAME` overrides the planned plugin name (also the way out of a name collision).
