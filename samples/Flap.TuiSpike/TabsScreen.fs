@@ -110,23 +110,21 @@ let private onMouse (e: MouseEvent) (m: Model) : Model =
             | None -> m
 
 let program: Program<Model, unit> =
-    { Init =
-        fun size ->
+    Program.ofEvents
+        (fun size ->
             sized size { Tabs = Tabs.empty; Filter = TextInput.empty; Focus = Filter; List = Picker.empty; Table = TableView.empty; Last = "-"; Size = size },
-            Cmd.none
-      Update =
-        fun input m ->
+            Cmd.none)
+        (fun ev m ->
             let tab = KeyPress.plain KeyCode.Tab
             let typed (u: Updated<TextInput>) = { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }
 
-            match input with
-            | Input.Msg() -> m, Cmd.none
-            | Input.Event(Event.Resize s) -> sized s m, Cmd.none
-            | Input.Event(Event.Mouse e) -> onMouse e m, Cmd.none
-            | Input.Event(Event.Tick _) -> m, Cmd.none
-            | Input.Event(Event.Paste t) when m.Focus = Filter -> reset (typed (TextInput.updatePaste filterOptions t m.Filter)), Cmd.none
-            | Input.Event(Event.Paste _) -> m, Cmd.none
-            | Input.Event(Event.Key p) when m.Focus = Filter ->
+            match ev with
+            | Event.Resize s -> sized s m, Cmd.none
+            | Event.Mouse e -> onMouse e m, Cmd.none
+            | Event.Tick _ -> m, Cmd.none
+            | Event.Paste t when m.Focus = Filter -> reset (typed (TextInput.updatePaste filterOptions t m.Filter)), Cmd.none
+            | Event.Paste _ -> m, Cmd.none
+            | Event.Key p when m.Focus = Filter ->
                 let u = TextInput.update filterOptions p m.Filter
 
                 match u.Outcome with
@@ -135,7 +133,7 @@ let program: Program<Model, unit> =
                 | KeyOutcome.Cancelled -> reset { m with Filter = TextInput.clear m.Filter }, Cmd.none
                 | KeyOutcome.Submitted -> { m with Focus = Content }, Cmd.none
                 | KeyOutcome.Ignored -> (if p = tab then { m with Focus = nextFocus m.Focus } else onContent m p), Cmd.none
-            | Input.Event(Event.Key p) ->
+            | Event.Key p ->
                 if p = tab then { m with Focus = nextFocus m.Focus }, Cmd.none
                 elif p = KeyPress.ofChar "/" then { m with Focus = Filter }, Cmd.none
                 elif p = KeyPress.ofChar "q" then m, Cmd.Quit
@@ -144,12 +142,10 @@ let program: Program<Model, unit> =
                     let last = if u.Outcome = KeyOutcome.Edited then "tab " + string (u.State.Active + 1) else m.Last
                     { m with Tabs = u.State; Last = last }, Cmd.none
                 else
-                    onContent m p, Cmd.none
-      View =
-        fun size m ->
+                    onContent m p, Cmd.none)
+        (fun size m ->
             let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
 
             // the filter row sits under the header and the bar
             { Frame.shiftCursor (1 + Tabs.height tabOptions) 0 filter with
-                Lines = (Region.renderIn (layout size m) size.Width size.Height).Split('\n') |> List.ofArray }
-      Subscribe = fun _ -> [] }
+                Lines = (Region.renderIn (layout size m) size.Width size.Height).Split('\n') |> List.ofArray })

@@ -44,29 +44,27 @@ let private isChar (c: string) (e: Event) =
     | _ -> false
 
 let program: Program<Model, unit> =
-    { Init =
-        fun size ->
+    Program.ofEvents
+        (fun size ->
             { Filter = TextInput.empty
               FilterFocused = true
               Table = withPage size TableView.empty
               Last = "-"
               Size = size },
-            Cmd.none
-      Update =
-        fun input m ->
+            Cmd.none)
+        (fun ev m ->
             let optionsFor (m: Model) = { tableOptions with ViKeys = not m.FilterFocused }
             let updateTable (m: Model) (p: KeyPress) = TableView.update (optionsFor m) rows (query m) p m.Table
 
-            match input with
-            | Input.Msg() -> m, Cmd.none
-            | Input.Event(Event.Resize s) -> { m with Size = s; Table = withPage s m.Table }, Cmd.none
-            | Input.Event(Event.Tick _) -> m, Cmd.none
-            | Input.Event(Event.Mouse _) -> m, Cmd.none // not asked for on this screen
-            | Input.Event(Event.Paste t) when m.FilterFocused ->
+            match ev with
+            | Event.Resize s -> { m with Size = s; Table = withPage s m.Table }, Cmd.none
+            | Event.Tick _ -> m, Cmd.none
+            | Event.Mouse _ -> m, Cmd.none // not asked for on this screen
+            | Event.Paste t when m.FilterFocused ->
                 let u = TextInput.updatePaste filterOptions t m.Filter
                 { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Table = TableView.reset m.Table }, Cmd.none
-            | Input.Event(Event.Paste _) -> m, Cmd.none
-            | Input.Event(Event.Key p) when m.FilterFocused ->
+            | Event.Paste _ -> m, Cmd.none
+            | Event.Key p when m.FilterFocused ->
                 let u = TextInput.update filterOptions p m.Filter
 
                 match u.Outcome with
@@ -77,7 +75,7 @@ let program: Program<Model, unit> =
                 | KeyOutcome.Ignored ->
                     if p = KeyPress.plain KeyCode.Tab then { m with FilterFocused = false }, Cmd.none
                     else { m with Table = (updateTable m p).State }, Cmd.none
-            | Input.Event(Event.Key p as e) ->
+            | Event.Key p as e ->
                 if p = KeyPress.plain KeyCode.Tab || isChar "/" e then { m with FilterFocused = true }, Cmd.none
                 elif isChar "q" e then m, Cmd.Quit
                 else
@@ -92,9 +90,8 @@ let program: Program<Model, unit> =
 
                         { m with Table = u.State; Last = "selected " + picked }, Cmd.none
                     | KeyOutcome.Cancelled -> { m with Filter = TextInput.clear m.Filter; Table = TableView.reset u.State }, Cmd.none
-                    | _ -> { m with Table = u.State }, Cmd.none
-      View =
-        fun size m ->
+                    | _ -> { m with Table = u.State }, Cmd.none)
+        (fun size m ->
             let filter = TextInput.view filterOptions look m.FilterFocused size.Width m.Filter
             let header = StatusLine.view look ThemeElement.Header size.Width "Flap TUI table" [ size.Width.ToString() + "x" + size.Height.ToString() ]
             let status w = StatusLine.view look ThemeElement.Info w (m.Last + "  page " + m.Table.Page.ToString()) [ "q quit"; "Enter select"; "Esc clear"; "Tab focus"; "arrows, PgUp/PgDn, Home/End move" ]
@@ -110,5 +107,4 @@ let program: Program<Model, unit> =
                       Region.leafIn "table" RegionSize.Fill table
                       Region.leaf "status" (RegionSize.Fixed 1) status ]
 
-            { Frame.shiftCursor 1 0 filter with Lines = (Region.renderIn region size.Width size.Height).Split('\n') |> List.ofArray }
-      Subscribe = fun _ -> [] }
+            { Frame.shiftCursor 1 0 filter with Lines = (Region.renderIn region size.Width size.Height).Split('\n') |> List.ofArray })

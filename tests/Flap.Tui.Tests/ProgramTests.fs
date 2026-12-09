@@ -98,3 +98,48 @@ let ``frame helpers`` () =
     Assert.Equal<string list>([ "a" ], f.Lines)
     Assert.Equal(Some { Row = 2; Column = 3 }, f.Cursor)
     Assert.Equal(None, (Frame.ofLines []).Cursor)
+
+// --- ofEvents: a program with no messages of its own ------------------------------------------------------------
+
+let private events: Program<string list, unit> =
+    Program.ofEvents
+        (fun _ -> [], Cmd.none)
+        (fun e seen ->
+            match e with
+            | Event.Key p when p = KeyPress.ofChar "q" -> seen, Cmd.Quit
+            | Event.Key p when p = KeyPress.ofChar "r" -> seen, Cmd.After(seconds 1.0, ())
+            | Event.Key _ -> "key" :: seen, Cmd.none
+            | Event.Tick _ -> "tick" :: seen, Cmd.none
+            | Event.Resize s -> ("resize " + string s.Width) :: seen, Cmd.none
+            | Event.Paste t -> ("paste " + t) :: seen, Cmd.none
+            | Event.Mouse _ -> "mouse" :: seen, Cmd.none)
+        (fun _ seen -> Frame.ofLines (List.rev seen))
+
+[<Fact>]
+let ``ofEvents hands events to update`` () =
+    let model, cmds = Program.init events (size 10 5)
+    Assert.Empty(model)
+    Assert.Empty(cmds)
+
+    let a, _ = Program.step events (Input.Event(Event.Tick(seconds 1.0))) model
+    let b, _ = Program.step events (Input.Event(Event.Resize(size 7 3))) a
+    let c, _ = Program.step events (char "x") b
+    Assert.Equal<string list>([ "key"; "resize 7"; "tick" ], c)
+
+[<Fact>]
+let ``ofEvents returns commands from update`` () =
+    let m, quit = Program.step events (char "q") []
+    Assert.Equal<string list>([ "Quit" ], showCmds quit)
+    Assert.True(Program.quits quit)
+    Assert.Empty(m)
+
+    let _, after = Program.step events (char "r") []
+    Assert.Equal<string list>([ "After 1s " ], showCmds after)
+
+[<Fact>]
+let ``ofEvents ignores the unit message and has no subscriptions`` () =
+    let model, cmds = Program.step events (Input.Msg()) [ "key" ]
+    Assert.Equal<string list>([ "key" ], model)
+    Assert.Empty(cmds)
+    Assert.Empty(events.Subscribe model)
+    Assert.Equal<string list>([ "key" ], (events.View (size 10 5) model).Lines)

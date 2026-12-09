@@ -96,6 +96,23 @@ type Program<'model, 'msg> =
 [<RequireQualifiedAccess>]
 module Program =
 
+    /// A program with no messages of its own: `update` takes the `Event` directly, so there is no `Input.Msg` to
+    /// match (the only message a `Cmd.After` or `Cmd.Run` can deliver is `()`, and it is ignored). It has no
+    /// subscriptions; for ticks, set `Subscribe` on the result (`{ program with Subscribe = ... }`).
+    let ofEvents
+        (init: Size -> 'model * Cmd<unit>)
+        (update: Event -> 'model -> 'model * Cmd<unit>)
+        (view: Size -> 'model -> Frame)
+        : Program<'model, unit> =
+        { Init = init
+          Update =
+            fun input model ->
+                match input with
+                | Input.Event e -> update e model
+                | Input.Msg() -> model, Cmd.none
+          View = view
+          Subscribe = fun _ -> [] }
+
     /// The first model and its commands, flattened (see `Cmd.flatten`).
     let init (program: Program<'model, 'msg>) (size: Size) : 'model * Cmd<'msg> list =
         let model, cmd = program.Init size

@@ -309,24 +309,22 @@ let private onMouse (look: Look) (e: MouseEvent) (m: Model) : Model =
 /// starting from `start`.
 let program (look: Look) (start: Start) : Program<Model, unit> =
 
-    { Init = fun size -> init look start size, Cmd.none
-      Update =
-        fun input m ->
-            match input with
-            | Input.Msg() -> m, Cmd.none
-            | Input.Event(Event.Resize s) -> sized look s m, Cmd.none
-            | Input.Event(Event.Key p) when m.Help -> onHelpKey p m, Cmd.none
-            | Input.Event(Event.Mouse _)
-            | Input.Event(Event.Paste _) when m.Help -> m, Cmd.none
-            | Input.Event(Event.Mouse e) -> onMouse look e m, Cmd.none
-            | Input.Event(Event.Tick _) -> m, Cmd.none
-            | Input.Event(Event.Paste t) when m.Focus = Filter ->
+    Program.ofEvents
+        (fun size -> init look start size, Cmd.none)
+        (fun ev m ->
+            match ev with
+            | Event.Resize s -> sized look s m, Cmd.none
+            | Event.Key p when m.Help -> onHelpKey p m, Cmd.none
+            | Event.Mouse _
+            | Event.Paste _ when m.Help -> m, Cmd.none
+            | Event.Mouse e -> onMouse look e m, Cmd.none
+            | Event.Tick _ -> m, Cmd.none
+            | Event.Paste t when m.Focus = Filter ->
                 let u = TextInput.updatePaste filterOptions t m.Filter
                 reset { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }, Cmd.none
-            | Input.Event(Event.Paste _) -> m, Cmd.none
-            | Input.Event(Event.Key p) -> onKey look p m
-      View =
-        fun size m ->
+            | Event.Paste _ -> m, Cmd.none
+            | Event.Key p -> onKey look p m)
+        (fun size m ->
             let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
 
             let region = layout look { m with Size = size }
@@ -338,5 +336,4 @@ let program (look: Look) (start: Start) : Program<Model, unit> =
                 // a modal: the box goes over the finished screen, and the cursor is hidden behind it
                 Frame.ofLines (Overlay.centre size (Overlay.dialog look "Help" (size.Width - 2) (helpLines (size.Width - 6))) lines)
             else
-                { Frame.shiftCursor filterRow 0 filter with Lines = lines }
-      Subscribe = fun _ -> [] }
+                { Frame.shiftCursor filterRow 0 filter with Lines = lines })
