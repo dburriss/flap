@@ -3,6 +3,7 @@ module Flap.Tui.Tests.ProgramTests
 open System
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 [<Fact>]
@@ -39,14 +40,14 @@ let ``init returns the model and flat commands`` () =
 [<Fact>]
 let ``step updates the model and returns no commands for a plain key`` () =
     let model, _ = Program.init counter (size 10 5)
-    let next, cmds = Program.step counter (char "+") model
+    let next, cmds = Program.step counter (key "+") model
     Assert.Equal(1, next.Count)
     Assert.Empty cmds
 
 [<Fact>]
 let ``step surfaces After as data without waiting`` () =
     let model, _ = Program.init counter (size 10 5)
-    let next, cmds = Program.step counter (char "l") model
+    let next, cmds = Program.step counter (key "l") model
     Assert.Equal(0, next.Count)
     Assert.Equal<string list>([ "After 2s Inc" ], showCmds cmds)
 
@@ -64,7 +65,7 @@ let ``step surfaces Run as data without running it`` () =
                         Inc) }
 
     let model, _ = Program.init program (size 10 5)
-    let _, cmds = Program.step program (char "x") model
+    let _, cmds = Program.step program (key "x") model
     Assert.False called
     Assert.Equal(1, cmds.Length)
 
@@ -75,7 +76,7 @@ let ``step surfaces Run as data without running it`` () =
 [<Fact>]
 let ``step flattens a batch and surfaces Quit in place`` () =
     let model, _ = Program.init counter (size 10 5)
-    let _, cmds = Program.step counter (char "b") model
+    let _, cmds = Program.step counter (key "b") model
     Assert.Equal<string list>([ "After 1s Inc"; "Print batched"; "Quit" ], showCmds cmds)
     Assert.True(Program.quits cmds)
 
@@ -123,17 +124,17 @@ let ``ofEvents hands events to update`` () =
 
     let a, _ = Program.step events (Input.Event(Event.Tick(seconds 1.0))) model
     let b, _ = Program.step events (Input.Event(Event.Resize(size 7 3))) a
-    let c, _ = Program.step events (char "x") b
+    let c, _ = Program.step events (key "x") b
     Assert.Equal<string list>([ "key"; "resize 7"; "tick" ], c)
 
 [<Fact>]
 let ``ofEvents returns commands from update`` () =
-    let m, quit = Program.step events (char "q") []
+    let m, quit = Program.step events (key "q") []
     Assert.Equal<string list>([ "Quit" ], showCmds quit)
     Assert.True(Program.quits quit)
     Assert.Empty(m)
 
-    let _, after = Program.step events (char "r") []
+    let _, after = Program.step events (key "r") []
     Assert.Equal<string list>([ "After 1s " ], showCmds after)
 
 [<Fact>]

@@ -4,6 +4,7 @@ module Flap.Tui.Tests.MouseLoopTests
 
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 open Flap.Tui.Tests.FakeHost
 

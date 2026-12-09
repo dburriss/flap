@@ -6,6 +6,7 @@ module Flap.Tui.Tests.TableViewTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 type private Row = { Id: int; Name: string; Kind: string }

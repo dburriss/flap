@@ -3,6 +3,7 @@ module Flap.Tui.Tests.ScriptedTests
 open System
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private alt = { ScreenSize = size 20 6; Mode = Mode.AlternateScreen }

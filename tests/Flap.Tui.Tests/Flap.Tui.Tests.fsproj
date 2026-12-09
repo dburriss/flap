@@ -23,6 +23,7 @@
     <Compile Include="DecoderMouseTests.fs" />
     <Compile Include="InputTests.fs" />
     <Compile Include="ProgramHelpers.fs" />
+    <Compile Include="TestingTests.fs" />
     <Compile Include="ProgramTests.fs" />
     <Compile Include="RenderTests.fs" />
     <Compile Include="RenderSnapshotTests.fs" />

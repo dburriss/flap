@@ -5,6 +5,7 @@ module Flap.Tui.Tests.TextInputTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 // ---- a tiny key script: plain text is typed; <Left>, <C-a>, <A-b>, <BS> ... are keys ----------------------------

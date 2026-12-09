@@ -3,6 +3,7 @@ module Flap.Tui.Tests.TimersTests
 open System
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private s = seconds

@@ -41,6 +41,7 @@
     <Compile Include="Screen.fs" />
     <Compile Include="Scripted.fs" />
     <Compile Include="NoTerminal.fs" />
+    <Compile Include="Testing.fs" />
     <!-- Real terminal, .NET only (each file is empty under Fable) -->
     <Compile Include="RawMode.fs" />
     <Compile Include="Stdin.fs" />

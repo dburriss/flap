@@ -6,6 +6,7 @@ open System
 open System.Threading
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 open Flap.Tui.Tests.FakeHost
 open Flap.Tui.Tests.TestHelpers

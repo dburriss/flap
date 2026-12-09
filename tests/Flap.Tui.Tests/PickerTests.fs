@@ -5,6 +5,7 @@ module Flap.Tui.Tests.PickerTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private items = [ for i in 1..30 -> "item " + string i ]

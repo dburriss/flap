@@ -2,6 +2,7 @@ module Flap.Tui.Tests.RenderTests
 
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private e = "\u001b["

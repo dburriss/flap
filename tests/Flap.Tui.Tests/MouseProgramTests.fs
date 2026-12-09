@@ -6,6 +6,7 @@ module Flap.Tui.Tests.MouseProgramTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private plain = { Ask.defaultLook ColourLevel.NoColour with Glyphs = GlyphSet.Ascii }
@@ -144,8 +145,8 @@ let ``keys and mouse together: click a tab, wheel and click the table, click the
           left 5 (tableRow 3 "" "row 3") // click a row above the cursor: the cursor is row 3 (index 2), and the window stays
           press KeyCode.Down |> send // focus is on the content now: one more row
           left 3 1 // the filter field: focus moves there
-          char "1" |> send // typed into the filter, not the table: the table's cursor resets
-          char "0" |> send
+          key "1" |> send // typed into the filter, not the table: the table's cursor resets
+          key "0" |> send
           left (itemsTab + 1) 0 // the Items tab: Edited; focus on the bar
           press KeyCode.Right |> send // the bar has focus: on to Rows
           left 4 5 // back on the table, filtered to "row 10": its one data row is at screen row 5

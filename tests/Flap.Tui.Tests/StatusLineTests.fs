@@ -5,6 +5,7 @@ module Flap.Tui.Tests.StatusLineTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private plain = Ask.defaultLook ColourLevel.NoColour

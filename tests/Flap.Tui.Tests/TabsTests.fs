@@ -6,6 +6,7 @@ module Flap.Tui.Tests.TabsTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private tabs = [ "Inbox"; "Sent"; "Drafts"; "Archive"; "Spam" ]
@@ -293,15 +294,15 @@ let ``a tab bar above a list and a table in a region: switching tabs by key and 
           send (press KeyCode.Down)
           send (press KeyCode.PageDown)
           send (press KeyCode.Left) // Items: its cursor is where it was left
-          send (char "3") // Help
+          send (Testing.key "3") // Help
           send (Input.Event(Event.Resize(size 24 5)))
-          send (char "2") // Rows, in the smaller screen
+          send (Testing.key "2") // Rows, in the smaller screen
           send (press KeyCode.PageDown)
-          send (char "1")
-          send (char "7") // no such tab: Ignored, so the content gets it (and ignores it)
+          send (Testing.key "1")
+          send (Testing.key "7") // no such tab: Ignored, so the content gets it (and ignores it)
           send (press KeyCode.PageDown)
-          send (char "3")
-          send (char "q") ]
+          send (Testing.key "3")
+          send (Testing.key "q") ]
 
     let r = Scripted.run { ScreenSize = size 24 8; Mode = Mode.AlternateScreen } program cues
     verify "tui/tabs-program-frames.txt" (framesText r.Frames)

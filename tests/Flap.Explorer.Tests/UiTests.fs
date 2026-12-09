@@ -4,13 +4,14 @@ module Flap.Explorer.Tests.UiTests
 open Xunit
 open Flap.Console
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Explorer.Data
 open Flap.Explorer.Ui
 open Flap.Explorer.Tests.Helpers
 
 let private start = { Filter = ""; Level = None }
-let private run (w: int) (h: int) (cues: Cue<unit> list) =
-    Scripted.run { ScreenSize = size w h; Mode = Mode.AlternateScreen } (program plain start) cues
+let private run (w: int) (h: int) (inputs: Input<unit> list) =
+    Scripted.run { ScreenSize = size w h; Mode = Mode.AlternateScreen } (program plain start) (List.map Cue.Send inputs)
 
 let private last (r: ScriptResult<Model, unit>) = List.last r.Frames
 
@@ -62,7 +63,7 @@ let ``the help overlay hides the cursor and follows the glyph set and theme`` ()
     let r = run 80 24 helpOpen
     Assert.Equal(None, (last r).Cursor)
     let colour = { Ask.defaultLook ColourLevel.TrueColour with Glyphs = GlyphSet.Ascii }
-    let c = Scripted.run { ScreenSize = size 50 18; Mode = Mode.AlternateScreen } (program colour start) helpOpen
+    let c = Scripted.run { ScreenSize = size 50 18; Mode = Mode.AlternateScreen } (program colour start) (List.map Cue.Send helpOpen)
     verify "ui/help-styled-ascii.txt" ((frameText (last c)).Replace("\u001b", "\\e"))
 
 [<Fact>]
@@ -94,7 +95,7 @@ let ``? is a letter in the filter, and the help opens from the other focuses`` (
 
 [<Fact>]
 let ``the help stays open and fits across a resize`` () =
-    let r = run 80 24 (helpOpen @ [ Cue.Send(Input.Event(Event.Resize(size 40 10))) ])
+    let r = run 80 24 (helpOpen @ [ Input.Event(Event.Resize(size 40 10)) ])
     Assert.True r.Model.Help
     verify "ui/help-narrow.txt" (frameText (last r))
 
@@ -125,23 +126,23 @@ let ``Enter on a log row says which one`` () =
 
 [<Fact>]
 let ``a click on a tab switches to it`` () =
-    // the bar is on screen row 1: [Logs 240] is 11 wide, then ` Services 5 `
-    let r = run 80 14 [ click 14 1 ]
+    let r = run 80 14 [ clickOn "Services" (last (run 80 14 [])) ]
     verify "ui/click-services.txt" (frameText (last r))
 
 [<Fact>]
 let ``a click on a level, a click on a row and the wheel`` () =
-    let r = run 80 14 [ click 2 6; wheelDown 30 6; click 30 8 ]
+    let first = last (run 80 14 [])
+    let r = run 80 14 [ clickOn "info" first; wheelDown 30 6; click 30 8 ]
     verify "ui/mouse-logs.txt" (frameText (last r))
 
 [<Fact>]
 let ``a click in the filter focuses it`` () =
-    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; click 5 3 ]
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; clickOn "type to filter" (last (run 80 14 [])) ]
     Assert.Equal(Filter, r.Model.Focus)
 
 [<Fact>]
 let ``a resize keeps the layout inside the screen`` () =
-    let r = run 80 14 [ Cue.Send(Input.Event(Event.Resize(size 40 8))) ]
+    let r = run 80 14 [ Input.Event(Event.Resize(size 40 8)) ]
     let f = last r
     Assert.Equal(8, f.Lines.Length)
     Assert.All(f.Lines, fun l -> Assert.True(Flap.Console.Width.display l <= 40))
@@ -162,7 +163,7 @@ let ``every frame at every width and height fits the screen`` () =
                 Assert.Equal(h, f.Lines.Length)
                 Assert.All(f.Lines, fun l -> Assert.True(Flap.Console.Width.display l <= w))
 
-let private shiftTab = Cue.Send(Input.Event(Event.Key(KeyPress.withShift (KeyPress.plain KeyCode.Tab))))
+let private shiftTab : Input<unit> = Input.Event(Event.Key(KeyPress.withShift (KeyPress.plain KeyCode.Tab)))
 
 [<Fact>]
 let ``Shift+Tab goes back round the ring`` () =

@@ -6,18 +6,12 @@ open System.IO
 open Flap.Console
 open Flap.Testing
 open Flap.Tui
+open Flap.Tui.Testing
 
 let size (width: int) (height: int) : Size = { Width = width; Height = height }
 
-/// An input for a key.
-let press (code: KeyCode) : Input<'msg> = Input.Event(Event.Key(KeyPress.plain code))
-
-/// An input for a character.
-let char (c: string) : Input<'msg> = press (KeyCode.Char c)
-
 /// Cues that type each character of `text`.
-let typed (text: string) : Cue<'msg> list =
-    [ for c in text -> Cue.Send(char (string c)) ]
+let typed (text: string) : Cue<'msg> list = Testing.typed text |> List.map Cue.Send
 
 let send (input: Input<'msg>) : Cue<'msg> = Cue.Send input
 
@@ -33,9 +27,6 @@ let showCmd (cmd: Cmd<'msg>) : string =
     | Cmd.Print text -> "Print " + text
 
 let showCmds (cmds: Cmd<'msg> list) : string list = List.map showCmd cmds
-
-/// The lines of a frame as one string, a `|` at each cursor position.
-let lines (frame: Frame) : string list = frame.Lines
 
 // --- a counter: commands, subscriptions and Print --------------------------------------------------------------
 
@@ -137,17 +128,6 @@ let writes (output: string list) : string =
     output
     |> List.mapi (fun i w -> "write " + string (i + 1) + ":\n" + visible w + "\n")
     |> String.concat ""
-
-/// Frames as text for a snapshot: each line between `|` bars so trailing spaces show, and the cursor.
-let frameText (frame: Frame) : string =
-    let rows = frame.Lines |> List.map (fun l -> "|" + l + "|")
-
-    let cursor =
-        match frame.Cursor with
-        | Some c -> [ "cursor " + string c.Row + "," + string c.Column ]
-        | None -> [ "no cursor" ]
-
-    String.concat "\n" (rows @ cursor)
 
 /// All frames of a run for a snapshot.
 let framesText (frames: Frame list) : string =

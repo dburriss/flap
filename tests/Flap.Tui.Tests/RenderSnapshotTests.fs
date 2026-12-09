@@ -5,6 +5,7 @@ module Flap.Tui.Tests.RenderSnapshotTests
 
 open Xunit
 open Flap.Tui
+open Flap.Tui.Testing
 open Flap.Tui.Tests.ProgramHelpers
 
 let private altOptions = { ScreenSize = size 24 6; Mode = Mode.AlternateScreen }
