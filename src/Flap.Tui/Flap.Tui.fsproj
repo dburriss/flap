@@ -37,6 +37,7 @@
     <Compile Include="TableView.fs" />
     <Compile Include="Tabs.fs" />
     <Compile Include="StatusLine.fs" />
+    <Compile Include="Overlay.fs" />
     <Compile Include="Screen.fs" />
     <Compile Include="Scripted.fs" />
     <Compile Include="NoTerminal.fs" />

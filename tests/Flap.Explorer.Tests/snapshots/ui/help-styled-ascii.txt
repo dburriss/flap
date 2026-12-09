@@ -1,0 +1,19 @@
+|\e[1;4;7m Flap Explorer                              50x18 \e[0m|
+|\e[36m[\e[0m\e[2m+\e[0m\e[2m-\e[0m\e[2m \e[0m\e[1;4mHelp\e[0m\e[2m \e[0m\e[2m---------------------------------------\e[0m\e[2m+\e[0m|
+|\e[2m-\e[0m\e[2m|\e[0m Keys                                         \e[2m|\e[0m\e[2m-\e[0m|
+|\e[2m/\e[0m\e[2m|\e[0m                                              \e[2m|\e[0m|
+|\e[2m>\e[0m\e[2m|\e[0m   Tab        move the focus (Shift+Tab go... \e[2m|\e[0m\e[2m+\e[0m|
+| \e[2m|\e[0m   /          go to the filter       Esc  ... \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m   1 2        Logs, Services         ?    ... \e[2m|\e[0m\e[2m+\e[0m|
+| \e[2m|\e[0m   Up Down    move in a list or table (j k... \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m   PgUp PgDn  a page at a time       Home ... \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m   Enter      Logs: select a row. Services... \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m   q          quit (Ctrl+C works too)         \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m   Esc or ?   close this help                 \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m                                              \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m The mouse works too: click a tab, the fil... \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m|\e[0m turn the wheel over a list.                  \e[2m|\e[0m\e[2m|\e[0m|
+| \e[2m+\e[0m\e[2m----------------------------------------------\e[0m\e[2m+\e[0m\e[2m+\e[0m|
+|           \e[2m  (1/240)\e[0m|
+|\e[7;36m ready  |  help                Esc close  ? close \e[0m|
+no cursor

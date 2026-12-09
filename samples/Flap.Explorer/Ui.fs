@@ -1,7 +1,8 @@
 /// The explorer's screen as a `Flap.Tui` program: pure (model, update, view), so it is tested with `Scripted.run`.
-/// Tabs on top (Logs, Services, Help), a filter box, then the content: the log table with a level `Picker` beside
-/// it, the services table, or the help text, and a status line of key hints. Tab and Shift+Tab move the focus (`Focus`), the mouse
-/// clicks and wheels work, `q` quits.
+/// Tabs on top (Logs, Services), a filter box, then the content: the log table with a level `Picker` beside
+/// it or the services table, and a status line of key hints. Tab and Shift+Tab move the focus (`Focus`), the mouse
+/// clicks and wheels work, `q` quits, and `?` opens the help as an overlay (`Overlay`) that swallows every key but
+/// Esc and `?`.
 module Flap.Explorer.Ui
 
 open Flap.Console
@@ -11,9 +12,8 @@ open Flap.Explorer.Data
 type Screen =
     | LogsTab
     | ServicesTab
-    | HelpTab
 
-let screens = [ LogsTab; ServicesTab; HelpTab ]
+let screens = [ LogsTab; ServicesTab ]
 
 type Focus =
     | Filter
@@ -32,6 +32,8 @@ type Model =
       Logs: TableState
       Services: TableState
       Note: string
+      /// The help overlay is open: it takes every key until it is closed.
+      Help: bool
       Size: Size }
 
 // --- components' options ---------------------------------------------------------------------------------------
@@ -64,7 +66,6 @@ let private screenName (s: Screen) =
     match s with
     | LogsTab -> "Logs"
     | ServicesTab -> "Services"
-    | HelpTab -> "Help"
 
 let private tabOptions: TabsOptions<Screen> =
     { Tabs.options screenName with
@@ -73,7 +74,6 @@ let private tabOptions: TabsOptions<Screen> =
                 match s with
                 | LogsTab -> Some(string entries.Length)
                 | ServicesTab -> Some(string services.Length)
-                | HelpTab -> None
         Rule = true }
 
 let private filterOptions =
@@ -88,11 +88,12 @@ let helpLines =
       ""
       "  Tab        move the focus (Shift+Tab goes back)"
       "  /          go to the filter       Esc  clear it"
-      "  1 2 3      Logs, Services, Help   ?    this page"
+      "  1 2        Logs, Services         ?    this help"
       "  Up Down    move in a list or table (j k as well)"
       "  PgUp PgDn  a page at a time       Home End  first, last"
       "  Enter      Logs: select a row. Services: show its logs"
       "  q          quit (Ctrl+C works too)"
+      "  Esc or ?   close this help"
       ""
       "The mouse works too: click a tab, the filter, a level or a row;"
       "turn the wheel over a list." ]
@@ -116,6 +117,7 @@ let private visibleLogs (m: Model) : Entry list = matching (levelOf m) "" entrie
 let private statusLeft (m: Model) : string =
     let focus =
         match m.Focus with
+        | _ when m.Help -> "help"
         | Filter -> "filter"
         | Bar -> "tabs"
         | Levels -> "levels"
@@ -124,7 +126,8 @@ let private statusLeft (m: Model) : string =
     m.Note + "  |  " + focus
 
 // Most important first: the narrowest terminals keep `q quit`.
-let private statusHints: string list = [ "q quit"; "? help"; "/ filter"; "Tab focus" ]
+let private statusHints (m: Model) : string list =
+    if m.Help then [ "Esc close"; "? close" ] else [ "q quit"; "? help"; "/ filter"; "Tab focus" ]
 
 /// The whole screen as a `Region` for `screen`: the one place the chrome and the leaves are defined. `View` draws it,
 /// and the pages (`sized`) and the mouse read the box of a leaf from it with `Layout`.
@@ -142,7 +145,6 @@ let private layoutOf (look: Look) (screen: Screen) (m: Model) : Region =
                   Region.leafIn "table" RegionSize.Fill (fun w h -> lines (TableView.view logOptions look (m.Focus = Table) w h (visibleLogs m) (query m) m.Logs)) ]
         | ServicesTab ->
             Region.leafIn "table" RegionSize.Fill (fun w h -> lines (TableView.view serviceOptions look (m.Focus = Table) w h services (query m) m.Services))
-        | HelpTab -> Region.leaf "help" RegionSize.Fill (fun _ -> String.concat "\n" helpLines)
 
     Region.column
         0
@@ -150,7 +152,7 @@ let private layoutOf (look: Look) (screen: Screen) (m: Model) : Region =
           Region.leaf "tabs" (RegionSize.Fixed(Tabs.height tabOptions)) (fun w -> lines (Tabs.view tabOptions look (m.Focus = Bar) w screens m.Tabs))
           Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
           content
-          Region.leaf "status" (RegionSize.Fixed 1) (fun w -> StatusLine.view look ThemeElement.Info w (statusLeft m) statusHints) ]
+          Region.leaf "status" (RegionSize.Fixed 1) (fun w -> StatusLine.view look ThemeElement.Info w (statusLeft m) (statusHints m)) ]
 
 let private layout (look: Look) (m: Model) : Region = layoutOf look (screenOf m) m
 
@@ -181,6 +183,7 @@ let init (look: Look) (start: Start) (size: Size) : Model =
           Logs = TableView.empty
           Services = TableView.empty
           Note = "ready"
+          Help = false
           Size = size }
 
 /// The focus order on a screen (what Tab cycles through).
@@ -188,7 +191,6 @@ let private order (s: Screen) : Focus list =
     match s with
     | LogsTab -> [ Filter; Bar; Levels; Table ]
     | ServicesTab -> [ Filter; Bar; Table ]
-    | HelpTab -> [ Filter; Bar ]
 
 let private ring (m: Model) : Focus list = order (screenOf m)
 
@@ -216,17 +218,19 @@ let private onTable (m: Model) (p: KeyPress) : Model =
             // jump to this service's logs
             reset { select 0 m with Filter = TextInput.init s.Service; Note = "logs of " + s.Service }
         | _ -> m
-    | HelpTab -> m
 
 // The program-wide keys. They are tried only when the focus does not capture text (see `Focus.isShortcut`).
 let private shortcut (p: KeyPress) (m: Model) : (Model * Cmd<unit>) option =
     if p = KeyPress.ofChar "q" then Some(m, Cmd.Quit)
     elif p = KeyPress.ofChar "/" then Some({ m with Focus = Filter }, Cmd.none)
-    elif p = KeyPress.ofChar "?" then Some(select 2 m, Cmd.none)
+    elif p = KeyPress.ofChar "?" then Some({ m with Help = true }, Cmd.none)
     elif p = KeyPress.ofChar "1" then Some(select 0 m, Cmd.none)
     elif p = KeyPress.ofChar "2" then Some(select 1 m, Cmd.none)
-    elif p = KeyPress.ofChar "3" then Some(select 2 m, Cmd.none)
     else None
+
+// The help overlay is modal: only Esc and ? close it, every other key, the mouse and a paste are swallowed.
+let private onHelpKey (p: KeyPress) (m: Model) : Model =
+    if p = KeyPress.plain KeyCode.Escape || p = KeyPress.ofChar "?" then { m with Help = false } else m
 
 let private onKey (look: Look) (p: KeyPress) (m: Model) : Model * Cmd<unit> =
     let typed (u: Updated<TextInput>) = { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }
@@ -288,7 +292,6 @@ let private onMouse (look: Look) (e: MouseEvent) (m: Model) : Model =
                     | ServicesTab ->
                         let u = TableView.updateMouse serviceOptions services (query m) tableH local m.Services
                         if u.Outcome = KeyOutcome.Ignored then m else { m with Services = u.State; Focus = Table }
-                    | HelpTab -> m
                 | None -> m
 
 // --- program -----------------------------------------------------------------------------------------------------
@@ -303,6 +306,9 @@ let program (look: Look) (start: Start) : Program<Model, unit> =
             match input with
             | Input.Msg() -> m, Cmd.none
             | Input.Event(Event.Resize s) -> sized look s m, Cmd.none
+            | Input.Event(Event.Key p) when m.Help -> onHelpKey p m, Cmd.none
+            | Input.Event(Event.Mouse _)
+            | Input.Event(Event.Paste _) when m.Help -> m, Cmd.none
             | Input.Event(Event.Mouse e) -> onMouse look e m, Cmd.none
             | Input.Event(Event.Tick _) -> m, Cmd.none
             | Input.Event(Event.Paste t) when m.Focus = Filter ->
@@ -317,6 +323,11 @@ let program (look: Look) (start: Start) : Program<Model, unit> =
             let region = layout look { m with Size = size }
             let filterRow = Layout.box region "filter" size |> Option.map (fun b -> b.Row) |> Option.defaultValue 0
 
-            { Frame.shiftCursor filterRow 0 filter with
-                Lines = (Region.renderIn region size.Width size.Height).Split('\n') |> List.ofArray }
+            let lines = (Region.renderIn region size.Width size.Height).Split('\n') |> List.ofArray
+
+            if m.Help then
+                // a modal: the box goes over the finished screen, and the cursor is hidden behind it
+                Frame.ofLines (Overlay.centre size (Overlay.dialog look "Help" (size.Width - 2) helpLines) lines)
+            else
+                { Frame.shiftCursor filterRow 0 filter with Lines = lines }
       Subscribe = fun _ -> [] }

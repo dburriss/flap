@@ -1,0 +1,11 @@
+| ╭─ Help ─────────────────────────────╮ |
+|[│ Keys                               │|
+|─│                                    │─|
+|/│   Tab        move the focus (Shif… │|
+|❯│   /          go to the filter    … │┐|
+| │   1 2        Logs, Services      … ││|
+| │   Up Down    move in a list or ta… │┤|
+| │   PgUp PgDn  a page at a time    … ││|
+| │   Enter      Logs: select a row. … │┘|
+| │   q          quit (Ctrl+C works t… │ |
+no cursor

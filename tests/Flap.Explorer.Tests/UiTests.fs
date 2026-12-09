@@ -2,6 +2,7 @@
 module Flap.Explorer.Tests.UiTests
 
 open Xunit
+open Flap.Console
 open Flap.Tui
 open Flap.Explorer.Data
 open Flap.Explorer.Ui
@@ -42,11 +43,68 @@ let ``q quits when the focus is not the filter`` () =
     Assert.True r.Quit
 
 [<Fact>]
-let ``the number keys and ? switch tabs`` () =
+let ``the number keys switch tabs`` () =
     let r = run 80 14 [ press KeyCode.Tab; key "2" ]
     verify "ui/services.txt" (frameText (last r))
-    let h = run 80 14 [ press KeyCode.Tab; key "?" ]
-    verify "ui/help.txt" (frameText (last h))
+
+// --- the help overlay ----------------------------------------------------------------------------------------
+
+let private helpOpen = [ press KeyCode.Tab; key "?" ]
+
+[<Fact>]
+let ``? opens the help over the screen, which stays visible around it`` () =
+    let r = run 80 24 helpOpen
+    Assert.True r.Model.Help
+    verify "ui/help.txt" (frameText (last r))
+
+[<Fact>]
+let ``the help overlay hides the cursor and follows the glyph set and theme`` () =
+    let r = run 80 24 helpOpen
+    Assert.Equal(None, (last r).Cursor)
+    let colour = { Ask.defaultLook ColourLevel.TrueColour with Glyphs = GlyphSet.Ascii }
+    let c = Scripted.run { ScreenSize = size 50 18; Mode = Mode.AlternateScreen } (program colour start) helpOpen
+    verify "ui/help-styled-ascii.txt" ((frameText (last c)).Replace("\u001b", "\\e"))
+
+[<Fact>]
+let ``Esc and ? close the help, and nothing else does`` () =
+    Assert.False (run 80 24 (helpOpen @ [ press KeyCode.Escape ])).Model.Help
+    Assert.False (run 80 24 (helpOpen @ [ key "?" ])).Model.Help
+    for other in [ key "q"; key "2"; key "/"; press KeyCode.Tab; press KeyCode.Enter; key "x"; click 5 5; wheelDown 40 10 ] do
+        let r = run 80 24 (helpOpen @ [ other ])
+        Assert.True r.Model.Help
+        Assert.False r.Quit
+
+[<Fact>]
+let ``keys are swallowed while the help is open: no quit, no tab switch, no typing, no focus move`` () =
+    let before = run 80 24 [ press KeyCode.Tab ]
+    let r = run 80 24 (helpOpen @ [ key "q"; key "2"; key "x"; press KeyCode.Tab; press KeyCode.Down ] @ [ press KeyCode.Escape ])
+    Assert.False r.Quit
+    Assert.Equal(before.Model.Focus, r.Model.Focus)
+    Assert.Equal(before.Model.Tabs, r.Model.Tabs)
+    Assert.Equal("", TextInput.text r.Model.Filter)
+    // and the keys work again once it is closed
+    Assert.True (run 80 24 (helpOpen @ [ press KeyCode.Escape; key "q" ])).Quit
+
+[<Fact>]
+let ``? is a letter in the filter, and the help opens from the other focuses`` () =
+    let typedIt = run 80 24 [ key "?" ]
+    Assert.False typedIt.Model.Help
+    Assert.Equal("?", TextInput.text typedIt.Model.Filter)
+    Assert.True (run 80 24 [ press KeyCode.Tab; press KeyCode.Tab; key "?" ]).Model.Help
+
+[<Fact>]
+let ``the help stays open and fits across a resize`` () =
+    let r = run 80 24 (helpOpen @ [ Cue.Send(Input.Event(Event.Resize(size 40 10))) ])
+    Assert.True r.Model.Help
+    verify "ui/help-narrow.txt" (frameText (last r))
+
+[<Fact>]
+let ``the help overlay fits every terminal size`` () =
+    for w in [ 1; 4; 12; 20; 33; 80 ] do
+        for h in [ 1; 3; 8; 14 ] do
+            let r = run w h helpOpen
+            Assert.Equal(h, (last r).Lines.Length)
+            Assert.All((last r).Lines, fun l -> Assert.True(Flap.Console.Width.display l <= w))
 
 [<Fact>]
 let ``a level chosen in the list filters the table`` () =
@@ -129,7 +187,7 @@ let ``the shortcut keys are letters while the filter has the focus and shortcuts
 
 [<Fact>]
 let ``a tab switch that hides the focused list moves the focus to the tabs`` () =
-    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; key "3" ]
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; key "2" ]
     Assert.Equal(Bar, r.Model.Focus)
 
 // A data row of the log table in a frame line: its "#" cell, when the line has one.
