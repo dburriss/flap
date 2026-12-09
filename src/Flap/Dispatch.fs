@@ -34,7 +34,8 @@ module internal Dispatch =
               External = ext
               Cancel = CancellationToken.None
               Out = ignore
-              Err = ignore }
+              Err = ignore
+              Theme = Flap.Console.Theme.plain }
         { Context = ctx; Handler = cmd.Handler; Middleware = wraps }
 
     // What the run writes to stderr is drawn with: the error theme at the stream's colour level, and the messages.
@@ -56,8 +57,9 @@ module internal Dispatch =
         | Error code -> Error code
         | Ok m ->
             let inv = resolve app.Command m
-            let ctx = { inv.Context with Out = io.Out; Err = io.Err }
-            Ok(ctx, inv.Handler, inv.Middleware, { LookTheme = (coloursFor io.Env io.OutTty io.ErrTty app).ErrTheme; LookMessages = messagesOf app })
+            let colours = coloursFor io.Env io.OutTty io.ErrTty app
+            let ctx = { inv.Context with Out = io.Out; Err = io.Err; Theme = colours.OutTheme }
+            Ok(ctx, inv.Handler, inv.Middleware, { LookTheme = colours.ErrTheme; LookMessages = messagesOf app })
 
     let private definitionError (io: RunIo) (theme: Rendering) (message: string) : int =
         io.Err(ParseError.renderMessages theme.LookMessages theme.LookTheme (DefinitionError message) + "\n")

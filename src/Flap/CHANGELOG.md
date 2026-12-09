@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Handlers: `Context.Theme` is the run's theme as stdout can show it (the app's theme, `--theme` and `App.themeFromEnv` included, downgraded to stdout's colour level), so a handler that draws on stdout matches help and errors. Code that builds a `Context` by hand needs the new field.
 - Plugins: an `Installer` says what plugin name a source stands for (`Plan`, with `InstallPlan`), reports a version and state (`Fetched.Version`, `State`), and can undo what it did outside the plugin's folder (`Remove`, with `InstalledPlugin`). Build installers with `Installer.create`, `withPin`, `withPlan` and `withRemove`, and results with `Fetched.create`, `withVersion` and `withState`.
 - Plugins: `plugin install --name NAME` overrides the planned plugin name (also the way out of a name collision).
 - Plugins: `index.json` records the `Installer.Id` and the installer's `State` (still `indexVersion` 1; older files are read as before), and a managed plugin may be an index entry whose `Path` is anywhere, found by `scan` as well as `<name>/<prefix><name>`.

@@ -221,3 +221,15 @@ let ``Context: values search from the leaf outwards`` () =
         Assert.Equal(None, Context.tryString "missing" inv.Context)
         Assert.False(Context.contains "missing" inv.Context)
     | Error e -> failwith (ParseError.render e)
+
+[<Fact>]
+let ``Context.Theme is the run's theme at stdout's colour level`` () =
+    let seen = ref Flap.Console.Theme.plain
+    let app = Command.create "t" |> Command.handler (fun ctx -> seen.Value <- ctx.Theme; 0) |> App.ofCommand
+    let go o = Flap.Testing.Cli.run o [] app |> ignore; seen.Value
+    let coloured =
+        Flap.Testing.Cli.defaults
+        |> Flap.Testing.Cli.withColour Flap.Console.TrueColour
+        |> Flap.Testing.Cli.withTheme Flap.Console.Theme.winter
+    Assert.Equal(Flap.Console.Theme.winter, go coloured)
+    Assert.Equal(Flap.Console.Style.empty, (go Flap.Testing.Cli.defaults).Header)

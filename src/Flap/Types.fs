@@ -931,7 +931,11 @@ and Context =
       /// Write to stdout (no newline is added).
       Out: string -> unit
       /// Write to stderr (no newline is added).
-      Err: string -> unit }
+      Err: string -> unit
+      /// The theme of the run as stdout can show it: the app's theme (`--theme`, `App.themeFromEnv`) already
+      /// downgraded to stdout's colour level, `Theme.plain` when stdout is not coloured. What a handler that draws
+      /// on stdout (a table, a full-screen UI) uses so it looks like help and errors do.
+      Theme: Flap.Console.Theme }
 
 /// A handler: returns an exit code, or a `Task` of one. Either can fail with a `HandlerError`.
 and Handler =
