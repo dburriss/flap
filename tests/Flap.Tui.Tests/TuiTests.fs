@@ -16,7 +16,10 @@ let private screen = size 20 6
 
 let private fake () = Fake(screen)
 
-let private run (options: Options) (fake: Fake) (program: Program<'m, 'g>) : Outcome<'m> = Tui.runWith fake.Host options program
+let private runNo (noTerminal: NoTerminal) (options: Options) (fake: Fake) (program: Program<'m, 'g>) : Outcome<'m> =
+    Tui.runWith fake.Host options noTerminal program
+
+let private run (options: Options) (fake: Fake) (program: Program<'m, 'g>) : Outcome<'m> = runNo NoTerminal.Fail options fake program
 
 let private model (outcome: Outcome<'m>) : 'm =
     match outcome with
@@ -352,7 +355,7 @@ let ``without a terminal the default is to fail and nothing is touched`` () =
 let ``without a terminal a static view is written once`` () =
     let f = Fake({ piped with Ci = true }, screen)
 
-    match run { alt with NoTerminal = NoTerminal.StaticView(size 12 3) } f counter with
+    match runNo (NoTerminal.StaticView(size 12 3)) alt f counter with
     | Outcome.Printed -> ()
     | other -> failwith ("expected Printed, got " + string (other.GetType().Name))
 
@@ -362,7 +365,7 @@ let ``without a terminal a static view is written once`` () =
 let ``without a terminal a custom fallback is handed back to the caller`` () =
     let f = Fake({ piped with Term = Some "dumb" }, screen)
 
-    match run { alt with NoTerminal = NoTerminal.Custom } f counter with
+    match runNo NoTerminal.Custom alt f counter with
     | Outcome.UseCustom -> ()
     | other -> failwith ("expected UseCustom, got " + string (other.GetType().Name))
 

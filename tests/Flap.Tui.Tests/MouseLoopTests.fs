@@ -44,13 +44,13 @@ let private expectMouseRestored (f: Fake) =
     Assert.Equal(off, f.Log.Length - 2)
 
 let private runWith (f: Fake) (where: string) =
-    Tui.runWith f.Host mouseOn (program where (ResizeArray()))
+    Tui.runWith f.Host mouseOn NoTerminal.Fail (program where (ResizeArray()))
 
 [<Fact>]
 let ``by default the mouse is not asked for`` () =
     let f = Fake(size 20 6)
     f.Now(key "q")
-    Tui.runWith f.Host Tui.options (program "" (ResizeArray())) |> ignore
+    Tui.runWith f.Host Tui.options NoTerminal.Fail (program "" (ResizeArray())) |> ignore
     Assert.Equal(0, count "?100" f)
 
 [<Fact>]
@@ -94,7 +94,7 @@ let ``a mouse report reaches the program only when the mouse was asked for`` () 
     let f = Fake(size 20 6)
     f.Now click
     f.Now(key "q")
-    Tui.runWith f.Host Tui.options (program "" off) |> ignore
+    Tui.runWith f.Host Tui.options NoTerminal.Fail (program "" off) |> ignore
     Assert.Empty off
 
     let on = ResizeArray<string>()
@@ -102,7 +102,7 @@ let ``a mouse report reaches the program only when the mouse was asked for`` () 
     f.Now click
     f.Now(Signal.Event(Event.Mouse(MouseEvent.wheel MouseAction.WheelDown 0 0)))
     f.Now(key "q")
-    Tui.runWith f.Host mouseOn (program "" on) |> ignore
+    Tui.runWith f.Host mouseOn NoTerminal.Fail (program "" on) |> ignore
     Assert.Equal<string list>([ "press-left@3,2"; "wheel-down@0,0" ], List.ofSeq on)
 
 [<Fact>]
@@ -111,6 +111,6 @@ let ``inline ignores the mouse: nothing is switched on and reports are dropped``
     let f = Fake(size 20 6)
     f.Now click
     f.Now(key "q")
-    Tui.runWith f.Host { mouseOn with Mode = Mode.Inline } (program "" seen) |> ignore
+    Tui.runWith f.Host { mouseOn with Mode = Mode.Inline } NoTerminal.Fail (program "" seen) |> ignore
     Assert.Equal(0, count "?100" f)
     Assert.Empty seen

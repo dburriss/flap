@@ -166,8 +166,8 @@ let main argv =
 
     // --table runs the table screen (TableView) instead of the list screen (Picker); --tabs both, under a Tabs bar
     if argv |> Array.contains "--tabs" then
-        exitCode (Tui.run options TabsScreen.program)
+        exitCode (Tui.run options NoTerminal.Fail TabsScreen.program)
     elif argv |> Array.contains "--table" then
-        exitCode (Tui.run options TableScreen.program)
+        exitCode (Tui.run options NoTerminal.Fail TableScreen.program)
     else
-        exitCode (Tui.run options program)
+        exitCode (Tui.run options NoTerminal.Fail program)

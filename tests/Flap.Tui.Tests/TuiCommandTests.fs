@@ -18,10 +18,10 @@ let private noTerminal: Environment =
       Term = Some "xterm" }
 
 /// An app whose `tui` command runs the counter on `fake`, the way `TuiCommand.handler` does on the real terminal.
-let private appOn (fake: Fake) (options: Options) (fallback: (Context -> Result<int, HandlerError>) option) (build: Command -> Command) =
+let private appOn (fake: Fake) (without: TuiCommand.WithoutTerminal) (build: Command -> Command) =
     Command.create "tui"
     |> Command.about "Open the UI"
-    |> Command.handlerResult (fun ctx -> TuiCommand.run fake.Host options (fun _ -> counter) (fun m -> m.Count) fallback ctx)
+    |> Command.handlerResult (fun ctx -> TuiCommand.run fake.Host Tui.options without (fun _ -> counter) (fun m -> m.Count) ctx)
     |> build
     |> fun tui -> Command.create "tool" |> Command.subcommand tui |> App.ofCommand
 
@@ -33,7 +33,7 @@ let ``the exit code is the one the exit function gives for the last model`` () =
     f.Now(key "+")
     f.Now(key "+")
     f.Now(key "q")
-    let r = go (appOn f Tui.options None id) [ "tui" ]
+    let r = go (appOn f TuiCommand.Fail id) [ "tui" ]
     Assert.Equal(2, r.ExitCode)
     Assert.Equal("", r.Stderr)
     Assert.Contains("raw off", f.Log)
@@ -43,7 +43,7 @@ let ``the exit code says how the UI ended: 130 for Ctrl+C and SIGINT, 143 for SI
     let code (signals: Signal list) =
         let f = Fake(screen)
         signals |> List.iter f.Now
-        (go (appOn f Tui.options None id) [ "tui" ]).ExitCode
+        (go (appOn f TuiCommand.Fail id) [ "tui" ]).ExitCode
     let plus = Signal.Event(Event.Key(KeyPress.ofChar "+"))
     let q = Signal.Event(Event.Key(KeyPress.ofChar "q"))
     let ctrlC = Signal.Event(Event.Key(KeyPress.withCtrl (KeyPress.ofChar "c")))
@@ -57,7 +57,7 @@ let ``the exit code says how the UI ended: 130 for Ctrl+C and SIGINT, 143 for SI
 [<Fact>]
 let ``without a terminal it fails with the message on stderr and exit code 1`` () =
     let f = Fake(noTerminal, screen)
-    let r = go (appOn f Tui.options None id) [ "tui" ]
+    let r = go (appOn f TuiCommand.Fail id) [ "tui" ]
     Assert.Equal(1, r.ExitCode)
     Assert.Equal("error: An interactive terminal is needed (stdin is not a terminal).\n", r.Stderr)
     Assert.Equal("", r.Stdout)
@@ -67,8 +67,7 @@ let ``without a terminal it fails with the message on stderr and exit code 1`` (
 let ``without a terminal the fallback is an ordinary handler`` () =
     let f = Fake(noTerminal, screen)
     let fallback (ctx: Context) = ctx.Out "plain\n"; Ok 0
-    let options = { Tui.options with NoTerminal = NoTerminal.Custom }
-    let r = go (appOn f options (Some fallback) id) [ "tui" ]
+    let r = go (appOn f (TuiCommand.Fallback fallback) id) [ "tui" ]
     Assert.Equal(0, r.ExitCode)
     Assert.Equal("plain\n", r.Stdout)
     Assert.Empty(f.Log)
@@ -77,26 +76,51 @@ let ``without a terminal the fallback is an ordinary handler`` () =
 let ``the fallback can fail with its own code`` () =
     let f = Fake(noTerminal, screen)
     let fallback (_: Context) = Error(HandlerError.fail "no data" |> HandlerError.withCode 3)
-    let options = { Tui.options with NoTerminal = NoTerminal.Custom }
-    let r = go (appOn f options (Some fallback) id) [ "tui" ]
+    let r = go (appOn f (TuiCommand.Fallback fallback) id) [ "tui" ]
     Assert.Equal(3, r.ExitCode)
     Assert.Equal("error: no data\n", r.Stderr)
 
 [<Fact>]
-let ``asking for a custom fallback without giving one is an error`` () =
-    let f = Fake(noTerminal, screen)
-    let options = { Tui.options with NoTerminal = NoTerminal.Custom }
-    let r = go (appOn f options None id) [ "tui" ]
-    Assert.Equal(1, r.ExitCode)
-    Assert.Contains("no fallback", r.Stderr)
-
-[<Fact>]
 let ``a static view is printed and the exit code is 0`` () =
     let f = Fake(noTerminal, screen)
-    let options = { Tui.options with NoTerminal = NoTerminal.StaticView screen }
-    let r = go (appOn f options None id) [ "tui" ]
+    let r = go (appOn f (TuiCommand.StaticView screen) id) [ "tui" ]
     Assert.Equal(0, r.ExitCode)
+    Assert.Equal("", r.Stderr)
     Assert.Contains("> ", f.Log |> String.concat "")
+
+[<Fact>]
+let ``on a terminal every no-terminal mode runs the UI and never the fallback`` () =
+    let modes =
+        [ TuiCommand.Fail
+          TuiCommand.StaticView screen
+          TuiCommand.Fallback(fun ctx -> ctx.Out "plain\n"; Ok 9) ]
+    for mode in modes do
+        let f = Fake(screen)
+        f.Now(key "+")
+        f.Now(key "q")
+        let r = go (appOn f mode id) [ "tui" ]
+        Assert.Equal(1, r.ExitCode)
+        Assert.Equal("", r.Stdout)
+        Assert.Contains("raw off", f.Log)
+
+[<Fact>]
+let ``the mode is the command's alone: a fallback is not run for a failure or a static view, and a static view is not printed for a fallback`` () =
+    let ran = ref false
+    let fallback (ctx: Context) = ran.Value <- true; ctx.Out "plain\n"; Ok 0
+    let outcome mode =
+        let f = Fake(noTerminal, screen)
+        let r = go (appOn f mode id) [ "tui" ]
+        r, f.Log
+    let failed, failLog = outcome TuiCommand.Fail
+    Assert.Equal(1, failed.ExitCode)
+    Assert.Empty failLog
+    let printed, _ = outcome (TuiCommand.StaticView screen)
+    Assert.Equal(0, printed.ExitCode)
+    Assert.False ran.Value
+    let custom, customLog = outcome (TuiCommand.Fallback fallback)
+    Assert.Equal("plain\n", custom.Stdout)
+    Assert.Empty customLog
+    Assert.True ran.Value
 
 [<Fact>]
 let ``the program is built from the context of the run`` () =
@@ -108,7 +132,7 @@ let ``the program is built from the context of the run`` () =
         |> Command.arg (Arg.create "name" |> Arg.long "name")
         |> Command.handlerResult (fun ctx ->
             let build (c: Context) = seen <- Context.getString "name" c; counter
-            TuiCommand.run f.Host Tui.options build (fun m -> m.Count) None ctx)
+            TuiCommand.run f.Host Tui.options TuiCommand.Fail build (fun m -> m.Count) ctx)
     let r = go (Command.create "tool" |> Command.subcommand tui |> App.ofCommand) [ "tui"; "--name"; "Ada" ]
     Assert.Equal(0, r.ExitCode)
     Assert.Equal("Ada", seen)
@@ -118,7 +142,7 @@ let ``an exception from the program is reported after the terminal is handed bac
     let f = Fake(screen)
     f.Now(key "q")
     let boom = { counter with Update = fun _ _ -> failwith "boom" }
-    let tui = Command.create "tui" |> Command.handlerResult (fun ctx -> TuiCommand.run f.Host Tui.options (fun _ -> boom) (fun _ -> 0) None ctx)
+    let tui = Command.create "tui" |> Command.handlerResult (fun ctx -> TuiCommand.run f.Host Tui.options TuiCommand.Fail (fun _ -> boom) (fun _ -> 0) ctx)
     let r = go (Command.create "tool" |> Command.subcommand tui |> App.ofCommand) [ "tui" ]
     Assert.Equal(1, r.ExitCode)
     Assert.Equal("error: boom\n", r.Stderr)
@@ -131,7 +155,7 @@ let ``before and after hooks run around the UI`` () =
     f.Now(key "q")
     let order = System.Collections.Generic.List<string>()
     let app =
-        appOn f Tui.options None (fun c ->
+        appOn f TuiCommand.Fail (fun c ->
             c
             |> Command.before (fun _ -> order.Add "before"; Ok())
             |> Command.after (fun _ code -> order.Add("after " + string code); code))
@@ -142,7 +166,7 @@ let ``before and after hooks run around the UI`` () =
 [<Fact>]
 let ``a failing before hook stops the UI from opening`` () =
     let f = Fake(screen)
-    let app = appOn f Tui.options None (fun c -> c |> Command.before (fun _ -> Error(HandlerError.fail "not logged in")))
+    let app = appOn f TuiCommand.Fail (fun c -> c |> Command.before (fun _ -> Error(HandlerError.fail "not logged in")))
     let r = go app [ "tui" ]
     Assert.Equal(1, r.ExitCode)
     Assert.Empty(f.Log)

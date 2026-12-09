@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `TuiCommand.handlerStatic size`: without a terminal, write the program's first view once at `size` and exit 0. `TuiCommand.WithoutTerminal` (`Fail`, `StaticView`, `Fallback`) is the one place the command says what happens without a terminal; `TuiCommand.run` takes it.
 - `TableView.compact`: a table with `Border.minimal` (no frame, the styled header and one rule under it), for `TableView.options (TableView.compact table) cells`. It spends 2 lines on chrome instead of the 4 of a boxed border, so a short terminal shows more data rows (11 rather than 9 at a height of 14 with the position footer; `pageOf` and `withHeight` follow). `Flap.Explorer` uses it.
 - `Overlay`: `at size row column box base` and `centre size box base` draw a box (a list of lines) over a rendered frame's lines, for a modal, a menu or a help overlay. Each covered line is cut at the box's edges by display column (wide characters cut in half become spaces, escape sequences are never split) and keeps its style on both sides; the box is clipped to the size. `dialog look title width lines` makes a bordered, titled box in the look's theme and glyph set. A line that does not fit is word-wrapped (`Width.wrap`) with its leading spaces as the hanging indent, not cut. `Flap.Explorer`'s Help tab is now a `?` overlay.
 - `StatusLine.view look element width left hints`: a one-line band for a header or status line, in the theme's style for a `ThemeElement` made inverse. It is exactly `width` columns wide (wide characters counted), cuts `left` with the glyph set's ellipsis, and right-aligns the key hints, dropping the last (lowest priority) ones that do not fit. `Flap.Explorer` and `Flap.TuiSpike` use it instead of a hard-coded inverse escape.
@@ -39,4 +40,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `NoTerminal` is no longer a field of `Options`; `Tui.run` and `Tui.runWith` take it as an argument, and `TuiCommand` sets it from the choice of `handler`, `handlerStatic` or `handlerWith`. `NoTerminal.Custom` with no fallback, and a `handlerWith` that overrode the option, can no longer be written. `TuiCommand.run` and `result` take a `WithoutTerminal` instead of an optional fallback.
 - `Event` has a new case, `Mouse`, so an exhaustive match on it needs an arm (the loop only delivers it when `Options.Mouse` is on). `Options` has a new `Mouse` field, `Picker` (and so `TableState`) a new `Top` field (a click keeps the list's window where it was drawn; keys clear it), and `Screen.start` and `Screen.stop` a `MouseMode` argument.

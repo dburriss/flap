@@ -11,8 +11,6 @@ type Options =
     {
         /// The alternate screen (the default) or inline.
         Mode: Mode
-        /// What to do when there is no terminal. The default is to fail.
-        NoTerminal: NoTerminal
         /// How long to wait after a lone Escape for the rest of a key sequence, in milliseconds.
         EscapeTimeoutMs: int
         /// Whether Ctrl+C quits without the program seeing it (the default). In raw mode it is the byte 3, not a
@@ -54,10 +52,9 @@ type Outcome<'model> =
 [<RequireQualifiedAccess>]
 module Tui =
 
-    /// The alternate screen, fail without a terminal, the default escape timeout, Ctrl+C quits, no mouse.
+    /// The alternate screen, the default escape timeout, Ctrl+C quits, no mouse.
     let options: Options =
         { Mode = Mode.AlternateScreen
-          NoTerminal = NoTerminal.Fail
           EscapeTimeoutMs = EventReader.defaultEscapeTimeoutMs
           CtrlCQuits = true
           Mouse = MouseMode.Off }
@@ -197,7 +194,7 @@ module Tui =
                 (try cts.Cancel() with _ -> ())
                 leave ()
 
-    /// Run `program` on `host`. With no terminal, do what `options.NoTerminal` says (see `NoTerminal.decide`).
+    /// Run `program` on `host`. With no terminal, do what `noTerminal` says (see `NoTerminal.decide`).
     /// Otherwise take the terminal, run the loop until the program quits, and hand the terminal back on every way
     /// out: a quit, Ctrl+C, a signal, closed input, an exception from `Update`, `View` or a `Run` function (it
     /// propagates after the terminal is restored), and an unhandled exception on any thread.
@@ -205,8 +202,8 @@ module Tui =
     /// One queue merges decoded input, resizes, `Cmd.After` and `Sub.Tick` timers and `Cmd.Run` results, so
     /// `Init`, `Update`, `View` and `Subscribe` all run on the calling thread, one at a time. `Quit` cancels the
     /// token the `Run` functions got; a result that comes after it is dropped, and the loop does not wait for it.
-    let runWith (host: Host) (options: Options) (program: Program<'model, 'msg>) : Outcome<'model> =
-        match NoTerminal.decide host.Environment options.NoTerminal with
+    let runWith (host: Host) (options: Options) (noTerminal: NoTerminal) (program: Program<'model, 'msg>) : Outcome<'model> =
+        match NoTerminal.decide host.Environment noTerminal with
         | Launch.Fail message -> Outcome.Failed message
         | Launch.UseCustom -> Outcome.UseCustom
         | Launch.UseStaticView size ->
@@ -217,6 +214,6 @@ module Tui =
         | Launch.Run -> drive host options program
 
     /// Run `program` on the real terminal (stdout, stdin): `runWith (Host.system ())`.
-    let run (options: Options) (program: Program<'model, 'msg>) : Outcome<'model> =
-        runWith (Host.system ()) options program
+    let run (options: Options) (noTerminal: NoTerminal) (program: Program<'model, 'msg>) : Outcome<'model> =
+        runWith (Host.system ()) options noTerminal program
 #endif
