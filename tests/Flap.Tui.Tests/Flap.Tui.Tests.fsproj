@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="TestHelpers.fs" />
     <Compile Include="KeyPressTests.fs" />
+    <Compile Include="FocusTests.fs" />
     <Compile Include="DecoderTests.fs" />
     <Compile Include="DecoderSplitTests.fs" />
     <Compile Include="DecoderPasteTests.fs" />

@@ -4,7 +4,7 @@
 |/ type to filter, / to come back here|
 |Keys|
 ||
-|  Tab        move the focus: filter, tabs, levels, table|
+|  Tab        move the focus (Shift+Tab goes back)|
 |  /          go to the filter       Esc  clear it|
 |  1 2 3      Logs, Services, Help   ?    this page|
 |  Up Down    move in a list or table (j k as well)|

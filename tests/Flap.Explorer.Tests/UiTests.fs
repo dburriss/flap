@@ -103,3 +103,31 @@ let ``every frame at every width and height fits the screen`` () =
             for f in r.Frames do
                 Assert.Equal(h, f.Lines.Length)
                 Assert.All(f.Lines, fun l -> Assert.True(Flap.Console.Width.display l <= w))
+
+let private shiftTab = Cue.Send(Input.Event(Event.Key(KeyPress.withShift (KeyPress.plain KeyCode.Tab))))
+
+[<Fact>]
+let ``Shift+Tab goes back round the ring`` () =
+    let r = run 80 14 [ shiftTab ]
+    Assert.Equal(Table, r.Model.Focus)
+    let r = run 80 14 [ shiftTab; shiftTab; shiftTab; shiftTab ]
+    Assert.Equal(Filter, r.Model.Focus)
+
+[<Fact>]
+let ``Shift+Tab on a screen without levels skips them`` () =
+    let r = run 80 14 [ press KeyCode.Tab; key "2"; press KeyCode.Tab; shiftTab; shiftTab ]
+    Assert.Equal(Filter, r.Model.Focus)
+
+[<Fact>]
+let ``the shortcut keys are letters while the filter has the focus and shortcuts after Shift+Tab leaves it`` () =
+    let r = run 80 14 (typed "q/12?")
+    Assert.False r.Quit
+    Assert.Equal("q/12?", TextInput.text r.Model.Filter)
+    Assert.Equal(LogsTab, List.item (Tabs.active screens.Length r.Model.Tabs) screens)
+    let r = run 80 14 [ shiftTab; key "q" ]
+    Assert.True r.Quit
+
+[<Fact>]
+let ``a tab switch that hides the focused list moves the focus to the tabs`` () =
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; key "3" ]
+    Assert.Equal(Bar, r.Model.Focus)

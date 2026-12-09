@@ -1,6 +1,6 @@
 /// The explorer's screen as a `Flap.Tui` program: pure (model, update, view), so it is tested with `Scripted.run`.
 /// Tabs on top (Logs, Services, Help), a filter box, then the content: the log table with a level `Picker` beside
-/// it, the services table, or the help text, and a status line of key hints. Tab cycles the focus, the mouse
+/// it, the services table, or the help text, and a status line of key hints. Tab and Shift+Tab move the focus (`Focus`), the mouse
 /// clicks and wheels work, `q` quits.
 module Flap.Explorer.Ui
 
@@ -86,7 +86,7 @@ let private levelWidth = 10
 let helpLines =
     [ "Keys"
       ""
-      "  Tab        move the focus: filter, tabs, levels, table"
+      "  Tab        move the focus (Shift+Tab goes back)"
       "  /          go to the filter       Esc  clear it"
       "  1 2 3      Logs, Services, Help   ?    this page"
       "  Up Down    move in a list or table (j k as well)"
@@ -148,17 +148,11 @@ let private order (s: Screen) : Focus list =
     | ServicesTab -> [ Filter; Bar; Table ]
     | HelpTab -> [ Filter; Bar ]
 
-let private nextFocus (m: Model) : Focus =
-    let o = order (screenOf m)
-
-    match List.tryFindIndex ((=) m.Focus) o with
-    | Some i -> List.item ((i + 1) % o.Length) o
-    | None -> Bar
+let private ring (m: Model) : Focus list = order (screenOf m)
 
 let private select (index: int) (m: Model) : Model =
     let m = { m with Tabs = Tabs.select index m.Tabs }
-    let focus = if List.contains m.Focus (order (screenOf m)) then m.Focus else Bar
-    { m with Focus = focus; Note = screenName (screenOf m) }
+    { m with Focus = Focus.keep (ring m) Bar m.Focus; Note = screenName (screenOf m) }
 
 // --- keys --------------------------------------------------------------------------------------------------------
 
@@ -182,43 +176,43 @@ let private onTable (m: Model) (p: KeyPress) : Model =
         | _ -> m
     | HelpTab -> m
 
+// The program-wide keys. They are tried only when the focus does not capture text (see `Focus.isShortcut`).
+let private shortcut (p: KeyPress) (m: Model) : (Model * Cmd<unit>) option =
+    if p = KeyPress.ofChar "q" then Some(m, Cmd.Quit)
+    elif p = KeyPress.ofChar "/" then Some({ m with Focus = Filter }, Cmd.none)
+    elif p = KeyPress.ofChar "?" then Some(select 2 m, Cmd.none)
+    elif p = KeyPress.ofChar "1" then Some(select 0 m, Cmd.none)
+    elif p = KeyPress.ofChar "2" then Some(select 1 m, Cmd.none)
+    elif p = KeyPress.ofChar "3" then Some(select 2 m, Cmd.none)
+    else None
+
 let private onKey (look: Look) (p: KeyPress) (m: Model) : Model * Cmd<unit> =
     let typed (u: Updated<TextInput>) = { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }
-    let tab = KeyPress.plain KeyCode.Tab
+    let capturing = m.Focus = Filter
 
-    if m.Focus = Filter then
-        let u = TextInput.update filterOptions p m.Filter
+    match Focus.move (ring m) m.Focus p with
+    | Some f -> { m with Focus = f }, Cmd.none
+    | None ->
+        match (if Focus.isShortcut capturing p then shortcut p m else None) with
+        | Some r -> r
+        | None ->
+            match m.Focus with
+            | Filter ->
+                let u = TextInput.update filterOptions p m.Filter
 
-        match u.Outcome with
-        | KeyOutcome.Edited -> reset (typed u), Cmd.none
-        | KeyOutcome.Moved -> typed u, Cmd.none
-        | KeyOutcome.Cancelled -> reset { m with Filter = TextInput.clear m.Filter }, Cmd.none
-        | KeyOutcome.Submitted -> { m with Focus = nextFocus m }, Cmd.none
-        | KeyOutcome.Ignored -> (if p = tab then { m with Focus = nextFocus m } else m), Cmd.none
-    elif p = tab then
-        { m with Focus = nextFocus m }, Cmd.none
-    elif p = KeyPress.ofChar "q" then
-        m, Cmd.Quit
-    elif p = KeyPress.ofChar "/" then
-        { m with Focus = Filter }, Cmd.none
-    elif p = KeyPress.ofChar "?" then
-        select 2 m, Cmd.none
-    elif p = KeyPress.ofChar "1" then
-        select 0 m, Cmd.none
-    elif p = KeyPress.ofChar "2" then
-        select 1 m, Cmd.none
-    elif p = KeyPress.ofChar "3" then
-        select 2 m, Cmd.none
-    else
-        match m.Focus with
-        | Bar ->
-            let u = Tabs.update tabOptions screens p m.Tabs
-            (if u.Outcome = KeyOutcome.Edited then select u.State.Active m else m), Cmd.none
-        | Levels ->
-            let u = Picker.update { levelOptions with ViKeys = true } levelItems "" p m.Levels
-            reset { m with Levels = u.State }, Cmd.none
-        | Table -> onTable m p, Cmd.none
-        | Filter -> m, Cmd.none
+                match u.Outcome with
+                | KeyOutcome.Edited -> reset (typed u), Cmd.none
+                | KeyOutcome.Moved -> typed u, Cmd.none
+                | KeyOutcome.Cancelled -> reset { m with Filter = TextInput.clear m.Filter }, Cmd.none
+                | KeyOutcome.Submitted -> { m with Focus = Focus.next (ring m) Filter |> Option.defaultValue Filter }, Cmd.none
+                | KeyOutcome.Ignored -> m, Cmd.none
+            | Bar ->
+                let u = Tabs.update tabOptions screens p m.Tabs
+                (if u.Outcome = KeyOutcome.Edited then select u.State.Active m else m), Cmd.none
+            | Levels ->
+                let u = Picker.update { levelOptions with ViKeys = true } levelItems "" p m.Levels
+                reset { m with Levels = u.State }, Cmd.none
+            | Table -> onTable m p, Cmd.none
 
 // --- layout ------------------------------------------------------------------------------------------------------
 
