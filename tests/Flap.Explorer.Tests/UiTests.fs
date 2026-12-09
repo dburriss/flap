@@ -1,0 +1,105 @@
+/// The explorer's program on `Scripted.run`: keys, mouse, resize, quit, and frames pinned as snapshots.
+module Flap.Explorer.Tests.UiTests
+
+open Xunit
+open Flap.Tui
+open Flap.Explorer.Data
+open Flap.Explorer.Ui
+open Flap.Explorer.Tests.Helpers
+
+let private start = { Filter = ""; Level = None }
+let private run (w: int) (h: int) (cues: Cue<unit> list) =
+    Scripted.run { ScreenSize = size w h; Mode = Mode.AlternateScreen } (program plain start) cues
+
+let private last (r: ScriptResult<Model, unit>) = List.last r.Frames
+
+[<Fact>]
+let ``the first frame: header, tabs, filter, logs with the level list, status`` () =
+    let r = run 80 14 []
+    verify "ui/first-frame.txt" (frameText (List.head r.Frames))
+
+[<Fact>]
+let ``typing in the filter narrows the table and q in the filter is a letter`` () =
+    let r = run 80 14 (typed "billing" @ [ key "q" ])
+    Assert.False r.Quit
+    verify "ui/filtered.txt" (frameText (last r))
+
+[<Fact>]
+let ``Escape clears the filter`` () =
+    let r = run 80 14 (typed "auth" @ [ press KeyCode.Escape ])
+    Assert.Equal("", TextInput.text r.Model.Filter)
+
+[<Fact>]
+let ``Tab leaves the filter for the tabs, then the levels, then the table, then the filter`` () =
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab ]
+    let focuses = r.Frames |> List.length
+    Assert.Equal(5, focuses)
+    Assert.Equal(Filter, r.Model.Focus)
+
+[<Fact>]
+let ``q quits when the focus is not the filter`` () =
+    let r = run 80 14 [ press KeyCode.Tab; key "q" ]
+    Assert.True r.Quit
+
+[<Fact>]
+let ``the number keys and ? switch tabs`` () =
+    let r = run 80 14 [ press KeyCode.Tab; key "2" ]
+    verify "ui/services.txt" (frameText (last r))
+    let h = run 80 14 [ press KeyCode.Tab; key "?" ]
+    verify "ui/help.txt" (frameText (last h))
+
+[<Fact>]
+let ``a level chosen in the list filters the table`` () =
+    // Tab, Tab: the levels; Down x4: error
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Down; press KeyCode.Down; press KeyCode.Down; press KeyCode.Down ]
+    verify "ui/level-error.txt" (frameText (last r))
+
+[<Fact>]
+let ``Enter on a service shows its logs`` () =
+    let r = run 80 14 [ press KeyCode.Tab; key "2"; press KeyCode.Tab; press KeyCode.Enter ]
+    Assert.Equal<string>("api", TextInput.text r.Model.Filter)
+    verify "ui/service-logs.txt" (frameText (last r))
+
+[<Fact>]
+let ``Enter on a log row says which one`` () =
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Tab; press KeyCode.Down; press KeyCode.Enter ]
+    Assert.StartsWith("selected #2 ", r.Model.Note)
+
+[<Fact>]
+let ``a click on a tab switches to it`` () =
+    // the bar is on screen row 1: [Logs 240] is 11 wide, then ` Services 5 `
+    let r = run 80 14 [ click 14 1 ]
+    verify "ui/click-services.txt" (frameText (last r))
+
+[<Fact>]
+let ``a click on a level, a click on a row and the wheel`` () =
+    let r = run 80 14 [ click 2 6; wheelDown 30 6; click 30 8 ]
+    verify "ui/mouse-logs.txt" (frameText (last r))
+
+[<Fact>]
+let ``a click in the filter focuses it`` () =
+    let r = run 80 14 [ press KeyCode.Tab; press KeyCode.Tab; click 5 3 ]
+    Assert.Equal(Filter, r.Model.Focus)
+
+[<Fact>]
+let ``a resize keeps the layout inside the screen`` () =
+    let r = run 80 14 [ Cue.Send(Input.Event(Event.Resize(size 40 8))) ]
+    let f = last r
+    Assert.Equal(8, f.Lines.Length)
+    Assert.All(f.Lines, fun l -> Assert.True(Flap.Console.Width.display l <= 40))
+    verify "ui/resized.txt" (frameText f)
+
+[<Fact>]
+let ``the program starts from the command line's filter and level`` () =
+    let r = Scripted.run { ScreenSize = size 80 14; Mode = Mode.AlternateScreen } (program plain { Filter = "auth"; Level = Some Warn }) []
+    Assert.Equal("auth", TextInput.text r.Model.Filter)
+    verify "ui/started-from-args.txt" (frameText (List.head r.Frames))
+
+[<Fact>]
+let ``every frame at every width and height fits the screen`` () =
+    for w in [ 12; 20; 33; 80 ] do
+        for h in [ 5; 8; 14 ] do
+            let r = run w h [ press KeyCode.Tab; key "2"; key "1" ]
+            for f in r.Frames do
+                Assert.Equal(h, f.Lines.Length)
+                Assert.All(f.Lines, fun l -> Assert.True(Flap.Console.Width.display l <= w))

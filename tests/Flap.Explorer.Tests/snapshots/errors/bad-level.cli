@@ -1,0 +1,6 @@
+$ explorer list --level loud
+? 2
+--- stderr
+error: invalid value 'loud' for '--level': expected one of: debug, info, warn, error
+
+Usage: explorer list [OPTIONS]

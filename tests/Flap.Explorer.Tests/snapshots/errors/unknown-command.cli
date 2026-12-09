@@ -1,0 +1,8 @@
+$ explorer tuii
+? 2
+--- stderr
+error: unrecognized subcommand 'tuii'
+
+  tip: a similar subcommand exists: 'tui'
+
+Usage: explorer [OPTIONS] [COMMAND]

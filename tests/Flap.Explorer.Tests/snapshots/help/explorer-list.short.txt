@@ -1,0 +1,11 @@
+Print the log entries that match
+
+Usage: explorer list [OPTIONS]
+
+Options:
+  -f, --filter <TEXT>  Only entries with TEXT in any column (the UI starts with
+                       it in the filter box)
+  -l, --level <LEVEL>  Only entries at this level [possible values: debug, info,
+                       warn, error]
+      --json           Print JSON instead of a table
+  -h, --help           Print help (see more with '--help')

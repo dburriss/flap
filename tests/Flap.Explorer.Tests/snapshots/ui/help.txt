@@ -1,0 +1,15 @@
+| Flap Explorer  80x14                                                           |
+| Logs 240  Services 5 [Help]|
+|────────────────────────────────────────────────────────────────────────────────|
+|/ type to filter, / to come back here|
+|Keys|
+||
+|  Tab        move the focus: filter, tabs, levels, table|
+|  /          go to the filter       Esc  clear it|
+|  1 2 3      Logs, Services, Help   ?    this page|
+|  Up Down    move in a list or table (j k as well)|
+|  PgUp PgDn  a page at a time       Home End  first, last|
+|  Enter      Logs: select a row. Services: show its logs|
+|  q          quit (Ctrl+C works too)|
+| Help  |  tabs  |  Tab focus  / filter  ? help  q quit                          |
+no cursor

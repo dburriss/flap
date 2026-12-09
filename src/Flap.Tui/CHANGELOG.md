@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- New package `Flap.Tui` (not packable yet), depending on `Flap.Console` and not on `Flap`.
+- New package `Flap.Tui` (not packable yet), depending on `Flap.Console` and `Flap`.
+- `TuiCommand` (.NET only): `handler` and `handlerWith` make a `Program` the handler of a Flap command. The program is built from the `Context` (parsed args, `Context.Theme`), the last model gives the exit code, and with no terminal the run fails like any handler error (`error: An interactive terminal is needed (...)`, exit code 1) or, with `handlerWith`, runs an ordinary fallback handler. `TuiCommand.run` and `result` are the same on a given `Host`, for tests.
 - `KeyPress` (a `KeyCode` plus Ctrl, Alt and Shift) and `Event` (`Key`, `Paste`), with `KeyPress.ofKey` and `KeyPress.toKey` to convert to and from `Flap.Console.Key`.
 - `Decoder`: a pure state machine from input bytes to events. Handles several keys per read, UTF-8 split across reads, CSI and SS3 sequences with modifiers (arrows, Home, End, Insert, Delete, PageUp, PageDown, F1-F12, Shift+Tab), bracketed paste as one `Paste`, and a lone Escape through an explicit `Timeout` input. Unknown or malformed sequences are dropped without swallowing the keys after them.
 - `InputSource`, `InputSource.scripted` and `EventReader.create`: read events from any byte source with an escape timeout; the scripted source needs no terminal or clock.

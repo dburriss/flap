@@ -1,0 +1,68 @@
+_explorer() {
+    local cur="${COMP_WORDS[COMP_CWORD]}" cmd='explorer' w i pos=0 skip=0 dyn=0 lastopt="" hint=""
+    local -a opts=() subs=() vals=()
+    COMPREPLY=()
+    for ((i=1; i<COMP_CWORD; i++)); do
+        w="${COMP_WORDS[i]}"
+        if [[ "$w" == "=" && -n "$lastopt" ]]; then skip=1; continue; fi
+        if (( skip )); then skip=0; lastopt=""; continue; fi
+        case "$cmd,$w" in
+        'explorer,tui') cmd='explorer__tui'; pos=0; continue ;;
+        'explorer,list') cmd='explorer__list'; pos=0; continue ;;
+        'explorer,completion') cmd='explorer__completion'; pos=0; continue ;;
+        esac
+        case "$cmd,$w" in
+        'explorer__tui,-f'|'explorer__tui,--filter') skip=1; lastopt="$w"; continue ;;
+        'explorer__tui,-l'|'explorer__tui,--level') skip=1; lastopt="$w"; continue ;;
+        'explorer__list,-f'|'explorer__list,--filter') skip=1; lastopt="$w"; continue ;;
+        'explorer__list,-l'|'explorer__list,--level') skip=1; lastopt="$w"; continue ;;
+        esac
+        [[ "$w" == -* ]] || pos=$((pos+1))
+    done
+    if (( skip )); then
+        case "$cmd,$lastopt" in
+        'explorer__tui,-l'|'explorer__tui,--level') vals=('debug' 'info' 'warn' 'error') ;;
+        'explorer__list,-l'|'explorer__list,--level') vals=('debug' 'info' 'warn' 'error') ;;
+        esac
+    else
+        case "$cmd" in
+        'explorer')
+            opts=('-h' '--help' '-V' '--version')
+            subs=('tui' 'list' 'completion')
+            ;;
+        'explorer__tui')
+            opts=('-h' '--help' '-f' '--filter' '-l' '--level' '--json')
+            subs=()
+            ;;
+        'explorer__list')
+            opts=('-h' '--help' '-f' '--filter' '-l' '--level' '--json')
+            subs=()
+            ;;
+        'explorer__completion')
+            opts=('-h' '--help' '--instructions')
+            subs=()
+            if [[ "$cur" != -* ]]; then
+                if (( pos == 0 )); then vals=('bash' 'zsh' 'fish' 'powershell' 'nushell' 'elvish'); fi
+            fi
+            ;;
+        esac
+    fi
+    # `--opt=` is split into `--opt` `=` by COMP_WORDBREAKS
+    if (( skip )) && [[ "$cur" == "=" ]]; then cur=""; fi
+    if (( skip || ${#vals[@]} )) || [[ -n "$hint" ]]; then
+        for w in "${vals[@]}"; do
+            [[ "$w" == "$cur"* ]] && COMPREPLY+=( "$(printf '%q' "$w")" )
+        done
+        if (( ! skip )); then
+            for w in "${subs[@]}"; do [[ "$w" == "$cur"* ]] && COMPREPLY+=( "$w" ); done
+        fi
+        local IFS=$'\n'
+        case "$hint" in
+            f) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -f -- "$cur") ) ;;
+            d) compopt -o filenames 2>/dev/null; COMPREPLY+=( $(compgen -d -- "$cur") ) ;;
+        esac
+        return 0
+    fi
+    COMPREPLY=( $(compgen -W "${opts[*]} ${subs[*]}" -- "$cur") )
+}
+complete -F _explorer -o bashdefault -o default explorer

@@ -1,0 +1,15 @@
+| Flap Explorer  80x14                                                           |
+|[Logs 240] Services 5  Help |
+|────────────────────────────────────────────────────────────────────────────────|
+|/ api|
+|❯ all        ┌─────┬──────────┬───────┬─────────┬──────────────────────────────┐|
+|  debug      │   # │ Time     │ Level │ Service │ Message                      │|
+|  info       ├─────┼──────────┼───────┼─────────┼──────────────────────────────┤|
+|  warn     ❯ │   1 │ 08:00:00 │ error │ api     │ request handled in 12 ms     │|
+|  error      │   6 │ 08:01:05 │ warn  │ api     │ token refreshed              │|
+|             │   9 │ 08:01:44 │ warn  │ api     │ index rebuilt: 5 shards      │|
+|             │  14 │ 08:02:49 │ info  │ api     │ payment declined (card expi… │|
+|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|             (1/48)|
+| logs of api  |  table  |  Tab focus  / filter  ? help  q quit                  |
+no cursor

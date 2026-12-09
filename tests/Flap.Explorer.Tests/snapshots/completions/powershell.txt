@@ -1,0 +1,99 @@
+Register-ArgumentCompleter -Native -CommandName 'explorer' -ScriptBlock {
+    param($wordToComplete, $commandAst, $cursorPosition)
+    function Get-FlapQuoted([string]$s) {
+        if ($s -match '[\s''"`$;,(){}@|&<>#]') { "'" + $s.Replace("'", "''") + "'" } else { $s }
+    }
+    $cmd = 'explorer'
+    $pos = 0
+    $skip = $false
+    $lastopt = ''
+    foreach ($e in @($commandAst.CommandElements | Select-Object -Skip 1)) {
+        if ($e.Extent.EndOffset -ge $cursorPosition) { break }
+        $v = $e.ToString()
+        if ($skip) { $skip = $false; $lastopt = ''; continue }
+        $next = switch -casesensitive ("$cmd,$v") {
+            'explorer,tui' { 'explorer__tui' }
+            'explorer,list' { 'explorer__list' }
+            'explorer,completion' { 'explorer__completion' }
+            default { $null }
+        }
+        if ($next) { $cmd = $next; $pos = 0; continue }
+        $isOpt = switch -casesensitive ("$cmd,$v") {
+            'explorer__tui,-f' { $true }
+            'explorer__tui,--filter' { $true }
+            'explorer__tui,-l' { $true }
+            'explorer__tui,--level' { $true }
+            'explorer__list,-f' { $true }
+            'explorer__list,--filter' { $true }
+            'explorer__list,-l' { $true }
+            'explorer__list,--level' { $true }
+            default { $false }
+        }
+        if ($isOpt) { $skip = $true; $lastopt = $v; continue }
+        if (-not $v.StartsWith('-')) { $pos++ }
+    }
+    $cur = "$wordToComplete"
+    $prefix = ''
+    if (-not $skip -and $cur -like '--*=*') {
+        $i = $cur.IndexOf('=')
+        $lastopt = $cur.Substring(0, $i); $prefix = $cur.Substring(0, $i + 1); $cur = $cur.Substring($i + 1); $skip = $true
+    }
+    $vals = @(); $vdesc = @(); $hint = ''; $opts = @(); $subs = @(); $dyn = $false
+    if ($skip) {
+        switch -casesensitive ("$cmd,$lastopt") {
+            'explorer__tui,-l' { $vals = @('debug', 'info', 'warn', 'error') }
+            'explorer__tui,--level' { $vals = @('debug', 'info', 'warn', 'error') }
+            'explorer__list,-l' { $vals = @('debug', 'info', 'warn', 'error') }
+            'explorer__list,--level' { $vals = @('debug', 'info', 'warn', 'error') }
+            default { }
+        }
+    } else {
+        switch -casesensitive ($cmd) {
+            'explorer' {
+                $opts = @('-h', '--help', '-V', '--version')
+                $subs = @('tui', 'list', 'completion')
+            }
+            'explorer__tui' {
+                $opts = @('-h', '--help', '-f', '--filter', '-l', '--level', '--json')
+                $subs = @()
+            }
+            'explorer__list' {
+                $opts = @('-h', '--help', '-f', '--filter', '-l', '--level', '--json')
+                $subs = @()
+            }
+            'explorer__completion' {
+                $opts = @('-h', '--help', '--instructions')
+                $subs = @()
+                if (-not $cur.StartsWith('-')) {
+                    if ($pos -eq 0) { $vals = @('bash', 'zsh', 'fish', 'powershell', 'nushell', 'elvish'); $vdesc = @('Bash 4.1 or newer', 'Zsh', 'Fish', 'PowerShell 5.1 or newer, and pwsh', 'Nushell', 'Elvish 0.18 or newer') }
+                }
+            }
+            default { }
+        }
+    }
+    if ($skip -or $vals.Count -gt 0 -or $hint) {
+        for ($i = 0; $i -lt $vals.Count; $i++) {
+            $v = $vals[$i]
+            $d = if ($i -lt $vdesc.Count -and $vdesc[$i]) { $vdesc[$i] } else { $v }
+            if ($v.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $v), $v, 'ParameterValue', $d) }
+        }
+        if (-not $skip) {
+            foreach ($s in $subs) {
+                if ($s.StartsWith($cur)) { [System.Management.Automation.CompletionResult]::new($s, $s, 'ParameterValue', $s) }
+            }
+        }
+        if ($hint) {
+            $items = if ($hint -eq 'd') { Get-ChildItem -Path ($cur + '*') -Directory -ErrorAction SilentlyContinue } else { Get-ChildItem -Path ($cur + '*') -ErrorAction SilentlyContinue }
+            $sep = [Math]::Max($cur.LastIndexOf('/'), $cur.LastIndexOf('\'))
+            $dir = if ($sep -ge 0) { $cur.Substring(0, $sep + 1) } else { '' }
+            foreach ($it in $items) {
+                $p = $dir + $it.Name
+                $kind = if ($it.PSIsContainer) { 'ProviderContainer' } else { 'ProviderItem' }
+                [System.Management.Automation.CompletionResult]::new($prefix + (Get-FlapQuoted $p), $p, $kind, $p)
+            }
+        }
+        return
+    }
+    ($opts + $subs) | Where-Object { $_.StartsWith($cur) } |
+        ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+}

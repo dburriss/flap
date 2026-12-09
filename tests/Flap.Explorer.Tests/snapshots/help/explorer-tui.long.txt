@@ -1,0 +1,17 @@
+Opens a UI with a filter box, a table, a level list and tabs. Needs a terminal:
+when stdin or stdout is piped it does what `list` does, so `explorer tui --json
+| jq` works.
+
+Usage: explorer tui [OPTIONS]
+
+Options:
+  -f, --filter <TEXT>  Only entries with TEXT in any column (the UI starts with
+                       it in the filter box)
+  -l, --level <LEVEL>  Only entries at this level [possible values: debug, info,
+                       warn, error]
+      --json           Print JSON instead of a table
+  -h, --help           Print help (see a summary with '-h')
+
+Examples:
+  # start with `auth` in the filter box
+  explorer tui -f auth

@@ -1,0 +1,13 @@
+A log explorer: the first client of Flap.Tui
+
+Usage: explorer [OPTIONS] [COMMAND]
+
+Commands:
+  tui         Browse the log entries in a full-screen UI
+  list        Print the log entries that match
+  completion  Generate the autocompletion script for the specified shell
+  help        Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help (see more with '--help')
+  -V, --version  Print version

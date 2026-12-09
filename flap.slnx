@@ -9,6 +9,7 @@
     <Project Path="samples/Flap.Prompts/Flap.Prompts.fsproj" />
     <Project Path="samples/Flap.Sample/Flap.Sample.fsproj" />
     <Project Path="samples/Flap.TuiSpike/Flap.TuiSpike.fsproj" />
+    <Project Path="samples/Flap.Explorer/Flap.Explorer.fsproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Flap.Console/Flap.Console.fsproj" />
@@ -19,6 +20,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
+    <Project Path="tests/Flap.Explorer.Tests/Flap.Explorer.Tests.fsproj" />
     <Project Path="tests/Flap.Plugins.Dotnet.Tests/Flap.Plugins.Dotnet.Tests.fsproj" />
     <Project Path="tests/Flap.Progress.Tests/Flap.Progress.Tests.fsproj" />
     <Project Path="tests/Flap.Tests/Flap.Tests.fsproj" />

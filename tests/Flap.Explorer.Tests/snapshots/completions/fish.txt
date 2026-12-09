@@ -1,0 +1,60 @@
+function __explorer_flap_ctx
+    set -l toks (commandline -opc)
+    set -e toks[1]
+    set -l cmd 'explorer'
+    set -l pos 0
+    set -l skip 0
+    for w in $toks
+        if test $skip -eq 1
+            set skip 0
+            continue
+        end
+        switch "$cmd,$w"
+            case 'explorer,tui'
+                set cmd 'explorer__tui'
+                set pos 0
+                continue
+            case 'explorer,list'
+                set cmd 'explorer__list'
+                set pos 0
+                continue
+            case 'explorer,completion'
+                set cmd 'explorer__completion'
+                set pos 0
+                continue
+        end
+        switch "$cmd,$w"
+            case 'explorer__tui,-f' 'explorer__tui,--filter' 'explorer__tui,-l' 'explorer__tui,--level'
+                set skip 1
+                continue
+            case 'explorer__list,-f' 'explorer__list,--filter' 'explorer__list,-l' 'explorer__list,--level'
+                set skip 1
+                continue
+        end
+        if not string match -q -- '-*' $w
+            set pos (math $pos + 1)
+        end
+    end
+    test "$cmd" = $argv[1]; or return 1
+    set -q argv[2]; or return 0
+    test $skip -eq 0; or return 1
+    string match -q -- '-*' (commandline -ct); and return 1
+    test $pos -ge $argv[2]; or return 1
+    test "$argv[3]" = inf; or test $pos -le $argv[3]
+end
+complete -c explorer -n '__explorer_flap_ctx explorer' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c explorer -n '__explorer_flap_ctx explorer' -s V -l version -d 'Print version'
+complete -c explorer -n '__explorer_flap_ctx explorer' -f -a 'tui' -d 'Browse the log entries in a full-screen UI'
+complete -c explorer -n '__explorer_flap_ctx explorer' -f -a 'list' -d 'Print the log entries that match'
+complete -c explorer -n '__explorer_flap_ctx explorer' -f -a 'completion' -d 'Generate the autocompletion script for the specified shell'
+complete -c explorer -n '__explorer_flap_ctx explorer__tui' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c explorer -n '__explorer_flap_ctx explorer__tui' -s f -l filter -d 'Only entries with TEXT in any column (the UI starts with it in the filter box)' -r
+complete -c explorer -n '__explorer_flap_ctx explorer__tui' -s l -l level -d 'Only entries at this level' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error")'
+complete -c explorer -n '__explorer_flap_ctx explorer__tui' -l json -d 'Print JSON instead of a table'
+complete -c explorer -n '__explorer_flap_ctx explorer__list' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c explorer -n '__explorer_flap_ctx explorer__list' -s f -l filter -d 'Only entries with TEXT in any column (the UI starts with it in the filter box)' -r
+complete -c explorer -n '__explorer_flap_ctx explorer__list' -s l -l level -d 'Only entries at this level' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error")'
+complete -c explorer -n '__explorer_flap_ctx explorer__list' -l json -d 'Print JSON instead of a table'
+complete -c explorer -n '__explorer_flap_ctx explorer__completion' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c explorer -n '__explorer_flap_ctx explorer__completion' -l instructions -d 'Print how to install the script instead of the script'
+complete -c explorer -n '__explorer_flap_ctx explorer__completion 0 0' -f -a '(printf "%s\\t%s\\n" "bash" "Bash 4.1 or newer" "zsh" "Zsh" "fish" "Fish" "powershell" "PowerShell 5.1 or newer, and pwsh" "nushell" "Nushell" "elvish" "Elvish 0.18 or newer")'

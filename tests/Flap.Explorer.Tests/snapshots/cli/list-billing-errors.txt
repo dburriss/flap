@@ -1,0 +1,13 @@
+┌─────┬──────────┬───────┬─────────┬────────────────────────────┐
+│   # │ Time     │ Level │ Service │ Message                    │
+├─────┼──────────┼───────┼─────────┼────────────────────────────┤
+│  21 │ 08:04:20 │ error │ billing │ réindexation terminée ✔    │
+│  24 │ 08:04:59 │ error │ billing │ token refreshed            │
+│  56 │ 08:11:55 │ error │ billing │ invoice 1042 created       │
+│ 102 │ 08:21:53 │ error │ billing │ réindexation terminée ✔    │
+│ 137 │ 08:29:28 │ error │ billing │ invoice 1042 created       │
+│ 180 │ 08:38:47 │ error │ billing │ index rebuilt: 5 shards    │
+│ 183 │ 08:39:26 │ error │ billing │ réindexation terminée ✔    │
+│ 215 │ 08:46:22 │ error │ billing │ cache miss for key user:42 │
+│ 218 │ 08:47:01 │ error │ billing │ invoice 1042 created       │
+└─────┴──────────┴───────┴─────────┴────────────────────────────┘

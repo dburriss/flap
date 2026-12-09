@@ -12,6 +12,7 @@ Run the commands from the repository root. Everything after `--` goes to the sam
 | [Flap.Prompts](#flapprompts) | `prompts` | "Pass `--name` or answer the prompt" with Flap.Console prompts |
 | [Flap.Architecture](#flaparchitecture) | `todo` | A recommended layout for a real app: domain and CLI projects, one slice per command |
 | [Flap.Progress](#flapprogress) | `ops` | Use cases that report progress and ask questions without knowing about the console |
+| [Flap.Explorer](#flapexplorer) | `explorer` | A full-screen log explorer (Flap.Tui): tabs, filter, table, level list, mouse, with a `list` command that works without a terminal |
 | [Flap.Fable](#flapfable) | `fable-sample` | Flap compiled to JavaScript with Fable |
 
 ## Flap.Sample
@@ -111,6 +112,22 @@ dotnet run --project samples/Flap.Progress/Ops.Cli -- rollout
 ```
 
 More in its [README](Flap.Progress/README.md); see [Report progress and ask from use cases](../docs/how-to/report-progress-and-ask-from-use-cases.md).
+
+## Flap.Explorer
+
+The first real client of `Flap.Tui`: a log explorer over 240 entries the sample ships with (no files, no network). `explorer tui` opens a full-screen UI through `TuiCommand.handlerWith`: tabs (Logs, Services, Help), a filter box, a table with selection, a level list, a status line of key hints, the mouse, and a clean quit. `explorer list` prints the same entries as a table or JSON and works anywhere; `tui` does what `list` does when stdin or stdout is not a terminal, so `explorer tui --json | jq` works. Everything else (parsing, help, completions, the theme) is Flap's.
+
+```
+dotnet run --project samples/Flap.Explorer -- tui                      # the UI (needs a terminal)
+dotnet run --project samples/Flap.Explorer -- tui -f auth -l warn      # start with a filter and a level
+dotnet run --project samples/Flap.Explorer -- list --level error       # a table, no terminal needed
+dotnet run --project samples/Flap.Explorer -- list -f billing --json
+dotnet run --project samples/Flap.Explorer -- tui | cat                # piped: prints the table instead
+EXPLORER_THEME=winter dotnet run --project samples/Flap.Explorer -- tui
+dotnet publish samples/Flap.Explorer -c Release -r osx-arm64           # Native AOT
+```
+
+Keys: Tab moves the focus (filter, tabs, levels, table), `/` goes to the filter, `1` `2` `3` and `?` pick a tab, Up and Down or `j` and `k` move, Enter selects a row (on Services it shows that service's logs), `q` or Ctrl+C quits. The screen is a pure `Program` (`Ui.fs`) tested with `Scripted.run` in `tests/Flap.Explorer.Tests`. `EXPLORER_CRASH=update|run|pool` and the key `!` throw on purpose, to check that the terminal is handed back.
 
 ## Flap.Fable
 

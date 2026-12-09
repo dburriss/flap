@@ -1,0 +1,15 @@
+| Flap Explorer  80x14                                                           |
+|[Logs 240] Services 5  Help |
+|────────────────────────────────────────────────────────────────────────────────|
+|/ auth|
+|  all        ┌─────┬──────────┬───────┬─────────┬──────────────────────────────┐|
+|  debug      │   # │ Time     │ Level │ Service │ Message                      │|
+|  info       ├─────┼──────────┼───────┼─────────┼──────────────────────────────┤|
+|❯ warn     ❯ │   3 │ 08:00:26 │ warn  │ auth    │ réindexation terminée ✔      │|
+|  error      │  35 │ 08:07:22 │ warn  │ auth    │ cache miss for key user:42   │|
+|             │  38 │ 08:08:01 │ warn  │ auth    │ invoice 1042 created         │|
+|             │  81 │ 08:17:20 │ warn  │ auth    │ index rebuilt: 5 shards      │|
+|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|             (1/13)|
+| ready  |  filter  |  Tab focus  / filter  ? help  q quit                       |
+cursor 3,6

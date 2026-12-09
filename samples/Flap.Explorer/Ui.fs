@@ -1,0 +1,325 @@
+/// The explorer's screen as a `Flap.Tui` program: pure (model, update, view), so it is tested with `Scripted.run`.
+/// Tabs on top (Logs, Services, Help), a filter box, then the content: the log table with a level `Picker` beside
+/// it, the services table, or the help text, and a status line of key hints. Tab cycles the focus, the mouse
+/// clicks and wheels work, `q` quits.
+module Flap.Explorer.Ui
+
+open Flap.Console
+open Flap.Tui
+open Flap.Explorer.Data
+
+type Screen =
+    | LogsTab
+    | ServicesTab
+    | HelpTab
+
+let screens = [ LogsTab; ServicesTab; HelpTab ]
+
+type Focus =
+    | Filter
+    | Bar
+    | Levels
+    | Table
+
+/// What the UI starts with (from the command line).
+type Start = { Filter: string; Level: Level option }
+
+type Model =
+    { Tabs: Tabs
+      Filter: TextInput
+      Focus: Focus
+      Levels: Picker
+      Logs: TableState
+      Services: TableState
+      Note: string
+      Size: Size }
+
+// --- components' options ---------------------------------------------------------------------------------------
+
+let private logTable =
+    Table.empty
+    |> Table.column "#"
+    |> Table.alignAs 0 Align.Right
+    |> Table.column "Time"
+    |> Table.column "Level"
+    |> Table.column "Service"
+    |> Table.column "Message"
+
+let private serviceTable =
+    Table.empty
+    |> Table.column "Service"
+    |> Table.column "Entries"
+    |> Table.alignAs 1 Align.Right
+    |> Table.column "Errors"
+    |> Table.alignAs 2 Align.Right
+
+let private logOptions = TableView.options logTable cells
+let private serviceOptions = TableView.options serviceTable (fun (s: ServiceRow) -> [ s.Service; string s.Total; string s.Errors ])
+
+let private levelItems: Level option list = None :: (Level.all |> List.map Some)
+let private levelLabel (l: Level option) = match l with None -> "all" | Some l -> Level.name l
+let private levelOptions = { Picker.options levelLabel with ShowPosition = false }
+
+let private screenName (s: Screen) =
+    match s with
+    | LogsTab -> "Logs"
+    | ServicesTab -> "Services"
+    | HelpTab -> "Help"
+
+let private tabOptions: TabsOptions<Screen> =
+    { Tabs.options screenName with
+        Badge =
+            fun s ->
+                match s with
+                | LogsTab -> Some(string entries.Length)
+                | ServicesTab -> Some(string services.Length)
+                | HelpTab -> None
+        Rule = true }
+
+let private filterOptions =
+    { TextInput.options with
+        Prompt = "/ "
+        Placeholder = "type to filter, / to come back here" }
+
+let private levelWidth = 10
+
+let helpLines =
+    [ "Keys"
+      ""
+      "  Tab        move the focus: filter, tabs, levels, table"
+      "  /          go to the filter       Esc  clear it"
+      "  1 2 3      Logs, Services, Help   ?    this page"
+      "  Up Down    move in a list or table (j k as well)"
+      "  PgUp PgDn  a page at a time       Home End  first, last"
+      "  Enter      Logs: select a row. Services: show its logs"
+      "  q          quit (Ctrl+C works too)"
+      ""
+      "The mouse works too: click a tab, the filter, a level or a row;"
+      "turn the wheel over a list." ]
+
+// --- model -------------------------------------------------------------------------------------------------------
+
+let private screenOf (m: Model) : Screen = List.item (Tabs.active screens.Length m.Tabs) screens
+
+let private levelOf (m: Model) : Level option =
+    match Picker.current levelOptions levelItems "" m.Levels with
+    | Some(_, l) -> l
+    | None -> None
+
+let private query (m: Model) : string = TextInput.text m.Filter
+
+// The entries at the chosen level; the table's own filter then narrows them by the query.
+let private visibleLogs (m: Model) : Entry list = matching (levelOf m) "" entries
+
+// Chrome: the header, the bar, the filter and the status.
+let private contentHeight (size: Size) : int = max 1 (size.Height - 3 - Tabs.height tabOptions)
+
+let private sized (size: Size) (m: Model) : Model =
+    let h = contentHeight size
+
+    { m with
+        Size = size
+        Logs = TableView.withPage (TableView.pageOf logOptions h) m.Logs
+        Services = TableView.withPage (TableView.pageOf serviceOptions h) m.Services }
+
+let private reset (m: Model) : Model = { m with Logs = TableView.reset m.Logs; Services = TableView.reset m.Services }
+
+let init (start: Start) (size: Size) : Model =
+    let levels =
+        match start.Level with
+        | Some l -> { Picker.empty with Cursor = 1 + (Level.all |> List.findIndex ((=) l)) }
+        | None -> Picker.empty
+
+    sized
+        size
+        { Tabs = Tabs.empty
+          Filter = TextInput.init start.Filter
+          Focus = Filter
+          Levels = levels
+          Logs = TableView.empty
+          Services = TableView.empty
+          Note = "ready"
+          Size = size }
+
+/// The focus order on a screen (what Tab cycles through).
+let private order (s: Screen) : Focus list =
+    match s with
+    | LogsTab -> [ Filter; Bar; Levels; Table ]
+    | ServicesTab -> [ Filter; Bar; Table ]
+    | HelpTab -> [ Filter; Bar ]
+
+let private nextFocus (m: Model) : Focus =
+    let o = order (screenOf m)
+
+    match List.tryFindIndex ((=) m.Focus) o with
+    | Some i -> List.item ((i + 1) % o.Length) o
+    | None -> Bar
+
+let private select (index: int) (m: Model) : Model =
+    let m = { m with Tabs = Tabs.select index m.Tabs }
+    let focus = if List.contains m.Focus (order (screenOf m)) then m.Focus else Bar
+    { m with Focus = focus; Note = screenName (screenOf m) }
+
+// --- keys --------------------------------------------------------------------------------------------------------
+
+let private onTable (m: Model) (p: KeyPress) : Model =
+    match screenOf m with
+    | LogsTab ->
+        let u = TableView.update { logOptions with ViKeys = true } (visibleLogs m) (query m) p m.Logs
+        let m = { m with Logs = u.State }
+
+        match u.Outcome, TableView.current logOptions (visibleLogs m) (query m) u.State with
+        | KeyOutcome.Submitted, Some(_, e) -> { m with Note = "selected #" + string e.Id + " " + e.Service + ": " + e.Message }
+        | _ -> m
+    | ServicesTab ->
+        let u = TableView.update { serviceOptions with ViKeys = true } services (query m) p m.Services
+        let m = { m with Services = u.State }
+
+        match u.Outcome, TableView.current serviceOptions services (query m) u.State with
+        | KeyOutcome.Submitted, Some(_, s) ->
+            // jump to this service's logs
+            reset { select 0 m with Filter = TextInput.init s.Service; Note = "logs of " + s.Service }
+        | _ -> m
+    | HelpTab -> m
+
+let private onKey (look: Look) (p: KeyPress) (m: Model) : Model * Cmd<unit> =
+    let typed (u: Updated<TextInput>) = { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }
+    let tab = KeyPress.plain KeyCode.Tab
+
+    if m.Focus = Filter then
+        let u = TextInput.update filterOptions p m.Filter
+
+        match u.Outcome with
+        | KeyOutcome.Edited -> reset (typed u), Cmd.none
+        | KeyOutcome.Moved -> typed u, Cmd.none
+        | KeyOutcome.Cancelled -> reset { m with Filter = TextInput.clear m.Filter }, Cmd.none
+        | KeyOutcome.Submitted -> { m with Focus = nextFocus m }, Cmd.none
+        | KeyOutcome.Ignored -> (if p = tab then { m with Focus = nextFocus m } else m), Cmd.none
+    elif p = tab then
+        { m with Focus = nextFocus m }, Cmd.none
+    elif p = KeyPress.ofChar "q" then
+        m, Cmd.Quit
+    elif p = KeyPress.ofChar "/" then
+        { m with Focus = Filter }, Cmd.none
+    elif p = KeyPress.ofChar "?" then
+        select 2 m, Cmd.none
+    elif p = KeyPress.ofChar "1" then
+        select 0 m, Cmd.none
+    elif p = KeyPress.ofChar "2" then
+        select 1 m, Cmd.none
+    elif p = KeyPress.ofChar "3" then
+        select 2 m, Cmd.none
+    else
+        match m.Focus with
+        | Bar ->
+            let u = Tabs.update tabOptions screens p m.Tabs
+            (if u.Outcome = KeyOutcome.Edited then select u.State.Active m else m), Cmd.none
+        | Levels ->
+            let u = Picker.update { levelOptions with ViKeys = true } levelItems "" p m.Levels
+            reset { m with Levels = u.State }, Cmd.none
+        | Table -> onTable m p, Cmd.none
+        | Filter -> m, Cmd.none
+
+// --- layout ------------------------------------------------------------------------------------------------------
+
+let private band (text: string) (w: int) : string =
+    "\u001b[1;7m" + Width.pad Align.Left w (Width.truncate w text) + "\u001b[0m"
+
+let private hints (m: Model) : string =
+    let focus =
+        match m.Focus with
+        | Filter -> "filter"
+        | Bar -> "tabs"
+        | Levels -> "levels"
+        | Table -> "table"
+
+    " " + m.Note + "  |  " + focus + "  |  Tab focus  / filter  ? help  q quit"
+
+let private layout (look: Look) (m: Model) : Region =
+    let size = m.Size
+    let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
+    let lines (f: Frame) = String.concat "\n" f.Lines
+
+    let content: Region =
+        match screenOf m with
+        | LogsTab ->
+            Region.row
+                1
+                [ Region.leafIn "levels" (RegionSize.Fixed levelWidth) (fun w h -> lines (Picker.view levelOptions look (m.Focus = Levels) w h levelItems "" m.Levels))
+                  Region.leafIn "table" RegionSize.Fill (fun w h -> lines (TableView.view logOptions look (m.Focus = Table) w h (visibleLogs m) (query m) m.Logs)) ]
+        | ServicesTab ->
+            Region.leafIn "table" RegionSize.Fill (fun w h -> lines (TableView.view serviceOptions look (m.Focus = Table) w h services (query m) m.Services))
+        | HelpTab -> Region.leaf "help" RegionSize.Fill (fun _ -> String.concat "\n" helpLines)
+
+    Region.column
+        0
+        [ Region.leaf "header" (RegionSize.Fixed 1) (band (" Flap Explorer  " + string size.Width + "x" + string size.Height))
+          Region.leaf "tabs" (RegionSize.Fixed(Tabs.height tabOptions)) (fun w -> lines (Tabs.view tabOptions look (m.Focus = Bar) w screens m.Tabs))
+          Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
+          content
+          Region.leaf "status" (RegionSize.Fixed 1) (band (hints m)) ]
+
+// --- mouse -------------------------------------------------------------------------------------------------------
+
+let private onMouse (look: Look) (e: MouseEvent) (m: Model) : Model =
+    let boxes = Region.place (layout look m) m.Size.Width m.Size.Height
+    let h = contentHeight m.Size
+
+    match MouseEvent.hit "tabs" boxes e with
+    | Some local ->
+        let u = Tabs.updateMouse tabOptions look screens m.Size.Width local m.Tabs
+        if u.Outcome = KeyOutcome.Ignored then m else select u.State.Active { m with Focus = Bar }
+    | None ->
+        match MouseEvent.hit "filter" boxes e with
+        | Some local ->
+            let u = TextInput.updateMouse filterOptions look m.Size.Width local m.Filter
+            if u.Outcome = KeyOutcome.Ignored then m else { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Focus = Filter }
+        | None ->
+            match MouseEvent.hit "levels" boxes e with
+            | Some local ->
+                let u = Picker.updateMouse levelOptions levelItems "" h local m.Levels
+                if u.Outcome = KeyOutcome.Ignored then m else reset { m with Levels = u.State; Focus = Levels }
+            | None ->
+                match MouseEvent.hit "table" boxes e with
+                | Some local ->
+                    match screenOf m with
+                    | LogsTab ->
+                        let u = TableView.updateMouse logOptions (visibleLogs m) (query m) h local m.Logs
+                        if u.Outcome = KeyOutcome.Ignored then m else { m with Logs = u.State; Focus = Table }
+                    | ServicesTab ->
+                        let u = TableView.updateMouse serviceOptions services (query m) h local m.Services
+                        if u.Outcome = KeyOutcome.Ignored then m else { m with Services = u.State; Focus = Table }
+                    | HelpTab -> m
+                | None -> m
+
+// --- program -----------------------------------------------------------------------------------------------------
+
+/// The look the components draw with: the app's theme (`Context.Theme`, already at the colour level stdout can show).
+let lookOf (theme: Theme) : Look =
+    { Ask.defaultLook ColourLevel.TrueColour with Theme = theme }
+
+/// The explorer as a program, drawn in `theme` and starting from `start`.
+let program (theme: Theme) (start: Start) : Program<Model, unit> =
+    let look = lookOf theme
+
+    { Init = fun size -> init start size, Cmd.none
+      Update =
+        fun input m ->
+            match input with
+            | Input.Msg() -> m, Cmd.none
+            | Input.Event(Event.Resize s) -> sized s m, Cmd.none
+            | Input.Event(Event.Mouse e) -> onMouse look e m, Cmd.none
+            | Input.Event(Event.Tick _) -> m, Cmd.none
+            | Input.Event(Event.Paste t) when m.Focus = Filter ->
+                let u = TextInput.updatePaste filterOptions t m.Filter
+                reset { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State }, Cmd.none
+            | Input.Event(Event.Paste _) -> m, Cmd.none
+            | Input.Event(Event.Key p) -> onKey look p m
+      View =
+        fun size m ->
+            let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
+
+            // the filter row sits under the header and the bar
+            { Frame.shiftCursor (1 + Tabs.height tabOptions) 0 filter with
+                Lines = (Region.renderIn (layout look { m with Size = size }) size.Width size.Height).Split('\n') |> List.ofArray }
+      Subscribe = fun _ -> [] }

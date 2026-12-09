@@ -1,0 +1,15 @@
+| Flap Explorer  80x14                                                           |
+|[Logs 240] Services 5  Help |
+|────────────────────────────────────────────────────────────────────────────────|
+|/ type to filter, / to come back here|
+|  all        ┌─────┬──────────┬───────┬─────────┬──────────────────────────────┐|
+|  debug      │   # │ Time     │ Level │ Service │ Message                      │|
+|❯ info       ├─────┼──────────┼───────┼─────────┼──────────────────────────────┤|
+|  warn       │   5 │ 08:00:52 │ info  │ billing │ payment declined (card expi… │|
+|  error    ❯ │   8 │ 08:01:31 │ info  │ billing │ cache miss for key user:42   │|
+|             │  11 │ 08:02:10 │ info  │ auth    │ invoice 1042 created         │|
+|             │  14 │ 08:02:49 │ info  │ api     │ payment declined (card expi… │|
+|             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
+|             (3/87)|
+| ready  |  table  |  Tab focus  / filter  ? help  q quit                        |
+no cursor

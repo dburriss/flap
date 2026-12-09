@@ -1,0 +1,18 @@
+Print the log entries that match
+
+Usage: explorer list [OPTIONS]
+
+Options:
+  -f, --filter <TEXT>  Only entries with TEXT in any column (the UI starts with
+                       it in the filter box)
+  -l, --level <LEVEL>  Only entries at this level [possible values: debug, info,
+                       warn, error]
+      --json           Print JSON instead of a table
+  -h, --help           Print help (see a summary with '-h')
+
+Examples:
+  # only the errors
+  explorer list --level error
+
+  # billing entries as JSON
+  explorer list -f billing --json

@@ -1,0 +1,68 @@
+Generate the autocompletion script for the specified shell
+
+Usage: explorer completion [OPTIONS] <SHELL>
+
+Arguments:
+  <SHELL>
+          The shell to generate the script for
+
+          Possible values:
+          - bash: Bash 4.1 or newer
+          - zsh: Zsh
+          - fish: Fish
+          - powershell: PowerShell 5.1 or newer, and pwsh
+          - nushell: Nushell
+          - elvish: Elvish 0.18 or newer
+
+Options:
+      --instructions
+          Print how to install the script instead of the script
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Installing:
+  bash:
+    # Bash: add this line to ~/.bashrc to load the completions in every session
+    eval "$(explorer completion bash)"
+
+    # or install the script once (needs the bash-completion package)
+    mkdir -p ~/.local/share/bash-completion/completions
+    explorer completion bash >
+~/.local/share/bash-completion/completions/explorer
+
+  zsh:
+    # Zsh: add this line to ~/.zshrc, after compinit, to load the completions in
+every session
+    source <(explorer completion zsh)
+
+    # or install the script into a directory on your $fpath (and run compinit)
+    mkdir -p ~/.zfunc
+    explorer completion zsh > ~/.zfunc/_explorer
+    # then add to ~/.zshrc before compinit:  fpath=(~/.zfunc $fpath)
+
+  fish:
+    # Fish: install the script once
+    mkdir -p ~/.config/fish/completions
+    explorer completion fish > ~/.config/fish/completions/explorer.fish
+
+    # or add this line to ~/.config/fish/config.fish
+    explorer completion fish | source
+
+  powershell:
+    # PowerShell: add this line to your profile (open it with: notepad $PROFILE)
+    explorer completion powershell | Out-String | Invoke-Expression
+
+  nushell:
+    # Nushell: save the script, then load it from your config (open it with:
+config nu)
+    mkdir ($nu.default-config-dir | path join completions)
+    explorer completion nushell | save -f ($nu.default-config-dir | path join
+completions explorer.nu)
+    # add to config.nu:
+    source ($nu.default-config-dir | path join completions explorer.nu)
+
+  elvish:
+    # Elvish: add this line to ~/.config/elvish/rc.elv (open it with: vi
+~/.config/elvish/rc.elv)
+    eval (explorer completion elvish | slurp)

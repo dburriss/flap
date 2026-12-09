@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The first client of Flap.Tui: a log explorer over data it ships with. `explorer list` works without a terminal,
+       `explorer tui` opens the UI through TuiCommand. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>explorer</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+    <!-- `list` uses Output.render, which reaches Flexi.Yaml; its YamlValue has a [<StructuredFormatDisplay>] that the AOT
+         analyser reports as IL2104/IL3053. It only runs on ToString() of a YamlValue, which Output never does (same
+         line as Flap.Sample). -->
+    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Data.fs" />
+    <Compile Include="Ui.fs" />
+    <Compile Include="Cli.fs" />
+    <Compile Include="Program.fs" />
+    <ProjectReference Include="../../src/Flap/Flap.fsproj" />
+    <ProjectReference Include="../../src/Flap.Console/Flap.Console.fsproj" />
+    <ProjectReference Include="../../src/Flap.Tui/Flap.Tui.fsproj" />
+  </ItemGroup>
+
+</Project>
