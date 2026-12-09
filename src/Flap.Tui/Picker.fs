@@ -17,6 +17,8 @@ type PickerOptions<'a> =
         ViKeys: bool
         /// Show `3/120` under the rows when the list is longer than its height (and the height is at least 3).
         ShowPosition: bool
+        /// How many rows a turn of the mouse wheel moves the cursor by (see `Picker.updateMouse`).
+        WheelStep: int
         /// Multi only: Escape first clears the chosen items (`Edited`) and reports `Cancelled` only when none are
         /// chosen. Off, Escape is always `Cancelled`.
         EscClears: bool
@@ -25,11 +27,14 @@ type PickerOptions<'a> =
 /// The state of a list of items to pick from: the cursor (an index into the *filtered* rows), the chosen items
 /// (indices into the *original* list, so a choice survives a change of filter) and the page size PageUp and
 /// PageDown move by. `view` cannot store anything, and `update` cannot see the height, so the parent sets `Page`
-/// with `Picker.withPage` when the height is known or changes.
+/// with `Picker.withPage` when the height is known or changes. `Top` is set only by a mouse click: the window
+/// otherwise follows the cursor (it is centred on it), so a click on a row would make the list jump under the
+/// pointer; `Top` keeps the window where it was drawn until a key or the wheel moves the cursor (which clears it).
 type Picker =
     { Cursor: int
       Chosen: Set<int>
-      Page: int }
+      Page: int
+      Top: int option }
 
 /// A list of items to pick one or several from, with a cursor, paging and an optional filter query. Pure;
 /// compiles under Fable. The parent owns the items and the query (typically from a `TextInput` it also owns) and
@@ -44,8 +49,9 @@ type Picker =
 /// - Multi only: Space toggles the row under the cursor; Ctrl+A chooses every visible row; Ctrl+D clears every
 ///   visible row (`Edited` when something changed, else `Moved`). Single, both are `Ignored`, so a parent can use
 ///   Ctrl+D as end of input.
-/// Everything else (characters, Tab, Ctrl+C, other chords) is `Ignored` and left to the parent. Not covered:
-/// grouping, headers, rows taller than one line, loading more rows, mouse.
+/// Everything else (characters, Tab, Ctrl+C, other chords) is `Ignored` and left to the parent. Mouse input has
+/// its own function, `updateMouse`. Not covered: grouping, headers, rows taller than one line, loading more rows,
+/// clicking a checkbox.
 [<RequireQualifiedAccess>]
 module Picker =
 
@@ -56,16 +62,18 @@ module Picker =
           Wrap = false
           ViKeys = false
           ShowPosition = true
+          WheelStep = 3
           EscClears = true }
 
     /// Nothing chosen, the cursor on the first row, a page of 10 until the parent sets one.
     let empty: Picker =
         { Cursor = 0
           Chosen = Set.empty
-          Page = 10 }
+          Page = 10
+          Top = None }
 
     /// The state with the cursor on the first row: call it when the filter query changed.
-    let reset (state: Picker) : Picker = { state with Cursor = 0 }
+    let reset (state: Picker) : Picker = { state with Cursor = 0; Top = None }
 
     /// The state with this page size (at least 1).
     let withPage (page: int) (state: Picker) : Picker = { state with Page = max 1 page }
@@ -111,7 +119,7 @@ module Picker =
         : Updated<Picker> =
         let rows = rowsOf options items query
         let count = List.length rows
-        let state = { state with Cursor = clampCursor count state.Cursor }
+        let state = { state with Cursor = clampCursor count state.Cursor; Top = None }
         let page = max 1 state.Page
         let moved cursor = result KeyOutcome.Moved { state with Cursor = cursor }
         let step (delta: int) (wrapKey: Key) =
@@ -167,6 +175,66 @@ module Picker =
             withChosen (List.fold (fun (s: Set<int>) i -> s.Remove i) state.Chosen visible)
         | _ -> result KeyOutcome.Ignored state
 
+    // ---- mouse ----------------------------------------------------------------------------------------------
+
+    // The window of a list `height` tall with `count` rows and the cursor at `cursor`: whether the position footer
+    // shows, how many rows the window holds, and the first row in it. `view` and `updateMouse` both use it, so a
+    // click lands on the row that was drawn there.
+    // `top` is the window a click left alone, used while it still holds the cursor.
+    let private window (options: PickerOptions<'a>) (height: int) (count: int) (cursor: int) (top: int option) : bool * int * int =
+        let footer = options.ShowPosition && height >= 3 && count > height
+        let page = if footer then height - 1 else height
+
+        let start =
+            match top with
+            | Some t when t >= 0 && t <= count - page && cursor >= t && cursor < t + page -> t
+            | _ -> Viewport.windowStart count page cursor
+
+        footer, page, start
+
+    /// Give the list a mouse event; `mouse` is relative to the list's top-left cell (see `MouseEvent.within`) and
+    /// `height` is the number of rows the list is drawn in (the same as given to `view`). Only plain events act:
+    /// - a left press on a row moves the cursor to it (`Moved`) without scrolling the list (nothing else happens, so a parent decides what a click
+    ///   means: reading `current` after the click, or treating a press on the cursor row as a choice);
+    /// - the wheel moves the cursor up or down by `WheelStep` rows and stops at the ends (`Moved`). It moves the
+    ///   cursor rather than the window because the window follows the cursor and keeps no position of its own.
+    /// Everything else is `Ignored`: a press past the last row, on the position footer or outside the list, other
+    /// buttons, a release, a modified event.
+    let updateMouse
+        (options: PickerOptions<'a>)
+        (items: 'a list)
+        (query: string)
+        (height: int)
+        (mouse: MouseEvent)
+        (state: Picker)
+        : Updated<Picker> =
+        let count = List.length (rowsOf options items query)
+        let state = { state with Cursor = clampCursor count state.Cursor }
+
+        let wheel (delta: int) =
+            if count = 0 then
+                result KeyOutcome.Moved state
+            else
+                let step = max 1 options.WheelStep
+                result KeyOutcome.Moved { state with Cursor = Viewport.clamp 0 (count - 1) (state.Cursor + delta * step); Top = None }
+
+        if not (MouseEvent.isPlain mouse) then
+            result KeyOutcome.Ignored state
+        else
+            match mouse.Action with
+            | MouseAction.WheelUp -> wheel -1
+            | MouseAction.WheelDown -> wheel 1
+            | MouseAction.Press MouseButton.Left ->
+                let _, page, start = window options height count state.Cursor state.Top
+                let shown = max 0 (min page (count - start))
+
+                if height >= 1 && mouse.Row >= 0 && mouse.Row < shown && mouse.Column >= 0 then
+                    // the window stays as it was drawn, so the clicked row stays under the pointer
+                    result KeyOutcome.Moved { state with Cursor = start + mouse.Row; Top = Some start }
+                else
+                    result KeyOutcome.Ignored state
+            | _ -> result KeyOutcome.Ignored state
+
     // ---- view -----------------------------------------------------------------------------------------------
 
     let private styled (look: Look) (element: ThemeElement) (text: string) : string =
@@ -203,9 +271,7 @@ module Picker =
                 Frame.ofLines [ styled look ThemeElement.Muted (Width.truncate width text) ]
             else
                 let cursor = clampCursor count state.Cursor
-                let footer = options.ShowPosition && height >= 3 && count > height
-                let page = if footer then height - 1 else height
-                let start = Viewport.windowStart count page cursor
+                let footer, page, start = window options height count cursor state.Top
 
                 let pointer = Symbols.glyph look.Glyphs Symbol.Pointer + " "
                 let checkedBox = Symbols.glyph look.Glyphs Symbol.Checked + " "

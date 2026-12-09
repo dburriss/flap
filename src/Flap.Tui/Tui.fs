@@ -18,6 +18,9 @@ type Options =
         /// Whether Ctrl+C quits without the program seeing it (the default). In raw mode it is the byte 3, not a
         /// signal, so a program that ignored it would trap the user; set false to receive it as `Event.Key`.
         CtrlCQuits: bool
+        /// Whether to ask the terminal for mouse reports (off by default; see `MouseMode`). Only used in the
+        /// alternate screen. With `Off`, any `Event.Mouse` that arrives is dropped before the program sees it.
+        Mouse: MouseMode
     }
 
 /// How a run ended.
@@ -37,12 +40,13 @@ type Outcome<'model> =
 [<RequireQualifiedAccess>]
 module Tui =
 
-    /// The alternate screen, fail without a terminal, the default escape timeout, Ctrl+C quits.
+    /// The alternate screen, fail without a terminal, the default escape timeout, Ctrl+C quits, no mouse.
     let options: Options =
         { Mode = Mode.AlternateScreen
           NoTerminal = NoTerminal.Fail
           EscapeTimeoutMs = EventReader.defaultEscapeTimeoutMs
-          CtrlCQuits = true }
+          CtrlCQuits = true
+          Mouse = MouseMode.Off }
 
     let private isCtrlC (e: Event) : bool =
         match e with
@@ -51,6 +55,7 @@ module Tui =
 
     let private drive (host: Host) (options: Options) (program: Program<'model, 'msg>) : Outcome<'model> =
         let mode = options.Mode
+        let mouse = Screen.effectiveMouse mode options.Mouse
         let gate = obj ()
         let left = ref false
         let rawRestore = ref (fun () -> ())
@@ -69,7 +74,7 @@ module Tui =
                     left.Value <- true
 
                     try
-                        host.Write(Screen.stop mode state.Value)
+                        host.Write(Screen.stop mode mouse state.Value)
                     finally
                         rawRestore.Value())
 
@@ -135,11 +140,12 @@ module Tui =
                 | Signal.Interrupt
                 | Signal.InputEnded -> quit.Value <- true
                 | Signal.Call f -> f ()
+                | Signal.Event(Event.Mouse _) when mouse = MouseMode.Off -> ()
                 | Signal.Event e ->
                     if options.CtrlCQuits && isCtrlC e then quit.Value <- true else deliver (Input.Event e)
 
             try
-                write (Screen.start mode)
+                write (Screen.start mode mouse)
                 let first, startCmds = Program.init program size.Value
                 model.Value <- first
                 settle first startCmds

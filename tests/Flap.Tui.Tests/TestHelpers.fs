@@ -36,11 +36,36 @@ let showPress (p: KeyPress) : string =
     + (if p.Shift then "Shift+" else "")
     + codeName p.Code
 
+/// A mouse event as text: modifiers, the action, then `@column,row` (`Ctrl+press-left@4,2`, `wheel-up@0,0`).
+let showMouse (m: MouseEvent) : string =
+    let button b =
+        match b with
+        | MouseButton.Left -> "left"
+        | MouseButton.Middle -> "middle"
+        | MouseButton.Right -> "right"
+
+    let action =
+        match m.Action with
+        | MouseAction.Press b -> "press-" + button b
+        | MouseAction.Release b -> "release-" + button b
+        | MouseAction.WheelUp -> "wheel-up"
+        | MouseAction.WheelDown -> "wheel-down"
+
+    (if m.Ctrl then "Ctrl+" else "")
+    + (if m.Alt then "Alt+" else "")
+    + (if m.Shift then "Shift+" else "")
+    + action
+    + "@"
+    + string m.Column
+    + ","
+    + string m.Row
+
 /// An event as text; a paste is `paste[text]`.
 let show (e: Event) : string =
     match e with
     | Event.Key p -> showPress p
     | Event.Paste text -> "paste[" + text + "]"
+    | Event.Mouse m -> showMouse m
     | Event.Resize size -> "resize[" + string size.Width + "x" + string size.Height + "]"
     | Event.Tick elapsed -> "tick[" + string elapsed.TotalMilliseconds + "ms]"
 

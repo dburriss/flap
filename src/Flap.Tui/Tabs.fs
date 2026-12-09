@@ -39,7 +39,7 @@ type Tabs = { Active: int }
 /// `Edited` means the active tab changed, which is when the parent switches its content; `Moved` means the key was
 /// used and nothing changed (Right on the last tab, the number of the active tab). Everything else (Enter, Escape,
 /// characters, Tab without `TabKeys`, other chords) is `Ignored`. Not covered: closable or reorderable tabs, a tab
-/// with its own content, vertical tabs, Ctrl+arrows (terminals disagree), mouse.
+/// with its own content, vertical tabs, Ctrl+arrows (terminals disagree). Mouse input is `updateMouse`.
 [<RequireQualifiedAccess>]
 module Tabs =
 
@@ -102,6 +102,108 @@ module Tabs =
             if target < count then go target else result KeyOutcome.Ignored current
         | _ -> result KeyOutcome.Ignored current
 
+    // The window [s, e] of whole tabs shown around the active one `a` in `width` columns, given the width of each tab
+    // cell: all of them when they fit, else grown right then left from the active tab while they fit with the marks
+    // that show hidden tabs. Used by `view` and `updateMouse`, so a click lands on the tab drawn there.
+    let private visibleTabs (markWidth: int) (width: int) (widths: int[]) (a: int) : int * int =
+        let n = widths.Length
+
+        if Array.sum widths <= width then
+            0, n - 1
+        else
+            let marks (s: int) (e: int) =
+                (if s > 0 then markWidth else 0) + (if e < n - 1 then markWidth else 0)
+
+            let mutable s = a
+            let mutable e = a
+            let mutable used = widths.[a]
+            let mutable grew = true
+
+            while grew do
+                grew <- false
+
+                if e < n - 1 && used + widths.[e + 1] + marks s (e + 1) <= width then
+                    e <- e + 1
+                    used <- used + widths.[e]
+                    grew <- true
+
+                if s > 0 && used + widths.[s - 1] + marks (s - 1) e <= width then
+                    s <- s - 1
+                    used <- used + widths.[s]
+                    grew <- true
+
+            s, e
+
+    let private markWidthOf (look: Look) : int =
+        let leftMark, rightMark = if look.Glyphs = GlyphSet.Ascii then "<", ">" else "‹", "›"
+        max (Width.display leftMark) (Width.display rightMark)
+
+    let private cellWidths (options: TabsOptions<'a>) (items: 'a list) : int[] =
+        items
+        |> List.map (fun item ->
+            let label = options.Label item
+            let badge = defaultArg (options.Badge item) ""
+            Width.display (if badge = "" then label else label + " " + badge) + 2)
+        |> Array.ofList
+
+    /// Give the bar a mouse event; `mouse` is relative to the bar's top-left cell (see `MouseEvent.within`) and
+    /// `width` is the width the bar is drawn in (as given to `view`, with the same `look`). Only plain events act:
+    /// - a left press on a tab makes it the active tab (`Edited`, or `Moved` when it already was); on the `‹` or `›`
+    ///   mark it moves to the previous or next tab;
+    /// - the wheel goes to the previous tab (up) or the next (down), as Left and Right do, including `Wrap`.
+    /// Everything else is `Ignored`: a press past the last tab or on the rule, other buttons, releases and
+    /// modified events. When the active tab alone fills the bar, a press on it is `Moved`.
+    let updateMouse
+        (options: TabsOptions<'a>)
+        (look: Look)
+        (items: 'a list)
+        (width: int)
+        (mouse: MouseEvent)
+        (state: Tabs)
+        : Updated<Tabs> =
+        let n = List.length items
+        let a = active n state
+
+        let result (outcome: KeyOutcome) (next: int) : Updated<Tabs> =
+            { State = { Active = next }; Outcome = outcome }
+
+        let go (target: int) =
+            result (if target = a then KeyOutcome.Moved else KeyOutcome.Edited) target
+
+        let step (delta: int) =
+            if n = 0 then result KeyOutcome.Moved 0
+            elif options.Wrap then go (((a + delta) % n + n) % n)
+            else go (Viewport.clamp 0 (n - 1) (a + delta))
+
+        if not (MouseEvent.isPlain mouse) then
+            result KeyOutcome.Ignored a
+        else
+            match mouse.Action with
+            | MouseAction.WheelUp -> step -1
+            | MouseAction.WheelDown -> step 1
+            | MouseAction.Press MouseButton.Left when n > 0 && width >= 1 && mouse.Row = 0 && mouse.Column >= 0 && mouse.Column < width ->
+                let widths = cellWidths options items
+                let markWidth = markWidthOf look
+                let s, e = visibleTabs markWidth width widths a
+                let marks = (if s > 0 then markWidth else 0) + (if e < n - 1 then markWidth else 0)
+
+                if s = e && widths.[a] + marks > width then
+                    go a // the active tab alone fills the bar
+                else
+                    let lead = if s > 0 then markWidth else 0
+                    let mutable x = lead
+                    let mutable hit = -1
+
+                    for i in s..e do
+                        if mouse.Column >= x && mouse.Column < x + widths.[i] then hit <- i
+                        x <- x + widths.[i]
+
+                    if hit >= 0 then go hit
+                    elif s > 0 && mouse.Column < lead then step -1
+                    elif e < n - 1 && mouse.Column >= x && mouse.Column < x + markWidth then step 1
+                    else result KeyOutcome.Ignored a
+            | _ -> result KeyOutcome.Ignored a
+
     // ---- view -----------------------------------------------------------------------------------------------
 
     let private styled (look: Look) (element: ThemeElement) (text: string) : string =
@@ -160,32 +262,10 @@ module Tabs =
                 if n = 0 then
                     ""
                 else
-                    // the window [s, e] of whole tabs around the active one: grow right, then left, while it fits
-                    let mutable s = a
-                    let mutable e = a
-                    let mutable used = widths.[a]
+                    let s, e = visibleTabs markWidth width widths a
 
                     let marks (s: int) (e: int) =
                         (if s > 0 then markWidth else 0) + (if e < n - 1 then markWidth else 0)
-
-                    if Array.sum widths <= width then
-                        s <- 0
-                        e <- n - 1
-                    else
-                        let mutable grew = true
-
-                        while grew do
-                            grew <- false
-
-                            if e < n - 1 && used + widths.[e + 1] + marks s (e + 1) <= width then
-                                e <- e + 1
-                                used <- used + widths.[e]
-                                grew <- true
-
-                            if s > 0 && used + widths.[s - 1] + marks (s - 1) e <= width then
-                                s <- s - 1
-                                used <- used + widths.[s]
-                                grew <- true
 
                     if s = e && widths.[a] + marks s e > width then
                         // the active tab alone, without marks, then without brackets, then cut

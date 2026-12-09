@@ -11,6 +11,7 @@ let items =
 let describe (e: Event) : string =
     match e with
     | Event.Paste t -> "paste " + t.Length.ToString() + " chars"
+    | Event.Mouse _ -> "mouse" // only the tabs screen asks for it
     | Event.Resize _
     | Event.Tick _ -> "loop event" // the spike's reader never produces these
     | Event.Key p ->
@@ -159,7 +160,9 @@ let private exitCode (outcome: Outcome<'model>) : int =
 [<EntryPoint>]
 let main argv =
     let mode = if argv |> Array.contains "--inline" then Mode.Inline else Mode.AlternateScreen
-    let options = { Tui.options with Mode = mode }
+    // --mouse asks the terminal for mouse reports (alternate screen only); the tabs screen uses them
+    let mouse = if argv |> Array.contains "--mouse" then MouseMode.Buttons else MouseMode.Off
+    let options = { Tui.options with Mode = mode; Mouse = mouse }
 
     // --table runs the table screen (TableView) instead of the list screen (Picker); --tabs both, under a Tabs bar
     if argv |> Array.contains "--tabs" then

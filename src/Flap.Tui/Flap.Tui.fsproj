@@ -22,6 +22,7 @@
   <ItemGroup>
     <!-- Pure core (compiles under Fable) -->
     <Compile Include="Size.fs" />
+    <Compile Include="Mouse.fs" />
     <Compile Include="KeyPress.fs" />
     <Compile Include="Decoder.fs" />
     <Compile Include="Input.fs" />

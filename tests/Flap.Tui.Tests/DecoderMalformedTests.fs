@@ -9,7 +9,7 @@ open Flap.Tui.Tests.TestHelpers
 [<Theory>]
 [<InlineData("\u001b[999zj", "j")>] // well formed, unknown final
 [<InlineData("\u001b[?1;2cj", "j")>] // device attributes reply
-[<InlineData("\u001b[<0;10;5Mj", "j")>] // SGR mouse report
+[<InlineData("\u001b[<0;10Mj", "j")>] // an SGR mouse report with two numbers
 [<InlineData("\u001b[Ij", "j")>] // focus in
 [<InlineData("\u001b[Oj", "j")>] // focus out
 [<InlineData("\u001b[1;5:3Aj", "j")>] // sub-parameters

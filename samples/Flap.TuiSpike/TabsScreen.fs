@@ -63,6 +63,53 @@ let private onContent (m: Model) (p: KeyPress) : Model =
         let last = if u.Outcome = KeyOutcome.Submitted then "selected a table row" else m.Last
         { m with Table = u.State; Last = last }
 
+let private layout (size: Size) (m: Model) : Region =
+    let band (text: string) w = "\u001b[1;7m" + Width.pad Align.Left w (Width.truncate w text) + "\u001b[0m"
+    let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
+
+    let content (w: int) (h: int) =
+        match List.item (Tabs.active screens.Length m.Tabs) screens with
+        | ListTab -> String.concat "\n" (Picker.view listOptions look (m.Focus = Content) w h listItems (query m) m.List).Lines
+        | TableTab -> String.concat "\n" (TableView.view tableOptions look (m.Focus = Content) w h rows (query m) m.Table).Lines
+
+    Region.column
+        0
+        [ Region.leaf "header" (RegionSize.Fixed 1) (band (" Flap TUI tabs  " + size.Width.ToString() + "x" + size.Height.ToString()))
+          Region.leaf "tabs" (RegionSize.Fixed(Tabs.height tabOptions)) (fun w ->
+              String.concat "\n" (Tabs.view tabOptions look (m.Focus = Bar) w screens m.Tabs).Lines)
+          Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
+          Region.leafIn "content" RegionSize.Fill content
+          Region.leaf "status" (RegionSize.Fixed 1) (band (" " + m.Last + "  focus " + (match m.Focus with Filter -> "filter" | Bar -> "bar" | Content -> "content") + "  Tab, q quits")) ]
+
+// A mouse event: the region it falls in is found with `Region.place`, the focus goes there, and the component gets
+// the event relative to its own top-left cell.
+let private onMouse (e: MouseEvent) (m: Model) : Model =
+    let boxes = Region.place (layout m.Size m) m.Size.Width m.Size.Height
+    let what = match e.Action with MouseAction.WheelUp -> "wheel up" | MouseAction.WheelDown -> "wheel down" | _ -> "click"
+
+    match MouseEvent.hit "tabs" boxes e with
+    | Some local ->
+        let u = Tabs.updateMouse tabOptions look screens m.Size.Width local m.Tabs
+        if u.Outcome = KeyOutcome.Ignored then m else { m with Tabs = u.State; Focus = Bar; Last = what + " tab " + string (u.State.Active + 1) }
+    | None ->
+        match MouseEvent.hit "filter" boxes e with
+        | Some local ->
+            let u = TextInput.updateMouse filterOptions look m.Size.Width local m.Filter
+            if u.Outcome = KeyOutcome.Ignored then m else { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Focus = Filter; Last = what + " filter at " + string (TextInput.cursor u.State) }
+        | None ->
+            match MouseEvent.hit "content" boxes e with
+            | Some local ->
+                let h = contentHeight m.Size
+
+                match List.item (Tabs.active screens.Length m.Tabs) screens with
+                | ListTab ->
+                    let u = Picker.updateMouse listOptions listItems (query m) h local m.List
+                    if u.Outcome = KeyOutcome.Ignored then m else { m with List = u.State; Focus = Content; Last = what + " list row " + string (u.State.Cursor + 1) }
+                | TableTab ->
+                    let u = TableView.updateMouse tableOptions rows (query m) h local m.Table
+                    if u.Outcome = KeyOutcome.Ignored then m else { m with Table = u.State; Focus = Content; Last = what + " table row " + string (u.State.Cursor + 1) }
+            | None -> m
+
 let program: Program<Model, unit> =
     { Init =
         fun size ->
@@ -76,6 +123,7 @@ let program: Program<Model, unit> =
             match input with
             | Input.Msg() -> m, Cmd.none
             | Input.Event(Event.Resize s) -> sized s m, Cmd.none
+            | Input.Event(Event.Mouse e) -> onMouse e m, Cmd.none
             | Input.Event(Event.Tick _) -> m, Cmd.none
             | Input.Event(Event.Paste t) when m.Focus = Filter -> reset (typed (TextInput.updatePaste filterOptions t m.Filter)), Cmd.none
             | Input.Event(Event.Paste _) -> m, Cmd.none
@@ -101,24 +149,8 @@ let program: Program<Model, unit> =
       View =
         fun size m ->
             let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
-            let band (text: string) w = "\u001b[1;7m" + Width.pad Align.Left w (Width.truncate w text) + "\u001b[0m"
-
-            let content (w: int) (h: int) =
-                match List.item (Tabs.active screens.Length m.Tabs) screens with
-                | ListTab -> String.concat "\n" (Picker.view listOptions look (m.Focus = Content) w h listItems (query m) m.List).Lines
-                | TableTab -> String.concat "\n" (TableView.view tableOptions look (m.Focus = Content) w h rows (query m) m.Table).Lines
-
-            let region =
-                Region.column
-                    0
-                    [ Region.leaf "header" (RegionSize.Fixed 1) (band (" Flap TUI tabs  " + size.Width.ToString() + "x" + size.Height.ToString()))
-                      Region.leaf "tabs" (RegionSize.Fixed(Tabs.height tabOptions)) (fun w ->
-                          String.concat "\n" (Tabs.view tabOptions look (m.Focus = Bar) w screens m.Tabs).Lines)
-                      Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
-                      Region.leafIn "content" RegionSize.Fill content
-                      Region.leaf "status" (RegionSize.Fixed 1) (band (" " + m.Last + "  focus " + (match m.Focus with Filter -> "filter" | Bar -> "bar" | Content -> "content") + "  Tab, q quits")) ]
 
             // the filter row sits under the header and the bar
             { Frame.shiftCursor (1 + Tabs.height tabOptions) 0 filter with
-                Lines = (Region.renderIn region size.Width size.Height).Split('\n') |> List.ofArray }
+                Lines = (Region.renderIn (layout size m) size.Width size.Height).Split('\n') |> List.ofArray }
       Subscribe = fun _ -> [] }

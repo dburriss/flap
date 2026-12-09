@@ -18,6 +18,7 @@
     <Compile Include="DecoderPasteTests.fs" />
     <Compile Include="DecoderEscapeTests.fs" />
     <Compile Include="DecoderMalformedTests.fs" />
+    <Compile Include="DecoderMouseTests.fs" />
     <Compile Include="InputTests.fs" />
     <Compile Include="ProgramHelpers.fs" />
     <Compile Include="ProgramTests.fs" />
@@ -33,6 +34,10 @@
     <Compile Include="ScreenTests.fs" />
     <Compile Include="FakeHost.fs" />
     <Compile Include="TuiTests.fs" />
+    <Compile Include="MouseLoopTests.fs" />
+    <Compile Include="MouseHitTests.fs" />
+    <Compile Include="ComponentMouseTests.fs" />
+    <Compile Include="MouseProgramTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

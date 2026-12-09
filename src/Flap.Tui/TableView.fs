@@ -24,6 +24,8 @@ type TableViewOptions<'a> =
         ViKeys: bool
         /// Show `3/120` under the rows when the table is longer than its height.
         ShowPosition: bool
+        /// How many rows a turn of the mouse wheel moves the cursor by (see `TableView.updateMouse`).
+        WheelStep: int
         /// Multi only: Escape first clears the chosen rows (`Edited`) and reports `Cancelled` only when none are
         /// chosen.
         EscClears: bool
@@ -47,7 +49,7 @@ type TableState = Picker
 /// 100 000 rows of five cells; only the visible window is laid out. A parent with a very large table can cap a
 /// column with `Table.maxWidth`. Sorting is the parent's: sort the list before passing it (the chosen rows are
 /// positions in that list, so sort while nothing is chosen). Not covered: sideways scrolling, sorting, wrapped
-/// rows, a title, caption or totals row inside the component, highlighting the matched text, mouse.
+/// rows, a title, caption or totals row inside the component, highlighting the matched text, clicking a checkbox. Mouse input is `updateMouse`.
 [<RequireQualifiedAccess>]
 module TableView =
 
@@ -61,6 +63,7 @@ module TableView =
           Wrap = false
           ViKeys = false
           ShowPosition = true
+          WheelStep = 3
           EscClears = true }
 
     /// Nothing chosen, the cursor on the first row, a page of 10 until the parent sets one.
@@ -81,6 +84,7 @@ module TableView =
           Wrap = options.Wrap
           ViKeys = options.ViKeys
           ShowPosition = options.ShowPosition
+          WheelStep = options.WheelStep
           EscClears = options.EscClears }
 
     /// The row under the cursor, as its index in the full list and the item, or `None` when no row is shown.
@@ -171,6 +175,55 @@ module TableView =
         elif options.ShowPosition && room >= 2 then room - 1
         else room
 
+    // The layout of a table `height` tall with `count` rows and the cursor at `cursor`: whether the header and
+    // borders show, the lines above the rows, whether the position footer shows, how many rows the window holds
+    // and the first row in it. `view` and `updateMouse` both use it, so a click lands on the row drawn there.
+    let private geometry (table: Table) (height: int) (count: int) (cursor: int) (top: int option) (showPosition: bool) =
+        let before, after = chrome table
+        let room = height - before - after
+        let showChrome = room >= 1
+        let showFooter = showChrome && showPosition && count > room && room >= 2
+        let page = if showChrome then (if showFooter then room - 1 else room) else height
+
+        let start =
+            match top with
+            | Some t when t >= 0 && t <= count - page && cursor >= t && cursor < t + page -> t
+            | _ -> Viewport.windowStart count page cursor
+
+        showChrome, before, showFooter, page, start
+
+    /// Give the table a mouse event; `mouse` is relative to the table's top-left cell (see `MouseEvent.within`)
+    /// and `height` is the number of lines it is drawn in (as given to `view`). Only plain events act, as in
+    /// `Picker.updateMouse`: a left press on a row moves the cursor to it (`Moved`), and the wheel moves the cursor
+    /// by `WheelStep` rows, stopping at the ends. A press on the header, a border, the position footer, past the
+    /// last row or outside the table is `Ignored`, and so are other buttons, releases and modified events.
+    let updateMouse
+        (options: TableViewOptions<'a>)
+        (items: 'a list)
+        (query: string)
+        (height: int)
+        (mouse: MouseEvent)
+        (state: TableState)
+        : Updated<TableState> =
+        match mouse.Action with
+        | MouseAction.Press MouseButton.Left when MouseEvent.isPlain mouse ->
+            let count = List.length (Viewport.filter options.Filter items query)
+            let cursor = if count = 0 then 0 else Viewport.clamp 0 (count - 1) state.Cursor
+            let table = core options.Table
+
+            if height < 1 || List.isEmpty table.Columns then
+                { State = { state with Cursor = cursor }; Outcome = KeyOutcome.Ignored }
+            else
+                let showChrome, before, _, page, start = geometry table height count cursor state.Top options.ShowPosition
+                let k = mouse.Row - (if showChrome then before else 0)
+                let shown = max 0 (min page (count - start))
+
+                if mouse.Column >= 0 && k >= 0 && k < shown then
+                    { State = { state with Cursor = start + k; Top = Some start }; Outcome = KeyOutcome.Moved }
+                else
+                    { State = { state with Cursor = cursor }; Outcome = KeyOutcome.Ignored }
+        | _ -> Picker.updateMouse (pickerOptions options) items query height mouse state
+
     // ---- view -----------------------------------------------------------------------------------------------
 
     let private styled (look: Look) (element: ThemeElement) (text: string) : string =
@@ -206,13 +259,8 @@ module TableView =
             let count = List.length rows
             let table = Table.forGlyphs look.Glyphs (core options.Table)
             let n = List.length table.Columns
-            let before, after = chrome table
-            let room = height - before - after
-            let showChrome = room >= 1
-            let showFooter = showChrome && options.ShowPosition && count > room && room >= 2
-            let page = if showChrome then (if showFooter then room - 1 else room) else height
             let cursor = if count = 0 then 0 else Viewport.clamp 0 (count - 1) state.Cursor
-            let start = Viewport.windowStart count page cursor
+            let showChrome, before, showFooter, page, start = geometry table height count cursor state.Top options.ShowPosition
             let window = rows |> List.skip start |> List.truncate page
             let shown = List.length window
 

@@ -61,6 +61,7 @@ let program: Program<Model, unit> =
             | Input.Msg() -> m, Cmd.none
             | Input.Event(Event.Resize s) -> { m with Size = s; Table = withPage s m.Table }, Cmd.none
             | Input.Event(Event.Tick _) -> m, Cmd.none
+            | Input.Event(Event.Mouse _) -> m, Cmd.none // not asked for on this screen
             | Input.Event(Event.Paste t) when m.FilterFocused ->
                 let u = TextInput.updatePaste filterOptions t m.Filter
                 { m with Filter = TextInput.reveal filterOptions look m.Size.Width u.State; Table = TableView.reset m.Table }, Cmd.none

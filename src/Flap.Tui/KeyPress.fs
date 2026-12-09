@@ -34,13 +34,16 @@ type KeyPress =
       Alt: bool
       Shift: bool }
 
-/// What the terminal and the loop report to a program. The decoder produces `Key` and `Paste`; the loop adds
+/// What the terminal and the loop report to a program. The decoder produces `Key`, `Paste` and `Mouse`; the loop adds
 /// `Resize` (the terminal changed size) and `Tick` (a `Sub.Tick` subscription fired).
 [<RequireQualifiedAccess>]
 type Event =
     | Key of KeyPress
     /// Text from a bracketed paste (`ESC [ 200 ~` ... `ESC [ 201 ~`), delivered as one event, unmodified.
     | Paste of string
+    /// A mouse report (SGR, `ESC [ < b ; x ; y M` or `m`). The terminal sends these only after the program asked
+    /// for them with `Options.Mouse`, and the loop drops them otherwise.
+    | Mouse of MouseEvent
     /// The terminal now has this size.
     | Resize of Size
     /// A tick subscription fired; the time since the previous tick (or since the subscription started).

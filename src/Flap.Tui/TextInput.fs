@@ -27,7 +27,7 @@ type TextInputOptions =
 type TextInput = { Buffer: EditBuffer; Start: int }
 
 /// A one-line text field built on `EditBuffer`. Pure; compiles under Fable. Not covered: several lines,
-/// selection, undo, a yank buffer, mouse.
+/// selection, undo, a yank buffer, selection by mouse. Mouse input is `updateMouse`.
 ///
 /// Keys it handles (what the decoder gives for each):
 /// - printable characters, with or without Shift: insert;
@@ -195,6 +195,52 @@ module TextInput =
     let reveal (options: TextInputOptions) (look: Look) (width: int) (state: TextInput) : TextInput =
         let _, _, _, start, _, _ = layout options look width state
         { state with Start = start }
+
+    /// Give the input a mouse event; `mouse` is relative to the input's top-left cell (see `MouseEvent.within`) and
+    /// `width` is the width it is drawn in (the whole input, prompt included, as given to `view`, with the same
+    /// `look`). A plain left press puts the cursor on the character under the pointer, counting columns as the
+    /// terminal does: either cell of a wide character is that character, the prompt gives the first character in
+    /// view, and past the end of the text gives the end. It reports `Moved`; the text does not change. Everything
+    /// else is `Ignored`: other buttons, releases, the wheel, modified events, a press on another row, and any press
+    /// when the text is not shown (`EchoMode.Silent`).
+    let updateMouse
+        (options: TextInputOptions)
+        (look: Look)
+        (width: int)
+        (mouse: MouseEvent)
+        (state: TextInput)
+        : Updated<TextInput> =
+        let ignored = { State = state; Outcome = KeyOutcome.Ignored }
+
+        match mouse.Action with
+        | MouseAction.Press MouseButton.Left when
+            MouseEvent.isPlain mouse
+            && mouse.Row = 0
+            && mouse.Column >= 0
+            && mouse.Column < width
+            && options.Echo <> EchoMode.Silent
+            ->
+            let _, used, room, start, _, _ = layout options look width state
+            let graphemes = Width.graphemes (shown look options.Echo state.Buffer).Text |> Array.ofList
+            let target = mouse.Column - used
+            // walk the characters from the first in view: the one whose columns hold `target`
+            let mutable index = start
+            let mutable x = 0
+            let mutable found = target < 0
+
+            while not found && index < graphemes.Length && x + Width.display graphemes.[index] <= room do
+                let w = Width.display graphemes.[index]
+
+                if target < x + w then found <- true
+                else
+                    x <- x + w
+                    index <- index + 1
+
+            let cursor = max 0 (min (EditBuffer.length state.Buffer) index)
+
+            { State = { state with Buffer = { state.Buffer with Cursor = cursor } }
+              Outcome = KeyOutcome.Moved }
+        | _ -> ignored
 
     let private styled (look: Look) (element: ThemeElement) (text: string) : string =
         if text = "" then

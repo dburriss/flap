@@ -31,7 +31,10 @@ type Decoder =
 /// - Bracketed paste is one `Event.Paste`; an unterminated paste is held until its end marker.
 /// - A sequence that is well formed but not known is dropped whole. A malformed one is dropped up to the byte that
 ///   broke it, which is then read as the next key. Invalid UTF-8 bytes are dropped (a `U+FFFD` in a paste).
-/// - Not decoded, and dropped: mouse reports, focus events, device replies and the Kitty keyboard protocol.
+/// - SGR mouse reports (`ESC [ < b ; x ; y M` or `m`) are `Event.Mouse`: press and release of the left, middle and
+///   right buttons, wheel up and down, with Shift, Alt and Ctrl, at zero-based cells. Motion, the sideways wheel and
+///   malformed reports are dropped whole. The terminal sends them only when asked (`Options.Mouse`).
+/// - Not decoded, and dropped: the legacy X10 mouse form, focus events, device replies and the Kitty keyboard protocol.
 [<RequireQualifiedAccess>]
 module Decoder =
 
@@ -233,6 +236,45 @@ module Decoder =
         | 'S' -> Some(fKey 4)
         | _ -> None
 
+    /// The mouse event of an SGR report's three numbers (`b ; x ; y`) and its final byte (`M` press or motion, `m`
+    /// release), or `None` for what is not reported: motion, the sideways wheel, "no button", a wheel release, an
+    /// unknown bit, and a position that is not a positive number below the clamp of `numbers`.
+    let private sgrMouse (final: char) (ps: int list) : Event option =
+        match ps with
+        | [ code; x; y ] when x >= 1 && x < 100000 && y >= 1 && y < 100000 && code >= 0 && code < 128 ->
+            let wheel = code &&& 64 <> 0
+            let motion = code &&& 32 <> 0
+            let low = code &&& 3
+
+            let action =
+                if motion then None
+                elif wheel then
+                    match low, final with
+                    | 0, 'M' -> Some MouseAction.WheelUp
+                    | 1, 'M' -> Some MouseAction.WheelDown
+                    | _ -> None
+                else
+                    let button =
+                        match low with
+                        | 0 -> Some MouseButton.Left
+                        | 1 -> Some MouseButton.Middle
+                        | 2 -> Some MouseButton.Right
+                        | _ -> None
+
+                    button
+                    |> Option.map (fun bt -> if final = 'M' then MouseAction.Press bt else MouseAction.Release bt)
+
+            action
+            |> Option.map (fun a ->
+                Event.Mouse
+                    { Action = a
+                      Column = x - 1
+                      Row = y - 1
+                      Shift = code &&& 4 <> 0
+                      Alt = code &&& 8 <> 0
+                      Ctrl = code &&& 16 <> 0 })
+        | _ -> None
+
     /// `ESC [` at `i`.
     let private csiAt (b: byte[]) (i: int) : Token =
         let j = i + 2
@@ -261,6 +303,13 @@ module Decoder =
             else
                 let consumed = k + 1 - i
                 let final = char b.[k]
+
+                if b.[j] = byte '<' && k = paramsEnd && (final = 'M' || final = 'm') then
+                    // SGR mouse report: `<` then `b ; x ; y`
+                    match numbers b (j + 1) paramsEnd |> Option.bind (sgrMouse final) with
+                    | Some e -> Token.Emit(e, consumed)
+                    | None -> Token.Skip consumed
+                else
 
                 match (if k = paramsEnd then numbers b j paramsEnd else None) with
                 | None -> Token.Skip consumed // private markers (`?`, `<`), intermediates, sub-parameters: not keys
