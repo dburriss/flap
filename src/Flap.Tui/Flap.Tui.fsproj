@@ -31,6 +31,7 @@
     <Compile Include="Component.fs" />
     <Compile Include="TextInput.fs" />
     <Compile Include="Picker.fs" />
+    <Compile Include="TableView.fs" />
     <Compile Include="Screen.fs" />
     <Compile Include="Scripted.fs" />
     <Compile Include="NoTerminal.fs" />

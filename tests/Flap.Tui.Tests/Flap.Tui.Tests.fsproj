@@ -26,6 +26,7 @@
     <Compile Include="ScriptedTests.fs" />
     <Compile Include="TextInputTests.fs" />
     <Compile Include="PickerTests.fs" />
+    <Compile Include="TableViewTests.fs" />
     <Compile Include="NoTerminalTests.fs" />
     <Compile Include="TimersTests.fs" />
     <Compile Include="ScreenTests.fs" />

@@ -147,14 +147,22 @@ let program: Program<Model, Msg> =
             { Frame.shiftCursor 1 0 filter with Lines = lines }
       Subscribe = fun _ -> [ Sub.Tick(TimeSpan.FromSeconds 1.0) ] }
 
-[<EntryPoint>]
-let main argv =
-    let mode = if argv |> Array.contains "--inline" then Mode.Inline else Mode.AlternateScreen
-
-    match Tui.run { Tui.options with Mode = mode } program with
+let private exitCode (outcome: Outcome<'model>) : int =
+    match outcome with
     | Outcome.Quit _
     | Outcome.Printed
     | Outcome.UseCustom -> 0
     | Outcome.Failed message ->
         Console.Error.WriteLine("flap-tui-spike: " + message)
         2
+
+[<EntryPoint>]
+let main argv =
+    let mode = if argv |> Array.contains "--inline" then Mode.Inline else Mode.AlternateScreen
+    let options = { Tui.options with Mode = mode }
+
+    // --table runs the table screen (TableView) instead of the list screen (Picker)
+    if argv |> Array.contains "--table" then
+        exitCode (Tui.run options TableScreen.program)
+    else
+        exitCode (Tui.run options program)
