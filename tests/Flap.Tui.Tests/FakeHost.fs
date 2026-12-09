@@ -77,7 +77,7 @@ type Fake(environment: Environment, screen: Size) =
                     now <- now + t
                     None
                 // nothing will ever arrive: end rather than hang
-                | None, None -> Some Signal.InputEnded
+                | _, None -> Some Signal.InputEnded
           Post =
             fun signal ->
                 sequence <- sequence + 1
