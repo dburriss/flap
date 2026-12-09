@@ -1,0 +1,10 @@
+0 [] 0
+1 [ ] 1
+2 [  ] 2
+5 [ st… ] 5
+12 [ status | … ] 12
+20 [ status | table     ] 20
+30 [ status | table        q quit ] 30
+40 [ status | table          q quit  ? help ] 40
+50 [ status | table          q quit  ? help  / filter ] 50
+60 [ status | table         q quit  ? help  / filter  Tab focus ] 60

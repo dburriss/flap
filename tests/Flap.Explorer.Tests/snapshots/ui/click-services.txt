@@ -1,4 +1,4 @@
-| Flap Explorer  80x14                                                           |
+| Flap Explorer                                                            80x14 |
 | Logs 240 [Services 5] Help |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
@@ -11,5 +11,5 @@
 |  │ search  │      48 │      8 │|
 |  │ worker  │      48 │      9 │|
 |  └─────────┴─────────┴────────┘|
-| Services  |  tabs  |  Tab focus  / filter  ? help  q quit                      |
+| Services  |  tabs                          q quit  ? help  / filter  Tab focus |
 no cursor

@@ -96,8 +96,8 @@ let program: Program<Model, unit> =
       View =
         fun size m ->
             let filter = TextInput.view filterOptions look m.FilterFocused size.Width m.Filter
-            let header = "\u001b[1;7m" + Width.pad Align.Left size.Width (" Flap TUI table  " + size.Width.ToString() + "x" + size.Height.ToString()) + "\u001b[0m"
-            let status w = "\u001b[2m" + Width.pad Align.Left w (Width.truncate w (" " + m.Last + "  page " + m.Table.Page.ToString() + "  Tab, arrows, PgUp/PgDn, Home/End, Enter, Esc, q quits")) + "\u001b[0m"
+            let header = StatusLine.view look ThemeElement.Header size.Width "Flap TUI table" [ size.Width.ToString() + "x" + size.Height.ToString() ]
+            let status w = StatusLine.view look ThemeElement.Info w (m.Last + "  page " + m.Table.Page.ToString()) [ "q quit"; "Enter select"; "Esc clear"; "Tab focus"; "arrows, PgUp/PgDn, Home/End move" ]
 
             let table (w: int) (h: int) =
                 String.concat "\n" (TableView.view tableOptions look (not m.FilterFocused) w h rows (query m) m.Table).Lines

@@ -1,4 +1,4 @@
-| Flap Explorer  80x14                                                           |
+| Flap Explorer                                                            80x14 |
 |[Logs 240] Services 5  Help |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
@@ -11,5 +11,5 @@
 |             │  21 │ 08:04:20 │ error │ billing │ réindexation terminée ✔      │|
 |             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
 |             (1/43)|
-| ready  |  levels  |  Tab focus  / filter  ? help  q quit                       |
+| ready  |  levels                           q quit  ? help  / filter  Tab focus |
 no cursor

@@ -1,4 +1,4 @@
-| Flap Explorer  80x14                                                           |
+| Flap Explorer                                                            80x14 |
 |[Logs 240] Services 5  Help |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ auth|
@@ -11,5 +11,5 @@
 |             │  81 │ 08:17:20 │ warn  │ auth    │ index rebuilt: 5 shards      │|
 |             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
 |             (1/13)|
-| ready  |  filter  |  Tab focus  / filter  ? help  q quit                       |
+| ready  |  filter                           q quit  ? help  / filter  Tab focus |
 cursor 3,6

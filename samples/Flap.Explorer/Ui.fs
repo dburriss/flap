@@ -113,10 +113,7 @@ let private visibleLogs (m: Model) : Entry list = matching (levelOf m) "" entrie
 
 // --- layout ------------------------------------------------------------------------------------------------------
 
-let private band (text: string) (w: int) : string =
-    "\u001b[1;7m" + Width.pad Align.Left w (Width.truncate w text) + "\u001b[0m"
-
-let private hints (m: Model) : string =
+let private statusLeft (m: Model) : string =
     let focus =
         match m.Focus with
         | Filter -> "filter"
@@ -124,7 +121,10 @@ let private hints (m: Model) : string =
         | Levels -> "levels"
         | Table -> "table"
 
-    " " + m.Note + "  |  " + focus + "  |  Tab focus  / filter  ? help  q quit"
+    m.Note + "  |  " + focus
+
+// Most important first: the narrowest terminals keep `q quit`.
+let private statusHints: string list = [ "q quit"; "? help"; "/ filter"; "Tab focus" ]
 
 /// The whole screen as a `Region` for `screen`: the one place the chrome and the leaves are defined. `View` draws it,
 /// and the pages (`sized`) and the mouse read the box of a leaf from it with `Layout`.
@@ -146,11 +146,11 @@ let private layoutOf (look: Look) (screen: Screen) (m: Model) : Region =
 
     Region.column
         0
-        [ Region.leaf "header" (RegionSize.Fixed 1) (band (" Flap Explorer  " + string size.Width + "x" + string size.Height))
+        [ Region.leaf "header" (RegionSize.Fixed 1) (fun w -> StatusLine.view look ThemeElement.Header w "Flap Explorer" [ string size.Width + "x" + string size.Height ])
           Region.leaf "tabs" (RegionSize.Fixed(Tabs.height tabOptions)) (fun w -> lines (Tabs.view tabOptions look (m.Focus = Bar) w screens m.Tabs))
           Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
           content
-          Region.leaf "status" (RegionSize.Fixed 1) (band (hints m)) ]
+          Region.leaf "status" (RegionSize.Fixed 1) (fun w -> StatusLine.view look ThemeElement.Info w (statusLeft m) statusHints) ]
 
 let private layout (look: Look) (m: Model) : Region = layoutOf look (screenOf m) m
 

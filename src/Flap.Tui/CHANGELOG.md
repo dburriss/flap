@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `StatusLine.view look element width left hints`: a one-line band for a header or status line, in the theme's style for a `ThemeElement` made inverse. It is exactly `width` columns wide (wide characters counted), cuts `left` with the glyph set's ellipsis, and right-aligns the key hints, dropping the last (lowest priority) ones that do not fit. `Flap.Explorer` and `Flap.TuiSpike` use it instead of a hard-coded inverse escape.
 - `Layout.box` and `Layout.heightOf`: the box (or height) of a named leaf of a `Region` for a `Size`, so a screen defines its layout once and its list pages and mouse hit tests read it. `Picker.withHeight` and `TableView.withHeight` set the page from a box height (`withPage (pageOf options height)`).
 - `Focus`: a minimal focus ring over a plain `'id list` (`next`, `previous` with wrap-around, `keep` after the focusable set changes, `move` for Tab and Shift+Tab, `isShortcut` to keep program-wide keys out of a focused text input). Its shape is provisional until a second client uses it.
 - `QuitReason` (`Requested`, `CtrlC`, `Interrupted`, `Terminated`, `InputClosed`) and `Signal.Terminate` (SIGTERM, apart from `Signal.Interrupt` for SIGINT), so the outcome says why the loop ended. `Outcome.Quit` is now `Quit of 'model * QuitReason`, and `TuiCommand` exits 130 for Ctrl+C and SIGINT and 143 for SIGTERM instead of asking `exit` (`TuiCommand.InterruptedCode`, `TerminatedCode`).

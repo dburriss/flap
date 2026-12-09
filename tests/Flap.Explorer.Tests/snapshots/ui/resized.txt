@@ -1,9 +1,9 @@
-| Flap Explorer  40x8                    |
+| Flap Explorer                     40x8 |
 |[Logs 240] Services 5  Help |
 |────────────────────────────────────────|
 |/ type to filter, / to come back here|
 |❯ all      ❯ │   1 │ 0… │ e… │ a… │ r… │|
 |  debug      │   2 │ 0… │ i… │ s… │ i… │|
 |  info       │   3 │ 0… │ w… │ a… │ r… │|
-| ready  |  filter  |  Tab focus  / filt…|
+| ready  |  filter        q quit  ? help |
 cursor 3,2

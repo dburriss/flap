@@ -64,7 +64,6 @@ let private onContent (m: Model) (p: KeyPress) : Model =
         { m with Table = u.State; Last = last }
 
 let private layout (size: Size) (m: Model) : Region =
-    let band (text: string) w = "\u001b[1;7m" + Width.pad Align.Left w (Width.truncate w text) + "\u001b[0m"
     let filter = TextInput.view filterOptions look (m.Focus = Filter) size.Width m.Filter
 
     let content (w: int) (h: int) =
@@ -74,12 +73,12 @@ let private layout (size: Size) (m: Model) : Region =
 
     Region.column
         0
-        [ Region.leaf "header" (RegionSize.Fixed 1) (band (" Flap TUI tabs  " + size.Width.ToString() + "x" + size.Height.ToString()))
+        [ Region.leaf "header" (RegionSize.Fixed 1) (fun w -> StatusLine.view look ThemeElement.Header w "Flap TUI tabs" [ size.Width.ToString() + "x" + size.Height.ToString() ])
           Region.leaf "tabs" (RegionSize.Fixed(Tabs.height tabOptions)) (fun w ->
               String.concat "\n" (Tabs.view tabOptions look (m.Focus = Bar) w screens m.Tabs).Lines)
           Region.leaf "filter" (RegionSize.Fixed 1) (fun _ -> filter.Lines.Head)
           Region.leafIn "content" RegionSize.Fill content
-          Region.leaf "status" (RegionSize.Fixed 1) (band (" " + m.Last + "  focus " + (match m.Focus with Filter -> "filter" | Bar -> "bar" | Content -> "content") + "  Tab, q quits")) ]
+          Region.leaf "status" (RegionSize.Fixed 1) (fun w -> StatusLine.view look ThemeElement.Info w (m.Last + "  focus " + (match m.Focus with Filter -> "filter" | Bar -> "bar" | Content -> "content")) [ "q quit"; "Tab focus" ]) ]
 
 // A mouse event: the region it falls in is found with `Region.place`, the focus goes there, and the component gets
 // the event relative to its own top-left cell.

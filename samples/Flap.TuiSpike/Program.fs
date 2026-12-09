@@ -48,13 +48,13 @@ let look = Ask.defaultLook ColourLevel.Colour16
 let listOptions = { Picker.options id with ShowPosition = true; Multi = false }
 
 let view (width: int) (height: int) (picker: Picker) (focused: bool) (query: string) (stats: string) (filter: Frame) : string list =
-    let header = "\u001b[1;7m" + Width.pad Align.Left width (" Flap TUI spike  " + width.ToString() + "x" + height.ToString()) + "\u001b[0m"
+    let header = StatusLine.view look ThemeElement.Header width "Flap TUI spike" [ width.ToString() + "x" + height.ToString() ]
 
     let list (w: int) (h: int) =
         String.concat "\n" (Picker.view listOptions look focused w h items query picker).Lines
 
     let footer w =
-        "\u001b[2m" + Width.pad Align.Left w (Width.truncate w (" " + stats + "  Tab, arrows, PgUp/PgDn, Home/End, Enter selects, Esc clears, Ctrl+C quits.")) + "\u001b[0m"
+        StatusLine.view look ThemeElement.Info w stats [ "Ctrl+C quit"; "Enter select"; "Esc clear"; "Tab focus"; "arrows, PgUp/PgDn, Home/End move" ]
 
     let region =
         Region.column

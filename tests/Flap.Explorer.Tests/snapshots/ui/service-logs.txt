@@ -1,4 +1,4 @@
-| Flap Explorer  80x14                                                           |
+| Flap Explorer                                                            80x14 |
 |[Logs 240] Services 5  Help |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ api|
@@ -11,5 +11,5 @@
 |             │  14 │ 08:02:49 │ info  │ api     │ payment declined (card expi… │|
 |             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
 |             (1/48)|
-| logs of api  |  table  |  Tab focus  / filter  ? help  q quit                  |
+| logs of api  |  table                      q quit  ? help  / filter  Tab focus |
 no cursor

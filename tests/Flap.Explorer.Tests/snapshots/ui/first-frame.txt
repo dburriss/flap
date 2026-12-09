@@ -1,4 +1,4 @@
-| Flap Explorer  80x14                                                           |
+| Flap Explorer                                                            80x14 |
 |[Logs 240] Services 5  Help |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ type to filter, / to come back here|
@@ -11,5 +11,5 @@
 |             │   4 │ 08:00:39 │ debug │ worker  │ connection pool at 80%       │|
 |             └─────┴──────────┴───────┴─────────┴──────────────────────────────┘|
 |             (1/240)|
-| ready  |  filter  |  Tab focus  / filter  ? help  q quit                       |
+| ready  |  filter                           q quit  ? help  / filter  Tab focus |
 cursor 3,2
