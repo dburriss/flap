@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `QuitReason` (`Requested`, `CtrlC`, `Interrupted`, `Terminated`, `InputClosed`) and `Signal.Terminate` (SIGTERM, apart from `Signal.Interrupt` for SIGINT), so the outcome says why the loop ended. `Outcome.Quit` is now `Quit of 'model * QuitReason`, and `TuiCommand` exits 130 for Ctrl+C and SIGINT and 143 for SIGTERM instead of asking `exit` (`TuiCommand.InterruptedCode`, `TerminatedCode`).
 - New package `Flap.Tui` (not packable yet), depending on `Flap.Console` and `Flap`.
 - `TuiCommand` (.NET only): `handler` and `handlerWith` make a `Program` the handler of a Flap command. The program is built from the `Context` (parsed args, `Context.Theme`), the last model gives the exit code, and with no terminal the run fails like any handler error (`error: An interactive terminal is needed (...)`, exit code 1) or, with `handlerWith`, runs an ordinary fallback handler. `TuiCommand.run` and `result` are the same on a given `Host`, for tests.
 - `KeyPress` (a `KeyCode` plus Ctrl, Alt and Shift) and `Event` (`Key`, `Paste`), with `KeyPress.ofKey` and `KeyPress.toKey` to convert to and from `Flap.Console.Key`.

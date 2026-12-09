@@ -13,8 +13,10 @@ open Flap.Console
 type Signal =
     /// Decoded input, or a `Resize`.
     | Event of Event
-    /// The process was asked to stop from outside (SIGINT, SIGTERM).
+    /// The process was asked to stop from outside with SIGINT.
     | Interrupt
+    /// The process was asked to stop from outside with SIGTERM.
+    | Terminate
     /// Stdin is closed; there will be no more input.
     | InputEnded
     /// Run this on the loop's thread. How a `Cmd.Run` result gets back in.
@@ -99,7 +101,7 @@ module Host =
                             System.Runtime.InteropServices.PosixSignal.SIGTERM,
                             fun ctx ->
                                 ctx.Cancel <- true
-                                queue.Add Signal.Interrupt
+                                queue.Add Signal.Terminate
                         )
 #endif
                     let unresize =

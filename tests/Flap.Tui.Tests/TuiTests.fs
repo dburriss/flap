@@ -20,7 +20,12 @@ let private run (options: Options) (fake: Fake) (program: Program<'m, 'g>) : Out
 
 let private model (outcome: Outcome<'m>) : 'm =
     match outcome with
-    | Outcome.Quit m -> m
+    | Outcome.Quit(m, _) -> m
+    | other -> failwith ("expected the loop to run and quit, got " + string (other.GetType().Name))
+
+let private reason (outcome: Outcome<'m>) : QuitReason =
+    match outcome with
+    | Outcome.Quit(_, r) -> r
     | other -> failwith ("expected the loop to run and quit, got " + string (other.GetType().Name))
 
 let private count (outcome: Outcome<Counter>) = (model outcome).Count
@@ -373,3 +378,30 @@ let ``when raw mode cannot be entered the run fails and writes nothing`` () =
     | other -> failwith ("expected Failed, got " + string (other.GetType().Name))
 
     Assert.Empty f.Log
+
+[<Fact>]
+let ``the outcome says why the loop ended`` () =
+    let why (signals: Signal list) =
+        let f = fake ()
+        signals |> List.iter f.Now
+        reason (run alt f counter)
+    Assert.Equal(QuitReason.Requested, why [ Signal.Event(Event.Key(KeyPress.ofChar "q")) ])
+    Assert.Equal(QuitReason.CtrlC, why [ ctrlC ])
+    Assert.Equal(QuitReason.Interrupted, why [ Signal.Interrupt ])
+    Assert.Equal(QuitReason.Terminated, why [ Signal.Terminate ])
+    Assert.Equal(QuitReason.InputClosed, why [ Signal.InputEnded ])
+
+[<Fact>]
+let ``the first reason wins`` () =
+    let f = fake ()
+    f.Now Signal.Terminate
+    f.Now Signal.Interrupt
+    Assert.Equal(QuitReason.Terminated, reason (run alt f counter))
+
+[<Fact>]
+let ``a SIGTERM restores the terminal like any other way out`` () =
+    let f = fake ()
+    f.Now Signal.Terminate
+    run alt f counter |> ignore
+    Assert.Equal(1, stops f)
+    Assert.Equal(1, rawOff f)

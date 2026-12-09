@@ -39,6 +39,22 @@ let ``the exit code is the one the exit function gives for the last model`` () =
     Assert.Contains("raw off", f.Log)
 
 [<Fact>]
+let ``the exit code says how the UI ended: 130 for Ctrl+C and SIGINT, 143 for SIGTERM, the exit function otherwise`` () =
+    let code (signals: Signal list) =
+        let f = Fake(screen)
+        signals |> List.iter f.Now
+        (go (appOn f Tui.options None id) [ "tui" ]).ExitCode
+    let plus = Signal.Event(Event.Key(KeyPress.ofChar "+"))
+    let q = Signal.Event(Event.Key(KeyPress.ofChar "q"))
+    let ctrlC = Signal.Event(Event.Key(KeyPress.withCtrl (KeyPress.ofChar "c")))
+    Assert.Equal(1, code [ plus; q ])
+    Assert.Equal(130, code [ plus; ctrlC ])
+    Assert.Equal(130, code [ plus; Signal.Interrupt ])
+    Assert.Equal(143, code [ plus; Signal.Terminate ])
+    // closed input is a finished UI, not a cancelled one
+    Assert.Equal(1, code [ plus; Signal.InputEnded ])
+
+[<Fact>]
 let ``without a terminal it fails with the message on stderr and exit code 1`` () =
     let f = Fake(noTerminal, screen)
     let r = go (appOn f Tui.options None id) [ "tui" ]

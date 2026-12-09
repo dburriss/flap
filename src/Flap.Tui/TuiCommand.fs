@@ -13,7 +13,17 @@ open Flap
 [<RequireQualifiedAccess>]
 module TuiCommand =
 
-    /// What `Tui.runWith` returned, as a handler's result: `Quit` is the exit code `exit` gives for the last model,
+    /// The conventional exit code of a process ended by SIGINT (128 + 2).
+    [<Literal>]
+    let InterruptedCode = 130
+
+    /// The conventional exit code of a process ended by SIGTERM (128 + 15).
+    [<Literal>]
+    let TerminatedCode = 143
+
+    /// What `Tui.runWith` returned, as a handler's result: `Quit` is the exit code `exit` gives for the last model
+    /// when the program quit (`QuitReason.Requested`) or stdin closed, 130 for Ctrl+C typed or SIGINT and 143 for
+    /// SIGTERM (a script that wraps the tool can tell a cancelled UI from a finished one; `exit` is not asked),
     /// `Printed` is 0, `Failed` is an error (`error: ...` on stderr in the theme, exit code 1), and `UseCustom` runs
     /// `fallback` (an error when there is none).
     let result
@@ -23,7 +33,13 @@ module TuiCommand =
         (outcome: Outcome<'model>)
         : Result<int, HandlerError> =
         match outcome with
-        | Outcome.Quit model -> Ok(exit model)
+        | Outcome.Quit(model, reason) ->
+            match reason with
+            | QuitReason.Requested
+            | QuitReason.InputClosed -> Ok(exit model)
+            | QuitReason.CtrlC
+            | QuitReason.Interrupted -> Ok InterruptedCode
+            | QuitReason.Terminated -> Ok TerminatedCode
         | Outcome.Printed -> Ok 0
         | Outcome.Failed message -> Error(HandlerError.fail message)
         | Outcome.UseCustom ->

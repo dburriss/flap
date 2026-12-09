@@ -62,8 +62,8 @@ let ``a quit turns the mouse on at the start and off at the end`` () =
     expectMouseRestored f
 
 [<Fact>]
-let ``Ctrl+C, an interrupt and closed input restore the mouse`` () =
-    for signal in [ ctrlC; Signal.Interrupt; Signal.InputEnded ] do
+let ``Ctrl+C, an interrupt, a SIGTERM and closed input restore the mouse`` () =
+    for signal in [ ctrlC; Signal.Interrupt; Signal.Terminate; Signal.InputEnded ] do
         let f = Fake(size 20 6)
         f.Now signal
         runWith f "" |> ignore

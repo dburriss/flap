@@ -23,11 +23,25 @@ type Options =
         Mouse: MouseMode
     }
 
+/// Why the loop ended. The first reason wins: a later one in the same loop turn is ignored.
+[<RequireQualifiedAccess>]
+type QuitReason =
+    /// The program asked: `Cmd.Quit`.
+    | Requested
+    /// Ctrl+C was typed (the byte 3 in raw mode; only when `Options.CtrlCQuits` is on).
+    | CtrlC
+    /// SIGINT came from outside (`kill -INT`, or Ctrl+C sent to the process group).
+    | Interrupted
+    /// SIGTERM came from outside.
+    | Terminated
+    /// Stdin was closed: there will be no more input.
+    | InputClosed
+
 /// How a run ended.
 [<RequireQualifiedAccess>]
 type Outcome<'model> =
-    /// The loop ran and ended: `Cmd.Quit`, Ctrl+C, SIGINT or SIGTERM from outside, or stdin closed. The last model.
-    | Quit of 'model
+    /// The loop ran and ended, with the last model and why (see `QuitReason`).
+    | Quit of 'model * QuitReason
     /// Nothing ran: there is no terminal (`NoTerminal.Fail`) or raw mode could not be entered. Print the message
     /// and exit non-zero.
     | Failed of message: string
@@ -84,6 +98,14 @@ module Tui =
             rawRestore.Value <- restore
             let cts = new CancellationTokenSource()
             let quit = ref false
+            let reason = ref QuitReason.Requested
+
+            // the first reason wins
+            let stop (why: QuitReason) =
+                if not quit.Value then
+                    reason.Value <- why
+                    quit.Value <- true
+
             let timers = ref Timers.empty<'msg>
             let model = ref Unchecked.defaultof<'model>
 
@@ -96,7 +118,7 @@ module Tui =
                 for cmd in asked do
                     if not quit.Value then
                         match cmd with
-                        | Cmd.Quit -> quit.Value <- true
+                        | Cmd.Quit -> stop QuitReason.Requested
                         | Cmd.After(delay, msg) -> timers.Value <- Timers.after (host.Now()) delay msg timers.Value
                         | Cmd.Run work -> spawn work
                         | Cmd.Print text ->
@@ -137,12 +159,13 @@ module Tui =
 
             let handle (signal: Signal) =
                 match signal with
-                | Signal.Interrupt
-                | Signal.InputEnded -> quit.Value <- true
+                | Signal.Interrupt -> stop QuitReason.Interrupted
+                | Signal.Terminate -> stop QuitReason.Terminated
+                | Signal.InputEnded -> stop QuitReason.InputClosed
                 | Signal.Call f -> f ()
                 | Signal.Event(Event.Mouse _) when mouse = MouseMode.Off -> ()
                 | Signal.Event e ->
-                    if options.CtrlCQuits && isCtrlC e then quit.Value <- true else deliver (Input.Event e)
+                    if options.CtrlCQuits && isCtrlC e then stop QuitReason.CtrlC else deliver (Input.Event e)
 
             try
                 write (Screen.start mode mouse)
@@ -169,7 +192,7 @@ module Tui =
                         | Some signal -> handle signal
                         | None -> ()
 
-                Outcome.Quit model.Value
+                Outcome.Quit(model.Value, reason.Value)
             finally
                 (try cts.Cancel() with _ -> ())
                 leave ()
