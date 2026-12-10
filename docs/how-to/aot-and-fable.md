@@ -17,17 +17,19 @@
 
 See `samples/Flap.Sample` for a working project, or [Structure an application](structure-an-application.md) for a larger AOT-published example.
 
-### `Output.render` and the `IL2104` / `IL3053` warnings
+### `IL2104` / `IL3053` warnings from `FSharp.Core`
 
-Referencing Flap never causes AOT warnings. If your app calls `Output` (`--output json|yaml|...`, see [Style and export tables](style-and-export-tables.md)), publishing with `TreatWarningsAsErrors` reports `IL2104` and `IL3053` for `FSharp.Core`. They come from `Flexi.Yaml`: its `YamlValue` carries a `[<StructuredFormatDisplay>]`, which makes FSharp.Core's reflection-based formatter reachable. `Output` never calls it (it emits YAML with the emitter, not `ToString()`), and the published binary runs correctly, but the analyser cannot know that. Suppress the two codes in the project that calls `Output`:
+Publishing with `TreatWarningsAsErrors` can fail with `IL2104` and `IL3053` for `FSharp.Core`. Do not suppress them: they mean something in your app (or a package it uses) makes FSharp.Core's reflection-based formatting reachable, and it will fail or misbehave at run time. Flap, `Flap.Console`, `Output` and the YAML and JSON config files do not cause them (`Flexi.Json` 0.3.0 and `Flexi.Yaml` 0.3.1 or later are built `--reflectionfree`; older versions were not, and made every app that reached them fail to publish).
 
-```xml
-<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
-```
+The usual causes:
 
-`samples/Flap.Sample` does exactly this. Apps that only use `Flap.Console.Table` (including `toCsv` and `toTsv`) or never call `Output` are unaffected.
+- A project of yours is not built `--reflectionfree`. This includes the domain and library projects an app references, not only the executable: the F# compiler gives each union and record in such a project a `__DebugDisplay` method that calls `sprintf "%+A"`, and the runtime keeps it alive.
+- A call to `sprintf`, `printf`, `failwithf` or any `%` format in your code or in a package you use. These compile and publish with a warning at best, then crash or misformat when run under AOT. Use string concatenation, interpolation or `String.Format`-free helpers instead.
+- A package that was not built `--reflectionfree`. Check with `-p:TrimmerSingleWarn=false`, which lists the individual warnings, and `-p:IlcGenerateDgmlFile=true`, which writes the dependency graph to `obj/Release/<tfm>/<rid>/native/*.scan.dgml.xml`, so you can search backwards from the warned `FSharp.Core` method to the code that reaches it.
 
-The same two codes appear for an app that loads YAML config (`ConfigFiles.parseYaml`, `Command.parseWithConfigFiles`), for the same reason; suppress them the same way. Config files are checked in the published `Flap.Sample` binary (`sample.yaml`, `--config`). Under Fable, `ConfigFiles.parseYaml` / `parseJson` and `Command.tryParseIn` with `ParseInput.withConfig` work (checked in `samples/Flap.Fable`); reading files and `Dirs` are .NET only, so pass the text in yourself.
+`scripts/check-aot-samples.sh` publishes every sample in this repository that sets `PublishAot` and runs it, which is how Flap checks this.
+
+The config files are checked in the published `Flap.Sample` binary (`sample.yaml`, `--config`). Under Fable, `ConfigFiles.parseYaml` / `parseJson` and `Command.tryParseIn` with `ParseInput.withConfig` work (checked in `samples/Flap.Fable`); reading files and `Dirs` are .NET only, so pass the text in yourself.
 
 ## Fable
 

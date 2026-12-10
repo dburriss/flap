@@ -189,7 +189,6 @@ The `...With` functions are pure: `env` is a lookup and `os` is `Os.Linux`, `Os.
 
 ## Native AOT and Fable
 
-No reflection and no `sprintf`. `Flexi.Yaml` needs `<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>` in a Native AOT app
-that loads YAML (the same line `Output` needs). Under Fable, `ConfigFiles.parse*`, `Config`, `tryParseIn`
+No reflection and no `sprintf`; loading YAML publishes as Native AOT with no suppression. Under Fable, `ConfigFiles.parse*`, `Config`, `tryParseIn`
 and `App.envPrefix` work; `loadFile`, `ConfigSearch.defaultFor` / `load`, `parseWithConfigFiles` and the `Dirs`
 readers are .NET only, so read the text yourself and pass it to `parseYaml` or `parseJson`.

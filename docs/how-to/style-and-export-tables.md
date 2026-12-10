@@ -142,6 +142,6 @@ $ app list -o yaml
 
 - **JSON** is an array of objects, one property per column in column order, with `null`, booleans and numbers typed from the cell value (a `NaN` or infinite float is `null`). `Output.toJson table` returns the `JsonValue` (from `Flexi.Json`) if you want to change it first.
 - **YAML** is a sequence of mappings in the same shape. Text that would read back as another type (`yes`, `007`, `null`, `2024-01-01`, `a: b`) is quoted by the emitter. `Output.toYaml table` returns the `YamlValue` (from `Flexi.Yaml`).
-- **Native AOT:** an app that calls `Output` needs `<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>`; see [AOT and Fable](aot-and-fable.md#output-render-and-the-il2104--il3053-warnings).
+- **Native AOT:** `Output` publishes as Native AOT with no suppression; if `IL2104` or `IL3053` appear, see [AOT and Fable](aot-and-fable.md#il2104--il3053-warnings-from-fsharpcore).
 
 `samples/Flap.Sample` shows it: `sample demo table` draws a rounded, themed table with a title, caption and footer, and `sample demo table -o json` (or `yaml`, `csv`, `tsv`, `markdown`) prints the same rows as data.
