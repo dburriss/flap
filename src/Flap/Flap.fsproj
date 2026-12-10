@@ -82,8 +82,8 @@ Option aliases appear in help after the long name, and `app help remote add` sho
   </ItemGroup>
   <ItemGroup>
     <!-- Structured output (Output.toJson, Output.toYaml): both are dependency-free, AOT and Fable compatible. -->
-    <PackageReference Include="Flexi.Json" Version="0.2.1" />
-    <PackageReference Include="Flexi.Yaml" Version="0.2.1" />
+    <PackageReference Include="Flexi.Json" Version="0.3.0" />
+    <PackageReference Include="Flexi.Yaml" Version="0.3.1" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Messages.fs" />

@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Native AOT: an app that publishes with `PublishAot` and `TreatWarningsAsErrors` no longer fails with `IL2104` and `IL3053` from `FSharp.Core` when it reaches `Output` or the plugin describe path. The cause was `Flexi.Json` and `Flexi.Yaml`: they were not built `--reflectionfree`, so the F# compiler gave their unions and records a `__DebugDisplay` that made FSharp.Core's reflection-based formatter reachable. Updated to `Flexi.Json` 0.3.0 and `Flexi.Yaml` 0.3.1, which are. The `<NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>` workaround is no longer needed and can be removed.
 - `plugin list` shows the version recorded in `index.json` for a managed plugin that does not describe itself (the describe version still wins), instead of an empty cell.
 - A global arg given before a subcommand (`app --output json values`) is now that subcommand's value, not its default.
 - Help, usage and error text wraps on grapheme clusters, so emoji sequences and combining marks are never split.
