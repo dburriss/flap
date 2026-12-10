@@ -11,10 +11,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);NU1903</NoWarn>
-    <!-- `list` uses Output.render, which reaches Flexi.Yaml; its YamlValue has a [<StructuredFormatDisplay>] that the AOT
-         analyser reports as IL2104/IL3053. It only runs on ToString() of a YamlValue, which Output never does (same
-         line as Flap.Sample). -->
-    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

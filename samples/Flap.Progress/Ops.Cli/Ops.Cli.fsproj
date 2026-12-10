@@ -9,8 +9,6 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);NU1903</NoWarn>
-    <!-- FSharp.Core itself raises trim/AOT analysis warnings; they are not ours to fix. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053</WarningsNotAsErrors>
   </PropertyGroup>
 
   <!-- Organised by slice: one folder per command. Shared.fs holds the lock-based ports, LoopPorts.fs the mailbox-based ones. -->
