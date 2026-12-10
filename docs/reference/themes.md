@@ -163,20 +163,20 @@ Light, inspired by Gruvbox Light. Contrast is against the background `#FBF1C7`.
 
 ![Help output in the summer theme](../images/themes/summer.svg)
 
-Light, blue and white with an orange accent. Contrast is against the background `#FFFFFF`.
+Light, blue and white with orange accents. Contrast is against the background `#FFFFFF`.
 
 | Element | Colour | Contrast |
 |---|---|---|
-| `Header` | `#111111` | 18.9:1 |
-| `Literal` | `#285DAB` | 6.5:1 |
-| `Placeholder` | `#1E4A8C` | 8.7:1 |
+| `Header` | `#0A2A5E` | 13.9:1 |
+| `Literal` | `#0071B8` | 5.2:1 |
+| `Placeholder` | `#B84E00` | 5.1:1 |
 | `Muted` | `#666666` | 5.7:1 |
-| `Accent` | `#B84E00` | 5.1:1 |
+| `Accent` | `#9E4300` | 6.4:1 |
 | `Success` | `#007A00` | 5.5:1 |
 | `Warning` | `#9A5B00` | 5.4:1 |
 | `Failure` | `#D90000` | 5.3:1 |
-| `Info` | `#285DAB` | 6.5:1 |
-| `Link` | `#285DAB` (underlined) | 6.5:1 |
+| `Info` | `#0071B8` | 5.2:1 |
+| `Link` | `#0071B8` (underlined) | 5.2:1 |
 | `Tip` | `#0B6378` | 6.8:1 |
 
 ## FIGlet banners
@@ -236,7 +236,7 @@ Letters `#3C3836` (`Header`, 10.2:1), gradient end `#8F3F71` (`Accent`, 5.9:1), 
 
 ![FIGlet banner in the summer theme](../images/themes/summer-figlet.svg)
 
-Letters `#111111` (`Header`, 18.9:1), gradient end `#B84E00` (`Accent`, 5.1:1), against `#FFFFFF`. At 16 colours: the terminal's own colour, bold.
+Letters `#0A2A5E` (`Header`, 13.9:1), gradient end `#9E4300` (`Accent`, 6.4:1), against `#FFFFFF`. At 16 colours: the terminal's own colour, bold.
 
 ## Calendars
 
@@ -336,10 +336,10 @@ Title bold, weekday names, week numbers, neighbouring days and border dim, weeke
 
 | Part | Element | Colour | Contrast | At 16 colours |
 |---|---|---|---|---|
-| Title | `Header` | `#111111` | 18.9:1 | terminal default |
+| Title | `Header` | `#0A2A5E` | 13.9:1 | terminal default |
 | Weekday names, week numbers, neighbouring days, border | `Muted` | `#666666` | 5.7:1 | `BrightBlack` |
-| Weekends | `Placeholder` | `#1E4A8C` | 8.7:1 | `Magenta` |
-| Today | `Accent` | `#B84E00` | 5.1:1 | `Cyan` |
+| Weekends | `Placeholder` | `#B84E00` | 5.1:1 | `Magenta` |
+| Today | `Accent` | `#9E4300` | 6.4:1 | `Cyan` |
 | Marked days | `Warning` | `#9A5B00` | 5.4:1 | `Yellow` |
 
 ## API
