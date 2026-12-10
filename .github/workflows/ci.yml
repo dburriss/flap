@@ -80,6 +80,13 @@ jobs:
         working-directory: src/Flap.Tui
         run: dotnet fable --lang js
 
+      # Flap.Console must type-check as TypeScript under `tsc --strict` (Flap itself does not yet; those errors are ignored).
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Type-check Flap.Console as TypeScript
+        run: scripts/check-fable-ts.sh
+
   aot:
     name: Native AOT samples
     runs-on: ubuntu-latest
