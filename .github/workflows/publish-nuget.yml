@@ -6,6 +6,7 @@ on:
       - 'flap-v*'          # e.g., flap-v1.2.3
       - 'flap-console-v*'  # e.g., flap-console-v1.2.3
       - 'flap-testing-v*'  # e.g., flap-testing-v1.2.3
+      - 'flap-tui-v*'      # e.g., flap-tui-v1.2.3
       - 'flap-plugins-dotnet-v*'  # e.g., flap-plugins-dotnet-v1.2.3
   workflow_dispatch:
 
@@ -28,7 +29,7 @@ jobs:
           global-json-file: global.json
 
       # Packages are released independently; the tag names the package and its version,
-      # e.g. flap-console-v1.2.3 or flap-testing-v1.2.3. (workflow_dispatch must be run from such a tag.)
+      # e.g. flap-console-v1.2.3, flap-testing-v1.2.3 or flap-tui-v1.2.3. (workflow_dispatch must be run from such a tag.)
       - name: Derive package and version from tag
         id: version
         run: |
@@ -39,10 +40,11 @@ jobs:
             flap)         package=Flap ;;
             flap-console) package=Flap.Console ;;
             flap-testing) package=Flap.Testing ;;
+            flap-tui) package=Flap.Tui ;;
             flap-plugins-dotnet) package=Flap.Plugins.Dotnet ;;
-            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z or flap-plugins-dotnet-vX.Y.Z"; exit 1 ;;
+            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-tui-vX.Y.Z or flap-plugins-dotnet-vX.Y.Z"; exit 1 ;;
           esac
-          # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console and the dependency of Flap.Testing and
+          # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console and the dependency of Flap.Testing, Flap.Tui and
           # Flap.Plugins.Dotnet on Flap are taken from it), so the tag must match it. ./publish.sh keeps them in sync.
           fsproj_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "src/$package/$package.fsproj")
           if [ "$fsproj_version" != "$version" ]; then

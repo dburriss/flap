@@ -41,12 +41,13 @@ jobs:
           dotnet pack src/Flap.Console/Flap.Console.fsproj --configuration Release --output ./artifacts
           dotnet pack src/Flap/Flap.fsproj --configuration Release --output ./artifacts
           dotnet pack src/Flap.Testing/Flap.Testing.fsproj --configuration Release --output ./artifacts
+          dotnet pack src/Flap.Tui/Flap.Tui.fsproj --configuration Release --output ./artifacts
           dotnet pack src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj --configuration Release --output ./artifacts
 
       # Fable compiles from the F# sources under fable/ in the package; fail if they go missing.
       - name: Verify packages ship F# sources
         run: |
-          for pkg in Flap Flap.Console; do
+          for pkg in Flap Flap.Console Flap.Tui; do
             nupkg=$(ls ./artifacts/$pkg.[0-9]*.nupkg)
             listing=$(unzip -Z1 "$nupkg")
             echo "$listing" | grep -qx "fable/$pkg.fsproj" || { echo "::error::$nupkg is missing fable/$pkg.fsproj"; exit 1; }
@@ -74,8 +75,13 @@ jobs:
         working-directory: samples/Flap.Fable
         run: dotnet fable --lang js
 
+      # Flap.Tui's pure core must compile under Fable (the real terminal driver is empty there).
+      - name: Compile Flap.Tui to JavaScript
+        working-directory: src/Flap.Tui
+        run: dotnet fable --lang js
+
   aot:
-    name: Native AOT sample
+    name: Native AOT samples
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -85,8 +91,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Publish Native AOT
-        run: dotnet publish samples/Flap.Sample -c Release -r linux-x64
-
-      - name: Run the published binary
-        run: ./samples/Flap.Sample/bin/Release/net10.0/linux-x64/publish/Flap.Sample --help
+      # Publishes every sample that sets PublishAot (warnings are errors, so trim/AOT warnings fail) and runs each with --help.
+      - name: Publish and run the AOT samples
+        run: RID=linux-x64 scripts/check-aot-samples.sh

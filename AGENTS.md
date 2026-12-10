@@ -28,12 +28,12 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 - If a change seems experimental or risky, ask permission before branching.
 
 ## Releasing
-- `Flap`, `Flap.Console` and `Flap.Testing` are released independently, each with its own `<Version>`, `<PackageReleaseNotes>` and `CHANGELOG.md`.
-- Run `./publish.sh flap`, `./publish.sh console` or `./publish.sh testing` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z` / `flap-testing-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
-- Release `Flap.Console` first when `Flap` needs a newer `Flap.Console` than the one on NuGet: `Flap`'s dependency version is the `Flap.Console` `<Version>` at pack time. Likewise release `Flap` first when `Flap.Testing` needs a newer `Flap` (its dependency is the `Flap` `<Version>` at pack time).
+- `Flap`, `Flap.Console`, `Flap.Testing` and `Flap.Tui` are released independently, each with its own `<Version>`, `<PackageReleaseNotes>` and `CHANGELOG.md`.
+- Run `./publish.sh flap`, `./publish.sh console`, `./publish.sh testing` or `./publish.sh tui` (`--dry-run` first): it bumps that package's `<Version>` (and `<PackageReleaseNotes>`) in its `.fsproj`, rolls its `CHANGELOG.md`, commits and tags `flap-vX.Y.Z` / `flap-console-vX.Y.Z` / `flap-testing-vX.Y.Z` / `flap-tui-vX.Y.Z`. Pushing the tag triggers `.github/workflows/publish-nuget.yml`, which publishes that package to NuGet via Trusted Publishing and creates a GitHub Release (needs the `NUGET_USER` secret and a nuget.org policy naming `publish-nuget.yml`).
+- Release `Flap.Console` first when `Flap` needs a newer `Flap.Console` than the one on NuGet: `Flap`'s dependency version is the `Flap.Console` `<Version>` at pack time. Likewise release `Flap` first when `Flap.Testing` needs a newer `Flap` (its dependency is the `Flap` `<Version>` at pack time); `Flap.Tui` depends on both `Flap` and `Flap.Console` the same way.
 - CI checks the tag matches the package's `<Version>`; don't hand-edit `<Version>` or `<PackageReleaseNotes>` (`publish.sh` does).
 
 ## Commits & changelog
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, ...; `!` or `BREAKING CHANGE:` for breaking changes).
-- Record every user- or developer-facing change in the affected package's `CHANGELOG.md` (`src/Flap/`, `src/Flap.Console/` or `src/Flap.Testing/`) under `## [Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added / Changed / Deprecated / Removed / Fixed / Security).
+- Record every user- or developer-facing change in the affected package's `CHANGELOG.md` (`src/Flap/`, `src/Flap.Console/`, `src/Flap.Testing/` or `src/Flap.Tui/`) under `## [Unreleased]`, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (Added / Changed / Deprecated / Removed / Fixed / Security).
 - Don't log documentation-only changes (README, `AGENTS.md`, `CLAUDE.md`, docs, comments) in the changelog.
