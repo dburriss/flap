@@ -122,7 +122,7 @@ module Markup =
         | _ -> None
 
     // Apply the words of one tag to the current style. Errors have no position yet.
-    let rec private applyWords (ws: string list) (style: Style) : Result<Style, string -> int -> MarkupError> =
+    let rec private applyWords (ws: string list) (style: Style) : Result<Style, int -> MarkupError> =
         match ws with
         | [] -> Ok style
         | w :: rest ->
@@ -133,14 +133,14 @@ module Markup =
 
                 match Link.tryUrl url with
                 | Some u -> applyWords rest (Style.link u style)
-                | None -> Error(fun _ pos -> BadLink(url, pos))
+                | None -> Error(fun pos -> BadLink(url, pos))
             elif lw = "on" then
                 match rest with
                 | c :: rest2 ->
                     match colourOf (c.ToLowerInvariant()) with
                     | Some col -> applyWords rest2 (Style.bg col style)
-                    | None -> Error(fun _ pos -> BadColour("on " + c, pos))
-                | [] -> Error(fun _ pos -> BadColour("on", pos))
+                    | None -> Error(fun pos -> BadColour("on " + c, pos))
+                | [] -> Error(fun pos -> BadColour("on", pos))
             else
                 match attribute lw with
                 | Some f -> applyWords rest (f style)
@@ -148,11 +148,11 @@ module Markup =
                     if startsWith "#" lw || startsWith "ansi256:" lw then
                         match colourOf lw with
                         | Some col -> applyWords rest (Style.fg col style)
-                        | None -> Error(fun _ pos -> BadColour(w, pos))
+                        | None -> Error(fun pos -> BadColour(w, pos))
                     else
                         match Color.tryName lw with
                         | Some col -> applyWords rest (Style.fg col style)
-                        | None -> Error(fun _ pos -> UnknownTag(w, pos))
+                        | None -> Error(fun pos -> UnknownTag(w, pos))
 
     // Whether two tags have the same words, ignoring order, case and spacing.
     let private sameWords (a: string) (b: string) : bool =
@@ -268,7 +268,7 @@ module Markup =
                                 cur.Value <- (if bare then { styled with Link = Some pendingLink } else styled)
                                 i.Value <- j + 1
                             | Error mk ->
-                                let err = mk content i0
+                                let err = mk i0
 
                                 match err with
                                 | BadLink _ -> fail err (Link.sanitiseText literal) (j + 1)

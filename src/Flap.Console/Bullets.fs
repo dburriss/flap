@@ -140,15 +140,16 @@ module Bullets =
         if n < 1 then
             string n
         else
-            let sb = System.Text.StringBuilder()
+            // not StringBuilder.Insert: Fable's TypeScript library does not have it
+            let mutable letters = ""
             let mutable rest = n
 
             while rest > 0 do
                 let r = (rest - 1) % 26
-                sb.Insert(0, char (int 'a' + r)) |> ignore
+                letters <- string (char (int 'a' + r)) + letters
                 rest <- (rest - 1) / 26
 
-            sb.ToString()
+            letters
 
     let private numberText (style: NumberStyle) (path: int list) : string =
         let n = List.last path

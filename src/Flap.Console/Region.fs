@@ -116,16 +116,18 @@ module Region =
         | _ ->
             let avail = max 0 (total - max 0 gap * (sizes.Length - 1))
 
+            // a plain loop: Fable's TypeScript library types `List.mapFold` with the arguments swapped
             let fixedShares, left =
-                sizes
-                |> List.mapFold
-                    (fun left size ->
-                        match size with
-                        | RegionSize.Fixed k ->
-                            let w = min (max 0 k) left
-                            Some w, left - w
-                        | _ -> None, left)
-                    avail
+                let mutable left = avail
+                let shares =
+                    [ for size in sizes do
+                          match size with
+                          | RegionSize.Fixed k ->
+                              let w = min (max 0 k) left
+                              left <- left - w
+                              Some w
+                          | _ -> None ]
+                shares, left
 
             let weight size =
                 match size with
