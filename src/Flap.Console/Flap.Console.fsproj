@@ -8,8 +8,13 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Console</PackageId>
-    <Version>0.1.0-beta1</Version>
-    <PackageReleaseNotes>Prompts in the `Ask` module: `Ask.text`, `Ask.confirm`, `Ask.select`, `Ask.multiSelect`, `Ask.password` and `Ask.editor` (.NET only), each a pure state machine (`update` / `view`) run against a fakeable `TerminalInput` (`Key`, `TerminalInput.scripted`), with defaults, validation, filtering and paging.
+    <Version>0.1.0</Version>
+    <PackageReleaseNotes>`Theme.smiley`, a light blue and white theme with orange accents (banners use the `small` FIGlet font). It is in `Theme.all` and `Theme.names`.
+`Region.place region width height` and the `RegionBox` record: the named regions with their top-left cell and size when drawn by `Region.renderIn`, so a position (a mouse click in a TUI) can be turned into the region it falls in. `Region.measure` gives sizes only.
+`EditBuffer` module: a pure single-line edit buffer, `{ Text; Cursor }` with the cursor a grapheme index, for text inputs. Insert (a typed character or a paste; line breaks and tabs become a space, escape sequences and control characters are dropped), `backspace`, `delete`, `left`, `right`, `toStart`, `toEnd`, `wordLeft`, `wordRight`, `deleteWordLeft`, `deleteWordRight`, `killToEnd`, `killToStart`, `ofText`, `clear`, `cursorColumn`, and `window` / `windowFrom` for a field narrower than the text (wide characters count as two columns and are never cut). The prompts do not use it yet.
+`Region.leafIn name size draw`: a leaf whose draw function takes the width and the height it gets, so a list, viewport or table can page without recomputing the height. With no height it is told `Region.unboundedHeight` (`Int32.MaxValue`). `Region.leaf` is unchanged. This adds a union case, `RegionLeafIn`, so an exhaustive match on `Region` outside the library needs a new arm.
+`Viewport` module: the pure parts of a scrolling list, public so other list widgets can reuse them: `Viewport.windowStart` (first visible row for a cursor), `Viewport.navigate` (cursor move for Up, Down, PageUp, PageDown, Home and End), `Viewport.filter` (case-insensitive substring filter, prefix matches first) and `Viewport.clamp`. `Ask.select` and `Ask.multiSelect` now use it; their behaviour is unchanged.
+Prompts in the `Ask` module: `Ask.text`, `Ask.confirm`, `Ask.select`, `Ask.multiSelect`, `Ask.password` and `Ask.editor` (.NET only), each a pure state machine (`update` / `view`) run against a fakeable `TerminalInput` (`Key`, `TerminalInput.scripted`), with defaults, validation, filtering and paging.
 Non-interactive fallback for prompts: with no terminal or `CI` set, a prompt follows `NonInteractive` (`UseDefault`, `Fail` or `Ask`), set with `Ask.withNonInteractive`; a password never takes a default and fails with `PromptError.NotInteractive`.
 `Ask.ifMissing value ask`: use an argument's value when given, otherwise ask.
 Progress lines you compose: a `LineColumn` list (`Message`, `Spin`, `Bar`, `Percent`, `Eta`, `Rate`, `Icon` and more) rendered by `Line.render`, or written as a template with `Line.ofTemplate` such as `"{spinner} {msg} {bar} {pos:bytes}/{len:bytes} {eta}"`, with `Format.bytes`, `duration`, `rate` and `eta`.
@@ -38,6 +43,7 @@ ANSI to HTML on any string: `Ansi.toHtml`, `toHtmlPage`, `toPlain`, `settle` and
 **Breaking:** `PromptMachine.View` takes a `Look` (colour level, theme, glyphs) in place of the `ColourLevel`; only code that builds a `PromptMachine` by hand is affected.
 Spinners and progress now default to stderr (`Terminal.stderr ()`), so piping stdout no longer captures them; `Terminal.system ()` still writes to stdout.
 `Driver.progress` redraws at most every 50 ms and skips unchanged lines; the first and final updates are always drawn.
+Native AOT: `Tree.render` no longer uses `sprintf` for the `(N hidden)` hint of a collapsed node. That one call made FSharp.Core's printf machinery reachable, so an app that rendered a tree failed to publish as Native AOT with `IL2104` and `IL3053`.
 Truncating and wrapping now cut between grapheme clusters, never inside one, across `Width`, tables, panels, trees, progress lines, grids and prompts.
 `Width` counts ZWJ emoji, flags, skin tones, variation selectors, combining marks and common emoji such as ✅ and ⭐ with terminal-matching widths, so aligned columns stay aligned.
 Nested styles no longer lose the outer style: in `Paint.red ("a" + Paint.bold "b" + "c")` the `c` is red again.

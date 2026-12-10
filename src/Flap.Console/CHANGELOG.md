@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Added
 
 - `Theme.smiley`, a light blue and white theme with orange accents (banners use the `small` FIGlet font). It is in `Theme.all` and `Theme.names`.
