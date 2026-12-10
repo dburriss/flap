@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Added
 
 - Handlers: `Context.Look` is a `Flap.Console.Look` for the run (stdout's colour level, `Theme`, and the glyph set the terminal can show), so the components of a full-screen UI draw as help and errors do. Code that builds a `Context` by hand needs the new field.

@@ -8,8 +8,16 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap</PackageId>
-    <Version>0.1.0-beta1</Version>
-    <PackageReleaseNotes>Args: `Arg.typed` returns an `ArgKey&lt;'T&gt;` (added with `Command.argKey`, read with `Matches.get`, `tryGet`, `getAll`) so values are read without string ids.
+    <Version>0.1.0</Version>
+    <PackageReleaseNotes>Handlers: `Context.Look` is a `Flap.Console.Look` for the run (stdout's colour level, `Theme`, and the glyph set the terminal can show), so the components of a full-screen UI draw as help and errors do. Code that builds a `Context` by hand needs the new field.
+App: `App.themeFlag id` names an option the end user can choose the theme with (`--theme winter`). It is read from the command line before parsing, so help and errors use it too, and it wins over `App.themeFromEnv` and `App.theme`; `Look.ThemeFlag` holds it and `App.check` rejects an id that is not an option of the root command.
+Handlers: `Context.Theme` is the run's theme as stdout can show it (the app's theme, `--theme` and `App.themeFromEnv` included, downgraded to stdout's colour level), so a handler that draws on stdout matches help and errors. Code that builds a `Context` by hand needs the new field.
+Plugins: an `Installer` says what plugin name a source stands for (`Plan`, with `InstallPlan`), reports a version and state (`Fetched.Version`, `State`), and can undo what it did outside the plugin's folder (`Remove`, with `InstalledPlugin`). Build installers with `Installer.create`, `withPin`, `withPlan` and `withRemove`, and results with `Fetched.create`, `withVersion` and `withState`.
+Plugins: `plugin install --name NAME` overrides the planned plugin name (also the way out of a name collision).
+Plugins: `index.json` records the `Installer.Id` and the installer's `State` (still `indexVersion` 1; older files are read as before), and a managed plugin may be an index entry whose `Path` is anywhere, found by `scan` as well as `&lt;name&gt;/&lt;prefix&gt;&lt;name&gt;`.
+Plugins: `App.check` reports an installer with an empty id and installers that share an id.
+Plugins: `PluginHostOptions.passEnv` and `passEnvTo` set variables for every plugin, or one by name, when it is launched; the rule gets the environment lookup.
+Args: `Arg.typed` returns an `ArgKey&lt;'T&gt;` (added with `Command.argKey`, read with `Matches.get`, `tryGet`, `getAll`) so values are read without string ids.
 Args: `Arg.parser` / `parserWith` / `typedWith` check each value with a typed parser, and `Arg.checkValue` checks one value against possible values, parser and validator.
 Args: typed and computed defaults with `Arg.defaultTyped` and `Arg.defaultWith`, and conditional defaults with `Arg.defaultValueIf`, `defaultValueIfPresent` and `defaultValueIfs`.
 Args: `Arg.negatable` (`--no-&lt;long&gt;`), `overridesWith`, `defaultMissingValue`, `requireEquals`, `exclusive` and the value-conditional requirements `requiredIfEq`, `requiredIfEqAny`, `requiredIfEqAll` and `requiredUnlessAll`.
@@ -43,6 +51,10 @@ Plugins: `Command.plugin` / `pluginWith` make a program a plugin of a host, `Plu
 Plugins: the host side with `Plugins.enable`, `describe`, `attach`, and `run` / `runTask` / `runAsync` (and `...With` variants), driven by a `PluginEnv`; Windows `.cmd` / `.bat` plugins and dynamic completions inside plugins are supported.
 Plugins: a `plugin` management subcommand (list, install, remove and more) with `Installer`s for where plugins come from, configured through `PluginHostOptions`.
 Errors: `Command.renderErrorWith` draws an error as `Command.parse` does.
+**Breaking:** `Installer` gained fields (`Id`, `Plan`, `Remove`), and `FetchRequest` (`State`), `Fetched` (`Version`, `State`) and `IndexEntry` (`Installer`, `State`) too, so a hand-built record no longer compiles. Migrate a custom installer to `Installer.create id name recognises fetch` (plus `Installer.withPin` when `SupportsPin` was true), and return `Fetched.create path source` from `Fetch`. `Installer.localFile` is built the same way, with the id `local-file`; its behaviour is unchanged.
+**Breaking:** `upgrade` and `remove` find an installer by the `Id` recorded in the index, not by running `Recognises` on the source again; an index entry without one (written by an older Flap) still uses `Recognises`.
+Plugins: the plugin name comes from the installer's `Plan` (by default the last path segment, as before) instead of being derived by the host; the "cannot make a plugin name" error now suggests `--name`.
+Plugins: `plugin remove` runs the installer's `Remove` hook first and deletes nothing when it fails. The version in the index is the one the plugin describes, else the one the installer reported.
 **Breaking:** a program is now an `App` (a command tree with `AppOptions` and `Look`, lifted with `App.ofCommand`), and root-only settings such as colour and theme moved from `Command` to `App`, so a subcommand cannot carry them.
 **Breaking:** the parser returns data. `ParseError` no longer carries pre-rendered usage or width, and is drawn with `ParseError.renderUsing` and a `HelpContext`; the `ParseError` module now comes after `Help`.
 **Breaking:** the combinatorial parse and run functions are replaced by `...In` functions taking a `ParseInput`, and `Command.parseIn` returns a `Result` instead of calling `exit`; `tryParseWithTty`, `tryParseWithConfig` and similar are removed.
@@ -52,6 +64,8 @@ Errors: `Command.renderErrorWith` draws an error as `Command.parse` does.
 **Breaking (output):** the usage line spells out required options (`Usage: app --name &lt;NAME&gt; [OPTIONS] &lt;INPUT&gt;`).
 `Command.check` now also rejects duplicate subcommand names, empty arg ids, a required arg with a default, and invalid references in conditional rules.
 `@file` response files are expanded by the pure functions when the input has a reader.
+Native AOT: an app that publishes with `PublishAot` and `TreatWarningsAsErrors` no longer fails with `IL2104` and `IL3053` from `FSharp.Core` when it reaches `Output` or the plugin describe path. The cause was `Flexi.Json` and `Flexi.Yaml`: they were not built `--reflectionfree`, so the F# compiler gave their unions and records a `__DebugDisplay` that made FSharp.Core's reflection-based formatter reachable. Updated to `Flexi.Json` 0.3.0 and `Flexi.Yaml` 0.3.1, which are. The `&lt;NoWarn&gt;$(NoWarn);IL2104;IL3053&lt;/NoWarn&gt;` workaround is no longer needed and can be removed.
+`plugin list` shows the version recorded in `index.json` for a managed plugin that does not describe itself (the describe version still wins), instead of an empty cell.
 A global arg given before a subcommand (`app --output json values`) is now that subcommand's value, not its default.
 Help, usage and error text wraps on grapheme clusters, so emoji sequences and combining marks are never split.
 A default on an arg with `Arg.delimiter` is split into separate values.
