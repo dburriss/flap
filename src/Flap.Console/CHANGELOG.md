@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-10
+
 ### Added
 
 - `Terminal.withColour level term`: the terminal with another colour level, keeping `SupportsColour` in step. `Terminal.system ()` and `Terminal.stderr ()` read only the environment, so an app's `--no-color` option had no way to reach a spinner, progress bar or prompt; `Terminal.stderr () |> Terminal.withColour NoColour` does.
