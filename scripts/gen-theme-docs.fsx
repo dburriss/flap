@@ -16,6 +16,7 @@ let background (t: Theme) : string =
     | "coffee" -> "FBF3E8"
     | "sand" -> "FDF6E3"
     | "harvest" -> "FBF1C7"
+    | "summer" -> "FFFFFF"
     | _ -> "000000"
 
 let hexOf (c: Color) : string =

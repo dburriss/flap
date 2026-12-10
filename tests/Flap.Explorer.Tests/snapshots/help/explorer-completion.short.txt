@@ -10,7 +10,7 @@ Options:
       --instructions  Print how to install the script instead of the script
       --theme <NAME>  Colour theme (or set EXPLORER_THEME) [possible values:
                       default, cyberpunk, winter, vampire, coffee, sand,
-                      harvest]
+                      harvest, summer]
       --ascii         Draw with ASCII symbols and borders
   -h, --help          Print help (see more with '--help')
 

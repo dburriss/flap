@@ -147,8 +147,8 @@ let ``the bundled fonts have the heights of their FIGlet originals`` () =
 [<Fact>]
 let ``forTheme gives each built-in theme its own font`` () =
     let fonts = Theme.all |> List.map (fun t -> (Figlet.forTheme t).FontName)
-    Assert.Equal<string list>([ "standard"; "digital"; "big"; "lean"; "script"; "slant"; "banner" ], fonts)
-    Assert.Equal(7, fonts |> List.distinct |> List.length)
+    Assert.Equal<string list>([ "standard"; "digital"; "big"; "lean"; "script"; "slant"; "banner"; "small" ], fonts)
+    Assert.Equal(8, fonts |> List.distinct |> List.length)
 
 [<Fact>]
 let ``forTheme is standard for a custom theme or an unknown name and ignores case`` () =

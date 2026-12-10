@@ -20,6 +20,7 @@ let private backgrounds (t: Theme) : Color list =
         | "coffee" -> "FBF3E8"
         | "sand" -> "FDF6E3"
         | "harvest" -> "FBF1C7"
+        | "summer" -> "FFFFFF"
         | _ -> "000000"
 
     let typical =

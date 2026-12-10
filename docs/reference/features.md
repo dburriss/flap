@@ -158,7 +158,7 @@ A standalone package: use it without Flap for your own output. See [Colour outpu
 | Colour level detected and colours downgraded to fit | `Capability.colourLevel`, `Color.downgrade`, `Style.renderAt` |
 | Write styled text, downgraded or stripped for the stream | `Terminal.print`, `println` |
 | Markup: `[bold red]Error:[/] file [underline]x[/]` | `Markup.render`, `Terminal.printMarkup` |
-| Themes: ten roles, six named themes at WCAG AA contrast, or your own | `Theme`, `Theme.tryFind`, `Theme.downgrade` |
+| Themes: ten roles, seven named themes at WCAG AA contrast, or your own | `Theme`, `Theme.tryFind`, `Theme.downgrade` |
 | Hyperlinks (OSC 8) with a plain fallback | `Style.link`, `Terminal.link`, `[link=url]` |
 | Symbols (`✔ ✘ ⚠ ℹ →`) with ASCII fallbacks | `Symbols.glyph`, `[icon=success]`, `GlyphSet` |
 | Display width by grapheme cluster (emoji, flags, CJK, combining marks; Unicode 17) | `Width` ([explanation](../explanation/how-width-is-measured.md)) |

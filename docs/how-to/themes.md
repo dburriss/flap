@@ -26,7 +26,7 @@ A theme only takes effect where colour does: it is off for pipes, `NO_COLOR` and
 
 ## Pick a theme by name
 
-Named themes are `cyberpunk`, `winter` and `vampire` for dark terminals, `coffee`, `sand` and `harvest` for light ones, and `default`, which uses the terminal's own palette. Look one up with `Theme.tryFind` (case-insensitive); `Theme.names` lists them and `Theme.all` has the themes themselves, each with its `Name` and `Background` (`Light`, `Dark` or `Adaptive`):
+Named themes are `cyberpunk`, `winter` and `vampire` for dark terminals, `coffee`, `sand`, `harvest` and `summer` for light ones, and `default`, which uses the terminal's own palette. Look one up with `Theme.tryFind` (case-insensitive); `Theme.names` lists them and `Theme.all` has the themes themselves, each with its `Name` and `Background` (`Light`, `Dark` or `Adaptive`):
 
 ```fsharp
 match Theme.tryFind "Winter" with

@@ -25,12 +25,12 @@ _explorer() {
     done
     if (( skip )); then
         case "$cmd,$lastopt" in
-        'explorer,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
+        'explorer,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'summer') ;;
         'explorer__tui,-l'|'explorer__tui,--level') vals=('debug' 'info' 'warn' 'error') ;;
-        'explorer__tui,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
+        'explorer__tui,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'summer') ;;
         'explorer__list,-l'|'explorer__list,--level') vals=('debug' 'info' 'warn' 'error') ;;
-        'explorer__list,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
-        'explorer__completion,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest') ;;
+        'explorer__list,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'summer') ;;
+        'explorer__completion,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'summer') ;;
         esac
     else
         case "$cmd" in

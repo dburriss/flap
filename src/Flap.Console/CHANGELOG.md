@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Theme.summer`, a light blue and white theme with an orange accent (banners use the `small` FIGlet font). It is in `Theme.all` and `Theme.names`.
 - `Region.place region width height` and the `RegionBox` record: the named regions with their top-left cell and size when drawn by `Region.renderIn`, so a position (a mouse click in a TUI) can be turned into the region it falls in. `Region.measure` gives sizes only.
 - `EditBuffer` module: a pure single-line edit buffer, `{ Text; Cursor }` with the cursor a grapheme index, for text inputs. Insert (a typed character or a paste; line breaks and tabs become a space, escape sequences and control characters are dropped), `backspace`, `delete`, `left`, `right`, `toStart`, `toEnd`, `wordLeft`, `wordRight`, `deleteWordLeft`, `deleteWordRight`, `killToEnd`, `killToStart`, `ofText`, `clear`, `cursorColumn`, and `window` / `windowFrom` for a field narrower than the text (wide characters count as two columns and are never cut). The prompts do not use it yet.
 - `Region.leafIn name size draw`: a leaf whose draw function takes the width and the height it gets, so a list, viewport or table can page without recomputing the height. With no height it is told `Region.unboundedHeight` (`Int32.MaxValue`). `Region.leaf` is unchanged. This adds a union case, `RegionLeafIn`, so an exhaustive match on `Region` outside the library needs a new arm.

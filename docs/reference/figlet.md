@@ -25,7 +25,7 @@ A font is data, and the nine fonts below are bundled as strings in the library, 
 | Font | Lines | Style | Built-in theme |
 |---|---|---|---|
 | `Figlet.standard` | 6 | plain and heavy | `default`, and any theme that is not built in |
-| `Figlet.small` | 5 | compact `standard` | for narrow widths |
+| `Figlet.small` | 5 | compact `standard` | `summer`, and for narrow widths |
 | `Figlet.mini` | 4 | the smallest | for very narrow widths |
 | `Figlet.digital` | 3 | letters in `+-+` boxes | `cyberpunk` |
 | `Figlet.lean` | 8 | jagged, slanted strokes | `vampire` |
@@ -286,6 +286,7 @@ Figlet.renderThemed Theme.cyberpunk TrueColour "Flap"
 | `coffee` | `script` | 7 | `#4C3A2E` (9.8:1) | `#8A3FA0` (5.8:1) | terminal default (bold) |
 | `sand` | `slant` | 6 | `#3B4A4F` (8.5:1) | `#8A3B8F` (6.3:1) | terminal default (bold) |
 | `harvest` | `banner` | 8 | `#3C3836` (10.2:1) | `#8F3F71` (5.9:1) | terminal default (bold) |
+| `summer` | `small` | 5 | `#111111` (18.9:1) | `#B84E00` (5.1:1) | terminal default (bold) |
 
 Contrast is against the background the theme is designed for, the one the [themes reference](themes.md) uses. A test checks that every colour of every named theme's banner, and of its gradient, reaches 4.5:1 against that background and a typical background of its kind. At `Colour256` the colours are the nearest of the palette; at `Colour16` the theme's `Basic` variant is used (bright white on the dark themes, the terminal's own colour in bold on the light ones); at `NoColour` the banner is plain. `standard`, `slant`, `big` and `banner` have strokes that stay readable in 16 colours; `digital` and `script` are the lightest.
 

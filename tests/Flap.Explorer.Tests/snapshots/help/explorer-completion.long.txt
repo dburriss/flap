@@ -22,7 +22,7 @@ Options:
           Colour theme (or set EXPLORER_THEME)
 
           [possible values: default, cyberpunk, winter, vampire, coffee, sand,
-          harvest]
+          harvest, summer]
 
       --ascii
           Draw with ASCII symbols and borders

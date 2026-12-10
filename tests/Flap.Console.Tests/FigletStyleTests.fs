@@ -20,6 +20,7 @@ let private backgrounds (t: Theme) : Color list =
         | "coffee" -> "FBF3E8"
         | "sand" -> "FDF6E3"
         | "harvest" -> "FBF1C7"
+        | "summer" -> "FFFFFF"
         | _ -> "000000"
 
     let typical =
@@ -38,7 +39,7 @@ let private rgbs (s: string) : (byte * byte * byte) list =
 [<Fact>]
 let ``every built-in theme draws the same text in its own font`` () =
     let plains = Theme.all |> List.map (fun t -> Figlet.renderThemed t NoColour "Hi")
-    Assert.Equal(7, plains |> List.distinct |> List.length)
+    Assert.Equal(8, plains |> List.distinct |> List.length)
 
     for t in Theme.all do
         Assert.Equal(Figlet.render (Figlet.forTheme t) "Hi", Figlet.renderThemed t NoColour "Hi")

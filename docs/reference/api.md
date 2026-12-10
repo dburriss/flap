@@ -445,7 +445,7 @@ Hyperlinks (OSC 8) and symbols with an ASCII fallback. The detection rules, the 
 
 ### `Theme`
 
-A style for each element of console output (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`, `Link`), six named themes and builders for your own. See [How to theme console output](../how-to/themes.md) and the [Themes reference](themes.md) for every function, element and named theme.
+A style for each element of console output (`Header`, `Literal`, `Placeholder`, `Muted`, `Accent`, `Success`, `Warning`, `Failure`, `Info`, `Tip`, `Link`), seven named themes and builders for your own. See [How to theme console output](../how-to/themes.md) and the [Themes reference](themes.md) for every function, element and named theme.
 
 ### `Key` and `TerminalInput`
 

@@ -194,9 +194,14 @@ module Theme =
         palette "harvest" Background.Light basicLight
             [ "3C3836"; "6B6608"; "0B6378"; "665C54"; "8F3F71"; "5E6B0B"; "8A5A00"; "9D0006"; "0B6378"; "3A6F50" ]
 
+    /// Light, blue and white with an orange accent.
+    let summer : Theme =
+        palette "summer" Background.Light basicLight
+            [ "111111"; "285DAB"; "1E4A8C"; "666666"; "B84E00"; "007A00"; "9A5B00"; "D90000"; "285DAB"; "0B6378" ]
+
     /// Every named theme: `default` first, then the dark ones, then the light ones.
     let all : Theme list =
-        [ defaultTheme; cyberpunk; winter; vampire; coffee; sand; harvest ]
+        [ defaultTheme; cyberpunk; winter; vampire; coffee; sand; harvest; summer ]
 
     /// The names of the named themes, in the order of `all`.
     let names : string list = all |> List.map (fun t -> t.Name)

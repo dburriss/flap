@@ -61,6 +61,7 @@ module Ansi =
         | "coffee" -> Some "#fbf3e8"
         | "sand" -> Some "#fdf6e3"
         | "harvest" -> Some "#fbf1c7"
+        | "summer" -> Some "#ffffff"
         | _ -> None
 
     /// The palette a theme draws with: the xterm palette with the theme's own colours for red (`Failure`),
