@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Changed
 
 - **Breaking** (with the `App` type of `Flap`): `Cli.run`, `Cli.parse`, `Cli.parseWith`, `Snapshot.help`, `errors`, `completions`, `docs`, `runFiles`, `helpFiles`, `completionFiles`, `docFiles`, `Cases.check` and `Cases.verify` take an `App` instead of a `Command` (lift one with `App.ofCommand`). The colour, theme and width of a run are now set on the app's `Look` for that run instead of rewriting the command.
