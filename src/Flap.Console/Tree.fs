@@ -214,7 +214,7 @@ module Tree =
 
             let hint =
                 if o.ShowMarks && n.NodeCollapsed && hasKids then
-                    sprintf " (%d hidden)" n.NodeChildren.Length
+                    " (" + string n.NodeChildren.Length + " hidden)"
                 else
                     ""
 

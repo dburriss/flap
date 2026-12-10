@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Native AOT: `Tree.render` no longer uses `sprintf` for the `(N hidden)` hint of a collapsed node. That one call made FSharp.Core's printf machinery reachable, so an app that rendered a tree failed to publish as Native AOT with `IL2104` and `IL3053`.
 - Truncating and wrapping now cut between grapheme clusters, never inside one, across `Width`, tables, panels, trees, progress lines, grids and prompts.
 - `Width` counts ZWJ emoji, flags, skin tones, variation selectors, combining marks and common emoji such as ✅ and ⭐ with terminal-matching widths, so aligned columns stay aligned.
 - Nested styles no longer lose the outer style: in `Paint.red ("a" + Paint.bold "b" + "c")` the `c` is red again.
