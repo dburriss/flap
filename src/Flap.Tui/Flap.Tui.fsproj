@@ -95,4 +95,11 @@ Mouse support, SGR only and opt-in. `Options.Mouse` (`MouseMode.Off`, the defaul
     <ProjectReference Include="../Flap/Flap.fsproj" />
     <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <!-- Lowest FSharp.Core the library builds against, so a consumer on an older SDK is not forced up to the SDK's own (NU1605). -->
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" Version="9.0.300" />
+  </ItemGroup>
 </Project>

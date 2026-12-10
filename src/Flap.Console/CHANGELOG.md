@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The TypeScript that Fable generates for `Markup`, `Bullets` and `Region` now passes `tsc --strict`. The source avoided three things Fable's TypeScript output gets wrong: `StringBuilder.Insert` (missing from its library), `List.mapFold` (typed with the arguments swapped), and a curried function inside a `Result` error. Behaviour is unchanged.
 
+### Changed
+
+- The package now depends on `FSharp.Core` 9.0.300 instead of the 11.0.101 that the SDK's implicit reference put in the nuspec, so a project on an older `FSharp.Core` no longer fails restore with NU1605. The library sets `DisableImplicitFSharpCoreReference` and references 9.0.300 itself.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

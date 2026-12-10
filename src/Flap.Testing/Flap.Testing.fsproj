@@ -31,4 +31,11 @@ First version. `Cli.run` runs a Flap command in memory (env, width, colour level
   <ItemGroup>
     <ProjectReference Include="../Flap/Flap.fsproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <!-- Lowest FSharp.Core the library builds against, so a consumer on an older SDK is not forced up to the SDK's own (NU1605). -->
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" Version="9.0.300" />
+  </ItemGroup>
 </Project>

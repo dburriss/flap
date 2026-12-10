@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package now depends on `FSharp.Core` 9.0.300 instead of the 11.0.101 that the SDK's implicit reference put in the nuspec, so a project on an older `FSharp.Core` no longer fails restore with NU1605. The library sets `DisableImplicitFSharpCoreReference` and references 9.0.300 itself.
+
 ## [0.1.0] - 2026-12-10
 
 ### Changed
