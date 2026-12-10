@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- The packed FSharp.Core dependency of the libraries. Explicit so it does not follow whichever SDK built the package
+       (0.1.0 required 11.0.101, which fails restore with NU1605 on an older FSharp.Core). The libraries use no FSharp.Core
+       feature newer than this; raise it only when the code needs to. Not applied to the tests and samples (outside src/)
+       or to Flap.Plugins.Dotnet, so they keep resolving the SDK's own version. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Flap' Or '$(MSBuildProjectName)' == 'Flap.Console' Or '$(MSBuildProjectName)' == 'Flap.Testing' Or '$(MSBuildProjectName)' == 'Flap.Tui'">
+    <FSharpCoreImplicitPackageVersion>8.0.403</FSharpCoreImplicitPackageVersion>
+  </PropertyGroup>
+
+</Project>

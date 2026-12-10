@@ -134,9 +134,4 @@ Option aliases appear in help after the long name, and `app help remote add` sho
     <Compile Include="PluginManage.fs" />
     <Compile Include="Plugins.fs" />
   </ItemGroup>
-  <PropertyGroup>
-    <!-- The packed FSharp.Core dependency. Explicit so it does not follow whichever SDK built the package (0.1.0 required
-         11.0.101, which fails restore with NU1605 on an older FSharp.Core). Raise it only when the code needs a newer one. -->
-    <FSharpCoreImplicitPackageVersion>8.0.403</FSharpCoreImplicitPackageVersion>
-  </PropertyGroup>
 </Project>

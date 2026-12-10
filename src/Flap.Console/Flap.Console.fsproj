@@ -108,9 +108,4 @@ A spinner no longer leaves the cursor hidden when the process is interrupted (Ct
     <Compile Include="Prompt.fs" />
     <Compile Include="Driver.fs" />
   </ItemGroup>
-  <PropertyGroup>
-    <!-- The packed FSharp.Core dependency. Explicit so it does not follow whichever SDK built the package (0.1.0 required
-         11.0.101, which fails restore with NU1605 on an older FSharp.Core). Raise it only when the code needs a newer one. -->
-    <FSharpCoreImplicitPackageVersion>8.0.403</FSharpCoreImplicitPackageVersion>
-  </PropertyGroup>
 </Project>
