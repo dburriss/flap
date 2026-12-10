@@ -25,8 +25,8 @@ let layoutDemo (theme: Theme) (level: ColourLevel) (glyphs: GlyphSet) (width: in
     let deps =
         Tree.node "Flap 0.0.2"
             [ Tree.node "Flap.Console 0.0.2" [ Tree.leaf "Width"; Tree.leaf "Table"; Tree.leaf "Panel" ]
-              Tree.leaf "Flexi.Json 0.2.1"
-              Tree.leaf "Flexi.Yaml 0.2.1" ]
+              Tree.leaf "Flexi.Json 0.3.0"
+              Tree.leaf "Flexi.Yaml 0.3.1" ]
 
     let steps = Bullets.ofStrings [ "restore"; "build"; "test"; "publish" ]
     let total = max 40 (min 80 width)
