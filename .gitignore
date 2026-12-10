@@ -60,3 +60,6 @@ nunit-*.xml
 *.fs.js
 fable_modules/
 scripts/.unicode-cache/
+
+# macOS
+.DS_Store
