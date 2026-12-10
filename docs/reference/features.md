@@ -144,7 +144,7 @@ See [Shell completions](../how-to/shell-completions.md), [Dynamic completions](.
 | Run plugins with an environment contract, exit codes 126 / 127, Ctrl+C left to the plugin | `Plugins.run`, `runTask`, `runAsync` |
 | Completions inside a plugin answered by the plugin | built in |
 | Windows `.cmd` / `.bat` plugins with strict argument quoting, *opt-in* | `PluginHostOptions.windowsScripts` |
-| A `plugin` subcommand: `list`, `describe`, `exec`, `install`, `upgrade`, `remove` | `Plugins.enable`, `Installer.create`, `Installer.localFile`, `GitHub.github`, `NuGet.nuget` (package `Flap.Plugins.Dotnet`) |
+| A `plugin` subcommand: `list`, `describe`, `exec`, `install`, `upgrade`, `remove` | `Plugins.enable`, `Installer.create`, `Installer.localFile`, `GitHub.github`, `GitHubCli.gh`, `NuGet.nuget` (package `Flap.Plugins.Dotnet`) |
 | Every effect in one fakeable record, so plugin hosting is testable | `PluginEnv`, `PluginEnv.system` |
 
 ## Flap.Console: colour and text

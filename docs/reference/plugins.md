@@ -331,6 +331,30 @@ Plugins.enable (PluginHostOptions.create "app" |> PluginHostOptions.installers [
 - **Token:** `GITHUB_TOKEN` (or `GH_TOKEN`) is sent as a bearer token, for private repositories and the rate limit.
 - `Get` and `WriteBytes` are there for tests: pass fake ones and no request is made.
 
+### GitHub releases with the `gh` CLI (`Flap.Plugins.Dotnet`)
+
+The same package has a second installer for the same releases that has the [`gh` CLI](https://cli.github.com) do the talking instead of `HttpClient`, so `gh`'s login, host and rate limit apply:
+
+```fsharp
+type GitHubCli.Ran = { ExitCode: int; Stdout: string; Stderr: string }
+
+type GitHubCli.Options =
+    { Gh: string                                                   // "gh"; or the full path of one
+      Arch: System.Runtime.InteropServices.Architecture            // picks the asset
+      Run: string -> string list -> Result<GitHubCli.Ran, string>  // program and separate arguments; Error: cannot start; may block
+      WriteBytes: string -> byte[] -> unit }
+
+GitHubCli.defaults               : GitHubCli.Options               // the `gh` on the PATH, this machine's CPU, files on disk
+GitHubCli.installer              : GitHubCli.Options -> Installer
+GitHubCli.gh                     : Installer                       // GitHubCli.installer GitHubCli.defaults
+```
+
+- **Source:** `ghcli:owner/repo`, id `gh`. It is not `gh:`, which is `GitHub.github`'s: an install uses the first installer that recognises the source and `upgrade` finds the installer by id, so two installers on one prefix could not both be listed. With a different prefix a host lists both and the user picks per install. The owner, the repository and the `--pin` tag must not start with `-` or hold whitespace.
+- **Release and asset:** `gh release view [TAG] --repo owner/repo --json tagName,assets` (the latest without `--pin`), then `gh release download TAG --repo owner/repo --pattern <asset> --dir <temp folder> --clobber`. The asset is chosen, unpacked and installed exactly as for `GitHub.github` (see above), the tag is the version, and the temp folder is removed afterwards, also on failure.
+- **Auth:** `gh`'s. `GITHUB_TOKEN` and `GH_TOKEN` are not read or sent by the installer (`gh` reads them itself), and `GH_HOST` points `gh` at GitHub Enterprise.
+- **Errors:** `the gh CLI is needed: https://cli.github.com` when `gh` cannot be started; otherwise `'gh release view' failed with exit code N: <what gh said on stderr>`, which is how a missing login (`gh auth login`) shows.
+- `Run` and `WriteBytes` are there for tests: pass fake ones and no process is started. `Run` is not `PluginEnv.Capture` because that does not keep stderr.
+
 ### NuGet tools (`Flap.Plugins.Dotnet`)
 
 The same package has an installer for a plugin that is a [.NET tool](https://learn.microsoft.com/dotnet/core/tools/global-tools) on NuGet. It runs the `dotnet` CLI, so the .NET SDK must be installed on the user's machine:

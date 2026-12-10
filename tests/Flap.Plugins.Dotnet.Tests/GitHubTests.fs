@@ -14,11 +14,14 @@ open Flap.Tests.FakePluginEnv
 
 let private asset (name: string) : GitHub.Asset = { Name = name; Url = "https://api/assets/" + name }
 
-let private release (names: string list) =
+/// A release as JSON: its tag under `tagKey` (`tag_name` in the API, `tagName` for `gh`) and these assets.
+let releaseJson (tagKey: string) (tag: string) (names: string list) =
     let assets = names |> List.map (fun n -> $"{{\"name\":\"{n}\",\"url\":\"https://api/assets/{n}\"}}") |> String.concat ","
-    $"{{\"tag_name\":\"v1\",\"assets\":[{assets}]}}"
+    $"{{\"{tagKey}\":\"{tag}\",\"assets\":[{assets}]}}"
 
-let private zipOf (files: (string * string) list) : byte[] =
+let private release (names: string list) = releaseJson "tag_name" "v1" names
+
+let zipOf (files: (string * string) list) : byte[] =
     use m = new MemoryStream()
     (use zip = new ZipArchive(m, ZipArchiveMode.Create, true)
      for name, content in files do
@@ -27,7 +30,7 @@ let private zipOf (files: (string * string) list) : byte[] =
          w.Write content)
     m.ToArray()
 
-let private tarGzOf (files: (string * string) list) : byte[] =
+let tarGzOf (files: (string * string) list) : byte[] =
     use m = new MemoryStream()
     (use gz = new GZipStream(m, CompressionMode.Compress, true)
      use tar = new Formats.Tar.TarWriter(gz)
@@ -37,7 +40,7 @@ let private tarGzOf (files: (string * string) list) : byte[] =
          tar.WriteEntry e)
     m.ToArray()
 
-let private bytes (s: string) = Encoding.UTF8.GetBytes s
+let bytes (s: string) = Encoding.UTF8.GetBytes s
 
 /// A fake GitHub: the answers by URL, and what was asked and written.
 type private Net(answers: (string * Result<byte[], string>) list) =
@@ -58,7 +61,7 @@ type private Net(answers: (string * Result<byte[], string>) list) =
                 n.Written.Add((path, content))
                 fake.File(path, Encoding.UTF8.GetString content) }
 
-let private request source pin : FetchRequest =
+let request source pin : FetchRequest =
     { Source = source
       Pin = pin
       Folder = "/data/plugins/foo"
@@ -66,7 +69,7 @@ let private request source pin : FetchRequest =
       State = []
       Messages = Messages.english }
 
-let private linux () = Fake(Os.Linux, [ "HOME", "/home/u" ])
+let linux () = Fake(Os.Linux, [ "HOME", "/home/u" ])
 
 // ---------------------------------------------------------------- the source
 

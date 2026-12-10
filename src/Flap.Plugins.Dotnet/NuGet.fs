@@ -23,7 +23,7 @@ module NuGet =
 
     // Text that ends up as a value of a `dotnet` option or as its argument: never empty, never with whitespace and
     // never starting with `-`, so it cannot be read as an option.
-    let private safe (text: string) : bool =
+    let internal safe (text: string) : bool =
         text <> "" && not (text.StartsWith "-") && not (text |> Seq.exists Char.IsWhiteSpace)
 
     /// `nuget:Acme.Tool` or `nuget:Acme.Tool@feed` as (package id, feed); `None` for anything else, an id that is

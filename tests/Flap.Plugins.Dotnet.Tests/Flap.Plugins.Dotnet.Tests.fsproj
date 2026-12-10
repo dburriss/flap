@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="../Flap.Tests/FakePluginEnv.fs" Link="FakePluginEnv.fs" />
     <Compile Include="GitHubTests.fs" />
+    <Compile Include="GitHubCliTests.fs" />
     <Compile Include="NuGetTests.fs" />
   </ItemGroup>
 

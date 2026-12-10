@@ -29,6 +29,7 @@
   <ItemGroup>
     <Compile Include="GitHub.fs" />
     <Compile Include="NuGet.fs" />
+    <Compile Include="GitHubCli.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Flap/Flap.fsproj" />

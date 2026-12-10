@@ -106,6 +106,21 @@ app plugin upgrade foo                         # the latest again, or v1.2 again
 
 The release needs an asset with your OS and CPU in its name (`app-foo-linux-x64.tar.gz`, `app-foo-osx-arm64`, `app-foo-win-x64.zip`); a plain file, a `.zip` and a `.tar.gz` all work. Set `GITHUB_TOKEN` for a private repository. See the [reference](../reference/plugins.md#github-releases-flapplugindotnet) for how the asset is chosen.
 
+### With the `gh` CLI
+
+For a private repository, GitHub Enterprise, or when `gh` is logged in already, list `GitHubCli.gh` as well; it has its own prefix, `ghcli:`, so both can be listed:
+
+```fsharp
+PluginHostOptions.create "app" |> PluginHostOptions.installers [ GitHubCli.gh; GitHub.github; Installer.localFile ]
+```
+
+```
+app plugin install ghcli:acme/app-foo            # the latest release, through `gh release download`
+app plugin install ghcli:acme/app-foo --pin v1.2
+```
+
+The user needs `gh` on the PATH and logged in (`gh auth login`; `GH_HOST` for Enterprise); `GITHUB_TOKEN` is `gh`'s to read, not the installer's. The assets are chosen the same way. See the [reference](../reference/plugins.md#github-releases-with-the-gh-cli-flapplugindotnet).
+
 ## Install from a NuGet package
 
 A plugin written as a .NET tool can be installed from NuGet. The user needs the .NET SDK: the installer runs `dotnet tool update` into the plugin's own folder. List it before `Installer.localFile`:

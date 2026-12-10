@@ -7,7 +7,7 @@ open Flap.Plugins.Dotnet
 
 let host =
     PluginHostOptions.create "app"
-    |> PluginHostOptions.installers [ GitHub.github; NuGet.nuget; Installer.localFile ]
+    |> PluginHostOptions.installers [ GitHub.github; GitHubCli.gh; NuGet.nuget; Installer.localFile ]
 ```
 
 ```
@@ -17,6 +17,15 @@ app plugin upgrade foo
 ```
 
 The installer has the id `github`, which the host records in the plugin index (`upgrade` uses it); the plugin is named after the repository without the `app-` prefix, or whatever `--name` says. The release tag is recorded as the version when the plugin does not describe one. The release asset whose name has your OS and CPU in it (`linux-x64`, `osx-arm64`, `win-x64`, ...) is used; it may be a plain file, a `.zip` or a `.tar.gz`. Set `GITHUB_TOKEN` for private repositories.
+
+## GitHub releases with the `gh` CLI
+
+```
+app plugin install ghcli:owner/app-foo            # the latest release
+app plugin install ghcli:owner/app-foo --pin v1.2 # the release tagged v1.2
+```
+
+The same releases and assets, but `gh release view` and `gh release download` do the work, so prefer it for private repositories, GitHub Enterprise (`GH_HOST`) or when you are logged in with `gh` already; no token is read or sent by the installer. It needs `gh` on the PATH (https://cli.github.com) and logged in; when it is not, the error says so, with `gh`'s own message. The installer has the id `gh` and its own prefix, `ghcli:`, so it can be listed next to `GitHub.github` (`gh:`). `GitHubCli.Options` holds the `gh` to run.
 
 ## NuGet tools
 

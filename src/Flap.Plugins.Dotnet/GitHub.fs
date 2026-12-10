@@ -26,14 +26,17 @@ module GitHub =
 
     let private prefix = "gh:"
 
-    /// `gh:owner/repo` as (owner, repo); `None` for anything else.
-    let internal parseSource (source: string) : (string * string) option =
+    /// `<prefix>owner/repo` as (owner, repo); `None` for anything else. Both installers read their source with it.
+    let internal parseSourceWith (prefix: string) (source: string) : (string * string) option =
         if source.StartsWith(prefix, StringComparison.Ordinal) then
             match source.Substring(prefix.Length).Split('/') with
             | [| owner; repo |] when owner <> "" && repo <> "" -> Some(owner, repo)
             | _ -> None
         else
             None
+
+    /// `gh:owner/repo` as (owner, repo); `None` for anything else.
+    let internal parseSource (source: string) : (string * string) option = parseSourceWith prefix source
 
     // ---- the release ----
 
@@ -61,14 +64,22 @@ module GitHub =
                 )
             | _ -> Error "the release lists no assets"
 
-    /// The tag of a release (`v1.2.0`), when it has one.
-    let internal parseTag (json: string) : string option =
+    /// The tag of a release (`v1.2.0`), when it has one, under the key the source calls it (`tag_name` in the API,
+    /// `tagName` in `gh release view --json`).
+    let internal tagOf (key: string) (json: string) : string option =
         match JsonValue.TryParse json with
         | Some(JsonValue.Record props) ->
-            match props |> Array.tryFind (fun (k, _) -> k = "tag_name") with
+            match props |> Array.tryFind (fun (k, _) -> k = key) with
             | Some(_, JsonValue.String tag) when tag <> "" -> Some tag
             | _ -> None
         | _ -> None
+
+    /// What a release says: its tag, when it has one, and its assets.
+    type internal Release = { Tag: string option; Assets: Asset list }
+
+    /// A release from the JSON either source gives (the assets are `name` and `url` in both).
+    let internal releaseOf (tagKey: string) (json: string) : Result<Release, string> =
+        parseRelease json |> Result.map (fun assets -> { Tag = tagOf tagKey json; Assets = assets })
 
     // ---- choosing the asset for this machine ----
 
@@ -177,6 +188,77 @@ module GitHub =
                 entry <- tar.GetNextEntry true
             choose fileName (List.ofSeq files)
 
+    // ---- the installer both sources share ----
+
+    /// What is being installed, as the installer reads it.
+    type internal Ref =
+        { Env: PluginEnv
+          Owner: string
+          Repo: string
+          Pin: string option }
+
+    /// How a source gets what it has: the only part that differs between the installers.
+    type internal Transport =
+        { /// The release at the pin, or the latest one.
+          Release: Ref -> Result<Release, string>
+          /// The bytes of one asset of that release.
+          Download: Ref -> Release -> Asset -> Result<byte[], string> }
+
+    type internal Spec =
+        { Id: string
+          Label: string
+          /// `gh:`: what a source starts with.
+          Prefix: string
+          /// Whether an owner, a repository or a tag may be used; `false` for one that cannot be.
+          Safe: string -> bool
+          Arch: Architecture
+          WriteBytes: string -> byte[] -> unit
+          Transport: Transport }
+
+    let private join (os: Os) (dir: string) (file: string) : string =
+        dir.TrimEnd([| '/'; '\\' |]) + (if os = Os.Windows then "\\" else "/") + file
+
+    /// An installer that takes `<prefix>owner/repo`, reads its release and downloads the asset built for this OS and
+    /// CPU (a plain file, a `.zip` or a `.tar.gz`) with `Spec.Transport`, and puts the plugin at `<folder>/<file>`,
+    /// executable, with the release tag as its version.
+    let internal assemble (s: Spec) : Installer =
+        let shape = s.Prefix + "owner/repo"
+        let parse (source: string) =
+            parseSourceWith s.Prefix source |> Option.filter (fun (owner, repo) -> s.Safe owner && s.Safe repo)
+        let plan (_: PluginEnv) (source: string) : Result<InstallPlan, string> =
+            match parse source with
+            | Some(_, repo) -> Ok { Name = repo; Source = source }
+            | None -> Error $"'{source}' is not {shape}"
+        let fetch (env: PluginEnv) (req: FetchRequest) : Result<Fetched, string> =
+            match parse req.Source with
+            | None -> Error $"'{req.Source}' is not {shape}"
+            | Some _ when req.Pin |> Option.exists (s.Safe >> not) -> Error $"'{req.Pin.Value}' is not a release tag"
+            | Some(owner, repo) ->
+                let r = { Env = env; Owner = owner; Repo = repo; Pin = req.Pin }
+                let target = join env.Os req.Folder req.FileName
+                let result =
+                    s.Transport.Release r
+                    |> Result.bind (fun release ->
+                        pickAsset env.Os s.Arch (stemOf req.FileName) release.Assets
+                        |> Result.map (fun picked -> release, picked))
+                    |> Result.bind (fun (release, (asset, kind)) ->
+                        s.Transport.Download r release asset
+                        |> Result.bind (unpack kind req.FileName)
+                        |> Result.map (fun bytes -> bytes, release.Tag))
+                match result with
+                | Error e -> Error e
+                | Ok(bytes, tag) ->
+                    try
+                        s.WriteBytes target bytes
+                        env.MakeExecutable target
+                        let fetched = Fetched.create target req.Source
+                        Ok(match tag with Some t -> Fetched.withVersion t fetched | None -> fetched)
+                    with ex ->
+                        Error ex.Message
+        Installer.create s.Id s.Label (fun source -> source.StartsWith(s.Prefix, StringComparison.Ordinal)) fetch
+        |> Installer.withPin
+        |> Installer.withPlan plan
+
     // ---- the real thing ----
 
     let private client =
@@ -207,55 +289,35 @@ module GitHub =
           Get = get
           WriteBytes = fun path bytes -> File.WriteAllBytes(path, bytes) }
 
-    let private join (os: Os) (dir: string) (file: string) : string =
-        dir.TrimEnd([| '/'; '\\' |]) + (if os = Os.Windows then "\\" else "/") + file
-
     /// The installer for `gh:owner/repo`: it reads the latest release of the repository (or the release tagged
     /// `--pin`), downloads the asset built for this OS and CPU (a plain file, a `.zip` or a `.tar.gz`) and puts the
     /// plugin at `<folder>/app-<name>`, executable. `upgrade` installs the latest release again unless the plugin
     /// was installed with `--pin`. A `GITHUB_TOKEN` (or `GH_TOKEN`) variable is sent along, for private repositories
     /// and the rate limit. List it before `Installer.localFile` in `PluginHostOptions.installers`.
     let installer (o: Options) : Installer =
-        let plan (_: PluginEnv) (source: string) : Result<InstallPlan, string> =
-            match parseSource source with
-            | Some(_, repo) -> Ok { Name = repo; Source = source }
-            | None -> Error $"'{source}' is not gh:owner/repo"
-        let fetch (env: PluginEnv) (req: FetchRequest) : Result<Fetched, string> =
-            match parseSource req.Source with
-            | None -> Error $"'{req.Source}' is not gh:owner/repo"
-            | Some(owner, repo) ->
-                let token = env.Env "GITHUB_TOKEN" |> Option.orElse (env.Env "GH_TOKEN")
-                let auth = match token with Some t when t <> "" -> [ "Authorization", "Bearer " + t ] | _ -> []
-                let api = o.ApiBase.TrimEnd '/'
-                let releaseUrl =
-                    match req.Pin with
-                    | Some tag -> $"{api}/repos/{owner}/{repo}/releases/tags/{Uri.EscapeDataString tag}"
-                    | None -> $"{api}/repos/{owner}/{repo}/releases/latest"
-                let target = join env.Os req.Folder req.FileName
-                let result =
-                    o.Get releaseUrl (("Accept", "application/vnd.github+json") :: auth)
-                    |> Result.bind (fun body ->
-                        let json = Text.Encoding.UTF8.GetString body
-                        parseRelease json
-                        |> Result.bind (pickAsset env.Os o.Arch (stemOf req.FileName))
-                        |> Result.map (fun picked -> picked, parseTag json))
-                    |> Result.bind (fun ((asset, kind), tag) ->
-                        o.Get asset.Url (("Accept", "application/octet-stream") :: auth)
-                        |> Result.bind (unpack kind req.FileName)
-                        |> Result.map (fun bytes -> bytes, tag))
-                match result with
-                | Error e -> Error e
-                | Ok(bytes, tag) ->
-                    try
-                        o.WriteBytes target bytes
-                        env.MakeExecutable target
-                        let fetched = Fetched.create target req.Source
-                        Ok(match tag with Some t -> Fetched.withVersion t fetched | None -> fetched)
-                    with ex ->
-                        Error ex.Message
-        Installer.create "github" "GitHub release" (fun source -> source.StartsWith(prefix, StringComparison.Ordinal)) fetch
-        |> Installer.withPin
-        |> Installer.withPlan plan
+        let auth (env: PluginEnv) =
+            match env.Env "GITHUB_TOKEN" |> Option.orElse (env.Env "GH_TOKEN") with
+            | Some t when t <> "" -> [ "Authorization", "Bearer " + t ]
+            | _ -> []
+        let transport =
+            { Release =
+                fun r ->
+                    let api = o.ApiBase.TrimEnd '/'
+                    let url =
+                        match r.Pin with
+                        | Some tag -> $"{api}/repos/{r.Owner}/{r.Repo}/releases/tags/{Uri.EscapeDataString tag}"
+                        | None -> $"{api}/repos/{r.Owner}/{r.Repo}/releases/latest"
+                    o.Get url (("Accept", "application/vnd.github+json") :: auth r.Env)
+                    |> Result.bind (fun body -> releaseOf "tag_name" (Text.Encoding.UTF8.GetString body))
+              Download = fun r _ asset -> o.Get asset.Url (("Accept", "application/octet-stream") :: auth r.Env) }
+        assemble
+            { Id = "github"
+              Label = "GitHub release"
+              Prefix = prefix
+              Safe = fun _ -> true
+              Arch = o.Arch
+              WriteBytes = o.WriteBytes
+              Transport = transport }
 
     /// `GitHub.installer GitHub.defaults`.
     let github : Installer = installer defaults
