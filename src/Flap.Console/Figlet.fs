@@ -318,7 +318,7 @@ module Figlet =
 
     /// The font that suits a built-in theme, found by the theme's `Name` (ignoring case, like `Theme.tryFind`):
     /// `default` `standard`, `cyberpunk` `digital`, `winter` `big`, `vampire` `lean`, `coffee` `script`, `sand`
-    /// `slant`, `harvest` `banner`, `summer` `small`. A custom theme, or a name that is not built in, gets `standard`; it never
+    /// `slant`, `harvest` `banner`, `smiley` `small`. A custom theme, or a name that is not built in, gets `standard`; it never
     /// throws. Pair a custom theme with a font of your own by passing the font to `renderThemedWith`.
     let forTheme (theme: Theme) : FigletFont =
         match theme.Name.Trim().ToLowerInvariant() with
@@ -328,7 +328,7 @@ module Figlet =
         | "coffee" -> script
         | "sand" -> slant
         | "harvest" -> banner
-        | "summer" -> small
+        | "smiley" -> small
         | _ -> standard
 
     // ---- layout ---------------------------------------------------------------------------------------

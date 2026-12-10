@@ -32,7 +32,7 @@ Elements are base styles. Callers add attributes on top: `error:` is the `Failur
 | [`coffee`](#coffee) | Light | Catppuccin Latte |
 | [`sand`](#sand) | Light | Solarized Light |
 | [`harvest`](#harvest) | Light | Gruvbox Light |
-| [`summer`](#summer) | Light | a blue and white palette with an orange accent |
+| [`smiley`](#smiley) | Light | a blue and white palette with an orange accent |
 | `default` | Adaptive | the terminal's own palette |
 
 Every colour of every named theme reaches a contrast ratio of at least 4.5:1 (WCAG AA) against the background shown for it, and against a typical background of its kind (`#FFFFFF` and `#F5F5F5` for light themes, `#1E1E1E` and `#282828` for dark ones); a test checks this. Muted text uses an explicit grey, not the dim attribute. The previews below are generated from the theme definitions by `scripts/gen-theme-docs.fsx`.
@@ -159,24 +159,24 @@ Light, inspired by Gruvbox Light. Contrast is against the background `#FBF1C7`.
 | `Link` | `#0B6378` (underlined) | 6.0:1 |
 | `Tip` | `#3A6F50` | 5.2:1 |
 
-### summer
+### smiley
 
-![Help output in the summer theme](../images/themes/summer.svg)
+![Help output in the smiley theme](../images/themes/smiley.svg)
 
 Light, blue and white with orange accents. Contrast is against the background `#FFFFFF`.
 
 | Element | Colour | Contrast |
 |---|---|---|
-| `Header` | `#0A2A5E` | 13.9:1 |
-| `Literal` | `#0071B8` | 5.2:1 |
+| `Header` | `#1A1A1A` | 17.4:1 |
+| `Literal` | `#006BB0` | 5.6:1 |
 | `Placeholder` | `#B84E00` | 5.1:1 |
-| `Muted` | `#666666` | 5.7:1 |
+| `Muted` | `#5F6975` | 5.6:1 |
 | `Accent` | `#9E4300` | 6.4:1 |
-| `Success` | `#007A00` | 5.5:1 |
+| `Success` | `#007A3D` | 5.5:1 |
 | `Warning` | `#9A5B00` | 5.4:1 |
 | `Failure` | `#D90000` | 5.3:1 |
-| `Info` | `#0071B8` | 5.2:1 |
-| `Link` | `#0071B8` (underlined) | 5.2:1 |
+| `Info` | `#006BB0` | 5.6:1 |
+| `Link` | `#006BB0` (underlined) | 5.6:1 |
 | `Tip` | `#0B6378` | 6.8:1 |
 
 ## FIGlet banners
@@ -232,11 +232,11 @@ Letters `#3B4A4F` (`Header`, 8.5:1), gradient end `#8A3B8F` (`Accent`, 6.3:1), a
 
 Letters `#3C3836` (`Header`, 10.2:1), gradient end `#8F3F71` (`Accent`, 5.9:1), against `#FBF1C7`. At 16 colours: the terminal's own colour, bold.
 
-### summer: `small`
+### smiley: `small`
 
-![FIGlet banner in the summer theme](../images/themes/summer-figlet.svg)
+![FIGlet banner in the smiley theme](../images/themes/smiley-figlet.svg)
 
-Letters `#0A2A5E` (`Header`, 13.9:1), gradient end `#9E4300` (`Accent`, 6.4:1), against `#FFFFFF`. At 16 colours: the terminal's own colour, bold.
+Letters `#1A1A1A` (`Header`, 17.4:1), gradient end `#9E4300` (`Accent`, 6.4:1), against `#FFFFFF`. At 16 colours: the terminal's own colour, bold.
 
 ## Calendars
 
@@ -330,14 +330,14 @@ Title bold, weekday names, week numbers, neighbouring days and border dim, weeke
 | Today | `Accent` | `#8F3F71` | 5.9:1 | `Cyan` |
 | Marked days | `Warning` | `#8A5A00` | 5.2:1 | `Yellow` |
 
-### summer
+### smiley
 
-![Calendar in the summer theme](../images/themes/summer-calendar.svg)
+![Calendar in the smiley theme](../images/themes/smiley-calendar.svg)
 
 | Part | Element | Colour | Contrast | At 16 colours |
 |---|---|---|---|---|
-| Title | `Header` | `#0A2A5E` | 13.9:1 | terminal default |
-| Weekday names, week numbers, neighbouring days, border | `Muted` | `#666666` | 5.7:1 | `BrightBlack` |
+| Title | `Header` | `#1A1A1A` | 17.4:1 | terminal default |
+| Weekday names, week numbers, neighbouring days, border | `Muted` | `#5F6975` | 5.6:1 | `BrightBlack` |
 | Weekends | `Placeholder` | `#B84E00` | 5.1:1 | `Magenta` |
 | Today | `Accent` | `#9E4300` | 6.4:1 | `Cyan` |
 | Marked days | `Warning` | `#9A5B00` | 5.4:1 | `Yellow` |
@@ -360,7 +360,7 @@ All in `Flap.Console`, pure.
 |---|---|---|
 | `Theme.defaultTheme` | `Theme` | The 16 standard colours; today's output |
 | `Theme.plain` | `Theme` | Styles nothing: what colour off looks like |
-| `Theme.cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `summer` | `Theme` | The named themes |
+| `Theme.cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley` | `Theme` | The named themes |
 | `Theme.all` / `Theme.names` | `Theme list` / `string list` | `default` first, then the dark themes, then the light ones |
 | `Theme.tryFind name` | `Theme option` | Case-insensitive; `None` for an unknown name (and for `plain`) |
 | `Theme.elements` | `ThemeElement list` | Every element |

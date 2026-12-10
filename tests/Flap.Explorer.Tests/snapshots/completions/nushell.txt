@@ -1,4 +1,4 @@
-def "nu-complete explorer theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "summer" ] }
+def "nu-complete explorer theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # A log explorer: the first client of Flap.Tui
 export extern "explorer" [
     --help (-h) # Print help (see more with '--help')
@@ -8,7 +8,7 @@ export extern "explorer" [
 ]
 
 def "nu-complete explorer tui level" [] { [ "debug" "info" "warn" "error" ] }
-def "nu-complete explorer tui theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "summer" ] }
+def "nu-complete explorer tui theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # Browse the log entries in a full-screen UI
 export extern "explorer tui" [
     --help (-h) # Print help (see more with '--help')
@@ -20,7 +20,7 @@ export extern "explorer tui" [
 ]
 
 def "nu-complete explorer list level" [] { [ "debug" "info" "warn" "error" ] }
-def "nu-complete explorer list theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "summer" ] }
+def "nu-complete explorer list theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # Print the log entries that match
 export extern "explorer list" [
     --help (-h) # Print help (see more with '--help')
@@ -31,7 +31,7 @@ export extern "explorer list" [
     --ascii # Draw with ASCII symbols and borders
 ]
 
-def "nu-complete explorer completion theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "summer" ] }
+def "nu-complete explorer completion theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 def "nu-complete explorer completion shell" [] { [ { value: "bash", description: "Bash 4.1 or newer" } { value: "zsh", description: "Zsh" } { value: "fish", description: "Fish" } { value: "powershell", description: "PowerShell 5.1 or newer, and pwsh" } { value: "nushell", description: "Nushell" } { value: "elvish", description: "Elvish 0.18 or newer" } ] }
 # Generate the autocompletion script for the specified shell
 export extern "explorer completion" [

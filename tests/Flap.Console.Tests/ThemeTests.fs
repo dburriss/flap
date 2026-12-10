@@ -15,7 +15,7 @@ let private backgrounds (t: Theme) : Color list =
         | "coffee" -> "FBF3E8"
         | "sand" -> "FDF6E3"
         | "harvest" -> "FBF1C7"
-        | "summer" -> "FFFFFF"
+        | "smiley" -> "FFFFFF"
         | _ -> "000000"
 
     let typical =
@@ -52,14 +52,14 @@ let ``every element of every named theme has at least 4.5 contrast on its backgr
 [<Fact>]
 let ``the named themes are default and three dark and four light themes`` () =
     Assert.Equal<string list>(
-        [ "default"; "cyberpunk"; "winter"; "vampire"; "coffee"; "sand"; "harvest"; "summer" ],
+        [ "default"; "cyberpunk"; "winter"; "vampire"; "coffee"; "sand"; "harvest"; "smiley" ],
         Theme.names
     )
 
     let dark = named |> List.filter (fun t -> t.Background = Background.Dark) |> List.map (fun t -> t.Name)
     let light = named |> List.filter (fun t -> t.Background = Background.Light) |> List.map (fun t -> t.Name)
     Assert.Equal<string list>([ "cyberpunk"; "winter"; "vampire" ], dark)
-    Assert.Equal<string list>([ "coffee"; "sand"; "harvest"; "summer" ], light)
+    Assert.Equal<string list>([ "coffee"; "sand"; "harvest"; "smiley" ], light)
     Assert.Equal(Background.Adaptive, Theme.defaultTheme.Background)
 
 [<Fact>]

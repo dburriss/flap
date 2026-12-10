@@ -45,14 +45,14 @@ Register-ArgumentCompleter -Native -CommandName 'explorer' -ScriptBlock {
     $vals = @(); $vdesc = @(); $hint = ''; $opts = @(); $subs = @(); $dyn = $false
     if ($skip) {
         switch -casesensitive ("$cmd,$lastopt") {
-            'explorer,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'summer') }
+            'explorer,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'explorer__tui,-l' { $vals = @('debug', 'info', 'warn', 'error') }
             'explorer__tui,--level' { $vals = @('debug', 'info', 'warn', 'error') }
-            'explorer__tui,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'summer') }
+            'explorer__tui,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'explorer__list,-l' { $vals = @('debug', 'info', 'warn', 'error') }
             'explorer__list,--level' { $vals = @('debug', 'info', 'warn', 'error') }
-            'explorer__list,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'summer') }
-            'explorer__completion,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'summer') }
+            'explorer__list,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
+            'explorer__completion,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             default { }
         }
     } else {
