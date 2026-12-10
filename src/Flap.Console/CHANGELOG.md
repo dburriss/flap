@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Terminal.withColour level term`: the terminal with another colour level, keeping `SupportsColour` in step. `Terminal.system ()` and `Terminal.stderr ()` read only the environment, so an app's `--no-color` option had no way to reach a spinner, progress bar or prompt; `Terminal.stderr () |> Terminal.withColour NoColour` does.
+
 ### Fixed
 
 - The TypeScript that Fable generates for `Markup`, `Bullets` and `Region` now passes `tsc --strict`. The source avoided three things Fable's TypeScript output gets wrong: `StringBuilder.Insert` (missing from its library), `List.mapFold` (typed with the arguments swapped), and a curried function inside a `Result` error. Behaviour is unchanged.

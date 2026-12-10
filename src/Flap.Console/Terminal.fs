@@ -22,7 +22,7 @@ type Terminal =
         /// Whether output is an interactive terminal that can redraw a line. False for pipes, redirects
         /// and `TERM=dumb`; the driver then prints static lines instead of animating.
         IsTty: bool
-        /// Whether to emit colour. True when `ColourLevel` is not `NoColour`.
+        /// Whether to emit colour. True when `ColourLevel` is not `NoColour`; see `Terminal.withColour`.
         SupportsColour: bool
         /// How many colours the terminal can show (see `Capability.colourLevel`). `Terminal.print` downgrades
         /// colours to this level.
@@ -87,6 +87,15 @@ module Terminal =
 
     /// The terminal with another theme, for example `Terminal.stderr () |> Terminal.withTheme Theme.winter`.
     let withTheme (theme: Theme) (term: Terminal) : Terminal = { term with Theme = theme }
+
+    /// The terminal with another colour level, whatever was detected: `Terminal.withColour NoColour` for a
+    /// `--no-color` option (detection only reads the environment, so `Terminal.stderr ()` still colours a
+    /// spinner or prompt without it), or a level to force on. It sets `SupportsColour` with `ColourLevel`, so
+    /// the two stay in step. A level above what the terminal can show is not checked.
+    let withColour (level: ColourLevel) (term: Terminal) : Terminal =
+        { term with
+            ColourLevel = level
+            SupportsColour = level <> NoColour }
 
     /// The terminal with hyperlinks forced on or off, whatever was detected: for a `--hyperlinks` option, or a
     /// terminal the detection does not know.

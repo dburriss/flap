@@ -199,6 +199,19 @@ let ``Terminal withGlyphs overrides detection both ways`` () =
     Assert.Equal("OK", Terminal.symbol (Terminal.withGlyphs ascii t) Symbol.Success)
     Assert.Equal("✔", Terminal.symbol (Terminal.withGlyphs unicode (Terminal.withGlyphs ascii t)) Symbol.Success)
 
+[<Fact>]
+let ``Terminal withColour overrides detection and keeps SupportsColour in step`` () =
+    let t, out = termOf ascii Colour16 true
+    let off = Terminal.withColour NoColour t
+    Assert.False off.SupportsColour
+    Assert.Equal(NoColour, off.ColourLevel)
+    Assert.Equal("OK", Terminal.symbol off Symbol.Success)
+    Terminal.print off (Style.empty |> Style.bold) "x"
+    Assert.Equal("x", out ())
+    let on = Terminal.withColour Colour16 off
+    Assert.True on.SupportsColour
+    Assert.Equal("\u001b[32mOK\u001b[0m", Terminal.symbol on Symbol.Success)
+
 // ---- Width.truncateWith -----------------------------------------------------------------------------
 
 [<Fact>]

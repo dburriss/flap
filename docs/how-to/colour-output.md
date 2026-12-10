@@ -70,6 +70,10 @@ Otherwise the level is detected: true colour for `COLORTERM=truecolor` or `24bit
 
 Under Fable the `Terminal` functions are not available (the `Terminal` record type is); read your platform's equivalents and call `Capability.colourLevel` yourself.
 
+### Honour a `--no-color` option
+
+Detection reads only the environment, so `App.colour ColourChoice.Never` and a `--no-color` flag change the help and error output but not a terminal you build yourself. Force the level on that terminal: `Terminal.stderr () |> Terminal.withColour NoColour` makes spinners, progress bars and prompts plain, and sets `SupportsColour` to match.
+
 ## Print without checking colour support yourself
 
 `Terminal.print` and `Terminal.println` take a `Terminal`, a style and text. They write plain text when the terminal does not support colour (piped, `NO_COLOR`, `TERM=dumb`) and downgrade colours to the terminal's level otherwise:

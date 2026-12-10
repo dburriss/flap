@@ -399,7 +399,7 @@ Types: `MarkupSpan = { Text: string; Style: Style; Icon: Symbol option }`, `Mark
 | `Terminal.markupOptions term` | `MarkupOptions` | The terminal's level, `Links`, `Glyphs` and theme |
 | `Terminal.printMarkup term markup` / `Terminal.printlnMarkup term markup` | `unit` | Writes `Terminal.markup term markup` (plain when colour is off) via `term.Write`; `println` adds a newline. Compiles under Fable |
 | `Terminal.link term url text` / `Terminal.printLink term url text` | `string` / `unit` | A hyperlink in the theme's `Link` style, or `text (url)`. See [Links and symbols](links-and-symbols.md) |
-| `Terminal.withLinks links term` / `Terminal.withGlyphs glyphs term` | `Terminal` | Force hyperlinks on or off, or the glyph set |
+| `Terminal.withLinks links term` / `Terminal.withGlyphs glyphs term` / `Terminal.withColour level term` | `Terminal` | Force hyperlinks on or off, the glyph set, or the colour level (`NoColour` for a `--no-color` option; sets `SupportsColour` too) |
 | `Terminal.symbol term symbol` | `string` | A `Symbol` in the terminal's glyphs and theme |
 | `Terminal.size term` / `Terminal.withSize w h term` / `Terminal.resizable w h term` / `Terminal.noResize` / `Terminal.watchResize handler` | | `Terminal` has `Height` and `OnResize` next to `Width`. See [Terminal, size and recording](terminal-and-recording.md) |
 | `Recording.capture term` / `Recording.tee term` and `Recording.plain` / `html` / `htmlPage` | `Recorder` / `string` | Record what is written to a terminal and export it. See [Terminal, size and recording](terminal-and-recording.md) |
