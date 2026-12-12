@@ -11,7 +11,7 @@ module internal PluginRun =
 
     // The stub a plugin becomes: its described tree (or just its name) as a passthrough, under the plugins
     // heading. The host looks plugins up by file name, so the aliases a plugin describes are dropped.
-    let private stubOf (heading: string) (handler: Handler option) (p: DiscoveredPlugin) : Command =
+    let private stubOf (heading: string option) (handler: Handler option) (p: DiscoveredPlugin) : Command =
         let name = List.last p.Words
         // Nothing is known about an undescribed plugin, not even that it has `-h`: its own flags are all forwarded.
         let basis =
@@ -24,13 +24,13 @@ module internal PluginRun =
             HiddenCommandAliases = []
             Passthrough = true
             Handler = handler
-            CommandHelpHeading = Some(heading.TrimEnd ':') }
+            CommandHelpHeading = heading }
 
     let named (word: string) (c: Command) = List.contains word (Help.commandNames c)
 
     // Put `stub` at `words` under `cmd`. A command already there wins (a plugin never replaces a built-in
     // one), and so does a passthrough on the way (it takes every word after its name).
-    let rec private insert (heading: string) (words: string list) (stub: Command) (cmd: Command) : Command =
+    let rec private insert (heading: string option) (words: string list) (stub: Command) (cmd: Command) : Command =
         match words with
         | [] -> cmd
         | [ w ] -> if cmd.Subcommands |> List.exists (named w) then cmd else { cmd with Subcommands = cmd.Subcommands @ [ stub ] }
@@ -40,12 +40,16 @@ module internal PluginRun =
             | Some s ->
                 { cmd with Subcommands = cmd.Subcommands |> List.map (fun x -> if obj.ReferenceEquals(x, s) then insert heading rest stub s else x) }
             | None ->
-                let group = { Command.create w with SubcommandRequired = true; CommandHelpHeading = Some(heading.TrimEnd ':') }
+                let group = { Command.create w with SubcommandRequired = true; CommandHelpHeading = heading }
                 { cmd with Subcommands = cmd.Subcommands @ [ insert heading rest stub group ] }
 
     let attachWith (handlerFor: DiscoveredPlugin -> Handler option) (plugins: DiscoveredPlugin list) (app: App) : App =
         let options = app.Options.HostPlugins
-        let heading = options |> Option.map (fun o -> o.Heading) |> Option.defaultValue "Plugins:"
+        let heading =
+            match options with
+            | Some o when o.PluginsAsCommands -> None
+            | Some o -> Some(o.Heading.TrimEnd ':')
+            | None -> Some "Plugins"
         let reserved = "help" :: (options |> Option.bind (fun o -> o.ManageCommand) |> Option.toList)
         app
         |> App.map (fun c ->

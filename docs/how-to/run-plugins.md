@@ -34,6 +34,19 @@ PluginHostOptions.create "app"
 
 Searching the PATH means a file on the PATH is as trusted as the PATH is: help may start it to ask how it describes itself. Leave `searchPath` out if you want only plugins the user installed. See [the options table](../reference/plugins.md#pluginhostoptions).
 
+## Make plugins look built-in
+
+For a host that ships its own plugins, users may never need to manage them or know they are plugins:
+
+```fsharp
+PluginHostOptions.create "app"
+|> PluginHostOptions.asCommands                // listed under `Commands:`, no `Plugins:` heading
+|> PluginHostOptions.hideManagementCommand     // `app plugin ...` still works, but is not in help or completions
+// or: |> PluginHostOptions.noManagementCommand   // no `plugin` command at all
+```
+
+The `plugin` command has three states: visible (the default), hidden (`hideManagementCommand`: active, only left out of help and completions) and not active (`noManagementCommand`: `app plugin ...` is an unknown command). Plugins are found and run in all three.
+
 ## Let users manage plugins
 
 `Plugins.enable` adds this for free; it needs no extra code:

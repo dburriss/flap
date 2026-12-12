@@ -121,10 +121,12 @@ let cmd = Plugins.attach plugins root                       // pure
 | `noManagedDirectory` | The PATH and named folders only |
 | `multiWord` | `app-remote-sync` is `app remote sync`; `_` is a literal dash (`app-foo_bar` is `app foo-bar`) |
 | `windowsScripts` | On Windows also find `.cmd` and `.bat` (`DiscoveredPlugin.Script`) |
-| `managementCommand name` / `noManagementCommand` | The management subcommand's name, or none (a plugin never takes this name) |
+| `managementCommand name` / `noManagementCommand` | The management subcommand's name, or none (a plugin never takes this name). With none, `app plugin ...` is an unknown command while plugins still attach and run |
+| `hideManagementCommand` | Keep the management subcommand working but leave it out of help and completions (no effect with `noManagementCommand`) |
 | `disableEnv name` | The end user turns plugins off by setting this variable to anything but empty, `0` or `false` |
 | `passEnv rule` / `passEnvTo plugin rule` | Variables the host sets for every plugin, or for the plugin of that name. `rule` is `(string -> string option) -> (string * string) list`: it gets the environment lookup and runs only when a plugin is launched (not for help, completion or describe). Rules apply in order, later ones win, and `FLAP_PLUGIN_*` names are ignored |
 | `heading h` | The help heading of plugin commands (a trailing colon is optional) |
+| `asCommands` | List plugins with the ordinary commands (`Commands:`) instead of under a heading; wins over `heading`. Also applies to the groups `multiWord` creates |
 | `describeTimeout t` | How long a plugin gets to answer `--flap-describe` |
 | `installers xs` | Where `plugin install` gets plugins from, tried in order (default `[ Installer.localFile ]`); see [Installers](#installers) |
 

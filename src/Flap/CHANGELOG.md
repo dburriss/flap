@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Plugins: `PluginHostOptions.hideManagementCommand` keeps the `plugin` subcommand working but leaves it out of help and completions, and `PluginHostOptions.asCommands` lists plugins with the ordinary commands (`Commands:`) instead of under the plugins heading. Both are off by default. `noManagementCommand` still leaves the subcommand out entirely. `PluginHostOptions` has two new fields, `HideManageCommand` and `PluginsAsCommands`; build it with `create` as before.
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed

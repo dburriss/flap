@@ -277,10 +277,14 @@ type PluginHostOptions =
       WindowsScripts: bool
       /// The name of the management subcommand (default `plugin`); `None` leaves it out.
       ManageCommand: string option
+      /// The management subcommand is hidden from help and completions but still works.
+      HideManageCommand: bool
       /// An environment variable that turns plugins off for the end user.
       DisableVar: string option
       /// The help heading of plugin commands (default `Plugins:`; a trailing colon is optional, help adds one).
       Heading: string
+      /// List plugins among the ordinary commands (`Commands:`), not under `Heading`.
+      PluginsAsCommands: bool
       /// How long a plugin gets to answer `--flap-describe`.
       DescribeTimeout: System.TimeSpan
       /// Where `app plugin install` can get a plugin from, first recogniser wins (default `Installer.localFile`).
@@ -302,8 +306,10 @@ module PluginHostOptions =
           MultiWord = false
           WindowsScripts = false
           ManageCommand = Some "plugin"
+          HideManageCommand = false
           DisableVar = None
           Heading = "Plugins:"
+          PluginsAsCommands = false
           DescribeTimeout = System.TimeSpan.FromSeconds 2.
           Installers = [ Installer.localFile ]
           PassEnv = [] }
@@ -323,8 +329,12 @@ module PluginHostOptions =
     let windowsScripts (o: PluginHostOptions) = { o with WindowsScripts = true }
     /// Name the management subcommand (default `plugin`).
     let managementCommand (name: string) (o: PluginHostOptions) = { o with ManageCommand = Some name }
-    /// No management subcommand.
+    /// No management subcommand: `app plugin ...` is an unknown command, while plugins are still found and run.
     let noManagementCommand (o: PluginHostOptions) = { o with ManageCommand = None }
+    /// Keep the management subcommand working but leave it out of help and completions (no effect with `noManagementCommand`).
+    let hideManagementCommand (o: PluginHostOptions) = { o with HideManageCommand = true }
+    /// List plugins with the ordinary commands (`Commands:`) instead of under their own heading; wins over `heading`.
+    let asCommands (o: PluginHostOptions) = { o with PluginsAsCommands = true }
     /// The end user can turn plugins off by setting this environment variable (to anything but empty, `0` or `false`).
     let disableEnv (name: string) (o: PluginHostOptions) = { o with DisableVar = Some name }
     /// The help heading of plugin commands (default `Plugins:`).

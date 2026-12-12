@@ -19,7 +19,9 @@ module Plugins =
         | None -> app |> App.map (fun c -> { c with Subcommands = kept })
         | Some name ->
             let others = kept |> List.filter (fun s -> s.Name <> name)
-            app |> App.map (fun c -> { c with Subcommands = others @ [ PluginManage.manageCommand (App.messagesOf app) name ] })
+            let manage = PluginManage.manageCommand (App.messagesOf app) name
+            let manage = if options.HideManageCommand then Command.hidden manage else manage
+            app |> App.map (fun c -> { c with Subcommands = others @ [ manage ] })
 
     /// The managed folder: `PluginHostOptions.managedDirectory`, else `<Dirs.dataDirWith app>/plugins`; `None` with
     /// `noManagedDirectory` or without a home directory.

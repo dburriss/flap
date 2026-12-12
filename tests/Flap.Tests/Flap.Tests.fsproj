@@ -78,6 +78,7 @@
     <Compile Include="PluginsScanTests.fs" />
     <Compile Include="PluginsDescribeTests.fs" />
     <Compile Include="PluginsAttachTests.fs" />
+    <Compile Include="PluginsAppearanceTests.fs" />
     <Compile Include="PluginsRunTests.fs" />
     <Compile Include="PluginsScriptTests.fs" />
     <Compile Include="PluginsCompletionTests.fs" />
