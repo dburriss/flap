@@ -161,3 +161,17 @@ let ``the program describes itself as a plugin of any host`` () =
     Assert.Equal(0, r.ExitCode)
     Assert.Contains("\"host\": \"*\"", r.Stdout)
     Assert.Contains("\"name\": \"prompts\"", r.Stdout)
+
+[<Fact>]
+let ``describe lists the wizard as the default and keeps its options off the root`` () =
+    let r = run (fake false []) [ "--flap-describe" ]
+    Assert.Equal(0, r.ExitCode)
+    Assert.Contains("\"name\": \"wizard\"", r.Stdout)
+    Assert.Contains("\"name\": \"ask\"", r.Stdout)
+
+[<Fact>]
+let ``options given with no subcommand reach the default wizard`` () =
+    let r = run (fake false []) [ "--yes"; "--password"; "hunter22"; "-o"; "json" ]
+    let explicit = run (fake false []) [ "wizard"; "--yes"; "--password"; "hunter22"; "-o"; "json" ]
+    Assert.Equal(0, r.ExitCode)
+    Assert.Equal(explicit.Stdout, r.Stdout)

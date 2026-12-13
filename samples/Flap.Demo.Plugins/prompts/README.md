@@ -2,7 +2,7 @@
 
 `flap-demo-prompts` is a plugin for the `flap-demo` host (`flap-demo prompts`) that also runs on its own. It shows the `Flap.Console` line-mode input: every prompt, validation, a spinner, a progress bar and non-interactive behaviour.
 
-`wizard` (what runs when you give no subcommand) walks through an account setup:
+`wizard` (the default subcommand: `prompts` means `prompts wizard`, and `prompts --yes -o json` means `prompts wizard --yes -o json`) walks through an account setup:
 
 | Step | Prompt |
 |---|---|

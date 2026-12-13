@@ -5,4 +5,4 @@ error: invalid value 'xml' for '--output': expected one of: text, json, yaml
 
   tip: a similar value exists: 'yaml'
 
-Usage: prompts [OPTIONS] [COMMAND]
+Usage: prompts wizard [OPTIONS]

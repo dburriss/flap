@@ -5,12 +5,16 @@ Usage: prompts [OPTIONS] [COMMAND]
 
 Commands:
   wizard      Onboard a new account: text, secret, confirm, select and
-              multi-select prompts, then a fake provisioning
+              multi-select prompts, then a fake provisioning (default)
   ask         Try one prompt on its own and print the answer
   completion  Generate the autocompletion script for the specified shell
   help        Print this message or the help of the given subcommand(s)
 
 Options:
+  -h, --help     Print help (see a summary with '-h')
+  -V, --version  Print version
+
+Options of the default command 'wizard':
   -n, --name <NAME>          Full name (asked when missing)
       --email <EMAIL>        Email address (asked when missing)
       --role <ROLE>          Role (asked when missing) [possible values:
@@ -24,5 +28,3 @@ Options:
                              values: text, json, yaml]
   -y, --yes                  Do not ask: take every default (a password must be
                              given)
-  -h, --help                 Print help (see a summary with '-h')
-  -V, --version              Print version

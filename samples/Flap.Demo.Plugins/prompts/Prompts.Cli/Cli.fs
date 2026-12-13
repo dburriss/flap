@@ -8,9 +8,9 @@ let root (deps: Deps) =
     Command.create "prompts"
     |> Command.version "0.1.0"
     |> Command.about "An onboarding wizard that shows the Flap.Console prompts, spinner and progress bar"
-    |> WizardCli.configure deps
     |> Command.subcommand (WizardCli.command deps)
     |> Command.subcommand (AskCli.command deps)
+    |> Command.defaultSubcommand "wizard"
     |> App.ofCommand
     |> App.withCompletionCommand
     |> App.pluginAnyHost

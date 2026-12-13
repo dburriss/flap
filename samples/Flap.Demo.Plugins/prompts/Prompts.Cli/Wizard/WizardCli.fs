@@ -112,11 +112,10 @@ module WizardCli =
         | Json -> paint JsonHighlight.renderThemed (json a)
         | Yaml -> paint YamlHighlight.renderThemed (yaml a)
 
-    /// The wizard's options and handler, applied to a command. The root uses it too, so running the program
-    /// with no subcommand is the wizard (`Command.defaultSubcommand` would do this, but `--flap-describe` and
-    /// the generated docs cannot yet describe a command that has one).
-    let configure (deps: Deps) (cmd: Command) : Command =
-        cmd
+    // 3. The command with its handler: run the domain use case and render the result. The ports are closed over.
+    let command (deps: Deps) =
+        Command.create "wizard"
+        |> Command.about "Onboard a new account: text, secret, confirm, select and multi-select prompts, then a fake provisioning"
         |> Command.argKey name
         |> Command.argKey email
         |> Command.argKey role
@@ -127,9 +126,3 @@ module WizardCli =
         |> Command.handlerResult (fun ctx ->
             Onboard.handle deps.Ask deps.Report (map ctx)
             |> Output.report ctx render)
-
-    // 3. The command with its handler: run the domain use case and render the result. The ports are closed over.
-    let command (deps: Deps) =
-        Command.create "wizard"
-        |> Command.about "Onboard a new account: text, secret, confirm, select and multi-select prompts, then a fake provisioning"
-        |> configure deps
