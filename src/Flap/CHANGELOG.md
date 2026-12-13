@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PluginOptions` has a new field `AnyHost`, `PluginInfo` a new field `ContractFlag` and `Context` a new field `PluginHost`; build the first with `PluginOptions.*`, and code that builds a `Context` by hand needs the new field.
 - A plugin's describe output has the new `contractFlag` field, so a pinned copy of it changes by that line.
 
+### Fixed
+
+- Docs and `--flap-describe`: a command with `Command.defaultSubcommand` no longer fails with `KeyNotFoundException`. The generated docs (and the describe output built from them) list only the command's own and inherited args; the default subcommand's options are on its own page.
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed

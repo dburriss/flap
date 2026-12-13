@@ -60,4 +60,4 @@ The help model has `HelpCommand.Default` for [custom renderers](custom-help-rend
 
 Handlers work as usual: `Command.run` picks the default subcommand's handler when none is named. See [Handlers and dispatch](handlers-and-dispatch.md).
 
-Shell completions are generated from the definition and do not (yet) offer the default's options at the root.
+Generated docs (man, markdown, spec) give the default's options on its own page, not on the root's. Shell completions are generated from the definition and do not (yet) offer the default's options at the root.

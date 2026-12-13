@@ -82,9 +82,12 @@ module internal DocModel =
             let rank (a: HelpArg) =
                 if a.Builtin then List.length order + (if a.Id = "help" then 0 else 1)
                 else List.findIndex (fun id -> id = a.Id) order
+            // The help page also lists the default subcommand's own args under the root; they are not the root's
+            // (the docs give them on the default's own page), so only the root's own and inherited args are kept.
             let args =
                 page.Args
                 |> List.collect (fun g -> g.Items)
+                |> List.filter (fun a -> a.Builtin || List.contains a.Id order)
                 |> List.sortBy rank
                 |> List.map plainHelp
             { Path = ctx.Path

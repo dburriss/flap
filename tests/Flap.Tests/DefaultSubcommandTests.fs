@@ -190,3 +190,36 @@ let ``apps without a default parse as before`` () =
     match Command.tryParse [] plain with
     | Ok m -> Assert.True((subOf m).IsNone)
     | Error e -> failwith (ParseError.render e)
+
+// ---- generated output for an app with a default subcommand (the default's own options) ----
+
+let private pluginWithDefault =
+    Command.create "tool"
+    |> Command.about "A tool"
+    |> Command.arg (Arg.create "quiet" |> Arg.short 'q' |> Arg.long "quiet" |> Arg.flag)
+    |> Command.subcommand serve
+    |> Command.subcommand build
+    |> Command.defaultSubcommand "serve"
+
+[<Fact>]
+let ``--flap-describe works for a plugin with a default subcommand`` () =
+    for app in [ App.ofCommand pluginWithDefault |> App.plugin "host"; App.ofCommand pluginWithDefault |> App.pluginAnyHost ] do
+        match App.tryParse [ "--flap-describe" ] app with
+        | Error(DisplayOutput t) ->
+            Assert.Contains("serve", t)
+            Assert.Contains("port", t)
+        | _ -> failwith "no envelope"
+
+[<Fact>]
+let ``generated docs work for a default subcommand and list its options on its own page`` () =
+    let app = App.ofCommand pluginWithDefault
+    let md = Docs.markdown MarkdownOptions.create app
+    Assert.Contains("--port", md)
+    Assert.Contains("\\-\\-port", Docs.man (ManOptions.create "2026-12-04") app)
+    Assert.Contains("\"port\"", Docs.spec SpecOptions.create app)
+
+[<Fact>]
+let ``completion scripts generate for a default subcommand`` () =
+    let app = App.ofCommand pluginWithDefault
+    for shell in [ Bash; Zsh; Fish; PowerShell; Nushell ] do
+        Assert.Contains("serve", Completions.generate shell app)
