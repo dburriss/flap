@@ -291,3 +291,20 @@ let ``plan names the plugin after the repository`` () =
     Assert.True(Result.isError (i.Plan f.Env "gh:acme"))
     Assert.Equal("github", i.Id)
     Assert.True(i.SupportsPin)
+
+[<Fact>]
+let ``two plugins in one release: the plugin's own file name picks its asset on every OS and CPU`` () =
+    // The release of the flap-demo set: both plugins' binaries and the NuGet packages. `gh:` and `ghcli:` both
+    // pick with the plugin's file name (`<prefix><name>`, `flap-demo-prompts`) as the stem.
+    let release =
+        [ "Flap.Demo.0.1.0-beta1.nupkg"; "Flap.Demo.Tui.0.1.0-beta1.nupkg" ]
+        @ [ for plugin in [ "prompts"; "ops" ] do
+              for os, arch, ext in [ "osx", "arm64", "tar.gz"; "linux", "x64", "tar.gz"; "win", "x64", "zip" ] ->
+                  $"flap-demo-{plugin}-{os}-{arch}.{ext}" ]
+    for plugin in [ "prompts"; "ops" ] do
+        let stem = "flap-demo-" + plugin
+        Assert.Equal(Ok $"{stem}-osx-arm64.tar.gz", pick Os.MacOs Architecture.Arm64 stem release)
+        Assert.Equal(Ok $"{stem}-linux-x64.tar.gz", pick Os.Linux Architecture.X64 stem release)
+        Assert.Equal(Ok $"{stem}-win-x64.zip", pick Os.Windows Architecture.X64 stem release)
+    // Without the stem the two plugins are ambiguous: the stem is what disambiguates.
+    Assert.True((pick Os.Linux Architecture.X64 "unrelated" release) |> Result.isError)

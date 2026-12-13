@@ -44,6 +44,10 @@
 //   --tag-prefix <p> Prefix for the release tag, e.g. "flap-v" gives flap-v1.2.3 (required).
 //                    Each package is released independently; the tag selects the package.
 //   --solution <path> Relative path from repo root to the solution file (required).
+//   --sync-file <path> --sync-pattern <regex>
+//                    Optional, repeatable pair: after the version is bumped, the first capture group of the
+//                    regex is replaced by the new version in that file (relative to the repo root). It keeps a
+//                    constant that must equal <Version> in step, e.g. the host's Host.Version in Shared.fs.
 //
 // Usage:
 //   ./publish.sh
@@ -109,6 +113,28 @@ let changelogPath = Path.Combine(rootPath, getArg "--changelog")
 let tagPrefix = getArg "--tag-prefix"
 let solutionPath = Path.Combine(rootPath, getArg "--solution")
 
+// Files that repeat the version (--sync-file / --sync-pattern, in pairs): the first capture group of the pattern is
+// the version they hold.
+let syncTargets =
+    let values name =
+        args
+        |> Array.indexed
+        |> Array.choose (fun (i, a) -> if a = name then Array.tryItem (i + 1) args else None)
+        |> List.ofArray
+    let files, patterns = values "--sync-file", values "--sync-pattern"
+    if files.Length <> patterns.Length then failwith "--sync-file and --sync-pattern must be given in pairs"
+    List.zip files patterns |> List.map (fun (f, p) -> Path.Combine(rootPath, f), Text.RegularExpressions.Regex(p))
+
+let syncVersion (newVersion: string) =
+    for path, regex in syncTargets do
+        let text = File.ReadAllText path
+        if not (regex.IsMatch text) then failwithf "Pattern %O does not match in %s" regex path
+        let updated =
+            regex.Replace(text, (fun (m: Text.RegularExpressions.Match) ->
+                let g = m.Groups.[1]
+                m.Value.Substring(0, g.Index - m.Index) + newVersion + m.Value.Substring(g.Index - m.Index + g.Length)), 1)
+        File.WriteAllText(path, updated)
+
 // Tests run on Microsoft.Testing.Platform (.NET 10, opted in through the "test" runner in
 // global.json): the solution is passed with --solution, and --nologo is left out because it
 // makes the test host report "Zero tests ran" (exit 5).
@@ -119,6 +145,9 @@ printfn "Checking files..."
 if not (File.Exists fsprojPath) then failwithf "Project file not found: %s" fsprojPath
 if not (File.Exists changelogPath) then failwithf "Changelog not found: %s" changelogPath
 if not (File.Exists solutionPath) then failwithf "Solution file not found: %s" solutionPath
+for path, regex in syncTargets do
+    if not (File.Exists path) then failwithf "Sync file not found: %s" path
+    if not (regex.IsMatch(File.ReadAllText path)) then failwithf "Sync pattern %O does not match in %s" regex path
 
 let gitStatus = runProcess "git" ["status"; "--porcelain"] rootPath
 if gitStatus.Length > 0 && not allowDirty then
@@ -331,6 +360,10 @@ else
     versionElement.Value <- newVersionString
     releaseNotesElement.Value <- releaseNotes
     projectDoc.Save(fsprojPath)
+    syncVersion newVersionString
+
+for path, regex in syncTargets do
+    if isDryRun then printfn "[Dry Run] Would set the version in %s (pattern %O) to %s" path regex newVersionString
 
 if isPrerelease then
     printfn "Prerelease detected — CHANGELOG.md left unchanged; entries remain under [Unreleased]."
@@ -366,8 +399,8 @@ else
     runReleaseBuild ()
 
 let filesToStage =
-    if isPrerelease then [fsprojPath]
-    else [fsprojPath; changelogPath]
+    (if isPrerelease then [fsprojPath] else [fsprojPath; changelogPath])
+    @ (syncTargets |> List.map fst)
 let stagedFilesDisplay = filesToStage |> List.map (sprintf "\"%s\"") |> String.concat " "
 
 if isDryRun then

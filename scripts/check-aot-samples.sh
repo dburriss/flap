@@ -33,7 +33,7 @@ count=0
 while IFS= read -r proj; do
   [[ -n "$filter" && "$proj" != *"$filter"* ]] && continue
   name="$(basename "$proj" .fsproj)"
-  dest="$out/$name"
+  dest="$out/${proj//\//_}"  # by path: two samples can share a project name (Ops.Cli)
   count=$((count + 1))
   echo "== $name ($RID)"
   if ! dotnet publish "$proj" -c Release -r "$RID" -o "$dest" --nologo -v q; then

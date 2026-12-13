@@ -17,10 +17,10 @@ let private installedNames (w: World) =
 [<Fact>]
 let ``setup runs plugin install with the source, name and pin of each default plugin`` () =
     Assert.Equal<string list>(
-        [ "plugin"; "install"; "gh:dburriss/flap"; "--name"; "prompts"; "--pin"; "flap-demo-prompts-v0.1.0" ],
+        [ "plugin"; "install"; "gh:dburriss/flap"; "--name"; "prompts"; "--pin"; "flap-demo-v0.1.0-beta1" ],
         PluginManager.installArgs DefaultPlugins.prompts false
     )
-    Assert.Equal<string list>([ "plugin"; "install"; "nuget:Flap.Demo.Tui"; "--name"; "tui"; "--force" ], PluginManager.installArgs DefaultPlugins.tui true)
+    Assert.Equal<string list>([ "plugin"; "install"; "nuget:Flap.Demo.Tui"; "--name"; "tui"; "--pin"; "0.1.0-beta1"; "--force" ], PluginManager.installArgs DefaultPlugins.tui true)
 
 [<Fact>]
 let ``the tool installs from NuGet, the gh CLI, GitHub and local files, in that order`` () =
@@ -41,7 +41,7 @@ let ``installed plugins are recorded like any other: plugin list shows them with
     Cli.run Cli.defaults [ "setup" ] w.App |> ignore
     let r = runPlugins w.Plugins.Env [] [ "plugin"; "list"; "--output"; "json" ] w.App
     Assert.Equal(0, r.ExitCode)
-    Assert.Contains("flap-demo-ops-v0.1.0", r.Stdout)
+    Assert.Contains("flap-demo-v0.1.0-beta1", r.Stdout)
     Assert.Contains("\"name\": \"prompts\"", r.Stdout)
 
 [<Fact>]

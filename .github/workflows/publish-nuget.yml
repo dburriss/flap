@@ -8,13 +8,52 @@ on:
       - 'flap-testing-v*'  # e.g., flap-testing-v1.2.3
       - 'flap-tui-v*'      # e.g., flap-tui-v1.2.3
       - 'flap-plugins-dotnet-v*'  # e.g., flap-plugins-dotnet-v1.2.3
+      - 'flap-demo-v*'     # e.g., flap-demo-v0.1.0-beta1: the whole demo set (NuGet tools and plugin binaries)
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Only for the demo set (tag flap-demo-vX.Y.Z): the Native AOT binaries of the prompts and ops plugins, one per OS and
+  # CPU (AOT cannot cross-compile, so each is built on its own runner). `publish` waits for them, so a failed binary stops
+  # the NuGet push, and attaches them to the one GitHub Release of the tag. scripts/pack-demo-plugin.sh does the packing.
+  binaries:
+    if: startsWith(github.ref_name, 'flap-demo-v')
+    strategy:
+      fail-fast: true
+      matrix:
+        plugin: [prompts, ops]
+        include:
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: windows-latest, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish and pack ${{ matrix.plugin }} (${{ matrix.rid }})
+        shell: bash
+        run: scripts/pack-demo-plugin.sh "${{ matrix.plugin }}" "${{ matrix.rid }}" release-assets
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-binaries-${{ matrix.plugin }}-${{ matrix.rid }}
+          path: release-assets/*
+          if-no-files-found: error
+
   publish:
+    needs: binaries
+    # `binaries` is skipped for every other package; that must not skip the publish.
+    if: ${{ !cancelled() && (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write   # required to request the OIDC token for Trusted Publishing
@@ -42,17 +81,32 @@ jobs:
             flap-testing) package=Flap.Testing ;;
             flap-tui) package=Flap.Tui ;;
             flap-plugins-dotnet) package=Flap.Plugins.Dotnet ;;
-            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-tui-vX.Y.Z or flap-plugins-dotnet-vX.Y.Z"; exit 1 ;;
+            flap-demo) package=Flap.Demo ;;
+            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-tui-vX.Y.Z, flap-plugins-dotnet-vX.Y.Z or flap-demo-vX.Y.Z"; exit 1 ;;
+          esac
+          # Where the version lives, what is packed and where the release notes are. The demo set is one version in
+          # Version.props for Flap.Demo and Flap.Demo.Tui (and the plugin binaries); every other package has its own project.
+          case "$package" in
+            Flap.Demo)
+              version_file=samples/Flap.Demo/Version.props
+              pack_projects="samples/Flap.Demo/Demo.Cli/Demo.Cli.fsproj samples/Flap.Demo.Plugins/tui/Tui.Cli/Tui.Cli.fsproj"
+              changelog=samples/Flap.Demo/CHANGELOG.md ;;
+            *)
+              version_file="src/$package/$package.fsproj"
+              pack_projects="src/$package/$package.fsproj"
+              changelog="src/$package/CHANGELOG.md" ;;
           esac
           # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console and the dependency of Flap.Testing, Flap.Tui and
           # Flap.Plugins.Dotnet on Flap are taken from it), so the tag must match it. ./publish.sh keeps them in sync.
-          fsproj_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "src/$package/$package.fsproj")
+          fsproj_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$version_file")
           if [ "$fsproj_version" != "$version" ]; then
-            echo "::error::Tag version $version does not match <Version> $fsproj_version in src/$package/$package.fsproj"
+            echo "::error::Tag version $version does not match <Version> $fsproj_version in $version_file"
             exit 1
           fi
           echo "package=$package" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pack_projects=$pack_projects" >> "$GITHUB_OUTPUT"
+          echo "changelog=$changelog" >> "$GITHUB_OUTPUT"
 
       - name: Restore
         run: dotnet restore flap.slnx
@@ -63,12 +117,25 @@ jobs:
       - name: Test
         run: dotnet test --solution flap.slnx --configuration Release --no-build
 
+      # The demo set also checks, in the Test step above, that Host.Version, the pinned plugin release and the plugins'
+      # versions equal <Version> in Version.props (Flap.Demo.Tests VersionTests).
       - name: Pack
         run: |
-          dotnet pack src/${{ steps.version.outputs.package }}/${{ steps.version.outputs.package }}.fsproj \
-            --configuration Release \
-            --no-restore \
-            --output ./artifacts
+          for project in ${{ steps.version.outputs.pack_projects }}; do
+            dotnet pack "$project" \
+              --configuration Release \
+              --no-restore \
+              --output ./artifacts
+          done
+
+      # The demo set only: the archives built by `binaries`, attached to the same release as the packages.
+      - name: Download the plugin binaries
+        if: startsWith(github.ref_name, 'flap-demo-v')
+        uses: actions/download-artifact@v8
+        with:
+          pattern: demo-binaries-*
+          merge-multiple: true
+          path: release-assets
 
       # Exchanges the job's OIDC token for a short-lived (1 hour) nuget.org API key.
       # Requires a Trusted Publishing policy on nuget.org for this repo + exact workflow file name.
@@ -91,7 +158,7 @@ jobs:
         run: |
           version="${{ steps.version.outputs.version }}"
           for heading in "## [$version]" "## [Unreleased]"; do
-            awk -v h="$heading" 'index($0, h) == 1 { found = 1; next } found && /^## \[/ { exit } found' src/${{ steps.version.outputs.package }}/CHANGELOG.md > release-notes.md
+            awk -v h="$heading" 'index($0, h) == 1 { found = 1; next } found && /^## \[/ { exit } found' ${{ steps.version.outputs.changelog }} > release-notes.md
             grep -q '[^[:space:]]' release-notes.md && break
           done
           cat release-notes.md
@@ -103,9 +170,12 @@ jobs:
           version="${{ steps.version.outputs.version }}"
           flags=""
           if [[ "$version" == *-* ]]; then flags="--prerelease"; fi
+          files=(./artifacts/*.nupkg)
+          if [ -d release-assets ]; then files+=(./release-assets/*); fi
+          printf 'Release files:\n'; printf '  %s\n' "${files[@]}"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" ./artifacts/*.nupkg --clobber
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" ./artifacts/*.nupkg \
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --title "$GITHUB_REF_NAME" --notes-file release-notes.md $flags
           fi

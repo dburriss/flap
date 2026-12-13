@@ -18,6 +18,7 @@
     <Compile Include="ThemeTests.fs" />
     <Compile Include="ViewTests.fs" />
     <Compile Include="SetupTests.fs" />
+    <Compile Include="VersionTests.fs" />
     <Compile Include="SnapshotTests.fs" />
   </ItemGroup>
 

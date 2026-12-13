@@ -9,10 +9,15 @@
 #   ./publish.sh testing [--dry-run]    # release Flap.Testing (tag flap-testing-vX.Y.Z)
 #   ./publish.sh tui [--dry-run]        # release Flap.Tui  (tag flap-tui-vX.Y.Z)
 #   ./publish.sh plugins-dotnet [--dry-run]  # release Flap.Plugins.Dotnet (tag flap-plugins-dotnet-vX.Y.Z)
+#   ./publish.sh demo [--dry-run]            # release the demo set (tag flap-demo-vX.Y.Z): the flap-demo host and
+#                                            # Flap.Demo.Tui on NuGet, the prompts and ops binaries on the GitHub Release
 #
 # --dry-run simulates the process without making any changes to disk or git.
 # Release Flap.Console first when Flap needs a newer Flap.Console than the one on NuGet, and Flap first when
 # Flap.Testing, Flap.Tui or Flap.Plugins.Dotnet needs a newer Flap than the one on NuGet (Flap.Tui needs Flap.Console too).
+# Release order: the libraries first, then `demo` last: the host installs its plugins from NuGet and from the
+# release of the same tag, and depends on the released Flap and Flap.Plugins.Dotnet. `demo` keeps the version in
+# samples/Flap.Demo/Version.props and DefaultPlugins.Version (also Host.Version) in step.
 
 set -euo pipefail
 
@@ -23,25 +28,37 @@ if [ $# -gt 0 ] && [[ "$1" != -* ]]; then
   shift
 else
   PS3="Package to release: "
-  select choice in console flap testing tui plugins-dotnet; do
+  select choice in console flap testing tui plugins-dotnet demo; do
     if [ -n "$choice" ]; then package="$choice"; break; fi
   done
   [ -n "$package" ] || { echo "No package selected." >&2; exit 1; }
 fi
 
+extra=()
+
 case "$package" in
-  console) name="Flap.Console"; tag="flap-console-v" ;;
-  flap)    name="Flap";         tag="flap-v" ;;
-  testing) name="Flap.Testing"; tag="flap-testing-v" ;;
-  tui)     name="Flap.Tui";     tag="flap-tui-v" ;;
-  plugins-dotnet) name="Flap.Plugins.Dotnet"; tag="flap-plugins-dotnet-v" ;;
-  *) echo "Usage: $0 [console|flap|testing|tui|plugins-dotnet] [--dry-run]" >&2; exit 1 ;;
+  console) name="Flap.Console"; tag="flap-console-v"; dir="src/Flap.Console"; proj="src/Flap.Console/Flap.Console.fsproj" ;;
+  flap)    name="Flap";         tag="flap-v";         dir="src/Flap";         proj="src/Flap/Flap.fsproj" ;;
+  testing) name="Flap.Testing"; tag="flap-testing-v"; dir="src/Flap.Testing"; proj="src/Flap.Testing/Flap.Testing.fsproj" ;;
+  tui)     name="Flap.Tui";     tag="flap-tui-v";     dir="src/Flap.Tui";     proj="src/Flap.Tui/Flap.Tui.fsproj" ;;
+  plugins-dotnet) name="Flap.Plugins.Dotnet"; tag="flap-plugins-dotnet-v"; dir="src/Flap.Plugins.Dotnet"; proj="src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj" ;;
+  demo)
+    # One version, one tag and one GitHub Release for the whole demo set: Flap.Demo and Flap.Demo.Tui (NuGet) and
+    # the prompts and ops binaries. The version lives in Version.props; DefaultPlugins.Version (also Host.Version)
+    # and the plugins' Command.version repeat it and are rewritten with it.
+    tag="flap-demo-v"; dir="samples/Flap.Demo"; proj="samples/Flap.Demo/Version.props"
+    extra=(--sync-file samples/Flap.Demo/Demo.Domain/Setup/DefaultPlugins.fs --sync-pattern 'let Version = "([^"]*)"'
+           --sync-file samples/Flap.Demo.Plugins/tui/Tui.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
+           --sync-file samples/Flap.Demo.Plugins/prompts/Prompts.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
+           --sync-file samples/Flap.Demo.Plugins/ops/Ops.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"') ;;
+  *) echo "Usage: $0 [console|flap|testing|tui|plugins-dotnet|demo] [--dry-run]" >&2; exit 1 ;;
 esac
 
 dotnet fsi scripts/publish.fsx \
   --allow-dirty \
-  --fsproj "src/$name/$name.fsproj" \
-  --changelog "src/$name/CHANGELOG.md" \
+  --fsproj "$proj" \
+  --changelog "$dir/CHANGELOG.md" \
   --tag-prefix "$tag" \
   --solution "flap.slnx" \
+  ${extra[@]+"${extra[@]}"} \
   "$@"

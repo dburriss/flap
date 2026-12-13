@@ -11,6 +11,18 @@
     <Project Path="samples/Flap.TuiSpike/Flap.TuiSpike.fsproj" />
     <Project Path="samples/Flap.Explorer/Flap.Explorer.fsproj" />
   </Folder>
+  <Folder Name="/samples/Flap.Demo/">
+    <Project Path="samples/Flap.Demo/Demo.Cli/Demo.Cli.fsproj" />
+    <Project Path="samples/Flap.Demo/Demo.Domain/Demo.Domain.fsproj" />
+  </Folder>
+  <Folder Name="/samples/Flap.Demo.Plugins/">
+    <Project Path="samples/Flap.Demo.Plugins/ops/Ops.Cli/Ops.Cli.fsproj" />
+    <Project Path="samples/Flap.Demo.Plugins/ops/Ops.Domain/Ops.Domain.fsproj" />
+    <Project Path="samples/Flap.Demo.Plugins/prompts/Prompts.Cli/Prompts.Cli.fsproj" />
+    <Project Path="samples/Flap.Demo.Plugins/prompts/Prompts.Domain/Prompts.Domain.fsproj" />
+    <Project Path="samples/Flap.Demo.Plugins/tui/Tui.Cli/Tui.Cli.fsproj" />
+    <Project Path="samples/Flap.Demo.Plugins/tui/Tui.Domain/Tui.Domain.fsproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Flap.Console/Flap.Console.fsproj" />
     <Project Path="src/Flap/Flap.fsproj" />
@@ -20,6 +32,10 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
+    <Project Path="tests/Flap.Demo.Ops.Tests/Flap.Demo.Ops.Tests.fsproj" />
+    <Project Path="tests/Flap.Demo.Prompts.Tests/Flap.Demo.Prompts.Tests.fsproj" />
+    <Project Path="tests/Flap.Demo.Tests/Flap.Demo.Tests.fsproj" />
+    <Project Path="tests/Flap.Demo.Tui.Tests/Flap.Demo.Tui.Tests.fsproj" />
     <Project Path="tests/Flap.Explorer.Tests/Flap.Explorer.Tests.fsproj" />
     <Project Path="tests/Flap.Plugins.Dotnet.Tests/Flap.Plugins.Dotnet.Tests.fsproj" />
     <Project Path="tests/Flap.Progress.Tests/Flap.Progress.Tests.fsproj" />

@@ -25,7 +25,7 @@ module Host =
     let Name = "flap-demo"
 
     [<Literal>]
-    let Version = "0.1.0"
+    let Version = DefaultPlugins.Version
 
     /// The variable that overrides the saved theme for one run.
     [<Literal>]

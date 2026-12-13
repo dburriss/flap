@@ -1,0 +1,9 @@
+<Project>
+  <!-- The one version of the whole demo set: the flap-demo host and Flap.Demo.Tui (NuGet tools) and the flap-demo-prompts and
+       flap-demo-ops binaries (GitHub release assets), all released together by the tag flap-demo-v<Version>.
+       `./publish.sh demo` bumps this file (and the constants that repeat it); a test in Flap.Demo.Tests checks they agree. -->
+  <PropertyGroup>
+    <Version>0.1.0-beta1</Version>
+    <PackageReleaseNotes>First version: the flap-demo host (`theme`, `view`, `setup`) and its plugins tui, prompts and ops.</PackageReleaseNotes>
+  </PropertyGroup>
+</Project>

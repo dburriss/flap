@@ -6,7 +6,7 @@ open Flap
 
 let root (deps: Deps) =
     Command.create "prompts"
-    |> Command.version "0.1.0"
+    |> Command.version "0.1.0-beta1"
     |> Command.about "An onboarding wizard that shows the Flap.Console prompts, spinner and progress bar"
     |> Command.subcommand (WizardCli.command deps)
     |> Command.subcommand (AskCli.command deps)

@@ -7,7 +7,7 @@ open Flap
 /// flag and takes the host's name, colour choice and theme from the contract it is started with.
 let root (deps: Deps) : App =
     Command.create "ops"
-    |> Command.version "0.1.0"
+    |> Command.version "0.1.0-beta1"
     |> Command.about "Progress, prompts and results from use cases, through ports (a demo plugin)"
     |> Command.subcommandRequired
     |> Command.subcommand (FetchCli.command deps)
