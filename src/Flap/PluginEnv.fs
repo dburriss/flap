@@ -64,46 +64,72 @@ module PluginEnv =
         [<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "kill")>]
         extern int kill(int pid, int signal)
 
-    // Forward SIGTERM to the one plugin this host is running, so `kill <host pid>` stops the plugin (which can then
-    // restore the terminal) instead of orphaning it. There is no managed way to send SIGTERM (`Process.Kill` is
-    // SIGKILL), hence libc `kill`. SIGINT and SIGHUP need no forwarding: the terminal and the kernel signal the whole
-    // process group. Not on Windows. Dispose when the plugin has exited.
-    let private forwardTerm (p: System.Diagnostics.Process) : IDisposable =
+    // Start the one plugin this host runs, and forward SIGTERM to it, so `kill <host pid>` stops the plugin (which can
+    // then restore the terminal) instead of orphaning it. The handler is registered before the plugin starts: a SIGTERM
+    // in between is held and sent as soon as the plugin exists, never allowed to kill the host. There is no managed way
+    // to send SIGTERM (`Process.Kill` is SIGKILL), hence libc `kill`. SIGINT and SIGHUP need no forwarding: the terminal
+    // and the kernel signal the whole process group. Not on Windows. Dispose when the plugin has exited.
+    let private startForwardingTerm (start: unit -> System.Diagnostics.Process) : System.Diagnostics.Process * IDisposable =
         if System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform System.Runtime.InteropServices.OSPlatform.Windows then
+            start (),
             { new IDisposable with
                 member _.Dispose() = () }
         else
-            let pid = p.Id
-            System.Runtime.InteropServices.PosixSignalRegistration.Create(
-                System.Runtime.InteropServices.PosixSignal.SIGTERM,
-                fun ctx ->
-                    // Keep the host alive: it waits for the plugin and returns its exit code.
-                    ctx.Cancel <- true
-                    try
-                        if not p.HasExited then Native.kill (pid, 15) |> ignore
-                    with _ ->
-                        ()
-            )
-            :> IDisposable
+            let gate = obj ()
+            let child = ref (null: System.Diagnostics.Process)
+            let pending = ref false
+
+            let send (p: System.Diagnostics.Process) =
+                try
+                    if not p.HasExited then Native.kill (p.Id, 15) |> ignore
+                with _ ->
+                    ()
+
+            let registration =
+                System.Runtime.InteropServices.PosixSignalRegistration.Create(
+                    System.Runtime.InteropServices.PosixSignal.SIGTERM,
+                    fun ctx ->
+                        // Keep the host alive: it waits for the plugin and returns its exit code.
+                        ctx.Cancel <- true
+
+                        lock gate (fun () ->
+                            match child.Value with
+                            | null -> pending.Value <- true
+                            | p -> send p)
+                )
+
+            let p =
+                try
+                    start ()
+                with _ ->
+                    registration.Dispose()
+                    reraise ()
+
+            lock gate (fun () ->
+                child.Value <- p
+                if pending.Value then send p)
+
+            p, (registration :> IDisposable)
 #else
     // netstandard2.1 cannot register for signals: SIGTERM is not forwarded.
-    let private forwardTerm (_: System.Diagnostics.Process) : IDisposable =
+    let private startForwardingTerm (start: unit -> System.Diagnostics.Process) : System.Diagnostics.Process * IDisposable =
+        start (),
         { new IDisposable with
             member _.Dispose() = () }
 #endif
 
     /// Run with stdio inherited and wait; the exit code (`128 + n` when a signal `n` ended it, as the shell reports).
     let private exec (path: string) (args: ProcessArgs) (vars: (string * string) list) : int =
-        use p = start path args vars false
-        use _forward = forwardTerm p
+        let p, forward = startForwardingTerm (fun () -> start path args vars false)
+        use p = p
+        use _forward = forward
         p.WaitForExit()
         p.ExitCode
 
     let private execTask (path: string) (args: ProcessArgs) (vars: (string * string) list) : Task<int> =
         // `Process.WaitForExitAsync` is not in netstandard2.1: wait for the `Exited` event instead.
         let done' = TaskCompletionSource<int>()
-        let p = start path args vars false
-        let forward = forwardTerm p
+        let p, forward = startForwardingTerm (fun () -> start path args vars false)
         p.EnableRaisingEvents <- true
         p.Exited.Add(fun _ ->
             let code = p.ExitCode

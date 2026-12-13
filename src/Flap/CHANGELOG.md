@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Plugins: a SIGTERM that reached the host while it was still starting a plugin ended the host instead of being forwarded. The handler is now registered before the plugin starts, and a SIGTERM in that gap is sent to the plugin as soon as it exists.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
