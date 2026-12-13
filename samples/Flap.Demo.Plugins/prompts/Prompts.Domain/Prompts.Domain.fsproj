@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <!-- Organised by slice: one folder per use case. Shared.fs holds only what slices share. -->
+  <ItemGroup>
+    <Compile Include="Shared.fs" />
+    <Compile Include="Wizard/Onboard.fs" />
+    <Compile Include="AskOne/AskOne.fs" />
+  </ItemGroup>
+
+</Project>

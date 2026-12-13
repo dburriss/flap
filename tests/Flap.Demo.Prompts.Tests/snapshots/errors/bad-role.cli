@@ -1,0 +1,6 @@
+$ prompts wizard --role boss
+? 2
+--- stderr
+error: invalid value 'boss' for '--role': expected one of: developer, designer, operator, manager
+
+Usage: prompts wizard [OPTIONS]

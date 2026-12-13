@@ -1,0 +1,67 @@
+Generate the autocompletion script for the specified shell
+
+Usage: prompts completion [OPTIONS] <SHELL>
+
+Arguments:
+  <SHELL>
+          The shell to generate the script for
+
+          Possible values:
+          - bash: Bash 4.1 or newer
+          - zsh: Zsh
+          - fish: Fish
+          - powershell: PowerShell 5.1 or newer, and pwsh
+          - nushell: Nushell
+          - elvish: Elvish 0.18 or newer
+
+Options:
+      --instructions
+          Print how to install the script instead of the script
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Installing:
+  bash:
+    # Bash: add this line to ~/.bashrc to load the completions in every session
+    eval "$(prompts completion bash)"
+
+    # or install the script once (needs the bash-completion package)
+    mkdir -p ~/.local/share/bash-completion/completions
+    prompts completion bash > ~/.local/share/bash-completion/completions/prompts
+
+  zsh:
+    # Zsh: add this line to ~/.zshrc, after compinit, to load the completions in
+every session
+    source <(prompts completion zsh)
+
+    # or install the script into a directory on your $fpath (and run compinit)
+    mkdir -p ~/.zfunc
+    prompts completion zsh > ~/.zfunc/_prompts
+    # then add to ~/.zshrc before compinit:  fpath=(~/.zfunc $fpath)
+
+  fish:
+    # Fish: install the script once
+    mkdir -p ~/.config/fish/completions
+    prompts completion fish > ~/.config/fish/completions/prompts.fish
+
+    # or add this line to ~/.config/fish/config.fish
+    prompts completion fish | source
+
+  powershell:
+    # PowerShell: add this line to your profile (open it with: notepad $PROFILE)
+    prompts completion powershell | Out-String | Invoke-Expression
+
+  nushell:
+    # Nushell: save the script, then load it from your config (open it with:
+config nu)
+    mkdir ($nu.default-config-dir | path join completions)
+    prompts completion nushell | save -f ($nu.default-config-dir | path join
+completions prompts.nu)
+    # add to config.nu:
+    source ($nu.default-config-dir | path join completions prompts.nu)
+
+  elvish:
+    # Elvish: add this line to ~/.config/elvish/rc.elv (open it with: vi
+~/.config/elvish/rc.elv)
+    eval (prompts completion elvish | slurp)

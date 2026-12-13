@@ -1,0 +1,8 @@
+$ prompts wizrd
+? 2
+--- stderr
+error: unrecognized subcommand 'wizrd'
+
+  tip: a similar subcommand exists: 'wizard'
+
+Usage: prompts [OPTIONS] [COMMAND]

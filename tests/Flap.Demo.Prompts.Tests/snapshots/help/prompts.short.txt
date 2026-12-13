@@ -1,0 +1,28 @@
+An onboarding wizard that shows the Flap.Console prompts, spinner and progress
+bar
+
+Usage: prompts [OPTIONS] [COMMAND]
+
+Commands:
+  wizard      Onboard a new account: text, secret, confirm, select and
+              multi-select prompts, then a fake provisioning
+  ask         Try one prompt on its own and print the answer
+  completion  Generate the autocompletion script for the specified shell
+  help        Print this message or the help of the given subcommand(s)
+
+Options:
+  -n, --name <NAME>          Full name (asked when missing)
+      --email <EMAIL>        Email address (asked when missing)
+      --role <ROLE>          Role (asked when missing) [possible values:
+                             developer, designer, operator, manager]
+      --feature <FEATURE>    Feature to enable, repeatable (asked when none is
+                             given) [possible values: dashboards, alerts,
+                             audit-log, api-access, exports]
+      --password <PASSWORD>  Password (asked, twice and hidden, when missing;
+                             there is no default) [env: PROMPTS_PASSWORD]
+  -o, --output <OUTPUT>      How to print the result [default: text] [possible
+                             values: text, json, yaml]
+  -y, --yes                  Do not ask: take every default (a password must be
+                             given)
+  -h, --help                 Print help (see more with '--help')
+  -V, --version              Print version

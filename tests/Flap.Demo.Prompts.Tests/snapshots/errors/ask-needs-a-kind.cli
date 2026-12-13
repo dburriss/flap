@@ -1,0 +1,7 @@
+$ prompts ask
+? 2
+--- stderr
+error: the following required arguments were not provided:
+  <KIND>
+
+Usage: prompts ask [OPTIONS] <KIND>
