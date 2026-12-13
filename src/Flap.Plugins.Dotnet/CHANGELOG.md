@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-13
+
 ### Changed
 
 - `GitHub.installer` is built on the reworked `Installer` (id `github`): it plans the plugin name from the repository name, reports the release tag as the version, and is recorded in the index so `upgrade` finds it by id. Behaviour is otherwise unchanged. Needs the `Flap` version with `Installer.create`.
