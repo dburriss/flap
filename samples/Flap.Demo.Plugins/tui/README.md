@@ -28,6 +28,16 @@ dotnet run --project samples/Flap.Demo.Plugins/tui/Tui.Cli               # stand
 
 Everywhere: `q` quits (not while typing in a field), Ctrl+C always quits (exit code 130), `?` opens the help (it scrolls when the terminal is short), `1`-`4` or Alt+O/T/D/M switch tabs, Tab and Shift+Tab move between panes, Esc backs out one level, F10 or Alt+F/V/H opens the menu, `d` deploys the selection, `m` shows its manifest. The status line starts with `q quit` and `? help`, then says what the focused pane's keys do, and its left side says what the last action did.
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | `q` or a closed stdin, or `list` / the no-terminal fallback printed its table |
+| 1 | An unexpected failure (`error: ...` on stderr, after the terminal is restored) |
+| 2 | Invalid input (a usage error) |
+| 130 | Ctrl+C, typed or as SIGINT |
+| 143 | SIGTERM |
+
 ## Layout
 
 ```

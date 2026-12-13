@@ -22,7 +22,7 @@ if [[ -z "${RID:-}" ]]; then
 fi
 
 # Samples that need a real terminal to start: published, but not run.
-PUBLISH_ONLY=" Flap.TuiSpike "
+PUBLISH_ONLY=" "
 
 filter="${1:-}"
 out="$(mktemp -d)"

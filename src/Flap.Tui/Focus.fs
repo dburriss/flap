@@ -3,7 +3,7 @@ namespace Flap.Tui
 /// A focus ring: the ordered ids of what can have the keyboard focus, as a plain list the parent builds from its
 /// model (so what is not shown is simply not in it). Pure functions over `'id list`; the focus itself stays a field
 /// of the parent's model, as the component conventions say. The shape is provisional: it has one client so far
-/// (`samples/Flap.Explorer`).
+/// (`samples/Flap.Demo.Plugins/tui`).
 [<RequireQualifiedAccess>]
 module Focus =
 

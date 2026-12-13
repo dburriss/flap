@@ -66,6 +66,20 @@ let main argv =
 
 `App.run` parses, prints help, version and usage errors, answers shell completion requests, finds the handler of the deepest matched subcommand and returns its exit code. See [Handlers and dispatch](handlers-and-dispatch.md) for what happens when a command has no handler, how errors map to exit codes and how to test dispatch without running anything.
 
+## Exit codes
+
+Map each domain error to a code in one place (`Output.fs` in the sample plugins) and return it as a `HandlerError` with `HandlerError.withCode`. The convention the demo plugins follow:
+
+| Code | Meaning |
+|---|---|
+| 0 | Ok |
+| 1 | General failure: the user declined, or an unexpected error (an exception from a handler) |
+| 2 | Invalid input or a domain rejection (a usage error is also 2) |
+| 130 | Ctrl+C (SIGINT) |
+| 143 | SIGTERM (a [`Flap.Tui`](../explanation/tui-design.md) command returns it; other handlers get the runtime's default) |
+
+[`Ops.Cli/Output.fs`](../../samples/Flap.Demo.Plugins/ops/Ops.Cli/Output.fs) is the mapping from a domain error to a code.
+
 ## Commands that don't reach the domain
 
 Some commands are not about the domain at all. `todo completion <shell>` comes from `App.withCompletionCommand`, which prints the script for the app; there is no slice for it. A CLI-only command of your own is just a slice whose handler never calls the domain.

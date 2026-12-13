@@ -1,6 +1,6 @@
 # Samples
 
-Runnable example projects for Flap and Flap.Console. Each one is small and covers one theme. All of them except `Flap.Fable` publish as Native AOT, and they reference the library projects in `src/`, so they always build against the code in this repository.
+Runnable example projects for Flap and Flap.Console. Each one is small and covers one theme. The `Flap.Fable` sample, the demo host and the `tui` plugin (a .NET tool) are not published as Native AOT; the rest are, and they reference the library projects in `src/`, so they always build against the code in this repository.
 
 Run the commands from the repository root. Everything after `--` goes to the sample.
 
@@ -9,10 +9,11 @@ Run the commands from the repository root. Everything after `--` goes to the sam
 | [Flap.Sample](#flapsample) | `sample` | A tour of most features, with a menu to run them |
 | [Flap.Handlers](#flaphandlers) | `handlers` | Handlers, async, errors with exit codes, Ctrl+C, middleware |
 | [Flap.Help](#flaphelp) | `helpdemo` | Custom help renderers |
-| [Flap.Prompts](#flapprompts) | `prompts` | "Pass `--name` or answer the prompt" with Flap.Console prompts |
 | [Flap.Architecture](#flaparchitecture) | `todo` | A recommended layout for a real app: domain and CLI projects, one slice per command |
-| [Flap.Progress](#flapprogress) | `ops` | Use cases that report progress and ask questions without knowing about the console |
-| [Flap.Explorer](#flapexplorer) | `explorer` | A full-screen log explorer (Flap.Tui): tabs, filter, table, level list, mouse, with a `list` command that works without a terminal |
+| [Flap.Demo](#flapdemo) | `flap-demo` | A host with a theme chooser, a document viewer and `setup`, which installs the three plugins below |
+| [prompts](#flapdemopluginsprompts) | `flap-demo-prompts` | An onboarding wizard: every Flap.Console prompt, a spinner and a progress bar |
+| [ops](#flapdemopluginsops) | `flap-demo-ops` | Use cases that report progress and ask questions without knowing about the console |
+| [tui](#flapdemopluginstui) | `flap-demo-tui` | A full-screen fleet console (Flap.Tui): tabs, table, form, document view, mouse |
 | [Flap.Fable](#flapfable) | `fable-sample` | Flap compiled to JavaScript with Fable |
 
 ## Flap.Sample
@@ -76,18 +77,6 @@ HELP_STYLE=compact dotnet run --project samples/Flap.Help -- build --help # one 
 
 See [Write a custom help renderer](../docs/how-to/custom-help-renderer.md).
 
-## Flap.Prompts
-
-Every value comes from the command line when given and from a prompt (text, filterable select, multi-select, a password asked twice, a confirm, an editor) when not. Prompts draw on stderr, so stdout carries only the result. With no terminal, in CI or with `--no-input` it uses defaults or fails instead of asking.
-
-```
-dotnet run --project samples/Flap.Prompts                    # asks for everything
-dotnet run --project samples/Flap.Prompts -- -n Devon --port 80 --region us-east-1 --feature auth --token s3cret --yes
-dotnet run --project samples/Flap.Prompts -- --no-input      # never ask
-```
-
-More in its [README](Flap.Prompts/README.md); see [Prompts](../docs/how-to/prompts.md).
-
 ## Flap.Architecture
 
 A todo tool laid out the recommended way: `Todo.Domain` (no reference to Flap) and `Todo.Cli`, with one vertical slice per command (`add`, `list`, `complete`), each a Flap definition, a pure mapper and a run function.
@@ -100,34 +89,55 @@ dotnet publish samples/Flap.Architecture/Todo.Cli -c Release -r osx-arm64   # Na
 
 See [Structure an application](../docs/how-to/structure-an-application.md).
 
-## Flap.Progress
+## Flap.Demo
 
-Extends the architecture sample: use cases receive ports to report progress and ask questions, and the CLI supplies console-backed ones, in two forms (a lock host for one job at a time, a mailbox host for several at once).
-
-```
-dotnet run --project samples/Flap.Progress/Ops.Cli -- fetch --jobs 5 --fail-at 3
-dotnet run --project samples/Flap.Progress/Ops.Cli -- deploy web
-dotnet run --project samples/Flap.Progress/Ops.Cli -- mirror --sites 5
-dotnet run --project samples/Flap.Progress/Ops.Cli -- rollout
-```
-
-More in its [README](Flap.Progress/README.md); see [Report progress and ask from use cases](../docs/how-to/report-progress-and-ask-from-use-cases.md).
-
-## Flap.Explorer
-
-The first real client of `Flap.Tui`: a log explorer over 240 entries the sample ships with (no files, no network). `explorer tui` opens a full-screen UI through `TuiCommand.handlerWith`: tabs (Logs, Services), a filter box, a table with selection, a level list, a status line of key hints, a `?` help overlay, the mouse, and a clean quit. `explorer list` prints the same entries as a table or JSON and works anywhere; `tui` does what `list` does when stdin or stdout is not a terminal, so `explorer tui --json | jq` works. `--theme NAME` (or `EXPLORER_THEME`) and `--ascii` are global: help, errors and the UI follow them (`App.themeFlag`, `Context.Look`). Everything else (parsing, help, completions, the theme) is Flap's.
+The host: `flap-demo`, a .NET tool (`dotnet tool install -g Flap.Demo`) with a domain project that does not reference Flap and a CLI project with a folder per command. `theme` chooses and previews themes, `view` shows JSON or YAML highlighted, and `setup` installs the default plugins (`tui`, `prompts`, `ops`) with Flap's plugin support. The plugins live under `samples/Flap.Demo.Plugins` and are described below.
 
 ```
-dotnet run --project samples/Flap.Explorer -- tui                      # the UI (needs a terminal)
-dotnet run --project samples/Flap.Explorer -- tui -f auth -l warn      # start with a filter and a level
-dotnet run --project samples/Flap.Explorer -- list --level error       # a table, no terminal needed
-dotnet run --project samples/Flap.Explorer -- list -f billing --json
-dotnet run --project samples/Flap.Explorer -- tui | cat                # piped: prints the table instead
-EXPLORER_THEME=winter dotnet run --project samples/Flap.Explorer -- tui
-dotnet publish samples/Flap.Explorer -c Release -r osx-arm64           # Native AOT
+dotnet run --project samples/Flap.Demo/Demo.Cli -- theme list
+dotnet run --project samples/Flap.Demo/Demo.Cli -- view config.yaml
+dotnet run --project samples/Flap.Demo/Demo.Cli -- setup
 ```
 
-Keys: Tab moves the focus (filter, tabs, levels, table), `/` goes to the filter, `1` `2` `3` and `?` pick a tab, Up and Down or `j` and `k` move, Enter selects a row (on Services it shows that service's logs), `q` or Ctrl+C quits. The screen is a pure `Program` (`Ui.fs`) tested with `Scripted.run` in `tests/Flap.Explorer.Tests`. `EXPLORER_CRASH=update|run|pool` and the key `!` throw on purpose, to check that the terminal is handed back.
+More in its [README](Flap.Demo/README.md); see [Write a plugin](../docs/how-to/write-a-plugin.md).
+
+## Flap.Demo.Plugins/prompts
+
+Every value comes from the command line when given and from a prompt (text, select, multi-select, a password asked twice, a confirm) when not, in a `wizard` (the default subcommand) and in `ask <KIND>` for one prompt on its own. Prompts draw on stderr, so stdout carries only the result. With no terminal, in CI or with `CI` set it uses defaults or fails instead of asking.
+
+```
+dotnet run --project samples/Flap.Demo.Plugins/prompts/Prompts.Cli                       # the wizard
+dotnet run --project samples/Flap.Demo.Plugins/prompts/Prompts.Cli -- ask select
+dotnet run --project samples/Flap.Demo.Plugins/prompts/Prompts.Cli -- -y --password s3cretpass -o json | jq .   # asks nothing
+```
+
+More in its [README](Flap.Demo.Plugins/prompts/README.md); see [Prompts](../docs/how-to/prompts.md).
+
+## Flap.Demo.Plugins/ops
+
+Extends the architecture sample: use cases receive ports to report progress and ask questions, and the CLI supplies console-backed ones on `Driver.group` (one spinner row per job, several at once, questions asked inside `Driver.suspend`).
+
+```
+dotnet run --project samples/Flap.Demo.Plugins/ops/Ops.Cli -- fetch --jobs 5 --fail-at 3
+dotnet run --project samples/Flap.Demo.Plugins/ops/Ops.Cli -- deploy web
+dotnet run --project samples/Flap.Demo.Plugins/ops/Ops.Cli -- mirror --sites 5
+dotnet run --project samples/Flap.Demo.Plugins/ops/Ops.Cli -- rollout
+```
+
+More in its [README](Flap.Demo.Plugins/ops/README.md); see [Report progress and ask from use cases](../docs/how-to/report-progress-and-ask-from-use-cases.md).
+
+## Flap.Demo.Plugins/tui
+
+A "fleet console" over a made-up, fixed set of services, built with `Flap.Tui` through `TuiCommand.handlerWith`: a menu bar, tabs (Overview, Table, Deploy, Manifest), split panes, a sortable table, a form, highlighted YAML and JSON, a `?` help overlay, the mouse and a clean quit. `tui list` prints the fleet as a table or JSON and works anywhere; `tui` with no terminal does what `list` does. The theme is the host's, and `--ascii` switches the glyphs.
+
+```
+dotnet run --project samples/Flap.Demo.Plugins/tui/Tui.Cli                          # the UI (needs a terminal)
+dotnet run --project samples/Flap.Demo.Plugins/tui/Tui.Cli -- --tab manifest --ascii
+dotnet run --project samples/Flap.Demo.Plugins/tui/Tui.Cli -- list --status degraded -o json
+dotnet run --project samples/Flap.Demo.Plugins/tui/Tui.Cli | cat                  # piped: prints the table instead
+```
+
+Keys: Tab moves the focus, `1`-`4` pick a tab, `/` filters the table, `?` opens the help, `q` or Ctrl+C quits. The screen is a pure `Program` tested with `Scripted.run` in `tests/Flap.Demo.Tui.Tests`. More in its [README](Flap.Demo.Plugins/tui/README.md).
 
 ## Flap.Fable
 

@@ -2,7 +2,7 @@
 
 You want a use case to show a spinner and ask "are you sure?" without referencing the console, so it stays testable. Give it **ports**: functions the host fills in.
 
-The complete version is the [progress sample](../../samples/Flap.Progress). It builds on [Structure an application](structure-an-application.md); use that layout.
+The complete version is the [ops plugin](../../samples/Flap.Demo.Plugins/ops). It builds on [Structure an application](structure-an-application.md); use that layout.
 
 ## Define the ports in the domain
 
@@ -58,14 +58,17 @@ Console.CancelKeyPress.Add(fun e -> e.Cancel <- true; cts.Cancel())
 
 ## Stop the spinner from fighting the prompt
 
-`Driver` has no pause, so a timer tick can redraw over your prompt. Wrap the `Ticker` you pass to `Driver.startWith` so it draws only when not paused, and take the same lock in `Ask`:
+A spinner's timer tick can redraw over your prompt. Draw the rows on a `Driver.group` and ask inside `Driver.suspend`: it clears the block, shows the cursor, runs your function and redraws the block afterwards. The group takes its lock for every update, so another job's `Report` waits until the answer is in, and two questions are asked one after the other:
 
 ```fsharp
-let gated: Driver.Ticker =
-    fun tick -> ticker (fun () -> lock sync (fun () -> if not paused.Value then tick ()))
+let ask (job: string) (ct: CancellationToken) (Confirm prompt) : Task<Answer> =
+    Task.Run<Answer>(fun () ->
+        Driver.suspend group.Value (fun () ->
+            term.Write(promptText job prompt)
+            parseAnswer (input.ReadLine())))
 ```
 
-`Ask` then: sets `paused` and, under the lock, writes a clear-line and show-cursor; writes the prompt; reads; hides the cursor and clears `paused`. See `ConsolePorts.create` in [`Ops.Cli/Shared.fs`](../../samples/Flap.Progress/Ops.Cli/Shared.fs). The escape strings are private in `Driver`, so the sample repeats them.
+See `Ui.create` in [`Ops.Cli/Ui.fs`](../../samples/Flap.Demo.Plugins/ops/Ops.Cli/Ui.fs): it also asks on a pool thread (so a job that asks does not stop the others from starting), checks the token first (a queued question must not appear after Ctrl+C), and reads on another thread because a read cannot be cancelled.
 
 ## Pipes and `TERM=dumb`
 
@@ -79,10 +82,10 @@ Domain: fake ports that log every `Report` and `Ask` into one list and replay sc
 let ports = { Report = fun p -> log.Add(Reported p); Ask = fun q -> log.Add(Asked q); Task.FromResult Yes }
 ```
 
-Host: a fake `Terminal` (see [Spinners](spinners.md#testing)) and a ticker you call by hand, so you can assert on the exact output, including that a tick during a prompt draws nothing.
+Host: a fake `Terminal` (see [Spinners](spinners.md#testing)) and a ticker you call by hand (`Driver.groupWith`), so you can assert on the exact output, including that a tick during a prompt draws nothing.
 
-## Limits, and when to use a message loop instead
+## One job or several
 
-The lock-based host above is for **one piece of work at a time**. For several jobs each with their own line, or questions asked while other work is still running, give the terminal a single owner: a `MailboxProcessor` that handles `Report`, `Ask` and timer ticks one message at a time. `Ask` then posts the question with `PostAndAsyncReply` (no `TaskCompletionSource` needed; the mailbox already does request/reply) and `Async.StartAsTask` gives the `Task` (reply `None` on Ctrl+C: `PostAndAsyncReply` can't be cancelled while it waits), and nothing needs a `paused` flag because the loop does not read its inbox while it waits for an answer. The domain stays the same; each job just gets its own `Ports` (`{ ForJob: string -> Ports }`).
+The same ports serve both. For work that is one thing at a time, `Report` keeps one row (`fetch`, `deploy`); for several jobs at once each gets its own `Ports` (`{ ForJob: string -> Ports }`, see `ConcurrentPorts` in [`Ops.Domain/Shared.fs`](../../samples/Flap.Demo.Plugins/ops/Ops.Domain/Shared.fs)) and its own row (`mirror`, `rollout`). The domain does not change.
 
-The [progress sample](../../samples/Flap.Progress#which-host-to-use) has both hosts (`fetch` and `deploy` use the lock; `mirror` and `rollout` use the loop) and a side-by-side comparison of when to pick which.
+Write your own message loop (a `MailboxProcessor` that owns the terminal) only when something other than the rows must be ordered with them, for example prompts whose answers have to be applied to the screen state before other jobs' updates are drawn. The [ops plugin README](../../samples/Flap.Demo.Plugins/ops/README.md#which-host-to-use-for-progress) compares the options.

@@ -36,6 +36,15 @@ Every command takes `--output table|json|yaml|csv|tsv|markdown` (default `table`
 - Without a terminal progress is plain `label...` / `done: label` lines and a question is never guessed: it ends with exit code 2 and a message that says to pass `--yes`.
 - Ctrl+C: the first press cancels the use case (`ctx.Cancel`, provided by `App.run` for a `Task` handler), the row ends in `✘ ... cancelled` and the cursor is restored; a second press exits at once. Exit codes: 0 ok, 1 declined, 2 any other domain error or bad input, 130 cancelled.
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Declined (the question was answered no), or an unexpected failure |
+| 2 | Any other domain error (a failed job, a question that could not be asked) or invalid input |
+| 130 | Ctrl+C (the first press cancels, a second exits at once) |
+
 ## Layout
 
 ```

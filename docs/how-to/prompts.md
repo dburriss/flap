@@ -191,7 +191,7 @@ let name =
         Ask.text env (Ask.Text.config "Name" |> Ask.Text.withDefault "world"))
 ```
 
-With `--name Devon` nothing is asked; without it the prompt appears on a terminal, takes the default in a script, and fails with a clear message under `--no-input` (a flag you define and map to `NonInteractive.Fail`). For a typed arg use `Matches.tryGet key m`. See `samples/Flap.Prompts`.
+With `--name Devon` nothing is asked; without it the prompt appears on a terminal, takes the default in a script, and fails with a clear message under `--no-input` (a flag you define and map to `NonInteractive.Fail`). For a typed arg use `Matches.tryGet key m`. See [`samples/Flap.Demo.Plugins/prompts`](../../samples/Flap.Demo.Plugins/prompts).
 
 ## Test a prompt
 

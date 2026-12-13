@@ -26,6 +26,15 @@ PROMPTS_PASSWORD=s3cretpass dotnet run --project samples/Flap.Demo.Plugins/promp
 
 Prompts, spinners and bars are drawn on stderr, so stdout carries only the result. With no terminal, or `CI` set, a prompt takes its default and never waits; the password has none, so give `--password` or `PROMPTS_PASSWORD`, or the run stops with a message saying so. Ctrl+C exits 130.
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Declined (the confirmation was answered no), or an unexpected failure |
+| 2 | A rejected or missing value, or invalid input (usage error) |
+| 130 | Ctrl+C |
+
 ## Layout
 
 Follows [`Flap.Architecture`](../../Flap.Architecture): `Prompts.Domain` has no Flap reference and holds the rules, the use cases and two ports as records of functions (`Ask`, `Report`); `Prompts.Cli` has a slice per command, the console adapters for the ports (`ConsolePorts.fs`) and `Deps` built once in `Program.fs`. Tests are in `tests/Flap.Demo.Prompts.Tests`: the domain with scripted answers, the CLI with scripted keys and snapshots.

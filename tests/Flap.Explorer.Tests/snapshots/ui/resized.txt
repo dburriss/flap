@@ -1,9 +1,0 @@
-| Flap Explorer                     40x8 |
-|[Logs 240] Services 5 |
-|────────────────────────────────────────|
-|/ type to filter, / to come back here|
-|❯ all          #  Time  Lev…  Ser…  Mes…|
-|  debug      ───  ────  ────  ────  ────|
-|  info     ❯   1  08:…  err…  api   req…|
-| ready  |  filter        q quit  ? help |
-cursor 3,2
