@@ -172,6 +172,7 @@ type PluginEnv =
 - `Plugins.run` always uses `Exec`.
 - `PluginEnv.system ()` fills both, with `Process.WaitForExitAsync` behind `ExecTask`.
 - Ctrl+C is not used to stop the plugin. The plugin receives the same signal from the terminal and decides for itself how to stop. The host does not kill it and does not exit before it, on any entry point (`run` ignores the interrupt; the task forms ignore both presses and `ctx.Cancel` is not used); it keeps waiting and returns the plugin's exit code (`128 + 2` if the signal ended it).
+- SIGTERM is the opposite case, so it is forwarded. Ctrl+C reaches the plugin through the terminal's process group, but `kill <host pid>` reaches only the host, which would die and leave the plugin running with the terminal in whatever state it set. The host sends SIGTERM to its one child (libc `kill`; `Process.Kill` is SIGKILL, which would stop the plugin restoring the terminal), keeps waiting and returns its code (`143`). It does not escalate to SIGKILL after a grace period: that is the plugin's decision, and a wait without a limit is what the host does already. SIGINT is not forwarded (it would arrive twice) and SIGHUP does not need to be.
 - Describe (`Capture`) stays synchronous: it runs only during help, completions and `plugin` commands, with a short timeout.
 
 ## Two new core pieces

@@ -86,6 +86,12 @@ match PluginHost.tryRead "app" "foo" env with
 
 For errors raised by your own code use `App.errorWith env cmd message`, which says `app foo` when the host started you.
 
+## Stop cleanly on SIGTERM
+
+While a plugin runs, the host forwards SIGTERM to it ([reference](../reference/plugins.md)): `kill <host pid>` stops the plugin, not only the host, and the host returns the plugin's exit code. A plugin that holds the terminal, such as a TUI, should handle SIGTERM, put the terminal back (leave the alternate screen, show the cursor) and exit. With `Flap.Tui` that is the restore function returned by `RawMode.enter`, which you can call from the handler. A plugin that ignores SIGTERM keeps the host waiting, because the host has no timeout. The forwarding is for Unix on .NET 6 or later; on Windows nothing is forwarded.
+
+A TUI plugin must also answer `--flap-describe` before it starts its UI, since the host runs it that way to describe it. `App.plugin` does this by default. Every `App.plugin` program sets `contractFlag`, so it gets the host's name and theme as `--flap-contract` words and not as `FLAP_PLUGIN_*` variables: read them with `Context.pluginHost`, not by reading `FLAP_PLUGIN_HOST`.
+
 ## Complete words dynamically
 
 A Flap plugin already answers `FOO_COMPLETE=<shell>` (for the root command named `foo`) like any Flap program. Add `Arg.completer` to an argument and `app foo deploy <TAB>` calls your plugin for the candidates. The host asks only plugins that described themselves and falls back to the static description on any failure or when your plugin takes longer than the host's describe timeout.

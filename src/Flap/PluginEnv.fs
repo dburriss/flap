@@ -59,9 +59,43 @@ module PluginEnv =
         None
 #endif
 
+#if NET6_0_OR_GREATER
+    module private Native =
+        [<System.Runtime.InteropServices.DllImport("libc", EntryPoint = "kill")>]
+        extern int kill(int pid, int signal)
+
+    // Forward SIGTERM to the one plugin this host is running, so `kill <host pid>` stops the plugin (which can then
+    // restore the terminal) instead of orphaning it. There is no managed way to send SIGTERM (`Process.Kill` is
+    // SIGKILL), hence libc `kill`. SIGINT and SIGHUP need no forwarding: the terminal and the kernel signal the whole
+    // process group. Not on Windows. Dispose when the plugin has exited.
+    let private forwardTerm (p: System.Diagnostics.Process) : IDisposable =
+        if System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform System.Runtime.InteropServices.OSPlatform.Windows then
+            { new IDisposable with
+                member _.Dispose() = () }
+        else
+            let pid = p.Id
+            System.Runtime.InteropServices.PosixSignalRegistration.Create(
+                System.Runtime.InteropServices.PosixSignal.SIGTERM,
+                fun ctx ->
+                    // Keep the host alive: it waits for the plugin and returns its exit code.
+                    ctx.Cancel <- true
+                    try
+                        if not p.HasExited then Native.kill (pid, 15) |> ignore
+                    with _ ->
+                        ()
+            )
+            :> IDisposable
+#else
+    // netstandard2.1 cannot register for signals: SIGTERM is not forwarded.
+    let private forwardTerm (_: System.Diagnostics.Process) : IDisposable =
+        { new IDisposable with
+            member _.Dispose() = () }
+#endif
+
     /// Run with stdio inherited and wait; the exit code (`128 + n` when a signal `n` ended it, as the shell reports).
     let private exec (path: string) (args: ProcessArgs) (vars: (string * string) list) : int =
         use p = start path args vars false
+        use _forward = forwardTerm p
         p.WaitForExit()
         p.ExitCode
 
@@ -69,9 +103,11 @@ module PluginEnv =
         // `Process.WaitForExitAsync` is not in netstandard2.1: wait for the `Exited` event instead.
         let done' = TaskCompletionSource<int>()
         let p = start path args vars false
+        let forward = forwardTerm p
         p.EnableRaisingEvents <- true
         p.Exited.Add(fun _ ->
             let code = p.ExitCode
+            forward.Dispose()
             p.Dispose()
             done'.TrySetResult code |> ignore)
         done'.Task

@@ -75,6 +75,7 @@
     <Compile Include="PluginHostTests.fs" />
     <Compile Include="PluginTests.fs" />
     <Compile Include="PluginAnyHostTests.fs" />
+    <Compile Include="PluginSignalTests.fs" />
     <Compile Include="PluginSpecTests.fs" />
     <Compile Include="PluginsScanTests.fs" />
     <Compile Include="PluginsDescribeTests.fs" />
