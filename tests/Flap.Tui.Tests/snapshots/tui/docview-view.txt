@@ -1,0 +1,80 @@
+top
+|line 1             █|
+|line 2             │|
+|line 3             │|
+|line 4             │|
+|line 5             │|
+|line 6             │|
+no cursor
+
+middle
+|line 18            │|
+|line 19            │|
+|line 20            │|
+|line 21            █|
+|line 22            │|
+|line 23            │|
+no cursor
+
+bottom
+|line 35            │|
+|line 36            │|
+|line 37            │|
+|line 38            │|
+|line 39            │|
+|line 40            █|
+no cursor
+
+ascii
+|line 18            ||
+|line 19            ||
+|line 20            ||
+|line 21            #|
+|line 22            ||
+|line 23            ||
+no cursor
+
+no scrollbar
+|line 4|
+|line 5|
+|line 6|
+|line 7|
+|line 8|
+|line 9|
+no cursor
+
+fits: no bar
+|a|
+|b|
+no cursor
+
+wrapped, indent kept
+|{                      █|
+|  "name": "flap",      █|
+|  "tags": ["cli",      █|
+|  "tui", "terminal",   █|
+|  "parser", "fsharp"], █|
+|  "description": "a    █|
+|  clap-style,          │|
+|  pipe-friendly command│|
+no cursor
+
+styled lines, focused thumb in colour
+|\e[32m  "name": "flap",\e[0m      \e[2m│\e[0m|
+|\e[32m  "tags": ["cli",\e[0m      \e[36m█\e[0m|
+|  \e[32m"tui", "terminal",\e[0m   \e[2m│\e[0m|
+|  \e[32m"parser", "fsharp"],\e[0m \e[2m│\e[0m|
+no cursor
+
+styled lines, unfocused
+|\e[32m  "name": "flap",\e[0m      \e[2m│\e[0m|
+|\e[32m  "tags": ["cli",\e[0m      \e[2m█\e[0m|
+|  \e[32m"tui", "terminal",\e[0m   \e[2m│\e[0m|
+|  \e[32m"parser", "fsharp"],\e[0m \e[2m│\e[0m|
+no cursor
+
+width 1
+|l|
+|i|
+|n|
+no cursor

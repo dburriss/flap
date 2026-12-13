@@ -290,3 +290,11 @@ module Tabs =
                 Frame.ofLines [ bar; styled look ThemeElement.Muted (String.replicate width line) ]
             else
                 Frame.ofLines [ bar ]
+
+    // ---- hints ----------------------------------------------------------------------------------------------
+
+    /// The key hints for a focused bar, most important first, for `StatusLine.view` (see `StatusLine.merge`):
+    /// `←→ tab`, and `1-9 jump` with `NumberKeys`. The arrows follow the look's glyph set.
+    let hints (options: TabsOptions<'a>) (look: Look) : string list =
+        [ Hint.leftRight look + " tab"
+          if options.NumberKeys then "1-9 jump" ]

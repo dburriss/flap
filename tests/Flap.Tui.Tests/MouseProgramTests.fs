@@ -78,10 +78,10 @@ let private onMouse (e: MouseEvent) (m: Model) : Model =
     | _, _, Some local ->
         match List.item (Tabs.active 2 m.Tabs) tabItems with
         | Items ->
-            let u = Picker.updateMouse pickerOptions items query h local m.List
+            let u = Picker.updateMouse pickerOptions plain m.Size.Width h items query local m.List
             { m with List = u.State; Focus = OnContent } |> log $"list {u.Outcome}"
         | Rows ->
-            let u = TableView.updateMouse tableOptions rows query h local m.Table
+            let u = TableView.updateMouse tableOptions plain m.Size.Width h rows query local m.Table
             { m with Table = u.State; Focus = OnContent } |> log $"table {u.Outcome}"
     | _ -> m |> log "miss"
 

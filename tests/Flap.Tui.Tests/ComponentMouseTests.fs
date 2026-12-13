@@ -36,7 +36,7 @@ let ``Picker: a click moves the cursor to the row drawn there, also in a scrolle
             let rowLines = lines |> List.indexed |> List.filter (fun (_, l) -> l.Contains "item ")
 
             for r, line in rowLines do
-                let u = Picker.updateMouse picker items "" height (click 3 r) state
+                let u = Picker.updateMouse picker plain 20 height items "" (click 3 r) state
                 Assert.Equal(KeyOutcome.Moved, u.Outcome)
                 // the pointer is now on the row that was clicked
                 let after = (Picker.view picker plain true 20 height items "" u.State).Lines
@@ -45,53 +45,86 @@ let ``Picker: a click moves the cursor to the row drawn there, also in a scrolle
 [<Fact>]
 let ``Picker: a press past the last row, on the footer or outside is ignored`` () =
     let few = [ "a"; "b"; "c" ]
-    let u = Picker.updateMouse picker few "" 6 (click 0 4) Picker.empty
+    let u = Picker.updateMouse picker plain 20 6 few "" (click 0 4) Picker.empty
     Assert.Equal(KeyOutcome.Ignored, u.Outcome)
     Assert.Equal(0, u.State.Cursor)
     // 20 items in 5 rows: 4 rows and the footer on row 4
-    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker items "" 5 (click 0 4) Picker.empty).Outcome)
-    Assert.Equal(KeyOutcome.Moved, (Picker.updateMouse picker items "" 5 (click 0 3) Picker.empty).Outcome)
-    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker items "" 5 (click 0 -1) Picker.empty).Outcome)
-    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker items "" 5 (click -1 0) Picker.empty).Outcome)
-    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker items "" 0 (click 0 0) Picker.empty).Outcome)
-    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker [] "" 5 (click 0 0) Picker.empty).Outcome)
+    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker plain 20 5 items "" (click 0 4) Picker.empty).Outcome)
+    Assert.Equal(KeyOutcome.Moved, (Picker.updateMouse picker plain 20 5 items "" (click 0 3) Picker.empty).Outcome)
+    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker plain 20 5 items "" (click 0 -1) Picker.empty).Outcome)
+    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker plain 20 5 items "" (click -1 0) Picker.empty).Outcome)
+    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker plain 20 0 items "" (click 0 0) Picker.empty).Outcome)
+    Assert.Equal(KeyOutcome.Ignored, (Picker.updateMouse picker plain 20 5 [] "" (click 0 0) Picker.empty).Outcome)
 
 [<Fact>]
 let ``Picker: a click maps into the filtered rows`` () =
-    let u = Picker.updateMouse picker items "item 1" 5 (click 0 2) Picker.empty
+    let u = Picker.updateMouse picker plain 20 5 items "item 1" (click 0 2) Picker.empty
     // the rows are item 1, 10, 11, ...: the third is item 11, which is index 10 in the full list
     Assert.Equal(2, u.State.Cursor)
     Assert.Equal(Some(10, "item 11"), Picker.current picker items "item 1" u.State)
 
 [<Fact>]
 let ``Picker: the wheel moves the cursor by the step and stops at the ends`` () =
-    let down = Picker.updateMouse picker items "" 5 wheelDown (pickerAt 0)
+    let down = Picker.updateMouse picker plain 20 5 items "" wheelDown (pickerAt 0)
     Assert.Equal(3, down.State.Cursor)
     Assert.Equal(KeyOutcome.Moved, down.Outcome)
-    Assert.Equal(19, (Picker.updateMouse picker items "" 5 wheelDown (pickerAt 18)).State.Cursor)
-    Assert.Equal(7, (Picker.updateMouse picker items "" 5 wheelUp (pickerAt 10)).State.Cursor)
-    let top = Picker.updateMouse picker items "" 5 wheelUp (pickerAt 1)
+    Assert.Equal(19, (Picker.updateMouse picker plain 20 5 items "" wheelDown (pickerAt 18)).State.Cursor)
+    Assert.Equal(7, (Picker.updateMouse picker plain 20 5 items "" wheelUp (pickerAt 10)).State.Cursor)
+    let top = Picker.updateMouse picker plain 20 5 items "" wheelUp (pickerAt 1)
     Assert.Equal(0, top.State.Cursor)
     Assert.Equal(KeyOutcome.Moved, top.Outcome)
-    Assert.Equal(1, (Picker.updateMouse { picker with WheelStep = 1 } items "" 5 wheelDown Picker.empty).State.Cursor)
+    Assert.Equal(1, (Picker.updateMouse { picker with WheelStep = 1 } plain 20 5 items "" wheelDown Picker.empty).State.Cursor)
     // no rows: nothing to move, still the list's wheel
-    Assert.Equal(0, (Picker.updateMouse picker [] "" 5 wheelDown Picker.empty).State.Cursor)
+    Assert.Equal(0, (Picker.updateMouse picker plain 20 5 [] "" wheelDown Picker.empty).State.Cursor)
 
 [<Fact>]
 let ``Picker: other buttons, releases and modified events are ignored and change nothing`` () =
     for name, m in notClicks do
-        let u = Picker.updateMouse picker items "" 5 m (pickerAt 2)
+        let u = Picker.updateMouse picker plain 20 5 items "" m (pickerAt 2)
         Assert.True((u.Outcome = KeyOutcome.Ignored && u.State = pickerAt 2), name)
 
-    let u = Picker.updateMouse picker items "" 5 { wheelDown with Shift = true } (pickerAt 2)
+    let u = Picker.updateMouse picker plain 20 5 items "" { wheelDown with Shift = true } (pickerAt 2)
     Assert.Equal(KeyOutcome.Ignored, u.Outcome)
 
 [<Fact>]
-let ``Picker: a click does not change the choice in Multi`` () =
+let ``Picker: a click off the checkbox does not change the choice in Multi`` () =
     let multi = { picker with Multi = true }
-    let u = Picker.updateMouse multi items "" 5 (click 0 2) { Picker.empty with Chosen = set [ 7 ] }
-    Assert.Equal(2, u.State.Cursor)
-    Assert.True((set [ 7 ] = u.State.Chosen))
+
+    // the pointer column and the label
+    for column in [ 0; 1; 6; 12 ] do
+        let u = Picker.updateMouse multi plain 20 5 items "" (click column 2) { Picker.empty with Chosen = set [ 7 ] }
+        Assert.Equal(KeyOutcome.Moved, u.Outcome)
+        Assert.Equal(2, u.State.Cursor)
+        Assert.True((set [ 7 ] = u.State.Chosen))
+
+[<Fact>]
+let ``Picker: a click on a checkbox in Multi toggles that row and moves the cursor to it`` () =
+    let multi = { picker with Multi = true }
+
+    for look in [ plain; Ask.defaultLook ColourLevel.NoColour ] do
+        let lines = (Picker.view multi look true 20 5 items "" Picker.empty).Lines
+        let row = lines |> List.findIndex (fun l -> l.EndsWith "item 3")
+        // the box is drawn after the pointer column, as wide as the glyph set makes it
+        let boxAt = (Width.display (Symbols.glyph look.Glyphs Symbol.Pointer + " "))
+        let boxEnd = boxAt + Width.display (Symbols.glyph look.Glyphs Symbol.Unchecked + " ")
+
+        for column in boxAt .. boxEnd - 1 do
+            let u = Picker.updateMouse multi look 20 5 items "" (click column row) Picker.empty
+            Assert.Equal(KeyOutcome.Edited, u.Outcome)
+            Assert.Equal(row, u.State.Cursor)
+            Assert.Equal<string list>([ "item 3" ], Picker.chosen items u.State)
+            // and again unchecks it
+            let again = Picker.updateMouse multi look 20 5 items "" (click column row) u.State
+            Assert.Empty(Picker.chosen items again.State)
+
+        // past the box is the label: no toggle
+        Assert.Equal(KeyOutcome.Moved, (Picker.updateMouse multi look 20 5 items "" (click boxEnd row) Picker.empty).Outcome)
+
+    // in single choice the same columns only move
+    Assert.Equal(KeyOutcome.Moved, (Picker.updateMouse picker plain 20 5 items "" (click 2 2) Picker.empty).Outcome)
+    // a filtered list toggles the row's item, not the position
+    let u = Picker.updateMouse multi plain 20 5 items "item 1" (click 2 1) Picker.empty
+    Assert.Equal<string list>([ "item 10" ], Picker.chosen items u.State)
 
 // ---- TableView --------------------------------------------------------------------------------------------------
 
@@ -110,7 +143,7 @@ let ``TableView: a click lands on the data row drawn there and never on the head
             let lines = (TableView.view table plain true 30 height rows "" state).Lines
 
             for r in 0 .. height + 1 do
-                let u = TableView.updateMouse table rows "" height (click 4 r) state
+                let u = TableView.updateMouse table plain 30 height rows "" (click 4 r) state
                 let isRow = r < lines.Length && lines.[r].Contains "item-"
                 let drawn = if r < lines.Length then lines.[r] else "(none)"
 
@@ -122,19 +155,19 @@ let ``TableView: a click lands on the data row drawn there and never on the head
 
 [<Fact>]
 let ``TableView: the wheel, and what is ignored, are the list's`` () =
-    Assert.Equal(3, (TableView.updateMouse table rows "" 8 wheelDown TableView.empty).State.Cursor)
-    Assert.Equal(0, (TableView.updateMouse table rows "" 8 wheelUp { TableView.empty with Cursor = 2 }).State.Cursor)
-    Assert.Equal(5, (TableView.updateMouse { table with WheelStep = 5 } rows "" 8 wheelDown TableView.empty).State.Cursor)
+    Assert.Equal(3, (TableView.updateMouse table plain 30 8 rows "" wheelDown TableView.empty).State.Cursor)
+    Assert.Equal(0, (TableView.updateMouse table plain 30 8 rows "" wheelUp { TableView.empty with Cursor = 2 }).State.Cursor)
+    Assert.Equal(5, (TableView.updateMouse { table with WheelStep = 5 } plain 30 8 rows "" wheelDown TableView.empty).State.Cursor)
 
     for name, m in notClicks do
-        let u = TableView.updateMouse table rows "" 8 m TableView.empty
+        let u = TableView.updateMouse table plain 30 8 rows "" m TableView.empty
         Assert.True((u.Outcome = KeyOutcome.Ignored && u.State = TableView.empty), name)
 
 [<Fact>]
 let ``TableView: a click maps into the filtered rows`` () =
     let lines = (TableView.view table plain true 30 8 rows "item-2" TableView.empty).Lines
     let r = lines |> List.findIndex (fun l -> l.Contains "item-20")
-    let u = TableView.updateMouse table rows "item-2" 8 (click 4 r) TableView.empty
+    let u = TableView.updateMouse table plain 30 8 rows "item-2" (click 4 r) TableView.empty
     Assert.Equal(Some(19, { Id = 20; Name = "item-20" }), TableView.current table rows "item-2" u.State)
 
 // ---- Tabs -------------------------------------------------------------------------------------------------------
@@ -275,16 +308,16 @@ let ``TextInput: only a plain left press on its row acts`` () =
 [<Fact>]
 let ``Picker and TableView: a click keeps the window, and a key or the wheel gives it back to the cursor`` () =
     let state = pickerAt 10
-    let clicked = (Picker.updateMouse picker items "" 6 (click 0 3) state).State
+    let clicked = (Picker.updateMouse picker plain 20 6 items "" (click 0 3) state).State
     Assert.True(clicked.Top.IsSome)
     // a second click in the same window does not move it either
-    let again = Picker.updateMouse picker items "" 6 (click 0 0) clicked
+    let again = Picker.updateMouse picker plain 20 6 items "" (click 0 0) clicked
     Assert.Equal(clicked.Top, again.State.Top)
     // a key is the old behaviour: the window follows the cursor
     let keyed = (Picker.update picker items "" (KeyPress.plain KeyCode.Down) clicked).State
     Assert.Equal(None, keyed.Top)
-    Assert.Equal(None, (Picker.updateMouse picker items "" 6 wheelDown clicked).State.Top)
+    Assert.Equal(None, (Picker.updateMouse picker plain 20 6 items "" wheelDown clicked).State.Top)
     Assert.Equal(None, (Picker.reset clicked).Top)
-    let t = (TableView.updateMouse table rows "" 8 (click 4 3) { TableView.empty with Cursor = 15 }).State
+    let t = (TableView.updateMouse table plain 30 8 rows "" (click 4 3) { TableView.empty with Cursor = 15 }).State
     Assert.True(t.Top.IsSome)
     Assert.Equal(None, (TableView.update table rows "" (KeyPress.plain KeyCode.Down) t).State.Top)

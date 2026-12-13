@@ -49,3 +49,22 @@ module StatusLine =
             let line = Width.pad Align.Left width (String.replicate margin " " + body)
             let style = Style.inverse (Theme.styleOf element look.Theme)
             Style.renderAt look.Level style line
+
+    // The key a hint names: its text before the first space (`Enter` in `Enter choose`).
+    let private keyOf (hint: string) : string =
+        match hint.IndexOf ' ' with
+        | -1 -> hint
+        | i -> hint.Substring(0, i)
+
+    /// The hints for `view`, from the focused component's (its `hints` function: `Picker.hints`, `TableView.hints`,
+    /// `DocView.hints`, `Form.hints`, `MenuBar.hints`) and the program's own (`q quit`, `? help`). The component's
+    /// come first, as they say what the keys do now; then the program's, leaving out one whose key a component hint
+    /// already names (a hint's key is its text before the first space, so `Enter choose` from a list replaces the
+    /// program's `Enter open`). Empty and repeated hints are dropped. `view` drops hints from the end when they do
+    /// not fit, so put the program's that must stay visible in `focused`'s place, or first in your own list.
+    let merge (focused: string list) (program: string list) : string list =
+        let focused = focused |> List.filter (fun h -> h <> "")
+        let taken = focused |> List.map keyOf |> Set.ofList
+
+        focused @ (program |> List.filter (fun h -> h <> "" && not (taken.Contains(keyOf h))))
+        |> List.distinct

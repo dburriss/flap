@@ -44,6 +44,7 @@ The docs are split by what you are trying to do.
 | Show several progress bars at once, and log above them | [Several progress bars](how-to/multiple-progress-bars.md) |
 | Ask the user for text, a yes/no answer or an argument they left out | [Prompts](how-to/prompts.md) |
 | Report progress and ask questions from a use case | [Report progress and ask](how-to/report-progress-and-ask-from-use-cases.md) |
+| Add a menu bar, a sortable table, a scrolling document viewer or a form to a full-screen UI (`Flap.Tui`) | [Menu bar, sortable table, viewer and form](how-to/tui-widgets.md), [Full-screen terminal UIs](explanation/tui-design.md) |
 | Add `--no-x`, last-one-wins overrides, optional option values or `--opt=value` only | [Negatable flags and overrides](how-to/negatable-flags-and-overrides.md) |
 | Read options from a config file (JSON or YAML), with `MYAPP_PORT`-style env vars for every option | [Read settings from a config file](how-to/config-file.md), [Config reference](reference/config.md) |
 | Build the config layers with Foncig instead | [Use Foncig for the config layers](how-to/foncig.md) |

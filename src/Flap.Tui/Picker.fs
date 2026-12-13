@@ -50,8 +50,8 @@ type Picker =
 ///   visible row (`Edited` when something changed, else `Moved`). Single, both are `Ignored`, so a parent can use
 ///   Ctrl+D as end of input.
 /// Everything else (characters, Tab, Ctrl+C, other chords) is `Ignored` and left to the parent. Mouse input has
-/// its own function, `updateMouse`. Not covered: grouping, headers, rows taller than one line, loading more rows,
-/// clicking a checkbox.
+/// its own function, `updateMouse` (a click on a checkbox in `Multi` toggles it). Not covered: grouping, headers,
+/// rows taller than one line, loading more rows.
 [<RequireQualifiedAccess>]
 module Picker =
 
@@ -196,19 +196,43 @@ module Picker =
 
         footer, page, start
 
-    /// Give the list a mouse event; `mouse` is relative to the list's top-left cell (see `MouseEvent.within`) and
-    /// `height` is the number of rows the list is drawn in (the same as given to `view`). Only plain events act:
+    /// What the start of a row holds in a list `width` wide drawn with `look`: whether the pointer shows and its
+    /// width, whether the checkbox shows (`Multi` only) and its width. `view` and `updateMouse` (here and in
+    /// `TableView`) share it, so a click on a checkbox lands on the box that was drawn.
+    let internal gutter (look: Look) (width: int) (multi: bool) : bool * int * bool * int =
+        let pointerWidth = Width.display (Symbols.glyph look.Glyphs Symbol.Pointer + " ")
+
+        let boxWidth =
+            max
+                (Width.display (Symbols.glyph look.Glyphs Symbol.Checked + " "))
+                (Width.display (Symbols.glyph look.Glyphs Symbol.Unchecked + " "))
+
+        let showPointer = width >= pointerWidth + 1
+        let showBox = multi && showPointer && width >= pointerWidth + boxWidth + 1
+        showPointer, pointerWidth, showBox, boxWidth
+
+    /// Toggle the chosen mark of the item at `index` in the full list.
+    let internal toggle (index: int) (chosen: Set<int>) : Set<int> =
+        if chosen.Contains index then chosen.Remove index else chosen.Add index
+
+    /// Give the list a mouse event; `mouse` is relative to the list's top-left cell (see `MouseEvent.within`), and
+    /// `look`, `width` and `height` are what the list is drawn with (the same as given to `view`). Only plain
+    /// events act:
     /// - a left press on a row moves the cursor to it (`Moved`) without scrolling the list (nothing else happens, so a parent decides what a click
     ///   means: reading `current` after the click, or treating a press on the cursor row as a choice);
+    /// - in `Multi`, a left press on a row's checkbox also toggles that row (`Edited`); a press on the rest of the
+    ///   row only moves the cursor, as in single choice;
     /// - the wheel moves the cursor up or down by `WheelStep` rows and stops at the ends (`Moved`). It moves the
     ///   cursor rather than the window because the window follows the cursor and keeps no position of its own.
     /// Everything else is `Ignored`: a press past the last row, on the position footer or outside the list, other
     /// buttons, a release, a modified event.
     let updateMouse
         (options: PickerOptions<'a>)
+        (look: Look)
+        (width: int)
+        (height: int)
         (items: 'a list)
         (query: string)
-        (height: int)
         (mouse: MouseEvent)
         (state: Picker)
         : Updated<Picker> =
@@ -232,9 +256,16 @@ module Picker =
                 let _, page, start = window options height count state.Cursor state.Top
                 let shown = max 0 (min page (count - start))
 
-                if height >= 1 && mouse.Row >= 0 && mouse.Row < shown && mouse.Column >= 0 then
+                if height >= 1 && mouse.Row >= 0 && mouse.Row < shown && mouse.Column >= 0 && mouse.Column < width then
                     // the window stays as it was drawn, so the clicked row stays under the pointer
-                    result KeyOutcome.Moved { state with Cursor = start + mouse.Row; Top = Some start }
+                    let moved = { state with Cursor = start + mouse.Row; Top = Some start }
+                    let _, pointerWidth, showBox, boxWidth = gutter look width options.Multi
+
+                    if showBox && mouse.Column >= pointerWidth && mouse.Column < pointerWidth + boxWidth then
+                        let index, _ = List.item (start + mouse.Row) (rowsOf options items query)
+                        result KeyOutcome.Edited { moved with Chosen = toggle index state.Chosen }
+                    else
+                        result KeyOutcome.Moved moved
                 else
                     result KeyOutcome.Ignored state
             | _ -> result KeyOutcome.Ignored state
@@ -280,10 +311,7 @@ module Picker =
                 let pointer = Symbols.glyph look.Glyphs Symbol.Pointer + " "
                 let checkedBox = Symbols.glyph look.Glyphs Symbol.Checked + " "
                 let uncheckedBox = Symbols.glyph look.Glyphs Symbol.Unchecked + " "
-                let pointerWidth = Width.display pointer
-                let boxWidth = max (Width.display checkedBox) (Width.display uncheckedBox)
-                let showPointer = width >= pointerWidth + 1
-                let showBox = options.Multi && showPointer && width >= pointerWidth + boxWidth + 1
+                let showPointer, pointerWidth, showBox, boxWidth = gutter look width options.Multi
                 let room = width - (if showPointer then pointerWidth else 0) - (if showBox then boxWidth else 0)
                 let ellipsis = Symbols.glyph look.Glyphs Symbol.Ellipsis
                 let cursorElement = if focused then ThemeElement.Accent else ThemeElement.Muted
@@ -314,3 +342,14 @@ module Picker =
                         []
 
                 Frame.ofLines (body @ foot)
+
+    // ---- hints ----------------------------------------------------------------------------------------------
+
+    /// The key hints for a focused list, most important first, for `StatusLine.view` (see `StatusLine.merge`):
+    /// `↑↓ move` and `Enter choose`, and with `Multi` `Space toggle` and `Ctrl+A all` instead of choosing one. The
+    /// arrows follow the look's glyph set. What Escape means is the parent's, so it is not listed.
+    let hints (options: PickerOptions<'a>) (look: Look) : string list =
+        if options.Multi then
+            [ Hint.upDown look + " move"; "Space toggle"; "Enter done"; "Ctrl+A all" ]
+        else
+            [ Hint.upDown look + " move"; "Enter choose" ]

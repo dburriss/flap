@@ -280,3 +280,9 @@ module TextInput =
                 Frame.withCursor 0 (used + (if empty then 0 else column)) frame
             else
                 frame
+
+    // ---- hints ----------------------------------------------------------------------------------------------
+
+    /// The key hints for a focused input, for `StatusLine.view` (see `StatusLine.merge`): `Ctrl+U clear` and
+    /// `Ctrl+W word`. What Enter and Escape mean is the parent's, so they are not listed.
+    let hints (_: TextInputOptions) (_: Look) : string list = [ "Ctrl+U clear"; "Ctrl+W word" ]

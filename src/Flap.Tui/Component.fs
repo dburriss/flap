@@ -38,3 +38,14 @@ module KeyOutcome =
 /// `update` returns an `Updated`; `view` returns a `Frame` whose lines are the component's and whose cursor is
 /// relative to the component's top-left corner (`Frame.shiftCursor` moves it to where the parent puts it).
 type Updated<'state> = { State: 'state; Outcome: KeyOutcome }
+
+/// The words key hints are built from, shared by the components' `hints` functions so they read the same.
+module internal Hint =
+
+    /// Up and Down: `↑↓`, or `Up/Down` with the ASCII glyph set.
+    let upDown (look: Flap.Console.Look) : string =
+        if look.Glyphs = Flap.Console.GlyphSet.Ascii then "Up/Down" else "↑↓"
+
+    /// Left and Right: `←→`, or `Left/Right` with the ASCII glyph set.
+    let leftRight (look: Flap.Console.Look) : string =
+        if look.Glyphs = Flap.Console.GlyphSet.Ascii then "Left/Right" else "←→"

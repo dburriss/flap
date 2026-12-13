@@ -1,0 +1,116 @@
+frame 1
+|❯ Name        [                  ]  ❯ ◯ fsharp|
+|  Newsletter  ◯                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|                 Enter next  Tab next  Esc cancel |
+cursor 0,15
+
+frame 2
+|❯ Name        [                  ]  ❯ ◯ fsharp|
+|              ✘ required              ◯ cli|
+|  Newsletter  ◯                       ◯ tui|
+|                                      ◯ aot|
+|  [ OK ]|
+|                 Enter next  Tab next  Esc cancel |
+cursor 0,15
+
+frame 3
+|❯ Name        [A                 ]  ❯ ◯ fsharp|
+|  Newsletter  ◯                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|                 Enter next  Tab next  Esc cancel |
+cursor 0,16
+
+frame 4
+|❯ Name        [Ad                ]  ❯ ◯ fsharp|
+|  Newsletter  ◯                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|                 Enter next  Tab next  Esc cancel |
+cursor 0,17
+
+frame 5
+|❯ Name        [Ada               ]  ❯ ◯ fsharp|
+|  Newsletter  ◯                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|                 Enter next  Tab next  Esc cancel |
+cursor 0,18
+
+frame 6
+|  Name        [Ada               ]  ❯ ◯ fsharp|
+|❯ Newsletter  ◯                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|               Space toggle  Tab next  Esc cancel |
+no cursor
+
+frame 7
+|  Name        [Ada               ]  ❯ ◯ fsharp|
+|❯ Newsletter  ◉                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|               Space toggle  Tab next  Esc cancel |
+no cursor
+
+frame 8
+|  Name        [Ada               ]  ❯ ◯ fsharp|
+|  Newsletter  ◉                       ◯ cli|
+|                                      ◯ tui|
+|❯ [ OK ]                              ◯ aot|
+||
+|                Enter press  Tab next  Esc cancel |
+no cursor
+
+frame 9
+|  Name        [Ada               ]  ❯ ◯ fsharp|
+|  Newsletter  ◉                       ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|    ↑↓ move  Space toggle  Enter done  Ctrl+A all |
+no cursor
+
+frame 10
+|  Name        [Ada               ]    ◯ fsharp|
+|  Newsletter  ◉                     ❯ ◯ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|    ↑↓ move  Space toggle  Enter done  Ctrl+A all |
+no cursor
+
+frame 11
+|  Name        [Ada               ]    ◯ fsharp|
+|  Newsletter  ◉                     ❯ ◉ cli|
+|                                      ◯ tui|
+|  [ OK ]                              ◯ aot|
+||
+|    ↑↓ move  Space toggle  Enter done  Ctrl+A all |
+no cursor
+
+frame 12
+|  Name        [Ada               ]    ◯ fsharp|
+|  Newsletter  ◉                       ◉ cli|
+|                                    ❯ ◉ tui|
+|  [ OK ]                              ◯ aot|
+||
+|    ↑↓ move  Space toggle  Enter done  Ctrl+A all |
+no cursor
+
+frame 13
+|  Name        [Ada               ]    ◯ fsharp|
+|  Newsletter  ◉                       ◉ cli|
+|                                    ❯ ◉ tui|
+|❯ [ OK ]                              ◯ aot|
+||
+|                Enter press  Tab next  Esc cancel |
+no cursor

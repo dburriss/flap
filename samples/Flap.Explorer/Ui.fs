@@ -276,6 +276,7 @@ let private onMouse (look: Look) (e: MouseEvent) (m: Model) : Model =
     let region = layout look m
     let levelsH = Layout.heightOf region "levels" m.Size
     let tableH = Layout.heightOf region "table" m.Size
+    let widthOf (name: string) = Layout.box region name m.Size |> Option.map (fun b -> b.Width) |> Option.defaultValue 0
 
     match MouseEvent.hit "tabs" boxes e with
     | Some local ->
@@ -289,17 +290,17 @@ let private onMouse (look: Look) (e: MouseEvent) (m: Model) : Model =
         | None ->
             match MouseEvent.hit "levels" boxes e with
             | Some local ->
-                let u = Picker.updateMouse levelOptions levelItems "" levelsH local m.Levels
+                let u = Picker.updateMouse levelOptions look (widthOf "levels") levelsH levelItems "" local m.Levels
                 if u.Outcome = KeyOutcome.Ignored then m else reset { m with Levels = u.State; Focus = Levels }
             | None ->
                 match MouseEvent.hit "table" boxes e with
                 | Some local ->
                     match screenOf m with
                     | LogsTab ->
-                        let u = TableView.updateMouse logOptions (visibleLogs m) (query m) tableH local m.Logs
+                        let u = TableView.updateMouse logOptions look (widthOf "table") tableH (visibleLogs m) (query m) local m.Logs
                         if u.Outcome = KeyOutcome.Ignored then m else { m with Logs = u.State; Focus = Table }
                     | ServicesTab ->
-                        let u = TableView.updateMouse serviceOptions services (query m) tableH local m.Services
+                        let u = TableView.updateMouse serviceOptions look (widthOf "table") tableH services (query m) local m.Services
                         if u.Outcome = KeyOutcome.Ignored then m else { m with Services = u.State; Focus = Table }
                 | None -> m
 

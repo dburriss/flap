@@ -1,0 +1,69 @@
+empty, focused
+|❯ Name          [                      ]|
+|  Password      [                      ]|
+|  Accept terms  ◯|
+||
+|  [ Save ]   [ Cancel ]|
+cursor 0,17
+
+filled, on the checkbox
+|  Name          [Ada                   ]|
+|  Password      [•••                   ]|
+|❯ Accept terms  ◉|
+||
+|  [ Save ]   [ Cancel ]|
+no cursor
+
+on Save
+|  Name          [Ada                   ]|
+|  Password      [•••                   ]|
+|  Accept terms  ◉|
+||
+|❯ [ Save ]   [ Cancel ]|
+no cursor
+
+unfocused: no pointer, no cursor
+|  Name          [Ada                   ]|
+|  Password      [•••                   ]|
+|  Accept terms  ◉|
+||
+|  [ Save ]   [ Cancel ]|
+no cursor
+
+messages
+|❯ Name          [                      ]|
+|                ✘ a name is needed|
+|  Password      [                      ]|
+|                ✘ at least 4 characters|
+|  Accept terms  ◯|
+|                ✘ accept the terms to g…|
+||
+|  [ Save ]   [ Cancel ]|
+cursor 0,17
+
+ascii
+|> Name          [                      ]|
+|                x a name is needed|
+|  Password      [                      ]|
+|                x at least 4 characters|
+|  Accept terms  ( )|
+|                x accept the terms to...|
+||
+|  [ Save ]   [ Cancel ]|
+cursor 0,17
+
+colour
+|  Name          \e[2m[\e[0mAda                   \e[2m]\e[0m|
+|  Password      \e[2m[\e[0m•••                   \e[2m]\e[0m|
+|  Accept terms  \e[36m◉\e[0m|
+||
+|\e[36m❯ \e[0m\e[7;36m[ Save ]\e[0m   [ Cancel ]|
+no cursor
+
+narrow
+|❯ Name         …|
+|  Password     …|
+|  Accept terms …|
+||
+|  [ Save ]   [ …|
+no cursor

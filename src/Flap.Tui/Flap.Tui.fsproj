@@ -78,8 +78,11 @@ Mouse support, SGR only and opt-in. `Options.Mouse` (`MouseMode.Off`, the defaul
     <Compile Include="Picker.fs" />
     <Compile Include="TableView.fs" />
     <Compile Include="Tabs.fs" />
+    <Compile Include="DocView.fs" />
+    <Compile Include="Form.fs" />
     <Compile Include="StatusLine.fs" />
     <Compile Include="Overlay.fs" />
+    <Compile Include="MenuBar.fs" />
     <Compile Include="Screen.fs" />
     <Compile Include="Scripted.fs" />
     <Compile Include="NoTerminal.fs" />

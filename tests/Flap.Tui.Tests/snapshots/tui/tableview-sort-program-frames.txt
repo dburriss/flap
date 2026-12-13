@@ -1,0 +1,53 @@
+frame 1
+|    Id  Name    Size|
+|  ────  ──────  ──────|
+|❯    3  cherry  1.5|
+|    10  apple   -2|
+|     1  Banana  10|
+|     7  date    n/a|
+no cursor
+
+frame 2
+|    Id  Name    Size|
+|  ────  ──────  ──────|
+|     3  cherry  1.5|
+|❯   10  apple   -2|
+|     1  Banana  10|
+|     7  date    n/a|
+no cursor
+
+frame 3
+|  Id ▲  Name    Size|
+|  ────  ──────  ──────|
+|     1  Banana  10|
+|     3  cherry  1.5|
+|     7  date    n/a|
+|❯   10  apple   -2|
+no cursor
+
+frame 4
+|    Id  Name ▲  Size|
+|  ────  ──────  ──────|
+|❯   10  apple   -2|
+|     1  Banana  10|
+|     3  cherry  1.5|
+|     7  date    n/a|
+no cursor
+
+frame 5
+|    Id  Name ▼  Size|
+|  ────  ──────  ──────|
+|     7  date    n/a|
+|     3  cherry  1.5|
+|     1  Banana  10|
+|❯   10  apple   -2|
+no cursor
+
+frame 6
+|    Id  Name ▼  Size|
+|  ────  ──────  ──────|
+|     7  date    n/a|
+|     3  cherry  1.5|
+|     1  Banana  10|
+|❯   10  apple   -2|
+no cursor

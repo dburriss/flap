@@ -30,12 +30,27 @@ type TableViewOptions<'a> =
         /// Multi only: Escape first clears the chosen rows (`Edited`) and reports `Cancelled` only when none are
         /// chosen.
         EscClears: bool
+        /// How two rows compare when the table is sorted by a column: given the column's index, a comparison of
+        /// two rows (negative, zero or positive, as `compare`). `None` (the default) is a table that cannot be
+        /// sorted: the sort keys are `Ignored` and a click on the header does nothing. `TableView.sortable` sets
+        /// one that compares the cells' text (numbers as numbers).
+        Compare: (int -> 'a -> 'a -> int) option
     }
 
-/// The state of a table view. It is a `Picker`: the cursor (an index into the *filtered* rows), the chosen rows
-/// (indices into the *original* list) and the page size PageUp and PageDown move by. A table has no state of its
-/// own, so the keys and the selection are the list's, unchanged.
-type TableState = Picker
+/// The column a table is sorted by (an index into the table's columns) and the direction.
+type TableSort = { Column: int; Descending: bool }
+
+/// The state of a table view: the cursor (an index into the rows as shown, filtered and sorted), the chosen rows
+/// (indices into the parent's *original* list, so a choice survives a change of filter and of sort), the page size
+/// PageUp and PageDown move by, the window a click left alone (`Top`, as in `Picker`) and the sort. The keys and
+/// the selection are `Picker`'s; the table only adds the sort.
+type TableState =
+    { Cursor: int
+      Chosen: Set<int>
+      Page: int
+      Top: int option
+      /// The column the rows are sorted by, or `None` for the parent's order.
+      Sort: TableSort option }
 
 /// A scrollable, selectable table of rows, with an optional filter query. Pure; compiles under Fable. It follows
 /// the component conventions (`Component.fs`) and reuses `Picker` for the state, the keys and the selection:
@@ -45,12 +60,19 @@ type TableState = Picker
 /// `TextInput` it also owns) and passes both in; after the query changes it calls `TableView.reset`, and when the
 /// height is known or changes it calls `TableView.withPage (TableView.pageOf options height)`.
 ///
+/// Sorting is the table's when `Compare` is set (`TableView.sortable`): `>` and `<` sort by the next and previous
+/// column (ascending), `r` reverses the direction, and a click on a column's header sorts by it, or reverses it
+/// when it is already the sort column. All report `Edited`. The header of the sort column ends in `▲` or `▼`
+/// (`^` or `v` in ASCII), and every header has room for the mark, so the columns do not move when the sort does.
+/// The parent's list is never reordered: the chosen rows stay indices into it, so a choice follows its row through
+/// any sort, and the cursor stays on the row it was on. Without `Compare` those keys are `Ignored`.
+///
 /// Column widths are decided from *all* the rows given, not from the rows in view, so they do not change when
-/// you scroll or filter. That costs one pass over the rows (measuring each cell) per `view`, about 25 ms for
+/// you scroll, filter or sort. That costs one pass over the rows (measuring each cell) per `view`, about 25 ms for
 /// 100 000 rows of five cells; only the visible window is laid out. A parent with a very large table can cap a
-/// column with `Table.maxWidth`. Sorting is the parent's: sort the list before passing it (the chosen rows are
-/// positions in that list, so sort while nothing is chosen). Not covered: sideways scrolling, sorting, wrapped
-/// rows, a title, caption or totals row inside the component, highlighting the matched text, clicking a checkbox. Mouse input is `updateMouse`.
+/// column with `Table.maxWidth`. Not covered: sideways scrolling, sorting by several columns, wrapped rows, a
+/// title, caption or totals row inside the component, highlighting the matched text. Mouse input is
+/// `updateMouse`.
 [<RequireQualifiedAccess>]
 module TableView =
 
@@ -72,22 +94,101 @@ module TableView =
           ViKeys = false
           ShowPosition = true
           WheelStep = 3
-          EscClears = true }
+          EscClears = true
+          Compare = None }
 
-    /// Nothing chosen, the cursor on the first row, a page of 10 until the parent sets one.
-    let empty: TableState = Picker.empty
+    // A number at the start of a cell, `-12`, `3.5`, `+7`: digits with an optional sign and fraction, nothing else.
+    let private number (s: string) : float option =
+        let n = s.Length
+        let mutable i = 0
+        let negative = n > 0 && s.[0] = '-'
+
+        if n > 0 && (s.[0] = '-' || s.[0] = '+') then
+            i <- 1
+
+        let digitsStart = i
+        let mutable value = 0.0
+
+        while i < n && s.[i] >= '0' && s.[i] <= '9' do
+            value <- value * 10.0 + float (int s.[i] - int '0')
+            i <- i + 1
+
+        let whole = i > digitsStart
+
+        if i < n && s.[i] = '.' then
+            i <- i + 1
+            let mutable scale = 0.1
+
+            while i < n && s.[i] >= '0' && s.[i] <= '9' do
+                value <- value + scale * float (int s.[i] - int '0')
+                scale <- scale / 10.0
+                i <- i + 1
+
+        if whole && i = n then Some(if negative then -value else value) else None
+
+    /// A comparison of two rows by the text of one of their cells (`Cells`, styles removed, trimmed): two numbers
+    /// (`-12`, `3.5`) compare as numbers, numbers come before text, and text compares ignoring case (then by case,
+    /// so the order is total). The comparison `TableView.sortable` sets.
+    let compareCells (cells: 'a -> string list) : int -> 'a -> 'a -> int =
+        fun column a b ->
+            let text (row: 'a) =
+                (cells row |> List.tryItem column |> Option.defaultValue "" |> Width.stripAnsi).Trim()
+
+            let x = text a
+            let y = text b
+
+            match number x, number y with
+            | Some p, Some q -> compare p q
+            | Some _, None -> -1
+            | None, Some _ -> 1
+            | None, None ->
+                match compare (x.ToLowerInvariant()) (y.ToLowerInvariant()) with
+                | 0 -> compare x y
+                | c -> c
+
+    /// The options with sorting on, comparing the cells' text (`compareCells`). Set `Compare` for another order.
+    let sortable (options: TableViewOptions<'a>) : TableViewOptions<'a> =
+        { options with Compare = Some(compareCells options.Cells) }
+
+    /// Nothing chosen, the cursor on the first row, a page of 10 until the parent sets one, not sorted.
+    let empty: TableState =
+        { Cursor = 0
+          Chosen = Set.empty
+          Page = 10
+          Top = None
+          Sort = None }
 
     /// The state with the cursor on the first row: call it when the filter query changed.
-    let reset (state: TableState) : TableState = Picker.reset state
+    let reset (state: TableState) : TableState = { state with Cursor = 0; Top = None }
 
     /// The state with this page size (at least 1).
-    let withPage (page: int) (state: TableState) : TableState = Picker.withPage page state
+    let withPage (page: int) (state: TableState) : TableState = { state with Page = max 1 page }
 
     /// The state with nothing chosen.
-    let clearChosen (state: TableState) : TableState = Picker.clearChosen state
+    let clearChosen (state: TableState) : TableState = { state with Chosen = Set.empty }
 
-    let private pickerOptions (options: TableViewOptions<'a>) : PickerOptions<'a> =
-        { Label = options.Filter
+    // The rows as shown: those that pass the query (in `Viewport.filter`'s order), then sorted when a sort is set
+    // and the options can compare. Each keeps its index in the parent's list. `List.sortWith` is stable, so equal
+    // rows keep their order in both directions.
+    let private rowsOf (options: TableViewOptions<'a>) (items: 'a list) (query: string) (sort: TableSort option) : (int * 'a) list =
+        let filtered = Viewport.filter options.Filter items query
+
+        match sort, options.Compare with
+        | Some s, Some compareBy when s.Column >= 0 && s.Column < List.length options.Table.Columns ->
+            let c = compareBy s.Column
+            filtered |> List.sortWith (fun (_, a) (_, b) -> if s.Descending then c b a else c a b)
+        | _ -> filtered
+
+    /// The rows in the order the table shows them (filtered by `query`, then sorted by the state's sort), each with
+    /// its index in `items`.
+    let rows (options: TableViewOptions<'a>) (items: 'a list) (query: string) (state: TableState) : (int * 'a) list =
+        rowsOf options items query state.Sort
+
+    // The keys and the selection are `Picker`'s, run over the rows as shown with an empty query. The picker's
+    // chosen set is then positions in those rows; it is mapped to and from the indices into the parent's list,
+    // keeping the chosen rows the query hides.
+    let private pickerOptions (options: TableViewOptions<'a>) : PickerOptions<int * 'a> =
+        { Label = fun _ -> ""
           Multi = options.Multi
           Wrap = options.Wrap
           ViKeys = options.ViKeys
@@ -95,12 +196,98 @@ module TableView =
           WheelStep = options.WheelStep
           EscClears = options.EscClears }
 
+    let private toPicker (shown: (int * 'a) list) (state: TableState) : Picker =
+        let chosen =
+            if Set.isEmpty state.Chosen then
+                Set.empty
+            else
+                shown
+                |> List.mapi (fun position (index, _) -> position, index)
+                |> List.filter (fun (_, index) -> state.Chosen.Contains index)
+                |> List.map fst
+                |> Set.ofList
+
+        { Cursor = state.Cursor
+          Chosen = chosen
+          Page = state.Page
+          Top = state.Top }
+
+    let private ofPicker (shown: (int * 'a) list) (state: TableState) (picker: Picker) : TableState =
+        let chosen =
+            if Set.isEmpty state.Chosen && Set.isEmpty picker.Chosen then
+                Set.empty
+            else
+                let byPosition = Array.ofList shown
+                let visible = shown |> List.map fst |> Set.ofList
+                Set.union (Set.difference state.Chosen visible) (picker.Chosen |> Set.map (fun p -> fst byPosition.[p]))
+
+        { state with
+            Cursor = picker.Cursor
+            Chosen = chosen
+            Page = picker.Page
+            Top = picker.Top }
+
     /// The row under the cursor, as its index in the full list and the item, or `None` when no row is shown.
     let current (options: TableViewOptions<'a>) (items: 'a list) (query: string) (state: TableState) : (int * 'a) option =
-        Picker.current (pickerOptions options) items query state
+        let shown = rowsOf options items query state.Sort
+        Picker.current (pickerOptions options) shown "" (toPicker shown state) |> Option.map snd
 
     /// The chosen rows, in list order (also those the query hides).
-    let chosen (items: 'a list) (state: TableState) : 'a list = Picker.chosen items state
+    let chosen (items: 'a list) (state: TableState) : 'a list =
+        items
+        |> List.mapi (fun i item -> i, item)
+        |> List.filter (fun (i, _) -> state.Chosen.Contains i)
+        |> List.map snd
+
+    /// The state sorted by `sort` (`None` for the parent's order), with the cursor kept on the row it was on (or
+    /// the first row when that row is not shown). The chosen rows are untouched: they are indices into the parent's
+    /// list, which a sort does not change.
+    let sortBy
+        (options: TableViewOptions<'a>)
+        (items: 'a list)
+        (query: string)
+        (sort: TableSort option)
+        (state: TableState)
+        : TableState =
+        let before = rowsOf options items query state.Sort
+        let count = List.length before
+        let current = if count = 0 then None else List.tryItem (Viewport.clamp 0 (count - 1) state.Cursor) before |> Option.map fst
+        let after = rowsOf options items query sort
+
+        let cursor =
+            match current with
+            | Some index -> after |> List.tryFindIndex (fun (i, _) -> i = index) |> Option.defaultValue 0
+            | None -> 0
+
+        { state with Sort = sort; Cursor = cursor; Top = None }
+
+    // What a sort key or a header click asks for, from the current sort.
+    let private nextSort (columns: int) (sort: TableSort option) : TableSort option =
+        match sort with
+        | None -> Some { Column = 0; Descending = false }
+        | Some s -> Some { Column = (s.Column + 1) % columns; Descending = false }
+
+    let private previousSort (columns: int) (sort: TableSort option) : TableSort option =
+        match sort with
+        | None -> Some { Column = columns - 1; Descending = false }
+        | Some s -> Some { Column = (s.Column + columns - 1) % columns; Descending = false }
+
+    let private reverseSort (sort: TableSort option) : TableSort option =
+        match sort with
+        | None -> Some { Column = 0; Descending = true }
+        | Some s -> Some { s with Descending = not s.Descending }
+
+    // A click on the header of `column`: sort by it, or reverse it when it is already the sort column.
+    let private clickSort (column: int) (sort: TableSort option) : TableSort option =
+        match sort with
+        | Some s when s.Column = column -> Some { s with Descending = not s.Descending }
+        | _ -> Some { Column = column; Descending = false }
+
+    let private resorted options items query (sort: TableSort option) (state: TableState) : Updated<TableState> =
+        if sort = state.Sort then
+            { State = state; Outcome = KeyOutcome.Moved }
+        else
+            { State = sortBy options items query sort state; Outcome = KeyOutcome.Edited }
 
     /// Give the table a key. The parent sends keys only to the table when it has focus.
     let update
@@ -110,7 +297,26 @@ module TableView =
         (press: KeyPress)
         (state: TableState)
         : Updated<TableState> =
-        Picker.update (pickerOptions options) items query press state
+        let columns = List.length options.Table.Columns
+        let plainChar = not press.Ctrl && not press.Alt
+
+        match press.Code with
+        | KeyCode.Char ">" when plainChar && options.Compare.IsSome && columns > 0 ->
+            resorted options items query (nextSort columns state.Sort) state
+        | KeyCode.Char "<" when plainChar && options.Compare.IsSome && columns > 0 ->
+            resorted options items query (previousSort columns state.Sort) state
+        | KeyCode.Char "r" when plainChar && options.Compare.IsSome && columns > 0 ->
+            resorted options items query (reverseSort state.Sort) state
+        | KeyCode.Escape when
+            not press.Ctrl && not press.Alt && not press.Shift
+            && options.Multi && options.EscClears && not (Set.isEmpty state.Chosen)
+            ->
+            // also the chosen rows the query hides, which the picker below does not see
+            { State = { state with Chosen = Set.empty; Top = None }; Outcome = KeyOutcome.Edited }
+        | _ ->
+            let shown = rowsOf options items query state.Sort
+            let u = Picker.update (pickerOptions options) shown "" press (toPicker shown state)
+            { State = ofPicker shown state u.State; Outcome = u.Outcome }
 
     // ---- layout ---------------------------------------------------------------------------------------------
 
@@ -146,6 +352,20 @@ module TableView =
                 |> Option.defaultValue 0
 
             before, max 0 (a.Length - before - 1)
+
+    // The line the header is on, measured the same way: two tables that differ only in their header text. `None`
+    // with no header.
+    let private headerLine (table: Table) : int option =
+        let n = List.length table.Columns
+
+        if n = 0 || not table.ShowHeader then
+            None
+        else
+            let probe (text: string) =
+                let columns = table.Columns |> List.map (fun c -> { c with Header = text })
+                (Table.render { table with Columns = columns; Rows = [ List.replicate n "x" ] } 80).Split('\n')
+
+            Array.zip (probe "a") (probe "b") |> Array.tryFindIndex (fun (x, y) -> x <> y)
 
     let private oneLine (s: string) : string = s.Replace("\r", "").Replace("\n", " ")
 
@@ -205,37 +425,145 @@ module TableView =
 
         showChrome, before, showFooter, page, start
 
-    /// Give the table a mouse event; `mouse` is relative to the table's top-left cell (see `MouseEvent.within`)
-    /// and `height` is the number of lines it is drawn in (as given to `view`). Only plain events act, as in
-    /// `Picker.updateMouse`: a left press on a row moves the cursor to it (`Moved`), and the wheel moves the cursor
-    /// by `WheelStep` rows, stopping at the ends. A press on the header, a border, the position footer, past the
-    /// last row or outside the table is `Ignored`, and so are other buttons, releases and modified events.
+    // The sort mark after a header, and its width (the room every header keeps for it).
+    let private sortMark (look: Look) (descending: bool) : string =
+        match look.Glyphs, descending with
+        | GlyphSet.Ascii, false -> " ^"
+        | GlyphSet.Ascii, true -> " v"
+        | _, false -> " ▲"
+        | _, true -> " ▼"
+
+    // The table to lay out (glyphs, the sort mark on the sorted column's header) and the ruler row that fixes the
+    // column widths, with room for the mark on every header when the table can be sorted.
+    let private laidOut (options: TableViewOptions<'a>) (look: Look) (items: 'a list) (sort: TableSort option) : Table * string list =
+        let table = Table.forGlyphs look.Glyphs (core options.Table)
+        let n = List.length table.Columns
+        let best = ruler n options.Cells items
+
+        if options.Compare.IsNone then
+            table, best
+        else
+            let markWidth = Width.display (sortMark look false)
+
+            let columns =
+                table.Columns
+                |> List.mapi (fun i c ->
+                    match sort with
+                    | Some s when s.Column = i -> { c with Header = c.Header + sortMark look s.Descending }
+                    | _ -> c)
+
+            let reserved =
+                List.map2
+                    (fun (c: Column) (cell: string) ->
+                        let room = Width.display c.Header + markWidth
+                        if Width.display cell >= room then cell else String.replicate room "x")
+                    table.Columns
+                    best
+
+            { table with Columns = columns }, reserved
+
+    // The display column each column's content starts at, in a table laid out as `table` with `ruler` and `width`
+    // columns: the ruler row is drawn with a letter per column (as wide as its cell, so the widths are the same),
+    // and the first cell of each letter is where that column starts. `None` for a column with no letter (past the
+    // 52nd, or cut away).
+    let private columnStarts (table: Table) (ruler: string list) (width: int) (before: int) : int option list =
+        let marker (i: int) =
+            if i < 26 then Some(string (char (int 'A' + i)))
+            elif i < 52 then Some(string (char (int 'a' + i - 26)))
+            else None
+
+        let fill =
+            ruler
+            |> List.mapi (fun i cell ->
+                match marker i with
+                | Some m -> String.replicate (max 1 (Width.display cell)) m
+                | None -> cell)
+
+        let lines = (Table.render { table with Rows = [ fill ] } width).Split('\n')
+        let line = if before < lines.Length then Width.stripAnsi lines.[before] else ""
+
+        let firsts = System.Collections.Generic.Dictionary<string, int>()
+        let mutable col = 0
+
+        for g in Width.graphemes line do
+            if not (firsts.ContainsKey g) then
+                firsts.[g] <- col
+
+            col <- col + Width.display g
+
+        ruler
+        |> List.mapi (fun i _ ->
+            match marker i with
+            | Some m ->
+                match firsts.TryGetValue m with
+                | true, c -> Some c
+                | _ -> None
+            | None -> None)
+
+    /// Give the table a mouse event; `mouse` is relative to the table's top-left cell (see `MouseEvent.within`),
+    /// and `look`, `width` and `height` are what it is drawn with (as given to `view`). Only plain events act, as in
+    /// `Picker.updateMouse`: a left press on a row moves the cursor to it (`Moved`); in `Multi` a press on the row's
+    /// checkbox also toggles it (`Edited`); with `Compare` set, a press on a column's header sorts by that column,
+    /// or reverses the sort when it is already the sort column (`Edited`); and the wheel moves the cursor by
+    /// `WheelStep` rows, stopping at the ends. A press on a border, the position footer, past the last row or
+    /// outside the table is `Ignored`, and so are the header of a table that cannot be sorted, other buttons,
+    /// releases and modified events.
     let updateMouse
         (options: TableViewOptions<'a>)
+        (look: Look)
+        (width: int)
+        (height: int)
         (items: 'a list)
         (query: string)
-        (height: int)
         (mouse: MouseEvent)
         (state: TableState)
         : Updated<TableState> =
+        let shown = rowsOf options items query state.Sort
+
         match mouse.Action with
         | MouseAction.Press MouseButton.Left when MouseEvent.isPlain mouse ->
-            let count = List.length (Viewport.filter options.Filter items query)
+            let count = List.length shown
             let cursor = if count = 0 then 0 else Viewport.clamp 0 (count - 1) state.Cursor
             let table = core options.Table
+            let ignored = { State = { state with Cursor = cursor }; Outcome = KeyOutcome.Ignored }
 
-            if height < 1 || List.isEmpty table.Columns then
-                { State = { state with Cursor = cursor }; Outcome = KeyOutcome.Ignored }
+            if height < 1 || width < 1 || List.isEmpty table.Columns || mouse.Column < 0 || mouse.Column >= width then
+                ignored
             else
                 let showChrome, before, _, page, start = geometry table height count cursor state.Top options.ShowPosition
                 let k = mouse.Row - (if showChrome then before else 0)
-                let shown = max 0 (min page (count - start))
+                let visible = max 0 (min page (count - start))
+                let showPointer, pointerWidth, showBox, boxWidth = Picker.gutter look width options.Multi
 
-                if mouse.Column >= 0 && k >= 0 && k < shown then
-                    { State = { state with Cursor = start + k; Top = Some start }; Outcome = KeyOutcome.Moved }
+                if k >= 0 && k < visible then
+                    let moved = { state with Cursor = start + k; Top = Some start }
+
+                    if showBox && mouse.Column >= pointerWidth && mouse.Column < pointerWidth + boxWidth then
+                        let index, _ = List.item (start + k) shown
+                        { State = { moved with Chosen = Picker.toggle index state.Chosen }; Outcome = KeyOutcome.Edited }
+                    else
+                        { State = moved; Outcome = KeyOutcome.Moved }
+                elif showChrome && options.Compare.IsSome && headerLine table = Some mouse.Row then
+                    let gutterWidth = (if showPointer then pointerWidth else 0) + (if showBox then boxWidth else 0)
+                    let x = mouse.Column - gutterWidth
+                    let drawn, rulerRow = laidOut options look items state.Sort
+                    let starts = columnStarts drawn rulerRow (width - gutterWidth) before
+
+                    // the last column that starts at or before the click; a click left of the first is the first
+                    let column =
+                        starts
+                        |> List.indexed
+                        |> List.choose (fun (i, c) -> c |> Option.map (fun c -> i, c))
+                        |> List.fold (fun found (i, c) -> if c <= x || Option.isNone found then Some i else found) None
+
+                    match column with
+                    | Some c when x >= 0 -> resorted options items query (clickSort c state.Sort) state
+                    | _ -> ignored
                 else
-                    { State = { state with Cursor = cursor }; Outcome = KeyOutcome.Ignored }
-        | _ -> Picker.updateMouse (pickerOptions options) items query height mouse state
+                    ignored
+        | _ ->
+            let u = Picker.updateMouse (pickerOptions options) look width height shown "" mouse (toPicker shown state)
+            { State = ofPicker shown state u.State; Outcome = u.Outcome }
 
     // ---- view -----------------------------------------------------------------------------------------------
 
@@ -252,9 +580,10 @@ module TableView =
     /// `focused`; unfocused it keeps the pointer but is muted, so the position shows without colour too. In
     /// `Multi` each row has a checked or unchecked box. When the width is short the box goes first, then the
     /// pointer. The border is `+`, `-` and `|` and cut cells end in `...` with an ASCII `Look`. Columns that do
-    /// not fit are shrunk by `Table`; a line still too wide is cut with an ellipsis. With no rows it draws the
-    /// header and borders and `no matches` (or `no items`) under them. The frame never has a terminal cursor. A
-    /// width or height under 1 gives no lines.
+    /// not fit are shrunk by `Table`; a line still too wide is cut with an ellipsis. With a sort, the sort column's
+    /// header ends in `▲` or `▼` (`^` or `v` in ASCII). With no rows it draws the header and borders and
+    /// `no matches` (or `no items`) under them. The frame never has a terminal cursor. A width or height under 1
+    /// gives no lines.
     let view
         (options: TableViewOptions<'a>)
         (look: Look)
@@ -268,10 +597,9 @@ module TableView =
         if width < 1 || height < 1 || List.isEmpty options.Table.Columns then
             Frame.ofLines []
         else
-            let rows = Viewport.filter options.Filter items query
+            let rows = rowsOf options items query state.Sort
             let count = List.length rows
-            let table = Table.forGlyphs look.Glyphs (core options.Table)
-            let n = List.length table.Columns
+            let table, rulerRow = laidOut options look items state.Sort
             let cursor = if count = 0 then 0 else Viewport.clamp 0 (count - 1) state.Cursor
             let showChrome, before, showFooter, page, start = geometry table height count cursor state.Top options.ShowPosition
             let window = rows |> List.skip start |> List.truncate page
@@ -280,10 +608,8 @@ module TableView =
             let pointer = Symbols.glyph look.Glyphs Symbol.Pointer + " "
             let checkedBox = Symbols.glyph look.Glyphs Symbol.Checked + " "
             let uncheckedBox = Symbols.glyph look.Glyphs Symbol.Unchecked + " "
-            let pointerWidth = Width.display pointer
+            let showPointer, pointerWidth, showBox, _ = Picker.gutter look width options.Multi
             let boxWidth = max (Width.display checkedBox) (Width.display uncheckedBox)
-            let showPointer = width >= pointerWidth + 1
-            let showBox = options.Multi && showPointer && width >= pointerWidth + boxWidth + 1
             let gutter = (if showPointer then pointerWidth else 0) + (if showBox then boxWidth else 0)
             let blank = String.replicate gutter " "
             let cursorElement = if focused then ThemeElement.Accent else ThemeElement.Muted
@@ -297,10 +623,10 @@ module TableView =
                 |> TableStyle.cell (fun row _ _ ->
                     if count > 0 && row = selected then Some(TableLook.Themed cursorElement) else None)
 
-            let laidOut =
-                { table with Rows = ruler n options.Cells items :: (window |> List.map (fun (_, item) -> options.Cells item)) }
+            let laid =
+                { table with Rows = rulerRow :: (window |> List.map (fun (_, item) -> options.Cells item)) }
 
-            let text = Table.renderStyled style look.Theme look.Level laidOut (width - gutter)
+            let text = Table.renderStyled style look.Theme look.Level laid (width - gutter)
 
             let windowArr = Array.ofList window
 
@@ -347,3 +673,11 @@ module TableView =
             |> List.truncate height
             |> List.map (fun l -> if Width.display l > width then Width.truncateWith ellipsis width l else l)
             |> Frame.ofLines
+
+    // ---- hints ----------------------------------------------------------------------------------------------
+
+    /// The key hints for a focused table, most important first, for `StatusLine.view` (see `StatusLine.merge`):
+    /// the list's (`Picker.hints`), then `< > sort` and `r reverse` when the table can be sorted.
+    let hints (options: TableViewOptions<'a>) (look: Look) : string list =
+        let list = Picker.hints (pickerOptions options) look
+        if options.Compare.IsSome then list @ [ "< > sort"; "r reverse" ] else list

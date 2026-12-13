@@ -102,10 +102,10 @@ let private onMouse (e: MouseEvent) (m: Model) : Model =
 
                 match List.item (Tabs.active screens.Length m.Tabs) screens with
                 | ListTab ->
-                    let u = Picker.updateMouse listOptions listItems (query m) h local m.List
+                    let u = Picker.updateMouse listOptions look m.Size.Width h listItems (query m) local m.List
                     if u.Outcome = KeyOutcome.Ignored then m else { m with List = u.State; Focus = Content; Last = what + " list row " + string (u.State.Cursor + 1) }
                 | TableTab ->
-                    let u = TableView.updateMouse tableOptions rows (query m) h local m.Table
+                    let u = TableView.updateMouse tableOptions look m.Size.Width h rows (query m) local m.Table
                     if u.Outcome = KeyOutcome.Ignored then m else { m with Table = u.State; Focus = Content; Last = what + " table row " + string (u.State.Cursor + 1) }
             | None -> m
 

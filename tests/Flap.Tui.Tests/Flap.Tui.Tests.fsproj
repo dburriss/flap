@@ -34,6 +34,10 @@
     <Compile Include="TabsTests.fs" />
     <Compile Include="StatusLineTests.fs" />
     <Compile Include="OverlayTests.fs" />
+    <Compile Include="TableSortTests.fs" />
+    <Compile Include="DocViewTests.fs" />
+    <Compile Include="FormTests.fs" />
+    <Compile Include="MenuBarTests.fs" />
     <Compile Include="NoTerminalTests.fs" />
     <Compile Include="TimersTests.fs" />
     <Compile Include="ScreenTests.fs" />

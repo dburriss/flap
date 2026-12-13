@@ -1,0 +1,62 @@
+sortable, not sorted
+|    Id  Name    Size|
+|  ────  ──────  ──────|
+|❯    3  cherry  1.5|
+|    10  apple   -2|
+|     1  Banana  10|
+|     7  date    n/a|
+no cursor
+
+by Id
+|  Id ▲  Name    Size|
+|  ────  ──────  ──────|
+|❯    1  Banana  10|
+|     3  cherry  1.5|
+|     7  date    n/a|
+|    10  apple   -2|
+no cursor
+
+by Id, descending
+|  Id ▼  Name    Size|
+|  ────  ──────  ──────|
+|❯   10  apple   -2|
+|     7  date    n/a|
+|     3  cherry  1.5|
+|     1  Banana  10|
+no cursor
+
+by Name
+|    Id  Name ▲  Size|
+|  ────  ──────  ──────|
+|❯   10  apple   -2|
+|     1  Banana  10|
+|     3  cherry  1.5|
+|     7  date    n/a|
+no cursor
+
+by Size, ascii
+|    Id  Name    Size v|
+|  ----  ------  ------|
+|>    7  date    n/a|
+|     1  Banana  10|
+|     3  cherry  1.5|
+|    10  apple   -2|
+no cursor
+
+not sortable: no room kept for the mark
+|  Id  Name    Size|
+|  ──  ──────  ────|
+|❯  3  cherry  1.5|
+|  10  apple   -2|
+|   1  Banana  10|
+|   7  date    n/a|
+no cursor
+
+multi, by Name, chosen follow
+|      Id  Name ▲  Size|
+|    ────  ──────  ──────|
+|❯ ◯   10  apple   -2|
+|  ◯    1  Banana  10|
+|  ◉    3  cherry  1.5|
+|  ◉    7  date    n/a|
+no cursor

@@ -1,0 +1,87 @@
+frame 1
+| File  Edit  Help                                 |
+||
+||
+||
+||
+||
+||
+|                                         F10 menu |
+no cursor
+
+frame 2
+| File [Edit] Help                                 |
+|      ╭─────────╮|
+|      │ ❯ Copy  │|
+|      │   Paste │|
+|      ╰─────────╯|
+||
+||
+|        Enter choose  ←→ menu  ↑↓ item  Esc close |
+no cursor
+
+frame 3
+| File [Edit] Help                                 |
+|      ╭─────────╮|
+|      │   Copy  │|
+|      │ ❯ Paste │|
+|      ╰─────────╯|
+||
+||
+|        Enter choose  ←→ menu  ↑↓ item  Esc close |
+no cursor
+
+frame 4
+| File  Edit  Help                                 |
+|did paste|
+||
+||
+||
+||
+||
+|                                         F10 menu |
+no cursor
+
+frame 5
+|[File] Edit  Help                                 |
+|╭────────────────╮|
+|│ ❯ Open  Ctrl+O │|
+|│   Save         │|
+|│ ────────────── │|
+|│   Quit  q      │|
+|╰────────────────╯|
+|        Enter choose  ←→ menu  ↑↓ item  Esc close |
+no cursor
+
+frame 6
+| File  Edit  Help                                 |
+|did paste|
+|did save|
+||
+||
+||
+||
+|                                         F10 menu |
+no cursor
+
+frame 7
+|[File] Edit  Help                                 |
+|╭────────────────╮|
+|│ ❯ Open  Ctrl+O │|
+|│   Save         │|
+|│ ────────────── │|
+|│   Quit  q      │|
+|╰────────────────╯|
+|        Enter choose  ←→ menu  ↑↓ item  Esc close |
+no cursor
+
+frame 8
+| File  Edit  Help                                 |
+|did paste|
+|did save|
+||
+||
+||
+||
+|                                         F10 menu |
+no cursor

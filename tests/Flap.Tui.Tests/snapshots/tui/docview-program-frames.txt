@@ -1,0 +1,56 @@
+frame 1
+|line 1                 █|
+|line 2                 │|
+|line 3                 │|
+|line 4                 │|
+|line 5                 │|
+| 1-5/40 0%    ↑↓ scroll |
+no cursor
+
+frame 2
+|line 5                 █|
+|line 6                 │|
+|line 7                 │|
+|line 8                 │|
+|line 9                 │|
+| 5-9/40 11%   ↑↓ scroll |
+no cursor
+
+frame 3
+|line 8                 │|
+|line 9                 █|
+|line 10                │|
+|line 11                │|
+|line 12                │|
+| 8-12/40 20%  ↑↓ scroll |
+no cursor
+
+frame 4
+|line 19                │|
+|line 20                │|
+|line 21                █|
+|line 22                │|
+|line 23                │|
+| 19-23/40 51%           |
+no cursor
+
+frame 5
+|line 19                │|
+|line 20                █|
+|line 21                │|
+| 19-21/40 48%           |
+no cursor
+
+frame 6
+|line 38                │|
+|line 39                │|
+|line 40                █|
+| 38-40/40 100%          |
+no cursor
+
+frame 7
+|line 38                │|
+|line 39                │|
+|line 40                █|
+| 38-40/40 100%          |
+no cursor
