@@ -394,10 +394,10 @@ let onMouse (env: Env) (e: MouseEvent) (m: Model) : Model * Cmd<unit> =
 
 let private onPaste (env: Env) (text: string) (m: Model) : Model =
     match m.Focus with
-    | Pane.Filter when m.Dialog.IsNone ->
+    | Pane.Filter when m.Dialog.IsNone && not (MenuBar.isOpen m.Menu) ->
         let u = TextInput.updatePaste filterOptions text m.Filter
         { m with Filter = u.State; Grid = TableView.reset m.Grid }
-    | Pane.Form when m.Dialog.IsNone ->
+    | Pane.Form when m.Dialog.IsNone && not (MenuBar.isOpen m.Menu) ->
         let u = Form.updatePaste (DeployTab.formOptions env (DeployTab.regionsOf m)) text m.Form
         { m with Form = u.State }
     | _ -> m

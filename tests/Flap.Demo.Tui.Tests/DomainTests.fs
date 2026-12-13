@@ -19,6 +19,8 @@ let ``versions compare as numbers and the next patch is one up`` () =
     Assert.Equal("1.4.3", Version.nextPatch "1.4.2")
     Assert.Equal(None, Version.tryParse "1.0")
     Assert.Equal(None, Version.tryParse "a.b.c")
+    // digits of other scripts are not numbers here (and must not throw)
+    Assert.Equal(None, Version.tryParse "\u0661.\u0662.\u0663")
 
 [<Fact>]
 let ``latency sorts as a number with a service that is down last, status worst first`` () =
@@ -93,6 +95,12 @@ let ``every problem is reported, by field`` () =
         [ PlanDeploy.VersionField, "web is already on 1.4.2" ],
         problems (draft "web" "1.4.2" [ "eu-west" ])
     )
+
+[<Fact>]
+let ``a draft whose regions are all unknown is a problem, not a crash`` () =
+    match PlanDeploy.check fleet { draft "web" "3.0.0" [ "mars" ] with Canary = true } with
+    | Error ps -> Assert.Contains(ps, fun p -> p.Field = PlanDeploy.RegionsField)
+    | Ok _ -> failwith "expected a problem"
 
 [<Fact>]
 let ``a plan rolls each service out to each region, after a canary when asked`` () =

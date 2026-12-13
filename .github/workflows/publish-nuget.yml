@@ -23,11 +23,15 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        plugin: [prompts, ops]
+        # Every combination is listed: an `include` entry that only adds keys would be merged into each combination of
+        # the `plugin` axis, and the later entries would overwrite the earlier ones (leaving one OS).
         include:
-          - { os: macos-latest, rid: osx-arm64 }
-          - { os: ubuntu-latest, rid: linux-x64 }
-          - { os: windows-latest, rid: win-x64 }
+          - { plugin: prompts, os: macos-latest, rid: osx-arm64 }
+          - { plugin: prompts, os: ubuntu-latest, rid: linux-x64 }
+          - { plugin: prompts, os: windows-latest, rid: win-x64 }
+          - { plugin: ops, os: macos-latest, rid: osx-arm64 }
+          - { plugin: ops, os: ubuntu-latest, rid: linux-x64 }
+          - { plugin: ops, os: windows-latest, rid: win-x64 }
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read

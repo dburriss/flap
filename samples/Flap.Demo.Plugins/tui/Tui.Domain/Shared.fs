@@ -54,7 +54,7 @@ module Version =
     let tryParse (text: string) : (int * int * int) option =
         match text.Trim().Split('.') with
         | [| a; b; c |] ->
-            let digits (s: string) = s <> "" && s |> Seq.forall System.Char.IsDigit && s.Length <= 6
+            let digits (s: string) = s <> "" && s |> Seq.forall (fun c -> c >= '0' && c <= '9') && s.Length <= 6
 
             if digits a && digits b && digits c then
                 Some(int a, int b, int c)

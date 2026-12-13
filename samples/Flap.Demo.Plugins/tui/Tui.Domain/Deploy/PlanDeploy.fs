@@ -88,16 +88,16 @@ module PlanDeploy =
                 | Some s -> [ { Field = VersionField; Message = s.Name + " is already on " + s.Version } ]
                 | None -> []
 
+        let regions = Regions.all |> List.filter (fun r -> List.contains r draft.Regions)
+
         let regionProblems =
-            if List.isEmpty draft.Regions then
+            if List.isEmpty regions then
                 [ { Field = RegionsField; Message = "choose at least one region" } ]
             else
                 []
 
         match serviceProblems @ versionProblems @ regionProblems with
         | [] ->
-            let regions = Regions.all |> List.filter (fun r -> List.contains r draft.Regions)
-
             Ok
                 { Services = known
                   Version = version
