@@ -1,0 +1,8 @@
+$ flap-demo theme preview
+? 0
+--- stdout
+default (the terminal's own colours)
+  Usage: flap-demo view [OPTIONS] <FILE>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}

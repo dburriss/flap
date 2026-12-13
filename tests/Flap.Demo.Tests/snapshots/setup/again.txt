@@ -1,0 +1,5 @@
+default plugins...
+done: tui is already installed
+done: prompts is already installed
+done: ops is already installed
+done: default plugins

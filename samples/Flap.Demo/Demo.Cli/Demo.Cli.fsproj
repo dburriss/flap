@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>flap-demo</AssemblyName>
+    <RootNamespace>Demo.Cli</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1900;NU1903</NoWarn>
+    <!-- A framework-dependent .NET tool: `dotnet tool install -g Flap.Demo` gives `flap-demo`. -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>flap-demo</ToolCommandName>
+    <PackageId>Flap.Demo</PackageId>
+    <Version>0.1.0</Version>
+    <PackageReleaseNotes>First version: `theme` (choose a theme with a live preview), `view` (JSON and YAML, highlighted) and `setup` (install the default plugins tui, prompts and ops).</PackageReleaseNotes>
+    <Authors>Devon Burriss</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>fsharp;cli;command-line;plugins;demo;flap</PackageTags>
+    <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Description>A tour of Flap, the F# command line parser: themes, highlighted JSON and YAML, progress, and plugins installed from NuGet and GitHub releases.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Flap.Demo.Tests" />
+  </ItemGroup>
+
+  <!-- Organised by slice: one folder per command. Each slice file holds the Flap definition, the mapper to the
+       domain command and the command with its handler. -->
+  <ItemGroup>
+    <Compile Include="Shared.fs" />
+    <Compile Include="Theme/ThemePreview.fs" />
+    <Compile Include="Theme/ThemeCli.fs" />
+    <Compile Include="View/ViewCli.fs" />
+    <Compile Include="Setup/SetupStatus.fs" />
+    <Compile Include="Setup/PluginManager.fs" />
+    <Compile Include="Setup/SetupCli.fs" />
+    <Compile Include="Cli.fs" />
+    <Compile Include="System.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Demo.Domain/Demo.Domain.fsproj" />
+    <ProjectReference Include="../../../src/Flap/Flap.fsproj" />
+    <ProjectReference Include="../../../src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj" />
+  </ItemGroup>
+
+</Project>

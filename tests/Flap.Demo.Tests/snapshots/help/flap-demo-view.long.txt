@@ -1,0 +1,13 @@
+Show a JSON or YAML file, highlighted
+
+Usage: flap-demo view [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  A JSON or YAML file, or - to read stdin
+
+Options:
+  -f, --format <FORMAT>  The format, when the extension does not say (stdin is
+                         guessed from its first character) [possible values:
+                         json, yaml]
+      --pretty           Lay JSON out with one value per line
+  -h, --help             Print help (see a summary with '-h')

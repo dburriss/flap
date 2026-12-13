@@ -1,0 +1,10 @@
+Install the default plugins that are missing: tui (a NuGet tool), prompts (a
+GitHub release) and ops (a GitHub release, downloaded with the gh CLI). Each
+goes through 'flap-demo plugin install', so 'plugin list', 'upgrade' and
+'remove' manage them afterwards.
+
+Usage: flap-demo setup [OPTIONS]
+
+Options:
+      --force  Install them again even when installed
+  -h, --help   Print help (see a summary with '-h')

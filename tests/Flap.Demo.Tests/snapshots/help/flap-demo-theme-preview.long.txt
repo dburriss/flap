@@ -1,0 +1,11 @@
+Show what themes look like, side by side
+
+Usage: flap-demo theme preview [OPTIONS] [<THEME>]...
+
+Arguments:
+  <THEME>...  Themes to show; without any, choose them from a list [possible
+              values: default, cyberpunk, winter, vampire, coffee, sand,
+              harvest, smiley]
+
+Options:
+  -h, --help  Print help (see a summary with '-h')

@@ -1,0 +1,14 @@
+$ flap-demo theme preview sand winter
+? 0
+--- stdout
+sand (light background)
+  Usage: flap-demo view [OPTIONS] <FILE>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+winter (dark background)
+  Usage: flap-demo view [OPTIONS] <FILE>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}

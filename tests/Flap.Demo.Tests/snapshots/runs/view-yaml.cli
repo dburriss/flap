@@ -1,0 +1,6 @@
+$ flap-demo view config.yaml
+? 0
+--- stdout
+# settings
+name: flap
+tags: [cli, fsharp]

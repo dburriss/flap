@@ -1,0 +1,4 @@
+$ flap-demo theme set winter
+? 0
+--- stdout
+theme set to winter

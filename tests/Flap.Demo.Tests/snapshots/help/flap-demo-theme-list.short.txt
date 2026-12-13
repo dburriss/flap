@@ -1,0 +1,6 @@
+List the themes; * marks the chosen one
+
+Usage: flap-demo theme list [OPTIONS]
+
+Options:
+  -h, --help  Print help (see more with '--help')

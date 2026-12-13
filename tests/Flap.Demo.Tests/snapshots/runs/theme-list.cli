@@ -1,0 +1,11 @@
+$ flap-demo theme list
+? 0
+--- stdout
+* default
+  cyberpunk
+  winter
+  vampire
+  coffee
+  sand
+  harvest
+  smiley

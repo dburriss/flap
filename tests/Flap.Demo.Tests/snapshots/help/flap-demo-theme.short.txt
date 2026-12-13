@@ -1,0 +1,12 @@
+Choose the theme of flap-demo and its plugins
+
+Usage: flap-demo theme [OPTIONS] [COMMAND]
+
+Commands:
+  list, ls  List the themes; * marks the chosen one
+  set       Choose the theme without a prompt
+  preview   Show what themes look like, side by side
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help (see more with '--help')

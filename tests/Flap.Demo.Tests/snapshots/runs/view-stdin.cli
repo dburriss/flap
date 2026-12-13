@@ -1,0 +1,4 @@
+$ flap-demo view -
+? 0
+--- stdout
+a: 1

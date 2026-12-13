@@ -1,0 +1,6 @@
+$ flap-demo theme set nope
+? 2
+--- stderr
+error: invalid value 'nope' for '<THEME>': expected one of: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley
+
+Usage: flap-demo theme set [OPTIONS] <THEME>

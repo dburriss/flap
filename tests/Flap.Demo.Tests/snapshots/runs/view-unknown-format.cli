@@ -1,0 +1,6 @@
+$ flap-demo view notes.txt
+? 2
+--- stderr
+error: cannot tell the format of 'notes.txt' from its extension
+
+  tip: say which with --format json or --format yaml

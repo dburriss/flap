@@ -1,0 +1,7 @@
+Install the default plugins: tui, prompts and ops
+
+Usage: flap-demo setup [OPTIONS]
+
+Options:
+      --force  Install them again even when installed
+  -h, --help   Print help (see more with '--help')

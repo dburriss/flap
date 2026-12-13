@@ -1,0 +1,4 @@
+$ flap-demo view nope.json
+? 1
+--- stderr
+error: cannot read nope.json: no such file

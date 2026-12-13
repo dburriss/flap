@@ -1,0 +1,18 @@
+A tour of Flap: themes, highlighted JSON and YAML, progress and plugins
+
+Usage: flap-demo [OPTIONS] [COMMAND]
+
+Commands:
+  theme       Choose the theme of flap-demo and its plugins
+  view        Show a JSON or YAML file, highlighted
+  setup       Install the default plugins: tui, prompts and ops
+  completion  Generate the autocompletion script for the specified shell
+  plugin      Manage plugins
+  help        Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help (see more with '--help')
+  -V, --version  Print version
+
+Note: the default plugins are not installed yet (tui, prompts, ops): run
+'flap-demo setup'.

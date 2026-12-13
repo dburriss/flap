@@ -1,0 +1,12 @@
+$ flap-demo view config.json --pretty
+? 0
+--- stdout
+{
+  "name": "flap",
+  "tags": [
+    "cli",
+    "fsharp"
+  ],
+  "n": 2.5,
+  "ok": true
+}

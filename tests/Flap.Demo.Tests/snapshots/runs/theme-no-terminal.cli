@@ -1,0 +1,6 @@
+$ flap-demo theme
+? 2
+--- stderr
+error: Choose a theme: not interactive
+
+  tip: choose one without a prompt: flap-demo theme set <THEME> (see flap-demo theme list)

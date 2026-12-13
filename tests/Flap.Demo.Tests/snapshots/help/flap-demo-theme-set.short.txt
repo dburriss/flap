@@ -1,0 +1,10 @@
+Choose the theme without a prompt
+
+Usage: flap-demo theme set [OPTIONS] <THEME>
+
+Arguments:
+  <THEME>  The theme to use from now on [possible values: default, cyberpunk,
+           winter, vampire, coffee, sand, harvest, smiley]
+
+Options:
+  -h, --help  Print help (see more with '--help')
