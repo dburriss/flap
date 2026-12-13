@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 
 - Plugins: a plugin that works under any Flap host. `App.pluginAnyHost` (`PluginOptions.anyHost`) names no host: its describe output says `"host": "*"` and a host accepts it. It takes the contract from the `--flap-contract key=value` words the host puts before its arguments (keys `api`, `host`, `name`, `host-bin`, `theme`), read before parsing like `--theme`, so they are not in help, docs, spec or completions. Inherited `FLAP_PLUGIN_*` variables are ignored, and `App.check` rejects `anyHost` together with `forHost`.
