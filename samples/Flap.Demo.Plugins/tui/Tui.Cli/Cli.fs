@@ -8,7 +8,7 @@ open Flap
 /// `flap-demo theme set ...` restyles the UI too.
 let root (deps: Deps) : App =
     Command.create "tui"
-    |> Command.version "0.1.0-beta1"
+    |> Command.version "0.1.0"
     |> Command.about "A full-screen fleet console: overview, sortable table, deploy form, highlighted manifests"
     |> Command.longAbout
         "Opens a full-screen UI over a made-up fleet of services. Mouse and keyboard both work: press ? inside for the keys. With no terminal (piped, redirected, CI) it prints the fleet as a table instead, as 'list' does."

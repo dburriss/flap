@@ -6,6 +6,8 @@ and the `flap-demo-prompts` and `flap-demo-ops` binaries. They share one version
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
 ### Added
 - `flap-demo`, a .NET tool touring Flap: `theme` (choose a theme with a live preview; `list`, `set` and `preview`
   without a prompt; saved and passed on to plugins), `view` (JSON and YAML highlighted in the theme, plain when piped)
