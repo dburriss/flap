@@ -20,7 +20,7 @@ module internal AppParse =
     // The text of `--flap-describe`, when it was given to a plugin.
     let private describeText (app: App) (m: Matches) : string option =
         match app.Options.Plugin with
-        | Some o when Matches.flag PluginHost.describeFlag m -> Some(Docs.pluginEnvelope o.ForHost o.MinHostApi app)
+        | Some o when Matches.flag PluginHost.describeFlag m -> Some(Docs.pluginEnvelope (if o.AnyHost then "*" else o.ForHost) o.MinHostApi app)
         | _ -> None
 
     // The shared parse: definition check, parser with config, validators, built-in completion command, and
@@ -104,7 +104,8 @@ module internal AppParse =
         | Some read -> expandResponseFiles read argv app
         | None -> Ok argv
 
-    let tryParseIn (input: ParseInput) (argv: string list) (app: App) : Result<Matches, ParseError> =
+    // The parse of words `PluginHost.peel` has already been applied to, with `input.Env` the lookup it returned.
+    let tryParseInPeeled (input: ParseInput) (argv: string list) (app: App) : Result<Matches, ParseError> =
         match expandWords input argv app with
         | Error e -> Error e
         | Ok argv ->
@@ -113,7 +114,18 @@ module internal AppParse =
             | _, problem :: _ -> Error(Custom(problem, None, Help.errorUsage (messagesOf app) (programOf input.Env app) app.Command []))
             | r, [] -> r
 
+    // The contract a host gave on the command line (`--flap-contract`) is taken off the words, and the environment
+    // lookup answers for it, before anything else reads either.
+    let private peeled (input: ParseInput) (argv: string list) : ParseInput * string list =
+        let words, env = PluginHost.peel argv input.Env
+        { input with Env = env }, words
+
+    let tryParseIn (input: ParseInput) (argv: string list) (app: App) : Result<Matches, ParseError> =
+        let input, argv = peeled input argv
+        tryParseInPeeled input argv app
+
     let tryParseAllIn (input: ParseInput) (argv: string list) (app: App) : Result<Matches, ParseError list> =
+        let input, argv = peeled input argv
         match expandWords input argv app with
         | Error e -> Error [ e ]
         | Ok argv ->
@@ -122,7 +134,7 @@ module internal AppParse =
                 match Parser.parseCommandCollect input.Env input.Config app.Options (programOf input.Env app) app.Command [] argv with
                 | Error e -> Error [ e ]
                 | Ok(_, (_ :: _ as errors)) -> Error errors
-                | Ok(_, []) -> tryParseIn { input with ReadFile = None } argv app |> Result.mapError (fun e -> [ e ])
+                | Ok(_, []) -> tryParseInPeeled { input with ReadFile = None } argv app |> Result.mapError (fun e -> [ e ])
             | errs -> Error [ DefinitionError(String.concat "; " errs) ]
 
     // The program name from `argv[0]`: no directory, no `.exe`.
@@ -159,6 +171,7 @@ module internal AppParse =
                             EnvPrefix = None } }
 
     let tryParsePartialIn (input: ParseInput) (argv: string list) (app: App) : Matches * ParseError list =
+        let input, argv = peeled input argv
         let cmd = app.Command
         match expandWords input argv app with
         | Error e -> Matches.empty cmd.Name, [ e ]
@@ -169,12 +182,13 @@ module internal AppParse =
                 | Error e -> Matches.empty cmd.Name, [ e ]
                 | Ok(m, (_ :: _ as errors)) -> m, errors
                 | Ok(m, []) ->
-                    match tryParseIn { input with ReadFile = None } argv app with
+                    match tryParseInPeeled { input with ReadFile = None } argv app with
                     | Ok m2 -> m2, []
                     | Error e -> m, [ e ]
             | errs -> Matches.empty cmd.Name, [ DefinitionError(String.concat "; " errs) ]
 
-    let parseIn (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Result<Matches, int> =
+    // `parseIn` for words `PluginHost.peel` has already been applied to; `io.Env` is the lookup it returned.
+    let parseInPeeled (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Result<Matches, int> =
         let input = { input with Env = io.Env }
         let app = withThemeFlag argv app
         // Completion mode: a generated script calls the program with `<NAME>_COMPLETE=<shell>`
@@ -184,7 +198,7 @@ module internal AppParse =
             io.Out text
             Error 0
         | None ->
-        match tryParseIn input argv app with
+        match tryParseInPeeled input argv app with
         | Ok m ->
             // Deprecations go to stderr only, so nothing the program prints to stdout is changed.
             let theme = (coloursFor io.Env io.OutTty io.ErrTty app).ErrTheme
@@ -198,6 +212,10 @@ module internal AppParse =
             let text = if rendered.EndsWith "\n" then rendered else rendered + "\n"
             if ParseError.exitCode e = 0 then io.Out text else io.Err text
             Error(ParseError.exitCode e)
+
+    let parseIn (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Result<Matches, int> =
+        let words, env = PluginHost.peel argv io.Env
+        parseInPeeled { io with Env = env } input words app
 
     let explicitConfigPath (env: string -> string option) (explicitArg: string option) (argv: string list) (app: App) : string option =
         explicitArg

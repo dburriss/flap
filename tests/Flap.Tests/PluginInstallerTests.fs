@@ -268,7 +268,8 @@ let ``a managed plugin whose entry point is not at the conventional name is foun
     Assert.Equal(0, r.ExitCode)
     let (path, args, _) = f.Executed |> Seq.exactlyOne
     Assert.Equal(toolPath "Acme.Tool", path)
-    Assert.Equal<string list>([ "x" ], args)
+    // Described from the index with `contractFlag`, so the contract is on the command line before its arguments.
+    Assert.Equal<string list>([ "x" ], fst (PluginHost.peel args (fun _ -> None)))
 
 [<Fact>]
 let ``an index entry whose file is gone is not listed`` () =

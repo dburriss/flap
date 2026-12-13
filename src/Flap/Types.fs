@@ -42,7 +42,10 @@ type PluginOptions =
       /// output for the host to check.
       MinHostApi: int option
       /// Keep the plugin's own theme instead of the host's (`FLAP_PLUGIN_THEME`).
-      OwnTheme: bool }
+      OwnTheme: bool
+      /// A plugin of any Flap host (`PluginOptions.anyHost`): it names no host, and trusts only a contract the host
+      /// gave on the command line (`--flap-contract`), never inherited environment variables.
+      AnyHost: bool }
 
 module PluginOptions =
     /// The host the program is a plugin of: `PluginOptions.forHost "app"`.
@@ -51,6 +54,9 @@ module PluginOptions =
     let minHostApi (n: int) (o: PluginOptions) = { o with MinHostApi = Some n }
     /// Keep the plugin's own theme instead of taking the host's.
     let ownTheme (o: PluginOptions) = { o with OwnTheme = true }
+    /// A plugin of any Flap host: its describe output says `"host": "*"`, and it takes the contract from the
+    /// `--flap-contract` words a host puts before its arguments. Not together with `forHost`.
+    let anyHost (o: PluginOptions) = { o with AnyHost = true }
 
 /// The operating system families the standard directories differ for.
 [<RequireQualifiedAccess>]
@@ -372,6 +378,60 @@ module PluginHost =
     /// The id and long name of the hidden root flag that makes a plugin describe itself (`--flap-describe`).
     let describeFlag : string = "flap-describe"
 
+    /// The id and long name of the pre-parse flag a host puts before a plugin's arguments to give it the contract
+    /// (`--flap-contract key=value`, repeated). Keys: `api`, `host`, `name`, `host-bin`, `theme`.
+    let contractFlag : string = "flap-contract"
+
+    // The contract keys of the flag and the `FLAP_PLUGIN_*` variable each stands for.
+    let private contractKeys : (string * string) list =
+        [ "api", "FLAP_PLUGIN_API"
+          "host", "FLAP_PLUGIN_HOST"
+          "name", "FLAP_PLUGIN_NAME"
+          "host-bin", "FLAP_PLUGIN_HOST_BIN"
+          "theme", "FLAP_PLUGIN_THEME" ]
+
+    // Set by `peel` (never by the real environment) when the contract came on the command line.
+    let internal viaFlagVar : string = "FLAP_PLUGIN_VIA_FLAG"
+
+    /// The `--flap-contract key=value` words for the `FLAP_PLUGIN_*` variables in `vars` (others are skipped), in
+    /// order. What a host puts before a plugin's arguments.
+    let contractArgs (vars: (string * string) list) : string list =
+        vars
+        |> List.collect (fun (var, value) ->
+            match contractKeys |> List.tryFind (fun (_, v) -> v = var) with
+            | Some(key, _) -> [ "--" + contractFlag; key + "=" + value ]
+            | None -> [])
+
+    /// Takes the leading run of `--flap-contract key=value` pairs off `argv` (a key and value are split at the
+    /// first `=`; the run ends at the first other word; unknown keys are ignored). Returns the remaining words and
+    /// an environment lookup to use from then on. With the flag present, the `FLAP_PLUGIN_*` names are answered
+    /// from the flag only (the process's own variables of that name are not seen); without it the lookup is `env`
+    /// as it was, except that nothing in `env` can claim the contract came on the command line. Pure.
+    let peel (argv: string list) (env: string -> string option) : string list * (string -> string option) =
+        let flag = "--" + contractFlag
+        let rec take (acc: (string * string) list) (words: string list) =
+            match words with
+            | w :: kv :: rest when w = flag && kv.IndexOf '=' > 0 ->
+                let i = kv.IndexOf '='
+                take ((kv.Substring(0, i), kv.Substring(i + 1)) :: acc) rest
+            | _ -> acc, words
+        match take [] argv with
+        | [], _ -> argv, (fun name -> if name = viaFlagVar then None else env name)
+        | pairs, rest ->
+            // `pairs` is last first, so the first match is the last occurrence.
+            let given (var: string) =
+                contractKeys
+                |> List.tryFind (fun (_, v) -> v = var)
+                |> Option.bind (fun (key, _) -> pairs |> List.tryFind (fun (k, _) -> k = key) |> Option.map snd)
+            rest,
+            (fun name ->
+                if name = viaFlagVar then Some "1"
+                elif name.StartsWith "FLAP_PLUGIN_" then given name
+                else env name)
+
+    /// Whether the contract in `env` came on the command line (`peel` saw `--flap-contract`).
+    let internal viaFlag (env: string -> string option) : bool = env viaFlagVar = Some "1"
+
     /// Whether the environment says this program was started as plugin `name` of host `host`:
     /// `FLAP_PLUGIN_HOST` equals `host` **and** `FLAP_PLUGIN_NAME` equals `name`. A variable meant for another
     /// program (a different host, or a plugin further down) is ignored, so such a program behaves as a
@@ -379,14 +439,27 @@ module PluginHost =
     let isFor (host: string) (name: string) (env: string -> string option) : bool =
         env "FLAP_PLUGIN_HOST" = Some host && env "FLAP_PLUGIN_NAME" = Some name
 
+    let private readApi (env: string -> string option) : int option =
+        env "FLAP_PLUGIN_API" |> Option.bind (fun v -> match System.Int32.TryParse v with | true, n -> Some n | _ -> None)
+
     /// The host's contract for plugin `name` of host `host`, from the environment (`env` is a variable lookup,
     /// as in `Command.tryParseWith`). `None` unless `isFor host name env` holds and `FLAP_PLUGIN_API` is a
     /// number. A handler that must call back into the host reads `HostBin`.
     let tryRead (host: string) (name: string) (env: string -> string option) : PluginHost option =
         if isFor host name env then
-            match env "FLAP_PLUGIN_API" |> Option.bind (fun v -> match System.Int32.TryParse v with | true, n -> Some n | _ -> None) with
+            match readApi env with
             | Some api -> Some { Host = host; Name = name; HostBin = env "FLAP_PLUGIN_HOST_BIN"; Api = api }
             | None -> None
+        else
+            None
+
+    /// Like `tryRead` for a plugin of any host: the host is whatever `FLAP_PLUGIN_HOST` says. Only a contract that
+    /// came on the command line counts (`env` is the lookup `peel` returns); inherited variables are ignored.
+    let tryReadAny (name: string) (env: string -> string option) : PluginHost option =
+        if viaFlag env && env "FLAP_PLUGIN_NAME" = Some name then
+            match env "FLAP_PLUGIN_HOST", readApi env with
+            | Some host, Some api -> Some { Host = host; Name = name; HostBin = env "FLAP_PLUGIN_HOST_BIN"; Api = api }
+            | _ -> None
         else
             None
 
@@ -950,7 +1023,10 @@ and Context =
       /// `Theme` (the same value), and the glyph set the terminal can show (`Capability.glyphSet`: Unicode unless
       /// the locale, `TERM` or Windows say ASCII). The glyphs follow the environment, not a flag of yours: set
       /// `Glyphs` from your own `--ascii` with `{ ctx.Look with Glyphs = GlyphSet.Ascii }`.
-      Look: Flap.Console.Look }
+      Look: Flap.Console.Look
+      /// The contract the host gave when it started this program as a plugin (`Context.pluginHost`); `None` for a
+      /// standalone program.
+      PluginHost: PluginHost option }
 
 /// A handler: returns an exit code, or a `Task` of one. Either can fail with a `HandlerError`.
 and Handler =

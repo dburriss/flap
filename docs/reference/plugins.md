@@ -7,8 +7,10 @@ The pieces of the [plugin system](../explanation/plugins.md) built so far: what 
 ```fsharp
 App.plugin     : string -> App -> App                                  // App.plugin "app"
 App.pluginWith : (PluginOptions -> PluginOptions) -> App -> App
+App.pluginAnyHost : App -> App                                         // a plugin of any Flap host
 
 PluginOptions.forHost    : string -> PluginOptions -> PluginOptions   // the host this is a plugin of
+PluginOptions.anyHost    : PluginOptions -> PluginOptions             // a plugin of any host (not with forHost)
 PluginOptions.minHostApi : int -> PluginOptions -> PluginOptions      // oldest host contract version it works with
 PluginOptions.ownTheme   : PluginOptions -> PluginOptions             // keep the plugin's theme, not the host's
 ```
@@ -26,7 +28,7 @@ let cmd =
 `App.plugin` does three things. Call it on the app, after the tree is built.
 
 1. **A hidden root flag `--flap-describe`.** It skips required args, required groups and a required subcommand, and `App.tryParse` returns `Error(DisplayOutput json)`; `App.parse` prints it and exits 0. The flag is made when the command is parsed, so args and subcommands added after `plugin` are in the description. Its spec never lists the flag.
-2. **The host's name.** When `FLAP_PLUGIN_HOST` is the declared host **and** `FLAP_PLUGIN_NAME` is the command's name, usage, help, version and errors say `app foo`. Any other combination, or none, and the program behaves as a standalone one. A command that never calls `plugin` ignores the variables.
+2. **The host's name.** When the host started it (`FLAP_PLUGIN_HOST` is the declared host **and** `FLAP_PLUGIN_NAME` is the command's name, or the same contract came on the command line, see [the contract flag](#the-contract-flag)), usage, help, version and errors say `app foo`. Any other combination, or none, and the program behaves as a standalone one. A command that never calls `plugin` ignores the variables.
 3. **The host's theme.** In that case the theme comes from `FLAP_PLUGIN_THEME`, a [named theme](themes.md) (an unknown name is ignored). The order is: the variable of `App.themeFromEnv` (the end user's choice), then `FLAP_PLUGIN_THEME`, then the plugin's own `App.theme`. `PluginOptions.ownTheme` skips the middle step. Colour follows `NO_COLOR` and `CLICOLOR_FORCE` like any Flap program.
 
 ### The describe envelope
@@ -38,11 +40,12 @@ let cmd =
   "name": "foo",
   "version": "0.3.1",
   "minHostApi": 1,
+  "contractFlag": true,
   "command": { "specVersion": 1, "name": "foo", "args": [ ... ], "commands": [ ... ] }
 }
 ```
 
-`version` is `null` without `Command.version`; `minHostApi` is there only when set. `command` is what [`Docs.spec`](docs.md) prints (hidden items left out). A plugin not written with Flap can print the same JSON by hand.
+`version` is `null` without `Command.version`; `minHostApi` is there only when set. `host` is `"*"` for `App.pluginAnyHost`, and a host accepts that as its own. `contractFlag` is `true` when the plugin reads the contract from the `--flap-contract` words ([below](#the-contract-flag)); every `App.plugin` program says so, and absent means it does not. `command` is what [`Docs.spec`](docs.md) prints (hidden items left out). A plugin not written with Flap can print the same JSON by hand.
 
 ### Errors raised by the app
 
@@ -59,6 +62,23 @@ type PluginHost = { Host: string; Name: string; HostBin: string option; Api: int
 ```
 
 `tryRead "app" "foo" env` reads `FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME` and `FLAP_PLUGIN_HOST_BIN` (`HostBin`, `None` when not set) for a handler that calls back into the host. It returns `None` unless `isFor` holds (the host and the name match, the same check `App.plugin` makes) and `FLAP_PLUGIN_API` is a number. `env` is a variable lookup, as in `Command.tryParseWith`.
+
+### The contract flag
+
+```fsharp
+PluginHost.peel        : string list -> (string -> string option) -> string list * (string -> string option)   // argv, env -> words left, env to use
+PluginHost.contractArgs : (string * string) list -> string list     // FLAP_PLUGIN_* variables -> `--flap-contract` words
+PluginHost.tryReadAny  : string -> (string -> string option) -> PluginHost option   // name, env (from peel)
+Context.pluginHost     : Context -> PluginHost option               // in a handler
+```
+
+A host starts a plugin that said `contractFlag` as `app-foo --flap-contract api=1 --flap-contract host=app --flap-contract name=foo --flap-contract host-bin=/usr/bin/app --flap-contract theme=winter deploy prod`: one `key=value` per flag (split at the first `=`, so values need no encoding). Keys are `api`, `host`, `name`, `host-bin` and `theme`, the same data as the `FLAP_PLUGIN_*` variables, which are not set for that plugin.
+
+`peel` takes the leading run of those pairs off `argv` (the run ends at the first other word; unknown keys are ignored; the last of a repeated key wins) and returns the words left and an environment lookup to use from then on. With the flag, the `FLAP_PLUGIN_*` names are answered from it only; without it, `env` is as it was. `App.parse`, `App.run` and the `tryParse*` functions apply it first, so a Flap plugin does nothing; the flag is not an `Arg` and is not in help, docs, the spec or completions. It is not a security boundary: a user can type it as easily as set a variable.
+
+`tryReadAny "foo" env` is `tryRead` for a plugin of any host: the host is whatever the contract says, and only a contract that came on the command line counts. A plugin with a declared host (`App.plugin "app"`) accepts the flag when `host` is that host and `name` is its own name, and otherwise still reads the variables.
+
+The host passes the flag only to a plugin whose index entry or describe cache entry has `"contractFlag": true`. Running a plugin never starts it just to ask, so a plugin that is not on record yet (not listed, completed or installed through the host since it last changed) gets the variables, and an any-host plugin then runs as a standalone program until it is. Scripts (`.cmd`, `.bat`) always get the variables: they cannot be given arbitrary words safely. Colour (`NO_COLOR`, `CLICOLOR_FORCE`) and `passEnv` variables stay in the environment either way.
 
 ## Passthrough
 
@@ -206,7 +226,7 @@ Plugins.runAsyncWith : PluginEnv -> RunIo -> string list -> App -> Async<int>
 They are `App.run`, `runTask`, `runAsync` and the `...With` forms for an app that called `Plugins.enable`; an app that did not runs exactly as `App.run` would.
 
 - **Laziness.** If the words parse as a built-in command, nothing is read or scanned. Otherwise the folders are scanned (names only) and a stub is attached for each plugin. Only help and completion output, which list plugins, ask them to describe themselves (through the index and cache first); running a plugin and every error need names alone. Plugins the end user turned off with `disableEnv` are never looked at.
-- **Starting it.** The plugin gets the words after its name (the host's own args before the name are not forwarded), its stdio, and the environment it already had plus the [contract](#the-environment-contract): `FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME` (the words joined by spaces for a multi-word plugin), `FLAP_PLUGIN_HOST_BIN` when `HostBin` is known, `FLAP_PLUGIN_THEME` when the host's theme is a named one, and the colour choice when the host overrides the environment: `NO_COLOR=1` for `App.colour Never`, `CLICOLOR_FORCE=1` (and an empty `NO_COLOR`) for `Always`. With `Auto` nothing is set: the plugin inherits the same terminal and environment and decides alike. The variables from `passEnv` and `passEnvTo` follow.
+- **Starting it.** The plugin gets the words after its name (the host's own args before the name are not forwarded), its stdio, and the environment it already had plus the [contract](#the-environment-contract) (for a plugin that said `contractFlag`, as [`--flap-contract` words](#the-contract-flag) before its arguments instead of variables): `FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME` (the words joined by spaces for a multi-word plugin), `FLAP_PLUGIN_HOST_BIN` when `HostBin` is known, `FLAP_PLUGIN_THEME` when the host's theme is a named one, and the colour choice when the host overrides the environment: `NO_COLOR=1` for `App.colour Never`, `CLICOLOR_FORCE=1` (and an empty `NO_COLOR`) for `Always`. With `Auto` nothing is set: the plugin inherits the same terminal and environment and decides alike. The variables from `passEnv` and `passEnvTo` follow.
 - **Multi-word.** The longest plugin whose words start what was typed runs, so `app remote sync --all` runs `app-remote-sync --all` while `app remote other` runs `app-remote other`.
 - **Exit codes.** The plugin's own code is returned. 127: the file was listed but has gone. 126: it cannot be started (permissions, a bad interpreter) or is a Windows script that was given an argument it cannot safely be passed (see [Windows scripts](#windows-scripts)); the error goes to stderr. A plugin ended by signal `n` gives `128 + n` (what .NET reports on Unix).
 - **Ctrl+C.** The terminal sends it to the plugin as well. The host does not exit while a plugin runs: `run` subscribes to the interrupt and ignores it, and `runTask` and `runAsync` ignore the first press (`ctx.Cancel` is not used) and do not exit on the second, so the plugin stops itself and the host returns its code.

@@ -37,6 +37,9 @@ let private fake (answer: Result<string, string>) =
     f.Completes(foo, answer)
     f
 
+// What a plugin that reads `--flap-contract` sees: the words left, and the contract's lookup.
+let private peeled (args: string list) = PluginHost.peel args (fun _ -> None)
+
 let private asked (f: Fake) =
     f.Captured
     |> Seq.mapi (fun i (p, a, t) -> p, a, t, f.CapturedVars.[i])
@@ -53,9 +56,23 @@ let ``words inside a plugin are completed by the plugin and its answer is return
     Assert.Empty f.Executed
     let (program, args, timeout, vars) = asked f |> List.exactlyOne
     Assert.Equal(foo, program)
-    Assert.Equal<string list>([ "--pro" ], args)
+    // The plugin described itself with `contractFlag`, so the contract is on its command line, not in variables.
+    let words, contract = peeled args
+    Assert.Equal<string list>([ "--pro" ], words)
     Assert.Equal(System.TimeSpan.FromSeconds 2., timeout)
     Assert.Contains(("FOO_COMPLETE", "bash"), vars)
+    Assert.Equal(Some "foo", contract "FLAP_PLUGIN_NAME")
+    Assert.Equal(Some "app", contract "FLAP_PLUGIN_HOST")
+    Assert.DoesNotContain(vars, fun (k, _) -> k.StartsWith "FLAP_PLUGIN_")
+
+[<Fact>]
+let ``a plugin that did not say contractFlag gets the contract in variables`` () =
+    let f = Fake(Os.Linux, [])
+    f.Plugin(foo, Ok(withoutContractFlag (envelope "app" "foo" "Do foo")))
+    f.Completes(foo, Ok "--prod\n")
+    complete f.Env opts [ "foo"; "--pro" ] |> ignore
+    let (_, args, _, vars) = asked f |> List.exactlyOne
+    Assert.Equal<string list>([ "--pro" ], args)
     Assert.Contains(("FLAP_PLUGIN_NAME", "foo"), vars)
     Assert.Contains(("FLAP_PLUGIN_HOST", "app"), vars)
 
@@ -64,7 +81,7 @@ let ``the plugin gets the words after its name, the empty word being completed i
     let f = fake (Ok "deploy\n")
     complete f.Env opts [ "foo"; "deploy"; "--now"; "" ] |> ignore
     let (_, args, _, _) = asked f |> List.exactlyOne
-    Assert.Equal<string list>([ "deploy"; "--now"; "" ], args)
+    Assert.Equal<string list>([ "deploy"; "--now"; "" ], fst (peeled args))
 
 [<Fact>]
 let ``the plugin is asked when it is the word right before the cursor`` () =
@@ -78,7 +95,7 @@ let ``a global option of the host before the plugin name is skipped`` () =
     let _, out, _ = complete f.Env opts [ "--verbose"; "foo"; "--pro" ]
     Assert.Equal("--prod\n", out)
     let (_, args, _, _) = asked f |> List.exactlyOne
-    Assert.Equal<string list>([ "--pro" ], args)
+    Assert.Equal<string list>([ "--pro" ], fst (peeled args))
 
 [<Fact>]
 let ``the variable is named after the root command the plugin described`` () =
@@ -194,7 +211,7 @@ let ``a multi-word plugin under a built-in command is completed by the plugin`` 
     Assert.Equal("--force\n", out)
     let (program, args, _, vars) = asked f |> List.exactlyOne
     Assert.Equal(path, program)
-    Assert.Equal<string list>([ "--f" ], args)
+    Assert.Equal<string list>([ "--f" ], fst (peeled args))
     Assert.Contains(("SYNC_COMPLETE", "bash"), vars)
 
 [<Fact>]

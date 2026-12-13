@@ -158,6 +158,11 @@ module Context =
 
     let contains (id: string) (ctx: Context) : bool = (owner id ctx).IsSome
 
+    /// The contract the host gave when it started this program as a plugin (`App.plugin`, `App.pluginAnyHost`): its
+    /// name, the plugin name it resolved, its own path to call back and the contract version. `None` for a
+    /// standalone program, and for a call that did not come through a run (`App.resolve`).
+    let pluginHost (ctx: Context) : PluginHost option = ctx.PluginHost
+
     let tryString (id: string) (ctx: Context) : string option =
         owner id ctx |> Option.bind (Matches.tryString id)
 

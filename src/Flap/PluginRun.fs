@@ -73,6 +73,21 @@ module internal PluginRun =
            |> List.collect (fun (_, rule) -> rule io.Env)
            |> List.filter (fun (k, _) -> not (k.StartsWith("FLAP_PLUGIN_", System.StringComparison.Ordinal))))
 
+    // Whether the contract goes on the command line: the plugin said so in its describe answer (`contractFlag`) and
+    // is not a script (a script cannot be given arbitrary words safely). Anything else gets the variables.
+    let private takesFlag (p: DiscoveredPlugin) : bool =
+        not p.Script && (p.Description |> Option.exists (fun d -> d.ContractFlag))
+
+    // The words and variables to start `p` with: for a plugin that takes the flag, the `FLAP_PLUGIN_*` variables
+    // become `--flap-contract` words before its arguments and are no longer set, so no child of the plugin
+    // inherits them; the rest (colour, `passEnv` rules) stay variables.
+    let withContract (p: DiscoveredPlugin) (vars: (string * string) list) (args: string list) : string list * (string * string) list =
+        if takesFlag p then
+            let isContract (k: string) = k.StartsWith("FLAP_PLUGIN_", System.StringComparison.Ordinal)
+            PluginHost.contractArgs vars @ args, vars |> List.filter (fun (k, _) -> not (isContract k))
+        else
+            args, vars
+
     let failure (code: int) (message: string) : HandlerError = { Message = message; Tip = None; Code = code }
 
     let private isPrefix (prefix: string list) (words: string list) : bool =
@@ -122,9 +137,13 @@ module internal PluginRun =
             match resolve (plugins ()) (wordsOf ctx) with
             | None -> Error(notFound (wordsOf ctx))
             | Some(p, args) ->
-                match precheck env p args with
+                // Running names alone are scanned; what the plugin said about itself is read from the index and
+                // the cache, never by starting it.
+                let p = if p.Description.IsSome then p else (match PluginIndex.known env o [ p ] with [ k ] -> k | _ -> p)
+                let words, vars = withContract p (contract env io o root p) args
+                match precheck env p words with
                 | Error e -> Error e
-                | Ok(program, pargs) -> Ok(p, program, pargs, contract env io o root p)
+                | Ok(program, pargs) -> Ok(p, program, pargs, vars)
         if isTask then
             TaskHandler(fun ctx ->
                 task {

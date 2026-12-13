@@ -151,10 +151,11 @@ module Plugins =
                         match describe env o [ p ] with
                         | [ { Description = Some info } as p ] ->
                             let variable = Complete.envVarName (Command.create info.Command.Name)
-                            match PluginScan.launch env p (args @ [ current ]) with
+                            let words, vars = PluginRun.withContract p (PluginRun.contract env io o root p) (args @ [ current ])
+                            match PluginScan.launch env p words with
                             | Error _ -> None
                             | Ok(program, pargs) ->
-                                match env.Capture program pargs ((variable, shell) :: PluginRun.contract env io o root p) o.DescribeTimeout with
+                                match env.Capture program pargs ((variable, shell) :: vars) o.DescribeTimeout with
                                 | Ok text when text.Trim() <> "" -> Some text
                                 | _ -> None
                         | _ -> None

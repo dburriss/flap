@@ -9,7 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Plugins: a plugin that works under any Flap host. `App.pluginAnyHost` (`PluginOptions.anyHost`) names no host: its describe output says `"host": "*"` and a host accepts it. It takes the contract from the `--flap-contract key=value` words the host puts before its arguments (keys `api`, `host`, `name`, `host-bin`, `theme`), read before parsing like `--theme`, so they are not in help, docs, spec or completions. Inherited `FLAP_PLUGIN_*` variables are ignored, and `App.check` rejects `anyHost` together with `forHost`.
+- Plugins: every `App.plugin` program's describe output now carries `"contractFlag": true` (`flapPlugin` stays `1`): it reads the contract from the command line as well as the environment. A host passes `--flap-contract` words, and no `FLAP_PLUGIN_*` variables, to a plugin whose index or describe cache entry says so, so those variables no longer reach the plugin's own children. A plugin without it, a script plugin and a plugin the host has not described yet get the variables as before; colour variables (`NO_COLOR`, `CLICOLOR_FORCE`) and `passEnv` rules stay in the environment.
+- Plugins: `PluginHost.peel`, `PluginHost.contractArgs` and `PluginHost.tryReadAny` for plugins that read the flag themselves, `Context.pluginHost` to read the contract inside a handler, and `PluginInfo.ContractFlag`.
+
 - Plugins: `PluginHostOptions.hideManagementCommand` keeps the `plugin` subcommand working but leaves it out of help and completions, and `PluginHostOptions.asCommands` lists plugins with the ordinary commands (`Commands:`) instead of under the plugins heading. Both are off by default. `noManagementCommand` still leaves the subcommand out entirely. `PluginHostOptions` has two new fields, `HideManageCommand` and `PluginsAsCommands`; build it with `create` as before.
+
+### Changed
+
+- `PluginOptions` has a new field `AnyHost`, `PluginInfo` a new field `ContractFlag` and `Context` a new field `PluginHost`; build the first with `PluginOptions.*`, and code that builds a `Context` by hand needs the new field.
+- A plugin's describe output has the new `contractFlag` field, so a pinned copy of it changes by that line.
 
 ## [0.1.1] - 2026-12-10
 

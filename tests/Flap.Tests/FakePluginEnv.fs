@@ -111,6 +111,11 @@ let envelope (host: string) (name: string) (about: string) =
     | Error(DisplayOutput t) -> t
     | _ -> failwith "no envelope"
 
+/// The same answer as a plugin written before `contractFlag` existed would give: it gets the contract in variables.
+let withoutContractFlag (envelopeText: string) : string =
+    let flagged = envelopeText.Replace("  \"contractFlag\": true,\n", "")
+    if flagged = envelopeText then failwith "no contractFlag in the envelope" else flagged
+
 /// Run `argv` through `Plugins.runWith` with this environment and these variables (`Cli.run` has no `PluginEnv`):
 /// what was printed and the exit code.
 let runPlugins (env: PluginEnv) (vars: (string * string) list) (argv: string list) (app: App) : CliResult =

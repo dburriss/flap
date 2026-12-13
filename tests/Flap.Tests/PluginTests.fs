@@ -33,7 +33,7 @@ let ``--flap-describe prints the envelope and exits 0, skipping required args`` 
     match r.Parsed with
     | Error(DisplayOutput json) ->
         Assert.Equal(json, r.Stdout)
-        Assert.StartsWith("{\n  \"flapPlugin\": 1,\n  \"host\": \"app\",\n  \"name\": \"foo\",\n  \"version\": \"0.3.1\",\n  \"command\": {\n    \"specVersion\": 1,", json)
+        Assert.StartsWith("{\n  \"flapPlugin\": 1,\n  \"host\": \"app\",\n  \"name\": \"foo\",\n  \"version\": \"0.3.1\",\n  \"contractFlag\": true,\n  \"command\": {\n    \"specVersion\": 1,", json)
         Assert.DoesNotContain("minHostApi", json)
     | _ -> failwith "expected DisplayOutput"
 

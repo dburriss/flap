@@ -193,9 +193,11 @@ module App =
     ///
     /// - adds the hidden root flag `--flap-describe`: it skips the required args and `tryParse` returns
     ///   `Error(DisplayOutput json)` (`parse` prints it, exit code 0), where the JSON is
-    ///   `{ "flapPlugin": 1, "host", "name", "version", "command": <what Docs.spec prints> }`;
+    ///   `{ "flapPlugin": 1, "host", "name", "version", "contractFlag": true, "command": <what Docs.spec prints> }`;
     /// - when the host started it (`FLAP_PLUGIN_HOST` is the declared host **and** `FLAP_PLUGIN_NAME` is this
-    ///   command's name; see `PluginHost.isFor`), usage, help and errors say `app foo` instead of `foo`;
+    ///   command's name; see `PluginHost.isFor`; or the host gave the same contract as `--flap-contract` words,
+    ///   which are read before parsing, see `PluginHost.peel`), usage, help and errors say `app foo` instead of
+    ///   `foo`;
     /// - then takes the host's theme from `FLAP_PLUGIN_THEME` (the `themeFromEnv` variable still wins over it,
     ///   and `PluginOptions.ownTheme` keeps the plugin's own theme). Colour follows `NO_COLOR` and
     ///   `CLICOLOR_FORCE`, as always.
@@ -203,7 +205,7 @@ module App =
     /// Without those variables the program works as a normal one. The description is made when the flag is
     /// given, so args and subcommands added later are in it. A second call replaces the first.
     let pluginWith (f: PluginOptions -> PluginOptions) (app: App) : App =
-        let o = f { ForHost = ""; MinHostApi = None; OwnTheme = false }
+        let o = f { ForHost = ""; MinHostApi = None; OwnTheme = false; AnyHost = false }
         let describe =
             Arg.create PluginHost.describeFlag
             |> Arg.long PluginHost.describeFlag
@@ -220,6 +222,12 @@ module App =
 
     /// `pluginWith` for a plugin of `host`: `App.plugin "app"`.
     let plugin (host: string) (app: App) : App = pluginWith (PluginOptions.forHost host) app
+
+    /// `pluginWith` for a plugin of any Flap host (`PluginOptions.anyHost`): it names no host, and works as a
+    /// plugin of whichever host starts it, taking the contract from the `--flap-contract key=value` words that host
+    /// puts before its arguments (read before parsing, so they are not in help, docs or completions). Inherited
+    /// `FLAP_PLUGIN_*` variables are ignored. The describe output says `"host": "*"`.
+    let pluginAnyHost (app: App) : App = pluginWith PluginOptions.anyHost app
 
     // ---- Errors raised by the app ----
 
@@ -241,6 +249,8 @@ module App =
     let errorAt (path: string list) (app: App) (msg: string) : ParseError = errorAtWith (fun _ -> None) path app msg
 
     let internal programOf (env: string -> string option) (app: App) : string = AppErrors.programOf env app
+
+    let internal pluginHostOf (env: string -> string option) (app: App) : PluginHost option = AppErrors.pluginHostOf env app
 
     let internal pluginDisplayVars (env: string -> string option) (app: App) : (string * string) list = AppErrors.pluginDisplayVars env app
 

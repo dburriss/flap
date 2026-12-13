@@ -3,15 +3,30 @@ namespace Flap
 /// Who the program is called, how errors raised by the app are built, and which colours and theme output uses.
 module internal AppErrors =
 
-    // Whether the host started this program as its plugin (`App.plugin`).
+    // Whether the host started this program as its plugin (`App.plugin`). A plugin of any host (`App.pluginAnyHost`)
+    // trusts only a contract that came on the command line (`PluginHost.peel`); one with a declared host also takes
+    // the inherited variables, when they name that host and this command.
     let private asPlugin (env: string -> string option) (app: App) : PluginOptions option =
-        app.Options.Plugin |> Option.filter (fun o -> PluginHost.isFor o.ForHost app.Command.Name env)
+        app.Options.Plugin
+        |> Option.filter (fun o ->
+            if o.AnyHost then
+                PluginHost.viaFlag env && env "FLAP_PLUGIN_NAME" = Some app.Command.Name && (env "FLAP_PLUGIN_HOST").IsSome
+            else
+                PluginHost.isFor o.ForHost app.Command.Name env)
 
     // The name usage, help and errors use: `app foo` for a plugin its host started, the command's name otherwise.
     let programOf (env: string -> string option) (app: App) : string =
         match asPlugin env app with
+        | Some o when o.AnyHost -> (env "FLAP_PLUGIN_HOST" |> Option.defaultValue "") + " " + app.Command.Name
         | Some o -> o.ForHost + " " + app.Command.Name
         | None -> app.Command.Name
+
+    // The contract the host gave this program, when it was started as a plugin.
+    let pluginHostOf (env: string -> string option) (app: App) : PluginHost option =
+        match asPlugin env app with
+        | Some o when o.AnyHost -> PluginHost.tryReadAny app.Command.Name env
+        | Some o -> PluginHost.tryRead o.ForHost app.Command.Name env
+        | None -> None
 
     let messagesOf (app: App) : Messages = Defaults.messagesOf app.Options
 

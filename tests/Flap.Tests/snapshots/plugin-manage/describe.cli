@@ -6,6 +6,7 @@ $ app plugin describe foo
   "host": "app",
   "name": "foo",
   "version": "1.0.0",
+  "contractFlag": true,
   "command": {
     "specVersion": 1,
     "name": "foo",

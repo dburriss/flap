@@ -6,6 +6,7 @@ $ foo --flap-describe
   "host": "app",
   "name": "foo",
   "version": "0.3.1",
+  "contractFlag": true,
   "command": {
     "specVersion": 1,
     "name": "foo",

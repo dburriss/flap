@@ -36,7 +36,8 @@ module internal Dispatch =
               Out = ignore
               Err = ignore
               Theme = Flap.Console.Theme.plain
-              Look = { Level = Flap.Console.NoColour; Theme = Flap.Console.Theme.plain; Glyphs = Flap.Console.GlyphSet.Unicode } }
+              Look = { Level = Flap.Console.NoColour; Theme = Flap.Console.Theme.plain; Glyphs = Flap.Console.GlyphSet.Unicode }
+              PluginHost = None }
         { Context = ctx; Handler = cmd.Handler; Middleware = wraps }
 
     // What the run writes to stderr is drawn with: the error theme at the stream's colour level, and the messages.
@@ -55,12 +56,18 @@ module internal Dispatch =
     // and the run is over.
     let private prepare (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Result<Context * Handler option * Middleware list * Rendering, int> =
         let app = withThemeFlag argv app
-        match AppParse.parseIn io input argv app with
+        match AppParse.parseInPeeled io input argv app with
         | Error code -> Error code
         | Ok m ->
             let inv = resolve app.Command m
             let colours = coloursFor io.Env io.OutTty io.ErrTty app
-            let ctx = { inv.Context with Out = io.Out; Err = io.Err; Theme = colours.OutTheme; Look = lookFor io.Env io.OutTty app }
+            let ctx =
+                { inv.Context with
+                    Out = io.Out
+                    Err = io.Err
+                    Theme = colours.OutTheme
+                    Look = lookFor io.Env io.OutTty app
+                    PluginHost = pluginHostOf io.Env app }
             Ok(ctx, inv.Handler, inv.Middleware, { LookTheme = colours.ErrTheme; LookMessages = messagesOf app })
 
     let private definitionError (io: RunIo) (theme: Rendering) (message: string) : int =
@@ -75,7 +82,7 @@ module internal Dispatch =
         | None when ctx.Command.Subcommands.IsEmpty -> definitionError io theme ("no handler for '" + name + "'")
         | None ->
             // A group without a handler of its own shows its help, like `app group --help`.
-            match AppParse.tryParseIn (ParseInput.defaults |> ParseInput.withEnv io.Env) (ctx.Path @ [ "--help" ]) app with
+            match AppParse.tryParseInPeeled (ParseInput.defaults |> ParseInput.withEnv io.Env) (ctx.Path @ [ "--help" ]) app with
             | Error(DisplayHelp _ as help) ->
                 let text = renderErrorWith io.Env io.OutTty io.ErrTty app help
                 io.Out(if text.EndsWith "\n" then text else text + "\n")
@@ -190,7 +197,14 @@ module internal Dispatch =
                 unsubscribe ()
         }
 
+    // The contract a host gave on the command line (`--flap-contract`) comes off the words, and the run's
+    // environment answers for it, before anything reads either.
+    let private peeled (io: RunIo) (argv: string list) : RunIo * string list =
+        let words, env = PluginHost.peel argv io.Env
+        { io with Env = env }, words
+
     let runTaskIn (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : Task<int> =
+        let io, argv = peeled io argv
         match prepare io input argv app with
         | Error code -> Task.FromResult code
         | Ok(ctx, handler, wraps, theme) ->
@@ -206,6 +220,7 @@ module internal Dispatch =
             | Some h -> execTask io theme ctx (taskPipeline io theme h wraps)
 
     let runIn (io: RunIo) (input: ParseInput) (argv: string list) (app: App) : int =
+        let io, argv = peeled io argv
         match prepare io input argv app with
         | Error code -> code
         | Ok(ctx, handler, wraps, theme) ->

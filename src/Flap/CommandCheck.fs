@@ -379,6 +379,11 @@ module internal CommandCheck =
                 [ c.Name + ": '--" + PluginHost.describeFlag + "' is reserved for App.plugin, which adds it; rename the arg that uses it" ]
             else
                 []
+        let anyHostClash =
+            match o.Plugin with
+            | Some p when p.AnyHost && p.ForHost <> "" ->
+                [ c.Name + ": App.pluginAnyHost (PluginOptions.anyHost) names no host, but the plugin also says it is for '" + p.ForHost + "'; use one or the other" ]
+            | _ -> []
         let responseFileErrors =
             match o.ResponseFiles with
             | Some r when r.Prefix = "" || r.Prefix.StartsWith "-" || r.Prefix |> Seq.exists System.Char.IsWhiteSpace ->
@@ -416,4 +421,4 @@ module internal CommandCheck =
             | Some id when not (c.Args |> List.exists (fun a -> a.Id = id && (a.Long.IsSome || a.Short.IsSome))) ->
                 [ c.Name + ": the theme flag '" + id + "' is not an option (an arg with a long or short name) of the root command" ]
             | _ -> []
-        describeClash @ themeFlagErrors @ installerErrors @ responseFileErrors @ multicallErrors @ tree c @ envClashes
+        describeClash @ anyHostClash @ themeFlagErrors @ installerErrors @ responseFileErrors @ multicallErrors @ tree c @ envClashes

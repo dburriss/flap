@@ -12,6 +12,9 @@ type PluginInfo =
       Version: string option
       /// The oldest host contract version it works with (`PluginOptions.minHostApi`), when it says so.
       MinHostApi: int option
+      /// Whether it reads the contract from `--flap-contract` words (`"contractFlag": true`), so the host gives it
+      /// the contract there instead of in `FLAP_PLUGIN_*` variables. Only an `App.plugin` program says so.
+      ContractFlag: bool
       /// Its command tree, as `Plugin.ofSpec` rebuilds it from the spec.
       Command: Command }
 
@@ -214,6 +217,7 @@ module Plugin =
                       Name = str "" "name" p
                       Version = strOpt "" "version" p
                       MinHostApi = intOpt "" "minHostApi" p
+                      ContractFlag = bool' "" "contractFlag" p
                       Command = cmd }
             with SpecError message ->
                 Error message

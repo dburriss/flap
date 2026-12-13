@@ -56,6 +56,19 @@ $ app plugin upgrade foo             # after a rebuild: copies the file again
 
 `minHostApi` is written to the description; the host checks it. Use `PluginOptions.ownTheme` to keep your own theme instead of the host's.
 
+## Work under any host
+
+`App.plugin "app"` ties the program to one host. To work under whichever Flap host starts it, use `App.pluginAnyHost` (or `PluginOptions.anyHost`, which combines with `minHostApi` and `ownTheme` but not with `forHost`):
+
+```fsharp
+Command.create "foo"
+|> Command.about "Deploy things"
+|> App.ofCommand
+|> App.pluginAnyHost      // `app foo` under app, `tool foo` under tool
+```
+
+The host gives the contract on the command line (`--flap-contract`), which the program reads before parsing, so usage, errors and the theme follow the host that started it, and run on its own it is a normal program. A handler that must call back into the host reads `Context.pluginHost ctx`. The host learns that the plugin works this way from its describe output, which it records when the plugin is installed through `plugin install` or listed, completed or shown in help; until then the plugin runs as a standalone program.
+
 ## Call back into the host, or fail in the host's name
 
 The host passes a few environment variables ([the contract](../reference/plugins.md#the-environment-contract)). Read them with `PluginHost.tryRead`; it returns `None` when they were meant for another program:
@@ -79,7 +92,7 @@ A Flap plugin already answers `FOO_COMPLETE=<shell>` (for the root command named
 
 ## Not written with Flap?
 
-Print the same JSON for `--flap-describe` and exit 0 (a program that cannot describe itself is still run, listed by name only). The envelope is `{ "flapPlugin": 1, "host": "app", "name": "foo", "version": "0.3.1", "command": <what Docs.spec prints> }`; see [the describe envelope](../reference/plugins.md#the-describe-envelope). Read the contract variables (`FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME`, `FLAP_PLUGIN_HOST_BIN`, `FLAP_PLUGIN_THEME`, `NO_COLOR`, `CLICOLOR_FORCE`) from the environment in your language, and check that `FLAP_PLUGIN_HOST` and `FLAP_PLUGIN_NAME` are the ones you expect before you trust them.
+Print the same JSON for `--flap-describe` and exit 0 (a program that cannot describe itself is still run, listed by name only). The envelope is `{ "flapPlugin": 1, "host": "app", "name": "foo", "version": "0.3.1", "command": <what Docs.spec prints> }`; add `"contractFlag": true` to have the host pass the contract as `--flap-contract key=value` words before your arguments instead of in variables (see [the contract flag](../reference/plugins.md#the-contract-flag); read the leading pairs, stop at the first other word, and ignore keys you do not know), and `"host": "*"` to work under any host; see [the describe envelope](../reference/plugins.md#the-describe-envelope). Read the contract variables (`FLAP_PLUGIN_API`, `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME`, `FLAP_PLUGIN_HOST_BIN`, `FLAP_PLUGIN_THEME`, `NO_COLOR`, `CLICOLOR_FORCE`) from the environment in your language, and check that `FLAP_PLUGIN_HOST` and `FLAP_PLUGIN_NAME` are the ones you expect before you trust them.
 
 ## Ship it
 

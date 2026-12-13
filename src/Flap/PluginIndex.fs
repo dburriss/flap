@@ -118,7 +118,7 @@ module PluginIndex =
     // A describe answer is used only when it is a valid envelope written for this host.
     let internal accept (o: PluginHostOptions) (text: string) : PluginInfo option =
         match Plugin.ofEnvelope text with
-        | Ok info when info.Host = o.App -> Some info
+        | Ok info when info.Host = o.App || info.Host = "*" -> Some info
         | _ -> None
 
     // Run `<plugin> --flap-describe` (stdin closed, with a timeout): the answer when it is a valid envelope for this host.
@@ -130,7 +130,9 @@ module PluginIndex =
             | Error _ -> None
         | Error _ -> None
 
-    let internal describe (env: PluginEnv) (o: PluginHostOptions) (plugins: DiscoveredPlugin list) : DiscoveredPlugin list =
+    // `describe`, and with `canAsk` false only what the index and the cache already know: no plugin is started
+    // and nothing is written.
+    let private describeWith (canAsk: bool) (env: PluginEnv) (o: PluginHostOptions) (plugins: DiscoveredPlugin list) : DiscoveredPlugin list =
         let index = readIndex env o
         let cache = readCache env o
         let fresh = System.Collections.Generic.List<CacheEntry>()
@@ -147,6 +149,7 @@ module PluginIndex =
                 | Some stamp ->
                     match cache |> List.tryFind (fun c -> c.CPath = p.Path && c.CStamp = stamp) with
                     | Some c -> { p with Description = c.CDescribe |> Option.bind (accept o) }
+                    | None when not canAsk -> p
                     | None ->
                         let answer = ask env o p
                         fresh.Add { CPath = p.Path; CStamp = stamp; CDescribe = answer }
@@ -156,5 +159,13 @@ module PluginIndex =
             let replaced = fresh |> Seq.map (fun c -> c.CPath) |> Set.ofSeq
             writeCache env o ((cache |> List.filter (fun c -> not (replaced.Contains c.CPath))) @ List.ofSeq fresh)
         described
+
+    let internal describe (env: PluginEnv) (o: PluginHostOptions) (plugins: DiscoveredPlugin list) : DiscoveredPlugin list =
+        describeWith true env o plugins
+
+    // The descriptions already on record (the index, the describe cache), without starting any plugin: running a
+    // plugin must not run another program just to ask what it is.
+    let internal known (env: PluginEnv) (o: PluginHostOptions) (plugins: DiscoveredPlugin list) : DiscoveredPlugin list =
+        describeWith false env o plugins
 
     let internal discoverWith (env: PluginEnv) (o: PluginHostOptions) : DiscoveredPlugin list = scan env o |> describe env o

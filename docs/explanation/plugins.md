@@ -78,6 +78,14 @@ These are not settings a user or a machine sets. The host puts them only in the 
 
 A custom theme that is not one of the named themes cannot be passed by name; the host leaves `FLAP_PLUGIN_THEME` unset and the plugin uses its own theme.
 
+### The contract on the command line
+
+Variables have a drawback: a child process inherits them, so they reach more than the plugin they were set for (next section). Command-line arguments are not inherited. A Flap plugin therefore also says `"contractFlag": true` in its describe output, and a host that knows this starts it as `app-foo --flap-contract host=app --flap-contract name=foo ... deploy prod` with no `FLAP_PLUGIN_*` variables at all. The plugin takes the leading `--flap-contract key=value` pairs off its words before it parses anything (the same way it reads `--theme`, so errors know the program name), and nothing downstream changes.
+
+This is what makes a plugin of any host possible. `App.pluginAnyHost` names no host: with a contract that came on the command line there is nothing to guard, because the host that started the plugin put it there. Without it, an any-host plugin never trusts the environment, since inherited variables are exactly what a declared host exists to filter out. The describe output says `"host": "*"` and every host accepts it.
+
+The variables stay as the fallback, so nothing that exists breaks: a plugin written before `contractFlag`, a hand-written one, a program the host has not described yet (running a plugin never starts it only to ask what it is) and a Windows script plugin (its arguments are quoted for `cmd.exe`, which refuses several characters) all get the variables as before. The colour variables stay in the environment either way; they are the standard `NO_COLOR` and `CLICOLOR_FORCE` and are meant to be inherited.
+
 ### Who the variables are for
 
 A child process inherits its parent's environment, so the variables reach more than the plugin they were set for: a program the plugin starts, the host itself when the plugin calls back through `FLAP_PLUGIN_HOST_BIN`, and the plugins of a plugin that is a host too. To keep a stray variable from changing a program it was not meant for:
@@ -85,6 +93,8 @@ A child process inherits its parent's environment, so the variables reach more t
 - `App.plugin "app"` applies the contract only when `FLAP_PLUGIN_HOST` equals the host it declares (`app`) **and** `FLAP_PLUGIN_NAME` equals its own name. Otherwise it behaves as a standalone program.
 - A CLI that never calls `App.plugin` ignores the variables completely. That covers the host started again by its own plugin and any unrelated Flap tool further down.
 - A plugin that is also a host (it enables plugins of its own) sets the variables again for its children, so each level sees only its direct parent.
+
+For a plugin that takes the flag, none of this applies: no variable is set, so nothing is inherited and nothing needs filtering.
 
 Prefixing the variables with the host's name (`APP_PLUGIN_HOST`, as git does with `GIT_*`) was considered. It avoids collisions between different hosts, but not a plugin calling back into its host or a plugin that is a host, and a plugin not written with Flap would have to build the names from the host's name. Fixed names with this check do both.
 

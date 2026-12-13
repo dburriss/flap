@@ -689,7 +689,8 @@ module Docs =
         (specNode o.IncludeHidden true (DocModel.build (Defaults.messagesOf app.Options) o.IncludeHidden app.Command)).ToString(true) + "\n"
 
     /// What a plugin prints for `--flap-describe`: `{ "flapPlugin": 1, "host", "name", "version", ["minHostApi"],
-    /// "command": <what `spec` prints> }`.
+    /// "contractFlag": true, "command": <what `spec` prints> }`. `host` is `"*"` for a plugin of any host.
+    /// `contractFlag` says the plugin reads the contract from the `--flap-contract` words (`PluginHost.peel`).
     let internal pluginEnvelope (host: string) (minHostApi: int option) (app: App) : string =
         let cmd = app.Command
         Json.obj(
@@ -700,5 +701,6 @@ module Docs =
             @ (match minHostApi with
                | Some n -> [ "minHostApi", JsonValue.Integer n ]
                | None -> [])
-            @ [ "command", specNode false true (DocModel.build (Defaults.messagesOf app.Options) false app.Command) ]
+            @ [ "contractFlag", JsonValue.Boolean true
+                "command", specNode false true (DocModel.build (Defaults.messagesOf app.Options) false app.Command) ]
         ).ToString(true) + "\n"
