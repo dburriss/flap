@@ -38,6 +38,7 @@
     <Compile Include="BreakdownTests.fs" />
     <Compile Include="SparklineTests.fs" />
     <Compile Include="JsonHighlightTests.fs" />
+    <Compile Include="YamlHighlightTests.fs" />
     <Compile Include="FigletTests.fs" />
     <Compile Include="FigletRenderingTests.fs" />
     <Compile Include="FigletWidthTests.fs" />

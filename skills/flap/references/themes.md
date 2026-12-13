@@ -75,4 +75,4 @@ Table.renderThemed Theme.winter level table width         // header Header, bord
 Progress.renderThemed Theme.winter level bar 0.4 width    // filled Accent, empty Muted
 Theme.paint level Theme.winter ThemeElement.Success "done"  // any text in an element's style
 ```
-Other themed renderers: `Panel`, `Tree`, `Divider`, `Bullets`, `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight`, `Calendar.renderThemed`, `Multi.renderThemed`.
+Other themed renderers: `Panel`, `Tree`, `Divider`, `Bullets`, `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight`, `YamlHighlight`, `Calendar.renderThemed`, `Multi.renderThemed`.

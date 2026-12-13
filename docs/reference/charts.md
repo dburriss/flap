@@ -369,6 +369,20 @@ Panel.contentWith (fun w -> JsonHighlight.renderWrapped JsonStyle.themed theme l
 | `renderWrapped style theme level width json` | colour, wrapped to `width` |
 | `pretty indent json` | lay out with `indent` spaces per level |
 
+## YAML highlighting
+
+`YamlHighlight` colours YAML text the way `JsonHighlight` colours JSON: `tokens`, `renderStyled`, `renderThemed` and `renderWrapped`, hand-written with no YAML library, no reflection and no dependency on `Flap` or `Flexi.Yaml`. There is no `pretty`.
+
+```fsharp
+YamlHighlight.renderThemed Theme.defaultTheme level "name: flap\ntags: [a, b]\n# a comment\nok: true\n"
+```
+
+`YamlHighlight.tokens` returns `(YamlTokenKind * string) list`: `Key`, `String`, `Number`, `Boolean`, `Null`, `Punctuation` (`- : ? , [ ] { }` and block scalar headers such as `|` or `>-`), `Comment`, `Anchor` (`&a` and `*a`), `Tag` (`!!str`), `Marker` (`---`, `...` and `%` directives), `Space` and `Other`; used qualified. Plain scalars are told apart by the YAML 1.2 core schema (`true`, `null`, `~`, `-1.5e3`, `0x1F`, `.inf`); other spellings such as `yes` stay strings. The lines of a block scalar (`|`, `>`) are `String`, even if they look like keys or comments.
+
+Keys use the theme's `Info`, strings `Success`, numbers `Warning`, booleans and anchors `Placeholder`, tags `Accent`, and null, punctuation, comments and markers `Muted` (`YamlStyle.themed`). Pass your own `YamlStyle` (`YamlKeyLook`, `YamlStringLook`, `YamlNumberLook`, `YamlBooleanLook`, `YamlNullLook`, `YamlPunctuationLook`, `YamlCommentLook`, `YamlAnchorLook`, `YamlTagLook`, `YamlMarkerLook`, each a `TableLook option`; builders `YamlStyle.empty`, `keys`, `strings`, `numbers`, `booleans`, `nulls`, `punctuation`, `comments`, `anchors`, `tags`, `markers`) to `renderStyled`. `renderWrapped style theme level width yaml` wraps to a width like the JSON one, and is the one function that does not keep the text exactly.
+
+It is a line scanner, not a parser, and lenient: invalid YAML, tabs, odd indentation, unterminated quotes and empty input never throw, the pieces of `tokens` join back to the input, and stripping the ANSI codes from a rendering gives the input exactly. The only state it carries from one line to the next is whether a block scalar is open and how deep a flow collection is nested, so a quoted scalar ends at its line (a continuation line is read as plain) and a multi-line plain scalar is read as separate scalars. Nothing recurses.
+
 ## Styling and the width rule
 
 Like the layout components, each chart has a plain `render` and a `renderStyled` / `renderThemed` taking a style, a `Theme` and a `ColourLevel`. Layout is decided on plain text and styles are applied afterwards, so widths never change with colour, and at `NoColour` the styled result equals the plain one. Styles are `TableLook` values (`TableLook.Fixed style` or `TableLook.Themed element`).

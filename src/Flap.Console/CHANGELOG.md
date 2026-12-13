@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `YamlHighlight` module (`tokens`, `renderStyled`, `renderThemed`, `renderWrapped`) with `YamlTokenKind` and `YamlStyle`: syntax highlighting for YAML text, the counterpart of `JsonHighlight`. It colours comments, keys, plain and quoted scalars, numbers, booleans, null, anchors and aliases, tags, `---` / `...` markers, block and flow collections and block scalars (`|`, `>`). Lenient (never throws) and lossless, with no dependency on `Flap` or `Flexi.Yaml`.
+
 ## [0.1.1] - 2026-12-10
 
 ### Added

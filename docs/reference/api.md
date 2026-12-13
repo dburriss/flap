@@ -563,7 +563,7 @@ Pure renderers that return strings and take the width, all ANSI-aware and wide-c
 | `Region` | `leaf name size draw`, `leafIn name size draw` (width, height), `unboundedHeight`, `row gap regions`, `column gap regions`, `sized`, `render region width`, `renderIn region width height`, `measure`; `RegionSize` (`Fixed`, `Ratio`, `Fill`; used qualified) |
 | `Bullets` | `item`, `leaf`, `ofStrings`, `render`, `renderWith`, `renderStyled` (`BulletStyle`), `renderThemed`; `BulletOptions` (`symbols`, `numbered`, `numberedBy`, `custom`, `startAt`, `gap`, `ascii`), `NumberStyle` (`Decimal`, `Paren`, `Alpha`, `Roman`, `Dotted`), `BulletMarker` |
 
-### `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight` (charts)
+### `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight`, `YamlHighlight` (charts)
 
 Pure renderers like the layout ones (data in, string out, width passed in, a `renderStyled` / `renderThemed` equal to the plain output at `NoColour`). See the [Charts reference](charts.md) and [Draw charts and highlight JSON](../how-to/charts.md).
 
@@ -573,6 +573,7 @@ Pure renderers like the layout ones (data in, string out, width passed in, a `re
 | `Breakdown` | `create items`, `title`, `format`, `glyphs`, `ascii`, `legend`, `legendStacked`, `legendFlow`, `noLegend`, `segmentWidths`, `percentages`, `render`, `renderStyled` (`BreakdownStyle`), `renderThemed`; `LegendLayout` (`Stacked`, `Flow`, `Hidden`) |
 | `Sparkline` | `create values`, `max`, `levels`, `absent`, `ascii`, `render`, `renderStyled` (`SparklineStyle`), `renderThemed` |
 | `JsonHighlight` | `tokens` (`JsonTokenKind`), `renderStyled` (`JsonStyle`), `renderThemed`, `renderWrapped`, `pretty indent json`; lenient, no dependencies |
+| `YamlHighlight` | `tokens` (`YamlTokenKind`), `renderStyled` (`YamlStyle`), `renderThemed`, `renderWrapped`; lenient, no dependencies |
 
 ### `Figlet` (banner text)
 
