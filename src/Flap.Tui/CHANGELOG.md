@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 
 - `MenuBar`: a horizontal bar of menus with dropdowns. `MenuBar.menu title entries`, `item label value`, `itemWithHint label hint value` and `separator` build the menus (an item carries a value of your type); the state (`MenuBar.empty`, `isOpen`, `openAt`, `close`, `current`) is the highlighted menu and item and whether it is open. Keys: F10 and Alt with a title's first letter open it; Left and Right change menu, Up and Down, Home and End move over the items (wrapping, skipping separators), a letter goes to the next item starting with it; Enter closes it and reports `Submitted` (read the value with `MenuBar.current`), Escape and F10 close it and report `Cancelled`. `view` draws the bar as a band with the open title as `[Title]`; `dropdown` gives the box and its column (moved left to fit the width) and `overlay` draws it under the bar with `Overlay.at`. `updateMouse` opens and closes a menu from its title, chooses an item (`Submitted`), closes on a click outside, and keeps every other event while open (`Moved`), so nothing under the dropdown reacts.
