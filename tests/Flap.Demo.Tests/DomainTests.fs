@@ -41,11 +41,11 @@ let ``stdin is JSON when it starts with a brace or bracket, else YAML`` () =
 let ``the default plugins are tui, prompts and ops, pinned to the release of the set`` () =
     Assert.Equal<string list>([ "tui"; "prompts"; "ops" ], DefaultPlugins.names)
     Assert.Equal("gh:dburriss/flap", DefaultPlugins.prompts.Source)
-    Assert.Equal(Some "flap-demo-v0.1.0-beta1", DefaultPlugins.prompts.Pin)
+    Assert.Equal(Some ("flap-demo-v" + DefaultPlugins.Version), DefaultPlugins.prompts.Pin)
     Assert.Equal("ghcli:dburriss/flap", DefaultPlugins.ops.Source)
-    Assert.Equal(Some "flap-demo-v0.1.0-beta1", DefaultPlugins.ops.Pin)
+    Assert.Equal(Some ("flap-demo-v" + DefaultPlugins.Version), DefaultPlugins.ops.Pin)
     Assert.Equal("nuget:Flap.Demo.Tui", DefaultPlugins.tui.Source)
-    Assert.Equal(Some "0.1.0-beta1", DefaultPlugins.tui.Pin)
+    Assert.Equal(Some DefaultPlugins.Version, DefaultPlugins.tui.Pin)
 
 let private recording () =
     let events = ResizeArray<string>()
