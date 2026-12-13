@@ -1,0 +1,53 @@
+{
+  "skill_name": "flap",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "I'm building a small task tracker CLI in F# with the Flap library from NuGet. Write ONE script `solution.fsx` that defines a CLI called `tasker` with a subcommand `add <title>` (positional title; `--priority`/`-p` an integer, default 3, a bad value must be a usage error; `--tag`/`-t` repeatable) and a subcommand `list` with a `--json` flag. The handlers just print what they received, e.g. `added \"Buy milk\" priority=5 tags=a,b` and `list json=true`. Then run it in memory for these cases, using Flap.Testing:\n1. `add \"Buy milk\" --priority 5 --tag a --tag b`\n2. `add x --priority abc`\n3. `list --json`\nFor every case below print exactly: a line `CASE <n> exit=<exit code>`, then the captured stdout, then a line `END`. Run the cases in memory (no real process, no real console).\nUse this header at the top of the script (the packages are on NuGet; Flap.Tui is from a local feed):\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"",
+      "expected_output": "script runs under dotnet fsi with exit code 0; case 1 exits 0 and stdout mentions \"Buy milk\", priority 5 and tags a,b; case 2 (bad --priority) exits with code 2; case 3 exits 0 and stdout says json=true; uses Flap.Testing Cli.run (not the process console)",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "I have an F# CLI built with Flap (NuGet). Write ONE script `solution.fsx` defining a small CLI `tasker` (a `list` subcommand is enough) whose help and errors are coloured with one of Flap's built-in themes. Users must be able to pick the theme with a global `--theme NAME` option (only valid theme names, any case) and with an environment variable `TASKER_THEME`; default theme is `winter`; the option wins over the variable. Then run it in memory with Flap.Testing at 256-colour level (so colours appear) for:\n1. `--theme vampire --help`\n2. `--theme winter --help`\n3. `--help` with env TASKER_THEME=coffee\n4. `--theme nope list`\nFor every case below print exactly: a line `CASE <n> exit=<exit code>`, then the captured stdout, then a line `END`. Run the cases in memory (no real process, no real console).\nUse this header at the top of the script (the packages are on NuGet; Flap.Tui is from a local feed):\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"",
+      "expected_output": "script runs under dotnet fsi with exit code 0; case 1 exits 0 and its help contains ANSI colour escapes; cases 1 and 2 (vampire vs winter) produce different coloured output; case 3 (theme from env var only) exits 0 and is coloured; case 4 (unknown theme) exits with code 2; uses Theme/App.theme/themeFlag/themeFromEnv rather than hand-rolled ANSI codes",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I want to use only the Flap.Console package (from NuGet, no Flap parser) in an F# script. Write ONE script `solution.fsx` that: (a) prints a table of three packages (columns Name, Size, Status; rows of your choice, include `Flap.Console`) with a rounded border rendered at width 60 with no colour; (b) asks the confirm prompt `Continue?` (default yes) using a prompt environment with NO terminal attached (stdin not a tty), so it must not hang, and prints `ANSWER=<true|false>`; (c) runs a 200 ms task under a spinner with the message `Working` on a fake in-memory terminal that is not a tty, and prints `SPINNER:` followed by everything the fake terminal captured.\nUse this header at the top of the script (the packages are on NuGet; Flap.Tui is from a local feed):\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"",
+      "expected_output": "script runs under dotnet fsi with exit code 0 within the timeout (does not hang); output contains a rounded table border (\u256d) and the text Flap.Console; output contains ANSWER=true (the default used without a terminal); SPINNER section contains the text Working; uses Table, Ask and Driver/Spinner from Flap.Console rather than hand-drawn output",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Using the Flap.Tui package, write ONE script `solution.fsx` with a full-screen program: a filter text box on top and a selectable list below of these fruits: apple, banana, mango, orange, pear, grape, kiwi, lemon, lime, cherry. Typing filters the list (case-insensitive substring), Up/Down move the selection, Enter picks the highlighted fruit and quits with it in the model, Escape quits with nothing picked. Do not open a real terminal: test it with Flap.Tui's scripted runner by typing `an`, pressing Down once, then Enter. Print `FRAME:` and the plain text of the last frame drawn before quitting, then `SELECTED=<fruit>` (or `SELECTED=none`).\n#i \"nuget: /Users/devon.burriss/.claude/skills/flap-workspace/feed\"\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"\n#r \"nuget: Flap.Tui, 0.2.0-beta2\"",
+      "expected_output": "script runs under dotnet fsi with exit code 0 within the timeout; prints SELECTED=mango (an -> banana, mango, orange; Down once; Enter); the frame text shows banana, mango and orange but not apple; uses Flap.Tui Program/Scripted.run (no real terminal); uses the TextInput and Picker components or equivalent Flap.Tui parts",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "I'm adding a plugin system to an F# CLI built on Flap (NuGet), like `git foo` running `git-foo`. Write ONE script `solution.fsx` that: (1) defines the plugin `foo` (a Flap app with a `deploy <env>` subcommand, version 0.3.1) for the host `app`, runs it in memory with its `--flap-describe` flag (as if started by the host) and prints `DESCRIBE:` plus the JSON it produced; (2) reads that JSON back with Flap's own plugin reader and prints `PARSED name=<plugin name> version=<version>`; (3) defines the host app `app` with the plugin system enabled and prints `HOSTHELP:` plus the host's help text with that plugin attached as a passthrough command (build the attached command from the described plugin without scanning the real disk or PATH).\nUse this header at the top of the script (the packages are on NuGet; Flap.Tui is from a local feed):\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"",
+      "expected_output": "script runs under dotnet fsi with exit code 0; DESCRIBE JSON contains \"flapPlugin\" and the plugin name foo; PARSED line shows name=foo and version=0.3.1; HOSTHELP lists foo under a Plugins: heading; uses App.plugin / Plugins.enable / Plugins.attach / Plugin.ofEnvelope rather than hand-built JSON parsing",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "Create a small F# console project in `greet/` (greet.fsproj with AssemblyName `greet`, Program.fs) using Flap from NuGet (PackageReference Flap 0.1.1, net10.0). It must publish as Native AOT (`dotnet publish -c Release -r osx-arm64`, PublishAot=true) and run correctly as the published binary. Behaviour: `greet --name Ada --times 2` prints two lines `Greeting 1 of 2: Hello, Ada!` and `Greeting 2 of 2: Hello, Ada!`; `--times` is a typed integer defaulting to 1; `--name` is required; `--times abc` is a usage error with exit code 2. Publish it and run the published binary to check your work.",
+      "expected_output": "dotnet publish -c Release -r osx-arm64 succeeds; published binary prints the two Greeting lines for --name Ada --times 2; published binary default times prints exactly one Greeting 1 of 1 line; --times abc exits with code 2; project sets PublishAot (the published binary is what proves AOT safety); uses Flap Command/Arg/App rather than hand-parsed argv",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Using the Flap.Tui package, write ONE script `solution.fsx` with a full-screen form with three inputs: a Name text field, a Role single-choice list (admin, editor, viewer) and a Tags multi-choice list (red, green, blue, yellow). Tab moves focus between the three inputs; the highlighted role is the chosen role; Space toggles a tag; Ctrl+S submits and quits with the values in the model. Do not open a real terminal: test it with Flap.Tui's scripted runner by typing `Ada`, Tab, Down, Tab, Space, Down, Space, Ctrl+S. Print `RESULT name=<name> role=<role> tags=<comma separated tags>`.\n#i \"nuget: /Users/devon.burriss/.claude/skills/flap-workspace/feed\"\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"\n#r \"nuget: Flap.Tui, 0.2.0-beta2\"",
+      "expected_output": "script runs (under dotnet fsi, or as a project when fsi cannot) with exit code 0; prints RESULT name=Ada role=editor tags=red,green; uses Flap.Tui Scripted.run (no real terminal); uses the TextInput and Picker components for the inputs; the tags list is a multi-select Picker (Multi = true)",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "I want to ask a user three questions in an F# script using the Flap.Console package's prompts (from NuGet; do not write your own key reading): (a) a text prompt `Name?` with default `world`; (b) a single choice `Colour` from red, green, blue; (c) a multiple choice `Toppings` from cheese, ham, olives, pineapple. Write ONE script `solution.fsx` that runs them in order against a scripted keyboard and an in-memory output terminal (no real console), feeding these keys: for the name type `Ada` then Enter; for the colour press Down then Enter; for the toppings press Space, Down, Down, Space, Enter. Print `ANSWERS name=<name> colour=<colour> toppings=<comma separated>` using the answers the prompts returned.\n#r \"nuget: Flap, 0.1.1\"\n#r \"nuget: Flap.Console, 0.1.1\"\n#r \"nuget: Flap.Testing, 0.1.0\"",
+      "expected_output": "script runs (under dotnet fsi, or as a project when fsi cannot) with exit code 0; prints ANSWERS name=Ada colour=green toppings=cheese,olives; uses Ask.text, Ask.select and Ask.multiSelect for the three questions; drives the prompts with TerminalInput.scripted (a scripted keyboard, not the real console); does not hand-roll key reading (no Console.ReadKey / ReadLine in the script)",
+      "files": []
+    }
+  ]
+}

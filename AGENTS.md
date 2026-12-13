@@ -8,6 +8,7 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 - `src/Flap.Testing` — test helpers (`Cli.run`, `Snapshot`, `Cases`); framework-free, .NET only (it reads and writes files), depends on `Flap`. Released as its own package.
 - `tests/Flap.Tests`, `tests/Flap.Console.Tests` — xUnit v3 tests (Microsoft.Testing.Platform). `Flap.Tests` uses `Flap.Testing` (see Rules).
 - `samples/` — example projects.
+- `skills/flap/SKILL.md` — the agent skill for users of this library, so an agent can use Flap effectively in their own projects. It is not guidance for working on this repository; follow this file for that.
 
 ## Commands
 - Build: `dotnet build flap.slnx`
