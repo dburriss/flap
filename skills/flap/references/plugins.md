@@ -9,10 +9,15 @@ Command.create "foo"                       // installed as app-foo
 |> App.ofCommand
 |> App.pluginWith (PluginOptions.forHost "app" >> PluginOptions.minHostApi 1)   // or App.plugin "app"
 |> App.run argv
-```
-`App.plugin` does three things: adds a hidden `--flap-describe` root flag that prints the command tree as a JSON envelope (`{"flapPlugin":1,"host","name","version","minHostApi","command":{spec}}`, built from `Docs.spec`; a non-Flap plugin can print the same JSON by hand); makes usage, help, version and errors say `app foo` when the host started it; and takes the host's theme from `FLAP_PLUGIN_THEME` (order: `App.themeFromEnv` variable, then the host's theme, then the plugin's own `App.theme`; `PluginOptions.ownTheme` keeps its own). It acts as host-started only when `FLAP_PLUGIN_HOST` is the declared host and `FLAP_PLUGIN_NAME` is its name; otherwise it is a normal standalone program. Call it after the tree is built. In handlers use `App.errorWith env app msg` so usage says `app foo`. `--flap-describe` is reserved.
 
-Environment contract the host sets: `FLAP_PLUGIN_API` (1), `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME`, `FLAP_PLUGIN_HOST_BIN` (to call back into the host), `FLAP_PLUGIN_THEME`. Read it with `PluginHost.tryRead "app" "foo" env : PluginHost option`.
+// a plugin of whichever Flap host starts it (`app foo` under app, `tool foo` under tool):
+//   |> App.pluginAnyHost      // = App.pluginWith PluginOptions.anyHost; not together with forHost
+```
+`App.plugin` does three things: adds a hidden `--flap-describe` root flag that prints the command tree as a JSON envelope (`{"flapPlugin":1,"host","name","version","minHostApi","contractFlag":true,"command":{spec}}`, built from `Docs.spec`; `host` is `"*"` for `pluginAnyHost`; a non-Flap plugin can print the same JSON by hand); makes usage, help, version and errors say `app foo` when the host started it; and takes the host's theme from `FLAP_PLUGIN_THEME` (order: `App.themeFromEnv` variable, then the host's theme, then the plugin's own `App.theme`; `PluginOptions.ownTheme` keeps its own). It acts as host-started only when the contract names the declared host and this plugin's name (from `FLAP_PLUGIN_HOST` / `FLAP_PLUGIN_NAME`, or from the contract flag below); otherwise it is a normal standalone program. An any-host plugin trusts only the flag, never inherited variables. Call it after the tree is built. In handlers use `App.errorWith env app msg` so usage says `app foo`. `--flap-describe` is reserved.
+
+Environment contract the host sets: `FLAP_PLUGIN_API` (1), `FLAP_PLUGIN_HOST`, `FLAP_PLUGIN_NAME`, `FLAP_PLUGIN_HOST_BIN` (to call back into the host), `FLAP_PLUGIN_THEME`. Read it with `PluginHost.tryRead "app" "foo" env : PluginHost option`, or in a handler `Context.pluginHost ctx : PluginHost option` (works for both kinds of plugin).
+
+Contract flag: every `App.plugin` program says `"contractFlag": true` in its describe output. A host that has that on record (index or describe cache) starts the plugin as `app-foo --flap-contract api=1 --flap-contract host=app --flap-contract name=foo ... deploy prod` and sets no `FLAP_PLUGIN_*` variables, so none leak to the plugin's children. Flap plugins read the leading pairs before parsing (`PluginHost.peel`; not an `Arg`, so not in help, docs or completions) and need do nothing; a hand-written plugin prints `"contractFlag": true` (and `"host": "*"` for any host) and reads the leading `--flap-contract key=value` pairs itself (keys `api`, `host`, `name`, `host-bin`, `theme`; split at the first `=`; stop at the first other word; ignore unknown keys). `PluginHost.tryReadAny "foo" env` is `tryRead` for any host. Plugins without it, Windows scripts, and plugins the host has not described yet still get the variables; `NO_COLOR` / `CLICOLOR_FORCE` always stay variables.
 
 ## Host (the app that runs plugins)
 ```fsharp
@@ -48,7 +53,8 @@ How it behaves:
 Own installer: `Installer.create "id" "name" recognises fetch` then `Installer.withPin`, `withPlan` (name and normalised source, no network), `withRemove`; `fetch` gets `FetchRequest` (`Source`, `Pin`, `Folder`, `FileName`, `State`) and returns `Fetched.create path source |> Fetched.withVersion v`. Build with the functions, not record literals (fields are added over time). `App.check` rejects empty or duplicate ids.
 
 ## Gotchas
+- An any-host plugin runs as a standalone program (usage says `foo`, no host theme) until the host has described it: installed with `plugin install`, or listed, completed or shown in help. Running a plugin never starts it just to ask.
 - Plugin and host should agree on `FLAP_PLUGIN_API` version; set `minHostApi` if the plugin needs newer features.
 - Describe runs with stdin closed and a timeout: a plugin that prompts or does work at startup will be marked undescribed; put side effects behind handlers, not the root.
-- Test hosts with a fake `PluginEnv`; test plugins with `Cli.run` and the host's env variables set via `Cli.withEnv`.
+- Test hosts with a fake `PluginEnv`; test plugins with `Cli.run`, giving the host's contract as leading `--flap-contract key=value` words (or, for a declared-host plugin, as variables via `Cli.withEnv`).
 - Pure pieces: `Plugins.scan`, `describe`, `discoverWith`, `attach plugins app`; `Plugin.ofSpec` / `ofEnvelope` parse a description back into a `Command`.
