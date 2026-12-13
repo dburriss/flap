@@ -83,6 +83,8 @@ module Ui =
 
                         try
                             read.Wait ct |> ignore
+                            // An answer that arrived together with Ctrl+C is not taken either.
+                            ct.ThrowIfCancellationRequested()
                             parseAnswer read.Result
                         with :? System.OperationCanceledException ->
                             // The cursor is still on the prompt line: move off it.

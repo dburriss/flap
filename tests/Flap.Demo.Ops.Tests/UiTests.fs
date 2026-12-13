@@ -331,7 +331,8 @@ let ``a question that waited behind another when ctrl+c came is not asked`` () =
         let ui = buildUi term (ManualTicker()) input
         let jobs = Ui.jobs ui cts.Token
         let first = jobs.ForJob("a").Ask(Confirm "one?")
-        Thread.Sleep 50
+        // wait until the first is reading (it holds the lock), however slow the machine is
+        Assert.True(SpinWait.SpinUntil((fun () -> reads.Value = 1), 5000))
         // the second waits for the group's lock, which the first holds while it reads
         let second = jobs.ForJob("b").Ask(Confirm "two?")
         Thread.Sleep 50
