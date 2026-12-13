@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Installed by the host as `flap-demo-ops` (`flap-demo ops ...`). -->
+    <AssemblyName>flap-demo-ops</AssemblyName>
+    <RootNamespace>Ops.Cli</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
+  </PropertyGroup>
+
+  <!-- Organised by slice: one folder per command. Each slice file holds the Flap definition, the pure map to
+       the domain command and the command with its handler. The files before the slices are what they share. -->
+  <ItemGroup>
+    <Compile Include="Args.fs" />
+    <Compile Include="Input.fs" />
+    <Compile Include="Ui.fs" />
+    <Compile Include="Deps.fs" />
+    <Compile Include="Output.fs" />
+    <Compile Include="Fetch/FetchCli.fs" />
+    <Compile Include="Deploy/DeployCli.fs" />
+    <Compile Include="Mirror/MirrorCli.fs" />
+    <Compile Include="Rollout/RolloutCli.fs" />
+    <Compile Include="Cli.fs" />
+    <Compile Include="Program.fs" />
+    <ProjectReference Include="../Ops.Domain/Ops.Domain.fsproj" />
+    <ProjectReference Include="../../../../src/Flap/Flap.fsproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,6 @@
+$ ops
+? 2
+--- stderr
+error: a subcommand is required but one was not provided
+
+Usage: ops [OPTIONS] <COMMAND>

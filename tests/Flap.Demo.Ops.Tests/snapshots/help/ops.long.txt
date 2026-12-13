@@ -1,0 +1,15 @@
+Progress, prompts and results from use cases, through ports (a demo plugin)
+
+Usage: ops [OPTIONS] <COMMAND>
+
+Commands:
+  fetch    Fetch a few sources, with a spinner and progress
+  deploy   Build, confirm, then deploy
+  mirror   Mirror several sites at once, one live line each
+  rollout  Roll out several services at once; some ask for confirmation while
+           the others work
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help (see a summary with '-h')
+  -V, --version  Print version

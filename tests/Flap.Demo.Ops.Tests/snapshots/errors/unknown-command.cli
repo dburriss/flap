@@ -1,0 +1,8 @@
+$ ops fech
+? 2
+--- stderr
+error: unrecognized subcommand 'fech'
+
+  tip: a similar subcommand exists: 'fetch'
+
+Usage: ops [OPTIONS] <COMMAND>

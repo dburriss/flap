@@ -1,0 +1,6 @@
+$ ops fetch --jobs 0
+? 2
+--- stderr
+error: invalid value '0' for '--jobs': must be greater than zero
+
+Usage: ops fetch [OPTIONS]

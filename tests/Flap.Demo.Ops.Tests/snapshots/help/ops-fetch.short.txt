@@ -1,0 +1,12 @@
+Fetch a few sources, with a spinner and progress
+
+Usage: ops fetch [OPTIONS]
+
+Options:
+  -j, --jobs <JOBS>        How many jobs to run [default: 3]
+      --delay <DELAY>      Milliseconds each simulated job takes [default: 600]
+      --fail-at <FAIL-AT>  Make this job (1-based) fail, to show the cross
+  -o, --output <FORMAT>    How to print the result (json and yaml are
+                           highlighted on a terminal) [default: table] [possible
+                           values: table, json, yaml, csv, tsv, markdown]
+  -h, --help               Print help (see more with '--help')

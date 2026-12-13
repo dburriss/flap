@@ -1,0 +1,6 @@
+[
+  {
+    "command": "fetch",
+    "item": "source-1"
+  }
+]

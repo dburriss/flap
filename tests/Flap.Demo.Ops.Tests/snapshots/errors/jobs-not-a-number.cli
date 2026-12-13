@@ -1,0 +1,6 @@
+$ ops fetch --jobs many
+? 2
+--- stderr
+error: invalid value 'many' for '--jobs': not a valid integer
+
+Usage: ops fetch [OPTIONS]

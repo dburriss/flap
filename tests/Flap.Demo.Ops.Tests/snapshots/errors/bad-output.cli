@@ -1,0 +1,8 @@
+$ ops fetch --output xml
+? 2
+--- stderr
+error: invalid value 'xml' for '--output': expected one of: table, json, yaml, csv, tsv, markdown
+
+  tip: a similar value exists: 'yaml'
+
+Usage: ops fetch [OPTIONS]

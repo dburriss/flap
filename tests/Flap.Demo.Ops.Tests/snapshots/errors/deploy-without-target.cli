@@ -1,0 +1,7 @@
+$ ops deploy
+? 2
+--- stderr
+error: the following required arguments were not provided:
+  <TARGET>
+
+Usage: ops deploy [OPTIONS] <TARGET>

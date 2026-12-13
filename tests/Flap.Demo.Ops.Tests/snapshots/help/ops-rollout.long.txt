@@ -1,0 +1,14 @@
+Roll out several services at once; some ask for confirmation while the others
+work
+
+Usage: ops rollout [OPTIONS]
+
+Options:
+  -y, --yes              Confirm every question without asking (required when
+                         there is no terminal)
+      --delay <DELAY>    Milliseconds per step for the first service (later ones
+                         are slower) [default: 700]
+  -o, --output <FORMAT>  How to print the result (json and yaml are highlighted
+                         on a terminal) [default: table] [possible values:
+                         table, json, yaml, csv, tsv, markdown]
+  -h, --help             Print help (see a summary with '-h')

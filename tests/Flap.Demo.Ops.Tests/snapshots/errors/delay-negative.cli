@@ -1,0 +1,6 @@
+$ ops fetch --delay=-5
+? 2
+--- stderr
+error: invalid value '-5' for '--delay': must not be negative
+
+Usage: ops fetch [OPTIONS]

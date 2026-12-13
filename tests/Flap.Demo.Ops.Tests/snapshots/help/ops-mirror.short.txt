@@ -1,0 +1,15 @@
+Mirror several sites at once, one live line each
+
+Usage: ops mirror [OPTIONS]
+
+Options:
+  -s, --sites <SITES>      How many sites to mirror at the same time [default:
+                           4]
+      --delay <DELAY>      Milliseconds per step for the first site (later sites
+                           are slower) [default: 300]
+      --fail-at <FAIL-AT>  Make this site (1-based) fail, to show a cross next
+                           to the ticks
+  -o, --output <FORMAT>    How to print the result (json and yaml are
+                           highlighted on a terminal) [default: table] [possible
+                           values: table, json, yaml, csv, tsv, markdown]
+  -h, --help               Print help (see more with '--help')

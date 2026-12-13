@@ -1,0 +1,15 @@
+Build, confirm, then deploy
+
+Usage: ops deploy [OPTIONS] <TARGET>
+
+Arguments:
+  <TARGET>  What to deploy
+
+Options:
+  -y, --yes              Confirm every question without asking (required when
+                         there is no terminal)
+      --delay <DELAY>    Milliseconds each simulated step takes [default: 600]
+  -o, --output <FORMAT>  How to print the result (json and yaml are highlighted
+                         on a terminal) [default: table] [possible values:
+                         table, json, yaml, csv, tsv, markdown]
+  -h, --help             Print help (see more with '--help')
