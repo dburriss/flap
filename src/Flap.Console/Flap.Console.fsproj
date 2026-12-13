@@ -8,10 +8,8 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Console</PackageId>
-    <Version>0.1.1</Version>
-    <PackageReleaseNotes>`Terminal.withColour level term`: the terminal with another colour level, keeping `SupportsColour` in step. `Terminal.system ()` and `Terminal.stderr ()` read only the environment, so an app's `--no-color` option had no way to reach a spinner, progress bar or prompt; `Terminal.stderr () |&gt; Terminal.withColour NoColour` does.
-The TypeScript that Fable generates for `Markup`, `Bullets` and `Region` now passes `tsc --strict`. The source avoided three things Fable's TypeScript output gets wrong: `StringBuilder.Insert` (missing from its library), `List.mapFold` (typed with the arguments swapped), and a curried function inside a `Result` error. Behaviour is unchanged.
-The package now depends on `FSharp.Core` 8.0.403 instead of the 11.0.101 the SDK put in the nuspec, so a project on an older `FSharp.Core` no longer fails restore with NU1605. The library sets `FSharpCoreImplicitPackageVersion`.</PackageReleaseNotes>
+    <Version>0.2.0</Version>
+    <PackageReleaseNotes>`YamlHighlight` module (`tokens`, `renderStyled`, `renderThemed`, `renderWrapped`) with `YamlTokenKind` and `YamlStyle`: syntax highlighting for YAML text, the counterpart of `JsonHighlight`. It colours comments, keys, plain and quoted scalars, numbers, booleans, null, anchors and aliases, tags, `---` / `...` markers, block and flow collections and block scalars (`|`, `&gt;`). Lenient (never throws) and lossless, with no dependency on `Flap` or `Flexi.Yaml`.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
