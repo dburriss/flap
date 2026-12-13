@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+|[╭─ Help 1-20/34 ─────────────────────────────────────────────────────────────╮|
+|─│ Anywhere                                                                 █ │─|
+|─│   q          quit (Ctrl+C always quits)                                  █ │─|
+|❯│   ?          this help                                                   █ │|
+| │   1 2 3 4    switch tab (or Alt+O, Alt+T, Alt+D, Alt+M, or click a tab)  █ │|
+| │   Tab        next pane (Shift+Tab goes back)                             █ │|
+| │   Esc        back out one level                                          █ │|
+| │   F10        the menu (or Alt+F, Alt+V, Alt+H, or click it)              █ │|
+| │   d          deploy the selected service (on Table: the chosen rows)     █ │|
+| │   m          show the selected service's manifest                        █ │|
+| │   /          filter the table                                            █ │|
+| │                                                                          █ │|
+| │ Overview                                                                 │ │|
+| │   ↑↓ j k     choose a service; the detail follows                        │ │|
+| │   Enter      go to the detail (Esc comes back)                           │ │|
+| │                                                                          │ │|
+| │ Table                                                                    │ │|
+| │   < >        sort by the previous or next column (or click a header)     │ │|
+| │   r          reverse the sort                                            │ │|
+| │   Space      choose a row; Ctrl+A all, Esc clears                        │ │|
+| │   Enter      the row's details                                           │ │|
+| ╰────────────────────────────────────────────────────────────────────────────╯|
+| help                                                      Esc close  ↑↓ scroll |
+no cursor

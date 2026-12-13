@@ -1,0 +1,15 @@
+A full-screen fleet console: overview, sortable table, deploy form, highlighted
+manifests
+
+Usage: tui [OPTIONS] [COMMAND]
+
+Commands:
+  list  Print the fleet as a table, JSON or YAML (no terminal needed)
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -t, --tab <TAB>  The tab to start on [default: overview] [possible values:
+                   overview, table, deploy, manifest]
+      --ascii      Draw with ASCII symbols and borders
+  -h, --help       Print help (see more with '--help')
+  -V, --version    Print version

@@ -1,0 +1,11 @@
+| File  View  Help                       |
+|[Overview] Table  Deploy  Manifest |
+|❯ ✔ web        eu-west|
+|  ✔ api        eu-west|
+|  ⚠ auth       eu-north|
+|  (1/12)|
+|web                                    █|
+|                                       │|
+|Status    ✔ healthy                    │|
+| 12 services:…           q quit  ? help |
+no cursor

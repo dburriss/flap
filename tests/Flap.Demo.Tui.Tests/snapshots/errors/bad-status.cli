@@ -1,0 +1,6 @@
+$ tui list --status sleepy
+? 2
+--- stderr
+error: invalid value 'sleepy' for '--status': expected one of: healthy, degraded, down
+
+Usage: tui list [OPTIONS]

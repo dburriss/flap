@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+|[Overview] Table  Deploy  Manifest |
+|────────────────────────────────────────────────────────────────────────────────|
+|──[Services]────────────── ── Detail ───────────────────────────────────────────|
+|❯ ✔ web        eu-west     web|
+|  ✔ api        eu-west|
+|  ⚠ auth       eu-north    Status    ✔ healthy|
+|  ✔ billing    us-east     Region    eu-west|
+|  ✔ search     us-west     Latency   42 ms (fast)  ▇░░░░░░░░░|
+|  ✔ cart       eu-west     Version   1.4.2|
+|  ✘ inventory  us-east     Replicas  6|
+|  ✔ notify     ap-south    Owner     storefront|
+|  ⚠ reports    us-west     Port      8080|
+|  ✔ media      ap-south|
+|  ✔ gateway    eu-north    Nothing to do.|
+|  ✔ ledger     us-east|
+|                           m manifest · d deploy|
+||
+||
+||
+||
+||
+||
+| 12 services: 9 healthy, 2…             q quit  ? help  ↑↓ choose  Enter detail |
+no cursor

@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+| Overview  Table [Deploy] Manifest |
+|────────────────────────────────────────────────────────────────────────────────|
+|──[Deploy]─────────────────────────────────────────────────────── ── Regions ───|
+|  Services  [web                                                ] ❯ ◉ eu-west|
+|  Version╭─ Deploy plan ──────────────────────────────────────────────╮u-north|
+|  Canary │ Deploy web 1.4.3                                           │s-east|
+|         │                                                            │s-west|
+|❯ [ Deplo│ Regions  eu-west                                           │p-south|
+|         │ Canary   no                                                │|
+|         │                                                            │|
+|         │ Steps                                                      │|
+|         │   1. roll out web 1.4.2 -> 1.4.3 in eu-west (6 replicas)   │|
+|         │   2. check health and latency                              │|
+|         │   3. done: 1 rollout                                       │|
+|         │                                                            │|
+|         │ Nothing was deployed: this is a demo. Enter or Esc closes. │|
+|         ╰────────────────────────────────────────────────────────────╯|
+||
+||
+||
+||
+||
+| planned 1 service(s) to 1.4.3 in 1 region(s)              Esc close  ↑↓ scroll |
+no cursor

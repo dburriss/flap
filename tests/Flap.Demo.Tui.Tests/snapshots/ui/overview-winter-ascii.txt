@@ -1,0 +1,15 @@
+|\e[1;4;7;38;2;236;239;244m File \e[0m\e[1;4;7;38;2;236;239;244m View \e[0m\e[1;4;7;38;2;236;239;244m Help \e[0m\e[1;4;7;38;2;236;239;244m                                          \e[0m|
+|\e[38;2;190;157;184m[Overview]\e[0m\e[38;2;157;169;189m Table \e[0m\e[38;2;157;169;189m Deploy \e[0m\e[38;2;157;169;189m Manifest \e[0m|
+|\e[38;2;190;157;184m--[Services]--------------\e[0m \e[38;2;157;169;189m-- Detail -----------------------\e[0m|
+|\e[38;2;190;157;184m> OK web        eu-west\e[0m    \e[1;4;38;2;236;239;244mweb\e[0m                             \e[38;2;157;169;189m#\e[0m|
+|  OK api        eu-west                                    \e[38;2;157;169;189m#\e[0m|
+|  !  auth       eu-north   \e[38;2;157;169;189mStatus   \e[0m \e[38;2;163;190;140mOK healthy\e[0m            \e[38;2;157;169;189m#\e[0m|
+|  OK billing    us-east    \e[38;2;157;169;189mRegion   \e[0m eu-west\e[0m               \e[38;2;157;169;189m#\e[0m|
+|  OK search     us-west    \e[38;2;157;169;189mLatency  \e[0m 42 ms (fast)\e[38;2;163;190;140m\e[0m          \e[38;2;157;169;189m#\e[0m|
+|  OK cart       eu-west    \e[38;2;163;190;140m#\e[0m\e[38;2;157;169;189m---------\e[0m                      \e[38;2;157;169;189m#\e[0m|
+|  x  inventory  us-east    \e[38;2;157;169;189mVersion  \e[0m 1.4.2\e[0m                 \e[38;2;157;169;189m#\e[0m|
+|  OK notify     ap-south   \e[38;2;157;169;189mReplicas \e[0m 6\e[0m                     \e[38;2;157;169;189m|\e[0m|
+|  !  reports    us-west    \e[38;2;157;169;189mOwner    \e[0m storefront\e[0m            \e[38;2;157;169;189m|\e[0m|
+|\e[38;2;157;169;189m  (1/12)\e[0m                   \e[38;2;157;169;189mPort     \e[0m 8080\e[0m                  \e[38;2;157;169;189m|\e[0m|
+|\e[7;38;2;143;188;187m 12 services: 9 he...        q quit  ? help  Up/Down choose \e[0m|
+no cursor

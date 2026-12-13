@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+| Overview  Table  Deploy [Manifest]|
+|────────────────────────────────────────────────────────────────────────────────|
+|‹ web ›  web.yaml                                                 [YAML] JSON|
+|# web.yaml                                                                     █|
+|apiVersion: fleet/v1                                                           █|
+|kind: Service                                                                  █|
+|metadata:                                                                      █|
+|  name: web                                                                    █|
+|  owner: storefront                                                            █|
+|  region: eu-west                                                              █|
+|spec:                                                                          █|
+|  image: registry.example/web:1.4.2                                            █|
+|  replicas: 6                                                                  █|
+|  port: 8080                                                                   █|
+|  healthCheck:                                                                 █|
+|    path: /healthz                                                             █|
+|    intervalSeconds: 10                                                        │|
+|    timeoutMs: 500                                                             │|
+|  rollout:                                                                     │|
+|    strategy: rolling                                                          │|
+|    maxUnavailable: 1                                                          │|
+|    canary: true                                                               │|
+| manifest of web  q quit  ? help  f JSON  ←→ service  ↑↓ scroll  PgUp/PgDn page |
+no cursor

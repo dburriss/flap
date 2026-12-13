@@ -1,0 +1,23 @@
+Opens a full-screen UI over a made-up fleet of services. Mouse and keyboard both
+work: press ? inside for the keys. With no terminal (piped, redirected, CI) it
+prints the fleet as a table instead, as 'list' does.
+
+Usage: tui [OPTIONS] [COMMAND]
+
+Commands:
+  list  Print the fleet as a table, JSON or YAML (no terminal needed)
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -t, --tab <TAB>  The tab to start on [default: overview] [possible values:
+                   overview, table, deploy, manifest]
+      --ascii      Draw with ASCII symbols and borders
+  -h, --help       Print help (see a summary with '-h')
+  -V, --version    Print version
+
+Examples:
+  # open the fleet console
+  flap-demo tui
+
+  # start on the manifests, drawn in ASCII
+  flap-demo tui --tab manifest --ascii

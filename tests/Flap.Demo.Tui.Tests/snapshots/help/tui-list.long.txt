@@ -1,0 +1,17 @@
+Print the fleet as a table, JSON or YAML (no terminal needed)
+
+Usage: tui list [OPTIONS]
+
+Options:
+  -s, --status <STATUS>  Only the services with this status [possible values:
+                         healthy, degraded, down]
+  -o, --output <FORMAT>  How to print the list [default: table] [possible
+                         values: table, json, yaml, csv, tsv, markdown]
+  -h, --help             Print help (see a summary with '-h')
+
+Examples:
+  # only the degraded services
+  flap-demo tui list --status degraded
+
+  # the fleet as JSON
+  flap-demo tui list -o json

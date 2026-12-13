@@ -1,0 +1,8 @@
+$ tui lst
+? 2
+--- stderr
+error: unrecognized subcommand 'lst'
+
+  tip: a similar subcommand exists: 'list'
+
+Usage: tui [OPTIONS] [COMMAND]

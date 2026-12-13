@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+| Overview [Table] Deploy  Manifest |
+|────────────────────────────────────────────────────────────────────────────────|
+|/ press / to filter|
+|    Service    Region    Status ▼    Latency  Version|
+|    ─────────  ────────  ────────  ─────────  ─────────|
+|  ◉ web        eu-west   healthy       42 ms  1.4.2|
+|❯ ◉ api        eu-west   healthy       68 ms  2.11.0|
+|  ◯ billing    us-east   healthy       95 ms  5.0.1|
+|  ◯ search     us-west   healthy      120 ms  0.9.14|
+|  ◯ cart       eu-west   healthy       37 ms  1.18.3|
+|  ◯ notify     ap-south  healthy       55 ms  1.0.9|
+|  ◯ media      ap-south  healthy       88 ms  7.1.4|
+|  ◯ gateway    eu-north  healthy       21 ms  10.0.2|
+|  ◯ ledger     us-east   healthy       73 ms  3.9.9|
+|  ◯ auth       eu-north  degraded     240 ms  3.2.7|
+|  ◯ reports    us-west   degraded     410 ms  2.2.0|
+|  ◯ inventory  us-east   down              -  4.3.0|
+||
+||
+||
+||
+|2 chosen · 12 of 12 shown · sorted by Status ▼|
+| sorted by Status ▼          q quit  ? help  Enter open  Space choose  < > sort |
+no cursor

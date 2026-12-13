@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+| Overview  Table [Deploy] Manifest |
+|────────────────────────────────────────────────────────────────────────────────|
+|──[Deploy]─────────────────────────────────────────────────────── ── Regions ───|
+|  Services  [web                                                ] ❯ ◯ eu-west|
+|❯ Version   [1.0                                                ]   ◯ eu-north|
+|            ✘ use major.minor.patch, like 1.4.3                     ◯ us-east|
+|  Canary    ◯                                                       ◯ us-west|
+|                                                                    ◯ ap-south|
+|            ✘ choose at least one region|
+|  [ Deploy ]   [ Cancel ]|
+||
+||
+||
+||
+||
+||
+||
+||
+||
+||
+||
+||
+| fix the fields marked ✘   Esc leave field  Tab next  Ctrl+U clear  Ctrl+W word |
+cursor 5,16

@@ -1,0 +1,11 @@
+| File  View  Help                       |
+|[╭─ Help 1-6/60 ──────────────────────╮|
+|❯│ Anywhere                         █ │|
+| │   q          quit (Ctrl+C always │ │|
+| │              quits)              │ │|
+| │   ?          this help           │ │|
+|w│   1 2 3 4    switch tab (or      │ │█|
+| │              Alt+O, Alt+T, Alt+D,│ ││|
+|S╰────────────────────────────────────╯│|
+| help              Esc close  ↑↓ scroll |
+no cursor
