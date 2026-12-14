@@ -1,5 +1,5 @@
 | File  View  Help                                                               |
-| Overview  Table  Deploy [Manifest]|
+| Overview  Table  Deploy [Manifest] Guide |
 |────────────────────────────────────────────────────────────────────────────────|
 |‹ web ›  web.yaml                                                 [YAML] JSON|
 |# web.yaml                                                                     █|

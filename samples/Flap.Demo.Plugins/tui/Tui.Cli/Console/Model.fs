@@ -4,12 +4,13 @@ open Flap.Console
 open Flap.Tui
 open Tui.Domain
 
-/// The four screens, one per tab.
+/// The five screens, one per tab.
 type Tab =
     | OverviewTab
     | TableTab
     | DeployTab
     | ManifestTab
+    | GuideTab
 
 /// What can have the keyboard focus. Each tab has its own ring of panes (see `Model.ring`).
 [<RequireQualifiedAccess>]
@@ -28,6 +29,8 @@ type Pane =
     | Regions
     /// Manifest: the document.
     | Doc
+    /// Guide: the page.
+    | Guide
 
 /// A modal box over the screen: the help, a row's details, a deploy plan, about. It scrolls when it is taller than
 /// the screen.
@@ -68,6 +71,8 @@ type Model =
       Form: Form
       Regions: Picker
       Doc: DocView
+      /// Guide's page; its scroll position.
+      Guide: DocView
       Format: ManifestFormat
       Dialog: Dialog option
       /// What the last action did, on the left of the status line.
@@ -76,7 +81,7 @@ type Model =
 /// The components' options and the small drawing helpers the tabs share.
 module Model =
 
-    let tabs = [ OverviewTab; TableTab; DeployTab; ManifestTab ]
+    let tabs = [ OverviewTab; TableTab; DeployTab; ManifestTab; GuideTab ]
 
     let tabName (t: Tab) : string =
         match t with
@@ -84,12 +89,13 @@ module Model =
         | TableTab -> "Table"
         | DeployTab -> "Deploy"
         | ManifestTab -> "Manifest"
+        | GuideTab -> "Guide"
 
     /// A tab by the letter Alt opens it with: the first letter of its name.
     let tabByLetter (letter: string) : Tab option =
         tabs |> List.tryFind (fun t -> (tabName t).Substring(0, 1).ToLowerInvariant() = letter.ToLowerInvariant())
 
-    /// The tab bar: no number keys (1-4 are the program's, whatever has the focus), a rule under it when there is
+    /// The tab bar: no number keys (1-5 are the program's, whatever has the focus), a rule under it when there is
     /// room for one.
     let tabOptions (size: Size) : TabsOptions<Tab> =
         { Tabs.options tabName with
@@ -105,6 +111,7 @@ module Model =
         | TableTab -> [ Pane.Grid; Pane.Filter ]
         | DeployTab -> [ Pane.Form; Pane.Regions ]
         | ManifestTab -> [ Pane.Doc ]
+        | GuideTab -> [ Pane.Guide ]
 
     // ---- glyphs and colour ----------------------------------------------------------------------------------
 

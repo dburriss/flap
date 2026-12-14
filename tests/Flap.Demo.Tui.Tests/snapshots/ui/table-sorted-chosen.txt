@@ -1,5 +1,5 @@
 | File  View  Help                                                               |
-| Overview [Table] Deploy  Manifest |
+| Overview [Table] Deploy  Manifest  Guide |
 |────────────────────────────────────────────────────────────────────────────────|
 |/ press / to filter|
 |    Service    Region    Status ▼    Latency  Version|

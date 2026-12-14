@@ -1,0 +1,25 @@
+| File  View  Help                                                               |
+| Overview  Table  Deploy  Manifest [Guide]|
+|────────────────────────────────────────────────────────────────────────────────|
+|Guide  fleet-console.md|
+|# The fleet console                                                            █|
+|                                                                               █|
+|You are reading Markdown, coloured by `MarkdownHighlight` and shown in a       █|
+|`DocView`: the same view the Manifest tab uses for YAML and JSON.              █|
+|Scroll with Up and Down (or `j` and `k`), PgUp and PgDn, Home and End, or the  █|
+|mouse wheel.                                                                   █|
+|                                                                               │|
+|## Moving around                                                               │|
+|                                                                               │|
+|- **Tabs.** `1` to `5`, or Alt plus `O`, `T`, `D`, `M`, `G`, or click a tab.   │|
+|The focus lands on the tab's content.                                          │|
+|- **Panes.** `Tab` and `Shift+Tab` move between the panes of a tab. A click    │|
+|focuses the pane under it.                                                     │|
+|- **Menu.** `F10`, or Alt plus `F`, `V`, `H`, or click the bar. The arrows     │|
+|choose, `Enter` runs, `Esc` closes.                                            │|
+|- **Back out.** `Esc` goes up one level: a dialog, a menu, a field.            │|
+|- **Quit.** `q` quits, except while you type in a field. `Ctrl+C` always does. │|
+|                                                                               │|
+|## The tabs                                                                    │|
+| Guide: how to use the con…           q quit  ? help  ↑↓ scroll  PgUp/PgDn page |
+no cursor

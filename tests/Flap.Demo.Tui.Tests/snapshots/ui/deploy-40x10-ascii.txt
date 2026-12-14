@@ -1,5 +1,5 @@
 | File  View  Help                       |
-| Overview  Table [Deploy] Manifest |
+|< Table [Deploy] Manifest  Guide |
 |  Services  [web        ] > (x) eu-west|
 |  Version   [1.4.3      ]   ( ) eu-north|
 |  Canary    ( )             ( ) us-east|

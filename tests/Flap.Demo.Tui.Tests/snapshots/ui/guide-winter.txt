@@ -1,0 +1,13 @@
+|\e[1;4;7;38;2;236;239;244m File \e[0m\e[1;4;7;38;2;236;239;244m View \e[0m\e[1;4;7;38;2;236;239;244m Help \e[0m\e[1;4;7;38;2;236;239;244m                                          \e[0m|
+|\e[38;2;157;169;189m Overview \e[0m\e[38;2;157;169;189m Table \e[0m\e[38;2;157;169;189m Deploy \e[0m\e[38;2;157;169;189m Manifest \e[0m\e[38;2;190;157;184m[Guide]\e[0m|
+|\e[1;4;38;2;236;239;244mGuide\e[0m  \e[38;2;157;169;189mfleet-console.md\e[0m|
+|\e[38;2;157;169;189m#\e[0m \e[1;4;38;2;236;239;244mThe fleet console\e[0m                                        \e[38;2;190;157;184m█\e[0m|
+|                                                           \e[38;2;157;169;189m│\e[0m|
+|You are reading Markdown, coloured by \e[38;2;163;190;140m`MarkdownHighlight`\e[0m  \e[38;2;157;169;189m│\e[0m|
+|and shown in a \e[38;2;163;190;140m`DocView`\e[0m: the same view the Manifest tab\e[0m   \e[38;2;157;169;189m│\e[0m|
+|uses for YAML and JSON.                                    \e[38;2;157;169;189m│\e[0m|
+|Scroll with Up and Down (or \e[38;2;163;190;140m`j`\e[0m and \e[38;2;163;190;140m`k`\e[0m), PgUp and PgDn,\e[0m   \e[38;2;157;169;189m│\e[0m|
+|Home and End, or the mouse wheel.                          \e[38;2;157;169;189m│\e[0m|
+|                                                           \e[38;2;157;169;189m│\e[0m|
+|\e[7;38;2;143;188;187m 12 services: 9 heal…             q quit  ? help  ↑↓ scroll \e[0m|
+no cursor

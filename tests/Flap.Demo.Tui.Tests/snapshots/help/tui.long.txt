@@ -10,7 +10,7 @@ Commands:
 
 Options:
   -t, --tab <TAB>  The tab to start on [default: overview] [possible values:
-                   overview, table, deploy, manifest]
+                   overview, table, deploy, manifest, guide]
       --ascii      Draw with ASCII symbols and borders
   -h, --help       Print help (see a summary with '-h')
   -V, --version    Print version

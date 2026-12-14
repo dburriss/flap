@@ -2,9 +2,9 @@
 ///
 /// A menu bar, the tab bar, the active tab's content and a status line. Keys go, in order: to an open dialog, to an
 /// open menu, to the menu's own keys (F10, Alt+F/V/H), Alt+letter for a tab, Tab and Shift+Tab between the tab's
-/// panes, the program's shortcuts (`q`, `?`, `1`-`4`, `/`, `d`, `m`; not while typing in a field, see
+/// panes, the program's shortcuts (`q`, `?`, `1`-`5`, `/`, `d`, `m`; not while typing in a field, see
 /// `Focus.isShortcut`), and last to the focused pane through its tab (`Overview`, `TableTab`, `DeployTab`,
-/// `ManifestTab`). The mouse goes to an open dialog or menu, then to whatever is under it.
+/// `ManifestTab`, `GuideTab`). The mouse goes to an open dialog or menu, then to whatever is under it.
 module Tui.Cli.Console.Ui
 
 open Flap.Console
@@ -27,6 +27,7 @@ let menus: Menu<MenuCommand> list =
             MenuBar.itemWithHint "Table" "2" (Go TableTab)
             MenuBar.itemWithHint "Deploy" "3" (Go DeployTab)
             MenuBar.itemWithHint "Manifest" "4" (Go ManifestTab)
+            MenuBar.itemWithHint "Guide" "5" (Go GuideTab)
             MenuBar.separator
             MenuBar.item "Manifest as YAML" (ShowFormat Yaml)
             MenuBar.item "Manifest as JSON" (ShowFormat Json) ]
@@ -44,7 +45,7 @@ let helpLines (look: Look) : string list =
     [ section "Anywhere"
       key "q" "quit (Ctrl+C always quits)"
       key "?" "this help"
-      key "1 2 3 4" "switch tab (or Alt+O, Alt+T, Alt+D, Alt+M, or click a tab)"
+      key "1-5" "switch tab (or Alt+O, Alt+T, Alt+D, Alt+M, Alt+G, or click a tab)"
       key "Tab" "next pane (Shift+Tab goes back)"
       key "Esc" "back out one level"
       key "F10" "the menu (or Alt+F, Alt+V, Alt+H, or click it)"
@@ -72,6 +73,9 @@ let helpLines (look: Look) : string list =
       key "f" "switch between YAML and JSON (or click it)"
       key lr "the previous or next service"
       key "PgUp PgDn" "scroll a page (Home, End, the wheel)"
+      ""
+      section "Guide"
+      key (ud + " j k") "scroll the page (PgUp PgDn, Home, End, the wheel)"
       ""
       "The mouse works everywhere: click a tab, a pane, a row, a header, a field, a button or a menu; the wheel scrolls what is under it." ]
 
@@ -149,6 +153,7 @@ let private contentOf (env: Env) (m: Model) (width: int) (height: int) : Region 
     | TableTab -> TableTab.region env m width height
     | DeployTab -> DeployTab.region env m width height
     | ManifestTab -> ManifestTab.region env m width height
+    | GuideTab -> GuideTab.region env m width height
 
 /// Whether the focus is in a text field, so `q`, digits and letters are text there.
 let capturesText (env: Env) (m: Model) : bool =
@@ -169,11 +174,12 @@ let hints (env: Env) (m: Model) : string list =
             | TableTab -> TableTab.hints env m
             | DeployTab -> DeployTab.hints env m
             | ManifestTab -> ManifestTab.hints env m
+            | GuideTab -> GuideTab.hints env m
 
         if capturesText env m then
             own
         else
-            StatusLine.merge (StatusLine.merge [ "q quit"; "? help" ] own) [ "Tab pane"; "1-4 tab"; "F10 menu" ]
+            StatusLine.merge (StatusLine.merge [ "q quit"; "? help" ] own) [ "Tab pane"; "1-5 tab"; "F10 menu" ]
 
 let private statusLine (env: Env) (m: Model) (width: int) : string =
     let all = hints env m
@@ -224,6 +230,7 @@ let private switchTo (env: Env) (tab: Tab) (m: Model) : Model =
         | TableTab -> "Table: Space chooses rows, d deploys them"
         | DeployTab -> "Deploy: Tab or click a field to change it"
         | ManifestTab -> "manifest of " + (selected env m).Name
+        | GuideTab -> "Guide: how to use the console"
 
     { enter tab m with Note = note }
 
@@ -279,7 +286,8 @@ let private shortcut (env: Env) (p: KeyPress) (m: Model) : (Model * Cmd<unit>) o
         | "1"
         | "2"
         | "3"
-        | "4" -> Some(switchTo env (tabAt (int c.[0] - int '1')) m, Cmd.none)
+        | "4"
+        | "5" -> Some(switchTo env (tabAt (int c.[0] - int '1')) m, Cmd.none)
         | "/" -> Some({ enter TableTab m with Focus = Pane.Filter; Note = "type to filter, Enter or Esc to go back to the rows" }, Cmd.none)
         | "d" when tabOf m <> DeployTab -> Some(deploy env m, Cmd.none)
         | "m" -> Some(manifest env m, Cmd.none)
@@ -308,6 +316,7 @@ let private onPaneKey (env: Env) (p: KeyPress) (m: Model) : Model =
     | TableTab -> TableTab.onKey env p m
     | DeployTab -> DeployTab.onKey env b p m
     | ManifestTab -> ManifestTab.onKey env b p m
+    | GuideTab -> GuideTab.onKey env b p m
 
 let onKey (env: Env) (p: KeyPress) (m: Model) : Model * Cmd<unit> =
     match m.Dialog with
@@ -389,6 +398,7 @@ let onMouse (env: Env) (e: MouseEvent) (m: Model) : Model * Cmd<unit> =
                 | TableTab -> TableTab.onMouse env b e m, Cmd.none
                 | DeployTab -> DeployTab.onMouse env b e m, Cmd.none
                 | ManifestTab -> ManifestTab.onMouse env b e m, Cmd.none
+                | GuideTab -> GuideTab.onMouse env b e m, Cmd.none
 
 // ---- paste ----------------------------------------------------------------------------------------------------
 
@@ -422,6 +432,7 @@ let init (env: Env) (start: Start) (size: Size) : Model =
       Form = Form.init (DeployTab.formOptions env [])
       Regions = Picker.empty
       Doc = DocView.empty
+      Guide = DocView.empty
       Format = Yaml
       Dialog = None
       Note = note }

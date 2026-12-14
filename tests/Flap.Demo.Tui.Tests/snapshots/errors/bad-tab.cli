@@ -1,6 +1,6 @@
 $ tui --tab logs
 ? 2
 --- stderr
-error: invalid value 'logs' for '--tab': expected one of: overview, table, deploy, manifest
+error: invalid value 'logs' for '--tab': expected one of: overview, table, deploy, manifest, guide
 
 Usage: tui [OPTIONS] [COMMAND]

@@ -56,6 +56,7 @@ let private context (argv: string list) : Context =
 let ``the mappers: the start tab, the list query`` () =
     Assert.Equal({ Tab = OverviewTab }, ConsoleCli.map (context []))
     Assert.Equal({ Tab = ManifestTab }, ConsoleCli.map (context [ "--tab"; "manifest" ]))
+    Assert.Equal({ Tab = GuideTab }, ConsoleCli.map (context [ "--tab"; "guide" ]))
     let q = ListCli.map (context [ "list"; "-s"; "down"; "-o"; "yaml" ])
     Assert.Equal({ ListCli.Query.Status = Some Down; ListCli.Query.Format = OutputFormat.Yaml }, q)
 

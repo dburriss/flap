@@ -54,11 +54,13 @@ let ``Tab and Shift+Tab move between the panes`` () =
 // --- tabs ------------------------------------------------------------------------------------------------------
 
 [<Fact>]
-let ``1 to 4, Alt+letter and a click switch tabs, with the focus on the new tab's content`` () =
+let ``1 to 5, Alt+letter and a click switch tabs, with the focus on the new tab's content`` () =
     Assert.Equal(TableTab, Model.tabOf (run 80 24 [ key "2" ]).Model)
     Assert.Equal(Pane.Grid, (run 80 24 [ key "2" ]).Model.Focus)
     Assert.Equal(ManifestTab, Model.tabOf (run 80 24 [ alt "m" ]).Model)
     Assert.Equal(DeployTab, Model.tabOf (run 80 24 [ alt "d" ]).Model)
+    Assert.Equal(GuideTab, Model.tabOf (run 80 24 [ key "5" ]).Model)
+    Assert.Equal(GuideTab, Model.tabOf (run 80 24 [ alt "g" ]).Model)
     let first = last (run 80 24 [])
     let r = run 80 24 [ clickOn "Manifest" first ]
     Assert.Equal(ManifestTab, Model.tabOf r.Model)
@@ -206,6 +208,40 @@ let ``the manifest is highlighted in the theme`` () =
     let r = runFrom winter { Tab = ManifestTab } 60 12 []
     verify "ui/manifest-winter.txt" (styledText (last r))
 
+// --- guide -----------------------------------------------------------------------------------------------------
+
+[<Fact>]
+let ``the guide shows its Markdown, scrolls, and a click or key lands on the page`` () =
+    let r = run 80 24 [ key "5" ]
+    Assert.Equal(GuideTab, Model.tabOf r.Model)
+    Assert.Equal(Pane.Guide, r.Model.Focus)
+    Assert.Contains("# The fleet console", screen r)
+    Assert.Contains("fleet-console.md", screen r)
+    Assert.Equal(0, r.Model.Guide.Scroll)
+    Assert.True((run 80 24 [ key "5"; press KeyCode.PageDown ]).Model.Guide.Scroll > 0)
+    Assert.Equal(3, (run 80 24 [ key "5"; wheelDown 20 10 ]).Model.Guide.Scroll)
+    // the page's scroll does not touch the manifest's
+    Assert.Equal(0, (run 80 24 [ key "5"; press KeyCode.PageDown ]).Model.Doc.Scroll)
+    verify "ui/guide-80x24.txt" (frameText (last r))
+
+[<Fact>]
+let ``the guide is highlighted as Markdown in the theme`` () =
+    let winter = envWith { Ask.defaultLook ColourLevel.TrueColour with Theme = Theme.winter }
+    let r = runFrom winter { Tab = GuideTab } 60 12 []
+    verify "ui/guide-winter.txt" (styledText (last r))
+
+[<Fact>]
+let ``the guide names every tab and its keys`` () =
+    for tab in Model.tabs do
+        Assert.Contains("**" + Model.tabName tab + "**", GuideTab.text)
+
+    for letter in [ "O"; "T"; "D"; "M"; "G" ] do
+        Assert.Contains("`" + letter + "`", GuideTab.text)
+
+[<Fact>]
+let ``the guide's text is lossless Markdown: it highlights back to itself`` () =
+    Assert.Equal(GuideTab.text, Width.stripAnsi (String.concat "\n" (GuideTab.lines { plain with Level = ColourLevel.TrueColour; Theme = Theme.winter })))
+
 // --- menu ------------------------------------------------------------------------------------------------------
 
 [<Fact>]
@@ -245,7 +281,7 @@ let ``the help scrolls on a short terminal, by keys and the wheel`` () =
     let wheeled = run 40 10 [ key "?"; wheelDown 20 5 ]
     Assert.Contains("Help 4-9/", screen wheeled)
     let ended = run 40 10 [ key "?"; press KeyCode.End ]
-    Assert.Contains("Help 55-60/60", screen ended)
+    Assert.Contains("Help 60-65/65", screen ended)
 
 // --- sizes and glyphs ------------------------------------------------------------------------------------------
 
@@ -258,6 +294,17 @@ let ``small and large terminals, and a resize, keep every part on screen`` () =
     let resized = run 80 24 [ resize 40 10; key "2" ]
     Assert.Equal(10, (last resized).Lines.Length)
     Assert.Contains("q quit", statusLine resized)
+
+[<Fact>]
+let ``the guide fits every terminal size and glyph set, and the status line keeps its first two hints`` () =
+    for glyphs in [ GlyphSet.Unicode; GlyphSet.Ascii ] do
+        for w, h in [ 20, 6; 40, 10; 80, 24; 160, 50 ] do
+            let r = runFrom (envWith { plain with Glyphs = glyphs }) { Tab = GuideTab } w h [ key "j"; press KeyCode.End ]
+            Assert.Equal(h, (last r).Lines.Length)
+            Assert.True((last r).Lines |> List.forall (fun l -> Width.display l <= w), sprintf "%dx%d too wide" w h)
+
+    let line = statusLine (run 40 10 [ key "5" ])
+    Assert.StartsWith("q quit  ? help", line.Substring(line.IndexOf "q quit"))
 
 [<Fact>]
 let ``the themed first frame in ASCII`` () =

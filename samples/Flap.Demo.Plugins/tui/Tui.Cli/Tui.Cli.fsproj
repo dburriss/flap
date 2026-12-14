@@ -41,6 +41,7 @@
     <Compile Include="Console/TableTab.fs" />
     <Compile Include="Console/DeployTab.fs" />
     <Compile Include="Console/ManifestTab.fs" />
+    <Compile Include="Console/GuideTab.fs" />
     <Compile Include="Console/Ui.fs" />
     <Compile Include="Console/ConsoleCli.fs" />
     <Compile Include="Cli.fs" />

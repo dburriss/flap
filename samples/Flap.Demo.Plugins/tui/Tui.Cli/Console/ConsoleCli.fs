@@ -9,7 +9,7 @@ open Tui.Cli.Console
 /// `flap-demo tui` opens it. Without a terminal (piped, redirected, CI) it prints what `tui list` prints instead.
 module ConsoleCli =
 
-    let private tabNames = [ "overview", OverviewTab; "table", TableTab; "deploy", DeployTab; "manifest", ManifestTab ]
+    let private tabNames = [ "overview", OverviewTab; "table", TableTab; "deploy", DeployTab; "manifest", ManifestTab; "guide", GuideTab ]
 
     let private tab: ArgKey<Tab> =
         Arg.create "tab"
