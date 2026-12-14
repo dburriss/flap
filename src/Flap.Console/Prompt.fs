@@ -322,6 +322,81 @@ module Ask =
               HideCursor = false
               Reset = id }
 
+    // ---- toggle ------------------------------------------------------------------------------------------
+
+    /// A yes/no choice shown as two labels side by side: the arrow keys (or `h`/`l`, Tab) move the highlight
+    /// and Enter takes it. `y` and `n` still answer at once, whatever the labels are.
+    module Toggle =
+
+        /// What to ask, which choice is highlighted first and how the two choices are labelled.
+        type Config =
+            { Message: string
+              Default: bool
+              Yes: string
+              No: string }
+
+        /// Ask `message` with the labels `Yes` and `No`; the highlight starts on `defaultValue`.
+        let config (message: string) (defaultValue: bool) : Config =
+            { Message = message
+              Default = defaultValue
+              Yes = "Yes"
+              No = "No" }
+
+        /// Label the two choices, the answering one first: `withLabels "Delete" "Keep"`. The first label is
+        /// the `true` answer.
+        let withLabels (yes: string) (no: string) (cfg: Config) : Config = { cfg with Yes = yes; No = no }
+
+        /// The state is whether the first choice is highlighted. Left and `h` highlight the first choice,
+        /// Right and `l` the second, Tab flips; Enter takes the highlighted one, `y` and `n` answer at once,
+        /// Ctrl+C and Escape cancel. Pure.
+        let update (_: Config) (key: Key) (first: bool) : PromptStep<bool, bool> =
+            match key with
+            | Key.Left
+            | Key.Character 'h' -> PromptStep.Continue true
+            | Key.Right
+            | Key.Character 'l' -> PromptStep.Continue false
+            | Key.Tab -> PromptStep.Continue(not first)
+            | Key.Character('y' | 'Y') -> PromptStep.Done true
+            | Key.Character('n' | 'N') -> PromptStep.Done false
+            | Key.Enter -> PromptStep.Done first
+            | Key.Ctrl 'c'
+            | Key.Escape -> PromptStep.Abort
+            | _ -> PromptStep.Continue first
+
+        // The highlighted label is reversed; without colour it is wrapped in brackets instead, so the choice
+        // still shows in plain output.
+        let private choice (look: Look) (highlighted: bool) (label: string) : string =
+            if highlighted then
+                if look.Level = NoColour then
+                    "[" + label + "]"
+                else
+                    themed look ThemeElement.Accent Style.inverse (" " + label + " ")
+            elif look.Level = NoColour then
+                " " + label + " "
+            else
+                dim look (" " + label + " ")
+
+        let viewLook (cfg: Config) (look: Look) (width: int) (first: bool) : string list =
+            let head = questionMark look + " " + paint look Style.bold cfg.Message + "  "
+            let room = max 2 (width - 1 - Width.display ("? " + cfg.Message + "  "))
+            let each = max 1 ((room - 5) / 2)
+            let fit label = Width.truncateWith (sym look Symbol.Ellipsis) each label
+            [ head + choice look first (fit cfg.Yes) + " " + choice look (not first) (fit cfg.No) ]
+
+        /// As `viewLook`, with the default theme at colour level `level`.
+        let view (cfg: Config) (level: ColourLevel) (width: int) (first: bool) : string list =
+            viewLook cfg (defaultLook level) width first
+
+        let machine (cfg: Config) : PromptMachine<bool, bool> =
+            { Title = cfg.Message
+              Init = cfg.Default
+              Update = update cfg
+              View = viewLook cfg
+              Answer = (fun yes -> if yes then cfg.Yes else cfg.No)
+              Fallback = (fun () -> Ok cfg.Default)
+              HideCursor = true
+              Reset = (fun _ -> cfg.Default) }
+
     // ---- password ----------------------------------------------------------------------------------------
 
     /// A secret: typed characters are masked (or not shown at all), and the prompt can ask for the value a
@@ -856,6 +931,10 @@ module Ask =
 
     /// Ask a yes/no question; Enter takes the default.
     let confirm (e: PromptEnv) (cfg: Confirm.Config) : Result<bool, PromptError> = run e (Confirm.machine cfg)
+
+    /// Ask a yes/no question as two labels side by side; the arrow keys move the highlight and Enter takes
+    /// it (`y` and `n` answer at once). Without a terminal the default is taken.
+    let toggle (e: PromptEnv) (cfg: Toggle.Config) : Result<bool, PromptError> = run e (Toggle.machine cfg)
 
     /// Use `value` when it is there (the argument was given), otherwise ask. This is "pass `--name` or
     /// answer the prompt":

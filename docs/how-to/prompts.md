@@ -56,6 +56,21 @@ Ask.confirm env (Ask.Confirm.config "Continue?" true)     // [Y/n]
 ? Overwrite? [y/N] ›             →   ✔ Overwrite? › No
 ```
 
+## Ask yes or no with a toggle
+
+```fsharp
+Ask.toggle env (Ask.Toggle.config "Overwrite?" false)
+Ask.toggle env (Ask.Toggle.config "Delete it?" false |> Ask.Toggle.withLabels "Delete" "Keep")
+```
+
+The two choices sit side by side with one highlighted (reversed; with no colour it is wrapped in brackets):
+
+```
+? Overwrite?   Yes  [No]          →   ✔ Overwrite? › No
+```
+
+Left and Right (or `h` and `l`, or Tab) move the highlight and Enter takes it. The highlight starts on the default. `y` and `n` still answer at once, whatever the labels say: the first label is the `true` answer. `Ask.Toggle.withLabels yes no` renames the two choices, and the collapsed line shows the chosen label. Without a terminal the default is taken, as for `Ask.confirm`; use `Ask.confirm` when you want the plain `[y/N]` line.
+
 ## Pick from a list
 
 ```fsharp
@@ -209,7 +224,7 @@ let env = Ask.env term input
 Ask.text env (Ask.Text.config "Name")   // Ok "Devon"
 ```
 
-`Ask.Text.update`, `Ask.Text.view` and the other prompts' `update` and `view` (`Ask.Select`, `Ask.MultiSelect`, `Ask.Confirm`) are pure and can be called directly. `Ask.run env machine` runs any `PromptMachine` you build yourself.
+`Ask.Text.update`, `Ask.Text.view` and the other prompts' `update` and `view` (`Ask.Select`, `Ask.MultiSelect`, `Ask.Confirm`, `Ask.Toggle`) are pure and can be called directly. `Ask.run env machine` runs any `PromptMachine` you build yourself.
 
 ## Fable
 

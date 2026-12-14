@@ -567,6 +567,7 @@ let ``everything the prompts write on an ASCII terminal is 7-bit`` () =
     run [ Key.Character ' '; Key.Enter ] (fun e -> Ask.multiSelect e (Ask.MultiSelect.config "F" id [ "a"; "b" ]) |> ignore)
     run (typed "abc" @ [ Key.Enter ]) (fun e -> Ask.password e (Ask.Password.config "Token") |> ignore)
     run [ Key.Enter ] (fun e -> Ask.confirm e (Ask.Confirm.config "Sure" true) |> ignore)
+    run [ Key.Right; Key.Enter ] (fun e -> Ask.toggle e (Ask.Toggle.config "Sure" true) |> ignore)
 
 [<Fact>]
 let ``a cancelled prompt on a Unicode terminal keeps its middle dot`` () =

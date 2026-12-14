@@ -188,6 +188,93 @@ let ``confirm cancels on escape and ctrl+c`` () =
         Assert.Equal(Error PromptError.Cancelled, Ask.confirm env (Ask.Confirm.config "Go?" true))
         Assert.EndsWith("✘ Go? · cancelled\n", out ())
 
+let showCursor = "\u001b[?25h"
+
+// ---- toggle --------------------------------------------------------------------------------------------
+
+[<Fact>]
+let ``toggle takes the default on Enter and shows both labels`` () =
+    let env, out = keysEnv [ Key.Enter ]
+    Assert.Equal(Ok false, Ask.toggle env (Ask.Toggle.config "Overwrite?" false))
+    Assert.Contains("? Overwrite?   Yes  [No]", out ())
+    Assert.EndsWith("✔ Overwrite? › No\n" + showCursor, out ())
+
+[<Fact>]
+let ``toggle moves the highlight with the arrows, h, l and Tab`` () =
+    for keys, expected in
+        [ [ Key.Right; Key.Enter ], false
+          [ Key.Left; Key.Enter ], true
+          [ Key.Character 'l'; Key.Enter ], false
+          [ Key.Character 'h'; Key.Enter ], true
+          [ Key.Tab; Key.Enter ], false
+          [ Key.Tab; Key.Tab; Key.Enter ], true ] do
+        let env, _ = keysEnv keys
+        Assert.Equal(Ok expected, Ask.toggle env (Ask.Toggle.config "Go?" true))
+
+[<Fact>]
+let ``toggle redraws the highlight as it moves`` () =
+    let env, out = keysEnv [ Key.Right; Key.Enter ]
+    Ask.toggle env (Ask.Toggle.config "Go?" true) |> ignore
+    Assert.Contains("[Yes]  No ", out ())
+    Assert.Contains(" Yes  [No]", out ())
+
+[<Fact>]
+let ``toggle answers on y and n whatever is highlighted`` () =
+    for k, expected in [ 'y', true; 'Y', true; 'n', false; 'N', false ] do
+        let env, _ = keysEnv [ Key.Character k ]
+        Assert.Equal(Ok expected, Ask.toggle env (Ask.Toggle.config "Go?" (not expected)))
+
+[<Fact>]
+let ``toggle ignores other keys`` () =
+    let env, _ = keysEnv [ Key.Character 'x'; Key.Up; Key.Down; Key.Enter ]
+    Assert.Equal(Ok true, Ask.toggle env (Ask.Toggle.config "Go?" true))
+
+[<Fact>]
+let ``toggle cancels on escape and ctrl+c`` () =
+    for k in [ Key.Escape; Key.Ctrl 'c' ] do
+        let env, out = keysEnv [ k ]
+        Assert.Equal(Error PromptError.Cancelled, Ask.toggle env (Ask.Toggle.config "Go?" true))
+        Assert.EndsWith("✘ Go? · cancelled\n" + showCursor, out ())
+
+[<Fact>]
+let ``toggle withLabels shows and answers with the custom labels`` () =
+    let cfg = Ask.Toggle.config "Delete it?" false |> Ask.Toggle.withLabels "Delete" "Keep"
+    let env, out = keysEnv [ Key.Enter ]
+    Assert.Equal(Ok false, Ask.toggle env cfg)
+    Assert.Contains(" Delete  [Keep]", out ())
+    Assert.EndsWith("✔ Delete it? › Keep\n" + showCursor, out ())
+    let env, out = keysEnv [ Key.Left; Key.Enter ]
+    Assert.Equal(Ok true, Ask.toggle env cfg)
+    Assert.EndsWith("✔ Delete it? › Delete\n" + showCursor, out ())
+
+[<Fact>]
+let ``toggle view reverses the highlighted label when colour is on`` () =
+    let cfg = Ask.Toggle.config "Go?" true
+    let on = Ask.Toggle.view cfg Colour16 40 true |> String.concat ""
+    let off = Ask.Toggle.view cfg Colour16 40 false |> String.concat ""
+    Assert.Contains("\u001b[", on)
+    Assert.NotEqual<string>(on, off)
+    Assert.Equal<string list>([ "? Go?  [Yes]  No " ], Ask.Toggle.view cfg NoColour 40 true)
+
+[<Fact>]
+let ``toggle view shortens long labels to fit`` () =
+    let cfg = Ask.Toggle.config "Go?" true |> Ask.Toggle.withLabels (String('a', 60)) (String('b', 60))
+    for line in Ask.Toggle.view cfg NoColour 30 true do
+        Assert.True(Width.display line < 30, line)
+
+[<Fact>]
+let ``off a terminal toggle takes its default`` () =
+    let env, out = envWith false [] []
+    Assert.Equal(Ok true, Ask.toggle env (Ask.Toggle.config "Go?" true))
+    Assert.Equal("", out ())
+
+[<Fact>]
+let ``Ask on a pipe answers toggle from a line`` () =
+    for line, expected in [ "y", true; "n", false; "", false ] do
+        let env, _ = envWith false [] [ line ]
+        let env = env |> Ask.withNonInteractive NonInteractive.Ask
+        Assert.Equal(Ok expected, Ask.toggle env (Ask.Toggle.config "Go?" false))
+
 // ---- not interactive -----------------------------------------------------------------------------------
 
 [<Fact>]

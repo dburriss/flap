@@ -478,6 +478,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.password env cfg` | `Result<string, PromptError>` | Secret input, masked by default (`cfg` from `Ask.Password.config message`). Never defaulted: no terminal is `NotInteractive` |
 | `Ask.editor env cfg` | `Result<string, PromptError>` | .NET only. Press Enter, edit a temp file in `$VISUAL` / `$EDITOR`, get the text back (`cfg` from `Ask.Editor.config message`). Needs a terminal |
 | `Ask.confirm env cfg` | `Result<bool, PromptError>` | Yes/no (`cfg` from `Ask.Confirm.config message defaultValue`) |
+| `Ask.toggle env cfg` | `Result<bool, PromptError>` | Yes/no as two highlighted labels (`cfg` from `Ask.Toggle.config message defaultValue`) |
 | `Ask.ifMissing value ask` | `Result<'T, PromptError>` | `Ok v` for `Some v`, otherwise `ask ()`. Arg or prompt |
 | `Ask.run env machine` | `Result<'a, PromptError>` | Run any `PromptMachine` |
 | `Ask.describe error` | `string` | A sentence for a `PromptError` |
@@ -491,6 +492,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Editor.command lookup isWindows` / `split command` / `edit launcher command cfg` / `askWith launcher command env cfg` | | .NET only. Pick the editor command, split it into program and arguments, edit a file through a `Launcher`, or run the whole prompt with one (tests) |
 | `Ask.Password.init` / `update` / `view` / `machine` | | The pure state machine: validation, then the confirmation step |
 | `Ask.Confirm.config`, `hint`, `update`, `view` | | `[Y/n]` / `[y/N]`; `y`/`n` answer at once |
+| `Ask.Toggle.config`, `withLabels yes no`, `update`, `view` | | Arrows, `h`/`l` and Tab move the highlight, Enter takes it; `y`/`n` answer at once |
 | `Viewport.windowStart count page cursor` | `int` | The first row of the `page`-row window that keeps `cursor` in view, roughly centred; 0 when everything fits. Pure, shared by the select prompts and reusable by other list widgets |
 | `Viewport.navigate page count cursor key` | `int option` | The new cursor for Up/Down (wrapping), PageUp/PageDown (clamped), Home or End; `None` for any other key or an empty list |
 | `Viewport.filter label items query` | `(int * 'a) list` | Items (with their index in the full list) whose label contains `query`, case-insensitively, prefix matches first; empty query keeps all |
