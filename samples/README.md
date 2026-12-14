@@ -15,6 +15,7 @@ Run the commands from the repository root. Everything after `--` goes to the sam
 | [ops](#flapdemopluginsops) | `flap-demo-ops` | Use cases that report progress and ask questions without knowing about the console |
 | [tui](#flapdemopluginstui) | `flap-demo-tui` | A full-screen fleet console (Flap.Tui): tabs, table, form, document view, mouse |
 | [Flap.Fable](#flapfable) | `fable-sample` | Flap compiled to JavaScript with Fable |
+| [console-prompts.fsx](console-prompts.fsx) | `dotnet fsi samples/console-prompts.fsx` | A script, no project: every Flap.Console prompt (text, password, yes/no, Yes/No toggle, select, multi-select) and a spinner. Build `src/Flap.Console` first (see the header) |
 
 ## Flap.Sample
 
