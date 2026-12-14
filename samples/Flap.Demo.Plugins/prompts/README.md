@@ -14,7 +14,7 @@
 | Create? | confirm |
 | Provisioning | a spinner per step, then a progress bar across the chosen features |
 
-It ends with a summary (`--output text`), or JSON or YAML (`-o json`, `-o yaml`), highlighted on a terminal and plain when piped. `ask <text|password|confirm|select|multiselect>` tries one prompt on its own.
+It ends with a summary (`--output text`), or JSON or YAML (`-o json`, `-o yaml`), highlighted on a terminal and plain when piped. `ask <text|password|confirm|toggle|select|multiselect>` tries one prompt on its own.
 
 ```
 dotnet run --project samples/Flap.Demo.Plugins/prompts/Prompts.Cli                       # the wizard

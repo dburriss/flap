@@ -7,11 +7,12 @@ module AskOne =
         | Text
         | Password
         | Confirm
+        | Toggle
         | Select
         | MultiSelect
 
     let kinds =
-        [ "text", Text; "password", Password; "confirm", Confirm; "select", Select; "multiselect", MultiSelect ]
+        [ "text", Text; "password", Password; "confirm", Confirm; "toggle", Toggle; "select", Select; "multiselect", MultiSelect ]
 
     let names = kinds |> List.map fst
 
@@ -34,6 +35,10 @@ module AskOne =
                 | Unavailable _ -> InputNeeded("password", Onboard.passwordHint)
                 | other -> Stopped other)
         | Confirm -> ask.Confirm "Do you like prompts?" true |> stopped |> Result.map (fun b -> if b then "yes" else "no")
+        | Toggle ->
+            ask.Toggle { Label = "Delete the demo account?"; Yes = "Delete"; No = "Keep"; Default = false }
+            |> stopped
+            |> Result.map (fun b -> if b then "delete" else "keep")
         | Select -> ask.Choose { Label = "Favourite colour"; Options = colours; Default = "blue" } |> stopped
         | MultiSelect ->
             ask.ChooseMany { Label = "Colours you can live with"; Options = colours; Selected = [ "green"; "blue" ] }

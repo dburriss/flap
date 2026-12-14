@@ -3,8 +3,8 @@ Try one prompt on its own and print the answer
 Usage: prompts ask [OPTIONS] <KIND>
 
 Arguments:
-  <KIND>  Which prompt to try [possible values: text, password, confirm, select,
-          multiselect]
+  <KIND>  Which prompt to try [possible values: text, password, confirm, toggle,
+          select, multiselect]
 
 Options:
   -h, --help  Print help (see more with '--help')

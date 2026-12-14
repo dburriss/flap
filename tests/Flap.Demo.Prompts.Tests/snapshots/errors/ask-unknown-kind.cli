@@ -1,6 +1,6 @@
 $ prompts ask slider
 ? 2
 --- stderr
-error: invalid value 'slider' for '<KIND>': expected one of: text, password, confirm, select, multiselect
+error: invalid value 'slider' for '<KIND>': expected one of: text, password, confirm, toggle, select, multiselect
 
 Usage: prompts ask [OPTIONS] <KIND>

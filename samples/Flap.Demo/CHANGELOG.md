@@ -7,6 +7,8 @@ and the `flap-demo-prompts` and `flap-demo-ops` binaries. They share one version
 ## [Unreleased]
 
 ### Added
+- `flap-demo-prompts ask toggle` tries the new `Ask.toggle` prompt: a Yes/No choice drawn as two labels (Delete / Keep)
+  with the highlight moved by the arrow keys.
 - `flap-demo view` shows Markdown (`.md`, `.markdown`, or `--format markdown`, which stdin needs since it is only
   guessed as JSON or YAML), highlighted in the theme with `MarkdownHighlight`.
 - `flap-demo tui` has a fifth tab, Guide (`5`, Alt+G, `--tab guide`): a short guide to using the console, written in

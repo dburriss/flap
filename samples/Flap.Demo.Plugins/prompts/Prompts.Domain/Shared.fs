@@ -41,6 +41,13 @@ type SecretQuestion =
       Confirm: bool
       Validate: string -> Result<string, string> }
 
+/// A yes/no question shown as two labelled choices; `Yes` is the `true` answer.
+type ToggleQuestion =
+    { Label: string
+      Yes: string
+      No: string
+      Default: bool }
+
 type ChooseQuestion =
     { Label: string
       Options: string list
@@ -56,6 +63,7 @@ type Ask =
     { Text: TextQuestion -> Result<string, Stop>
       Secret: SecretQuestion -> Result<string, Stop>
       Confirm: string -> bool -> Result<bool, Stop>
+      Toggle: ToggleQuestion -> Result<bool, Stop>
       Choose: ChooseQuestion -> Result<string, Stop>
       ChooseMany: ChooseManyQuestion -> Result<string list, Stop> }
 

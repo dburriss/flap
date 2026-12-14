@@ -30,6 +30,10 @@ module ConsolePorts =
                 let cfg = if q.Confirm then Ask.Password.withConfirm cfg else cfg
                 Ask.password env cfg |> result
           Confirm = fun label dflt -> Ask.confirm env (Ask.Confirm.config label dflt) |> result
+          Toggle =
+            fun q ->
+                let cfg = Ask.Toggle.config q.Label q.Default |> Ask.Toggle.withLabels q.Yes q.No
+                Ask.toggle env cfg |> result
           Choose =
             fun q ->
                 let cfg = Ask.Select.config q.Label id q.Options

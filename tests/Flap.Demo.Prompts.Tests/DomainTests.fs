@@ -9,12 +9,14 @@ type Script() =
     let texts = System.Collections.Generic.Queue<string>()
     let secrets = System.Collections.Generic.Queue<string>()
     let confirms = System.Collections.Generic.Queue<bool>()
+    let toggles = System.Collections.Generic.Queue<bool>()
     let choices = System.Collections.Generic.Queue<string>()
     let manys = System.Collections.Generic.Queue<string list>()
     member _.Asked = List.ofSeq asked
     member s.Text(a: string) = texts.Enqueue a; s
     member s.Secret(a: string) = secrets.Enqueue a; s
     member s.Confirm(a: bool) = confirms.Enqueue a; s
+    member s.Toggle(a: bool) = toggles.Enqueue a; s
     member s.Choose(a: string) = choices.Enqueue a; s
     member s.Many(a: string list) = manys.Enqueue a; s
 
@@ -26,6 +28,7 @@ type Script() =
         { Text = fun q -> next texts q.Label |> Result.bind (fun a -> q.Validate a |> Result.mapError Unavailable)
           Secret = fun q -> next secrets q.Label |> Result.bind (fun a -> q.Validate a |> Result.mapError Unavailable)
           Confirm = fun label _ -> next confirms label
+          Toggle = fun q -> next toggles q.Label
           Choose = fun q -> next choices q.Label
           ChooseMany = fun q -> next manys q.Label }
 
@@ -50,7 +53,7 @@ let private none: Onboard.Command =
 
 let private noAsk: Ask =
     let no _ = failwith "must not ask"
-    { Text = no; Secret = no; Confirm = (fun _ _ -> no ()); Choose = no; ChooseMany = no }
+    { Text = no; Secret = no; Confirm = (fun _ _ -> no ()); Toggle = no; Choose = no; ChooseMany = no }
 
 [<Fact>]
 let ``the wizard asks for what is missing, in order, and provisions`` () =
@@ -174,8 +177,9 @@ let ``ask one never prints a password`` () =
 
 [<Fact>]
 let ``ask one answers each kind`` () =
-    let s = Script().Text("a@b.co").Confirm(false).Choose("red").Many([ "red"; "blue" ])
+    let s = Script().Text("a@b.co").Confirm(false).Toggle(true).Choose("red").Many([ "red"; "blue" ])
     Assert.Equal(Ok "a@b.co", AskOne.handle s.Ask { Kind = AskOne.Text })
     Assert.Equal(Ok "no", AskOne.handle s.Ask { Kind = AskOne.Confirm })
+    Assert.Equal(Ok "delete", AskOne.handle s.Ask { Kind = AskOne.Toggle })
     Assert.Equal(Ok "red", AskOne.handle s.Ask { Kind = AskOne.Select })
     Assert.Equal(Ok "red, blue", AskOne.handle s.Ask { Kind = AskOne.MultiSelect })
