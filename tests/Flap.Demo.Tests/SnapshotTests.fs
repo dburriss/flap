@@ -12,6 +12,7 @@ let private world () =
     w.Files.["config.json"] <- """{"name":"flap","tags":["cli","fsharp"],"n":2.5,"ok":true}"""
     w.Files.["config.yaml"] <- "# settings\nname: flap\ntags: [cli, fsharp]\n"
     w.Files.["notes.txt"] <- "hello"
+    w.Files.["notes.md"] <- "# Notes\n\nSome **bold** text, `code` and a [link](https://x.y).\n\n- one\n- two\n"
     w.Stdin <- "a: 1\n"
     w
 
@@ -31,6 +32,7 @@ let ``what each command prints`` () =
           "view-json", [ "view"; "config.json" ]
           "view-json-pretty", [ "view"; "config.json"; "--pretty" ]
           "view-yaml", [ "view"; "config.yaml" ]
+          "view-markdown", [ "view"; "notes.md" ]
           "view-stdin", [ "view"; "-" ]
           "view-unknown-format", [ "view"; "notes.txt" ]
           "view-missing", [ "view"; "nope.json" ] ]

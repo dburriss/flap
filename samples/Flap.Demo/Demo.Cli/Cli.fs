@@ -21,7 +21,7 @@ let private welcome (missing: DefaultPlugin list) (ctx: Context) =
     ctx.Out(
         "flap-demo: a tour of Flap. Try:\n"
         + "  flap-demo theme          choose a theme, with a live preview\n"
-        + "  flap-demo view FILE      show JSON or YAML, highlighted\n"
+        + "  flap-demo view FILE      show JSON, YAML or Markdown, highlighted\n"
         + "  flap-demo setup          install the default plugins\n"
         + "Run 'flap-demo --help' for every command.\n"
     )
@@ -36,7 +36,7 @@ let rec root (deps: Deps) : App =
     let savedTheme = deps.Settings.Load().Theme |> Option.bind Theme.tryFind |> Option.defaultValue Theme.defaultTheme
     Command.create Host.Name
     |> Command.version Host.Version
-    |> Command.about "A tour of Flap: themes, highlighted JSON and YAML, progress and plugins"
+    |> Command.about "A tour of Flap: themes, highlighted JSON, YAML and Markdown, progress and plugins"
     |> (if missing.IsEmpty then id else Command.afterHelp ("Note: " + setupHint missing))
     |> Command.subcommand (ThemeCli.command deps)
     |> Command.subcommand (ViewCli.command deps)

@@ -1,0 +1,9 @@
+$ flap-demo view notes.md
+? 0
+--- stdout
+# Notes
+
+Some **bold** text, `code` and a [link](https://x.y).
+
+- one
+- two

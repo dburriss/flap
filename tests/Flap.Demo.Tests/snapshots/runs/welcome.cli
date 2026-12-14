@@ -3,7 +3,7 @@ $ flap-demo
 --- stdout
 flap-demo: a tour of Flap. Try:
   flap-demo theme          choose a theme, with a live preview
-  flap-demo view FILE      show JSON or YAML, highlighted
+  flap-demo view FILE      show JSON, YAML or Markdown, highlighted
   flap-demo setup          install the default plugins
 Run 'flap-demo --help' for every command.
 --- stderr

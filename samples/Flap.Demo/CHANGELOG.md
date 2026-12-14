@@ -6,6 +6,10 @@ and the `flap-demo-prompts` and `flap-demo-ops` binaries. They share one version
 
 ## [Unreleased]
 
+### Added
+- `flap-demo view` shows Markdown (`.md`, `.markdown`, or `--format markdown`, which stdin needs since it is only
+  guessed as JSON or YAML), highlighted in the theme with `MarkdownHighlight`.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

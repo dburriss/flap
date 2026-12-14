@@ -28,6 +28,12 @@ let ``an unknown theme is refused and nothing is saved`` () =
 let ``the extension says the format`` (path: string, json: bool) =
     Assert.Equal(Some(if json then Json else Yaml), ViewDocument.byExtension path)
 
+[<Theory>]
+[<InlineData("README.md")>]
+[<InlineData("dir/Notes.MD")>]
+[<InlineData("a.markdown")>]
+let ``Markdown has its own extensions`` (path: string) = Assert.Equal(Some Markdown, ViewDocument.byExtension path)
+
 [<Fact>]
 let ``an extension the demo does not know has no format`` () = Assert.Equal(None, ViewDocument.byExtension "notes.txt")
 
@@ -36,6 +42,8 @@ let ``stdin is JSON when it starts with a brace or bracket, else YAML`` () =
     Assert.Equal(Json, ViewDocument.sniff "  {\"a\": 1}")
     Assert.Equal(Json, ViewDocument.sniff "[1]")
     Assert.Equal(Yaml, ViewDocument.sniff "a: 1")
+    // a `#` line is a heading in Markdown and a comment in YAML, so Markdown is never guessed
+    Assert.Equal(Yaml, ViewDocument.sniff "# Title\n\ntext")
 
 [<Fact>]
 let ``the default plugins are tui, prompts and ops, pinned to the release of the set`` () =

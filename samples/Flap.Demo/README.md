@@ -6,7 +6,7 @@
 dotnet tool install -g Flap.Demo
 flap-demo setup            # install the default plugins: tui, prompts and ops
 flap-demo theme            # choose a theme, previewing each one as you move to it
-flap-demo view config.yaml # JSON or YAML, highlighted in the theme (plain when piped)
+flap-demo view README.md   # JSON, YAML or Markdown, highlighted in the theme (plain when piped)
 ```
 
 - `theme list`, `theme set <THEME>` and `theme preview [THEME...]` work without a prompt. The theme is saved in

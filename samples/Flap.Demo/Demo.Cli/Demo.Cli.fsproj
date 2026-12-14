@@ -22,7 +22,7 @@
     <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
     <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <Description>A tour of Flap, the F# command line parser: themes, highlighted JSON and YAML, progress, and plugins installed from NuGet and GitHub releases.</Description>
+    <Description>A tour of Flap, the F# command line parser: themes, highlighted JSON, YAML and Markdown, progress, and plugins installed from NuGet and GitHub releases.</Description>
   </PropertyGroup>
 
   <ItemGroup>

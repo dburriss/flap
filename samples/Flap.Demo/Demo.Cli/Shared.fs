@@ -44,7 +44,7 @@ module Output =
     let private tipFor (e: DomainError) : string option =
         match e with
         | UnknownTheme(_, known) -> Some("the themes are " + String.concat ", " known)
-        | UnknownFormat _ -> Some "say which with --format json or --format yaml"
+        | UnknownFormat _ -> Some "say which with --format json, --format yaml or --format markdown"
         | _ -> None
 
     let private codeOf (e: DomainError) : int =
