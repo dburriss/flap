@@ -1,6 +1,6 @@
 # Draw charts and highlight JSON
 
-Charts and highlighted JSON are strings built from data and a width, so they go wherever text goes: in a panel, a region or a grid cell. The functions are in the [Charts reference](../reference/charts.md).
+Charts and highlighted JSON (or YAML, or Markdown) are strings built from data and a width, so they go wherever text goes: in a panel, a region or a grid cell. The functions are in the [Charts reference](../reference/charts.md).
 
 ## Chart durations and sizes
 
@@ -160,6 +160,18 @@ term.Write(JsonHighlight.renderThemed term.Theme term.ColourLevel json + "\n")
 │ }                                        │
 ╰──────────────────────────────────────────╯
 ```
+
+## Highlight Markdown, for example for a `DocView`
+
+`MarkdownHighlight` works like `JsonHighlight`: the same `renderThemed`, `renderStyled` and `renderWrapped`, and the same lenient behaviour, so a half-typed document is fine. Highlight the text, split it into lines and give them to a `DocView` from `Flap.Tui` (which takes lines that are already styled):
+
+```fsharp
+let lines =
+    MarkdownHighlight.renderThemed term.Theme term.ColourLevel markdown
+    |> fun s -> s.Split('\n')
+```
+
+Use `renderWrapped` instead when the text is shown at a width of your own: `MarkdownHighlight.renderWrapped MarkdownStyle.themed term.Theme term.ColourLevel width markdown` closes the styles at the end of every line and opens them again on the next, so a wrapped bold span or code block never colours what follows. See the [Charts reference](../reference/charts.md#markdown-highlighting) for what it colours and what it leaves alone.
 
 ## Related
 

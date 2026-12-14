@@ -53,6 +53,7 @@
     <Compile Include="Sparkline.fs" />
     <Compile Include="JsonHighlight.fs" />
     <Compile Include="YamlHighlight.fs" />
+    <Compile Include="MarkdownHighlight.fs" />
     <Compile Include="FigletData.fs" />
     <Compile Include="Figlet.fs" />
     <Compile Include="CalendarDate.fs" />

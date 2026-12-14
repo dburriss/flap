@@ -1,6 +1,6 @@
 # Charts reference
 
-Bar charts, stacked breakdowns, sparklines and JSON highlighting in `Flap.Console`. Like the [layout](layout.md) components they are pure: data in, string out, the width passed in. Every example below was produced by running the code. For tasks see [Draw charts and highlight JSON](../how-to/charts.md).
+Bar charts, stacked breakdowns, sparklines and JSON, YAML and Markdown highlighting in `Flap.Console`. Like the [layout](layout.md) components they are pure: data in, string out, the width passed in. Every example below was produced by running the code. For tasks see [Draw charts and highlight JSON](../how-to/charts.md).
 
 ## Bar chart
 
@@ -383,13 +383,86 @@ Keys use the theme's `Info`, strings `Success`, numbers `Warning`, booleans and 
 
 It is a line scanner, not a parser, and lenient: invalid YAML, tabs, odd indentation, unterminated quotes and empty input never throw, the pieces of `tokens` join back to the input, and stripping the ANSI codes from a rendering gives the input exactly. The only state it carries from one line to the next is whether a block scalar is open and how deep a flow collection is nested, so a quoted scalar ends at its line (a continuation line is read as plain) and a multi-line plain scalar is read as separate scalars. Nothing recurses.
 
+## Markdown highlighting
+
+`MarkdownHighlight` colours Markdown text the way `JsonHighlight` colours JSON: `tokens`, `renderStyled`, `renderThemed` and `renderWrapped`, hand-written with no Markdown library, no reflection and no dependency on `Flap`. There is no `pretty`. Its lines are what a [`DocView`](tui.md#docview) takes.
+
+```fsharp
+MarkdownHighlight.renderThemed Theme.defaultTheme level "# Flap\n\nA **pipe-friendly** CLI parser, see [docs](https://x.y) and `Flap.run`.\n- fast\n- *small*\n"
+```
+
+At `NoColour` the result is the input:
+
+```
+# Flap
+
+A **pipe-friendly** CLI parser, see [docs](https://x.y) and `Flap.run`.
+- fast
+- *small*
+```
+
+At `Colour16` with the default theme the same text carries these codes (`␛` is the escape character):
+
+```
+␛[2m#␛[0m ␛[1;4mFlap␛[0m
+
+A ␛[36m**pipe-friendly**␛[0m CLI parser, see ␛[2m[␛[0m␛[4;36mdocs␛[0m␛[2m](␛[0m␛[2mhttps://x.y␛[0m␛[2m)␛[0m and ␛[32m`Flap.run`␛[0m.
+␛[2m-␛[0m fast
+␛[2m-␛[0m ␛[36m*small*␛[0m
+```
+
+`MarkdownHighlight.tokens` returns `(MarkdownTokenKind * string) list`; used qualified:
+
+| Kind | What it is |
+|---|---|
+| `HeadingMarker`, `Heading level` | the `#`s, and the text of the heading with its level (1 to 6; the text is not scanned for emphasis) |
+| `Emphasis`, `Strong` | `*x*` or `_x_`, and `**x**`, `__x__` or `***x***`, delimiters included |
+| `Code` | an inline code span, backticks included (any run length: ``` ``a`b`` ```) |
+| `CodeFence`, `CodeBlock` | a fence line with its info string (```` ```json ````, `~~~`), and each line of the body (one kind: no language highlighting) |
+| `QuoteMarker`, `ListMarker` | each `>`, and a bullet (`-`, `*`, `+`) or a number with `.` or `)` |
+| `LinkText`, `LinkDestination`, `Image`, `Punctuation` | the text of `[text](dest)`, its destination (a title stays with it), the alt text of `![alt](dest)`, and the `[`, `](`, `)`, `![` around them |
+| `Rule` | a thematic break (`---`, `***`, `_ _ _`) or the rule row of a table (`\|---\|:-:\|`) |
+| `TablePipe` | each `\|` of a table row (a line that starts or ends with `\|`, or has ` \| ` in it) |
+| `Html` | an inline tag or autolink: `<b>`, `</b>`, `<https://x.y>` |
+| `FrontMatter` | every line of YAML front matter, delimiters included (only when the text starts with `---` and a closing `---` or `...` follows) |
+| `Text`, `Space` | everything else, and spaces, tabs and line breaks |
+
+```
+HeadingMarker  "##"
+Heading 2      "Hi *there*"
+QuoteMarker    ">"
+Punctuation    "["
+LinkText       "a"
+Punctuation    "]("
+LinkDestination "b"
+Punctuation    ")"
+```
+
+(That is `tokens "## Hi *there*\n> [a](b)\n"`, without the `Space` pieces.)
+
+Headings use the theme's `Header`, emphasis `Placeholder`, strong `Accent`, code (inline and fenced) `Success`, link text `Link`, images `Info`, HTML `Tip`, and heading markers, quote and list markers, fences, rules, table pipes, link punctuation and destinations and front matter `Muted` (`MarkdownStyle.themed`). Pass your own `MarkdownStyle` (`MdHeadingLook`, `MdHeadingMarkerLook`, `MdEmphasisLook`, `MdStrongLook`, `MdCodeLook`, `MdFenceLook`, `MdCodeBlockLook`, `MdQuoteLook`, `MdListMarkerLook`, `MdLinkTextLook`, `MdLinkDestinationLook`, `MdImageLook`, `MdRuleLook`, `MdTablePipeLook`, `MdHtmlLook`, `MdFrontMatterLook`, `MdPunctuationLook`, each a `TableLook option`; builders `MarkdownStyle.empty`, `headings`, `headingMarkers`, `emphasis`, `strong`, `code`, `fences`, `codeBlocks`, `quotes`, `listMarkers`, `linkTexts`, `linkDestinations`, `images`, `rules`, `tablePipes`, `html`, `frontMatter`, `punctuation`) to `renderStyled`.
+
+`renderWrapped style theme level width markdown` wraps to a width like the JSON one, closing the styles at the end of each line and opening them again on the next so colour never leaks, and is the one function that does not keep the text exactly. At `NoColour` and width 24, `"A **pipe-friendly** parser, with `Flap.run` and a [link](https://example.com)."` becomes:
+
+```
+A **pipe-friendly**
+parser, with `Flap.run`
+and a
+[link](https://example.c
+om).
+```
+
+It is a line scanner, not a parser, and lenient: half-typed Markdown never throws (an unclosed `**` or backtick is plain text, a fence that never closes runs to the end, a link cut short is plain text), the pieces of `tokens` join back to the input, and stripping the ANSI codes from a rendering gives the input exactly. The state it carries from one line to the next is whether a fenced code block is open and whether the text started with front matter. Inline markup is found within one line and one level deep (an emphasis inside a strong span is part of the strong span), and every search is remembered, so a long line of unmatched openers is still scanned once. Nothing recurses, so nesting depth is no limit. Not covered: setext headings (`Title` over `=====`), indented code blocks, reference links and their definitions, strikethrough, and a fence inside a block quote.
+
+The body of a fenced block is a single `CodeBlock` kind for now. Colouring a `json` or `yaml` block with `JsonHighlight` or `YamlHighlight` would be a small addition (both are pure and sit earlier in the compile order), but it is not done.
+
 ## Styling and the width rule
 
 Like the layout components, each chart has a plain `render` and a `renderStyled` / `renderThemed` taking a style, a `Theme` and a `ColourLevel`. Layout is decided on plain text and styles are applied afterwards, so widths never change with colour, and at `NoColour` the styled result equals the plain one. Styles are `TableLook` values (`TableLook.Fixed style` or `TableLook.Themed element`).
 
 ## Related
 
-- [Draw charts and highlight JSON](../how-to/charts.md)
+- [Draw charts and highlight JSON](../how-to/charts.md) (and YAML and Markdown)
 - [Layout reference](layout.md): panels, grids and regions that hold a chart
 - [Themes](themes.md)
 - [FIGlet reference](figlet.md): large banner text

@@ -299,7 +299,7 @@ The active tab is drawn `[Label]` (accent colour when focused) and the others ` 
 
 ### DocView
 
-A scrollable, read-only view of a document given as lines that are already styled, so any highlighter can feed it (`JsonHighlight` and `YamlHighlight` from `Flap.Console`, see the [Charts reference](charts.md#json-highlighting); a `Markup` render; plain text). Use `renderThemed` for a line-per-line result, or `renderWrapped` when you want the colour to survive your own wrapping. Scrolling depends on how many rows the lines wrap to, which depends on the width, so `update` takes the width and height the view is drawn in (from `Layout.box`).
+A scrollable, read-only view of a document given as lines that are already styled, so any highlighter can feed it (`JsonHighlight`, `YamlHighlight` and `MarkdownHighlight` from `Flap.Console`, see the [Charts reference](charts.md#json-highlighting) and its [Markdown section](charts.md#markdown-highlighting); a `Markup` render; plain text). Use `renderThemed` for a line-per-line result, or `renderWrapped` when you want the colour to survive your own wrapping. Scrolling depends on how many rows the lines wrap to, which depends on the width, so `update` takes the width and height the view is drawn in (from `Layout.box`).
 
 `DocViewOptions` (`DocView.options` wraps, with a scrollbar, no vi keys, `WheelStep = 3`):
 

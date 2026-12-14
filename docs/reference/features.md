@@ -165,6 +165,7 @@ A standalone package: use it without Flap for your own output. See [Colour outpu
 | ANSI-aware word wrap with hanging indents | `Width.wrap`, `wrapIndented` |
 | Highlight and pretty-print JSON | `JsonHighlight` ([reference](charts.md)) |
 | Highlight YAML (comments, keys, scalars, anchors, tags, flow and block scalars) | `YamlHighlight` ([reference](charts.md)) |
+| Highlight Markdown (headings, emphasis, code, fences, quotes, lists, links, tables, HTML, front matter) | `MarkdownHighlight` ([reference](charts.md#markdown-highlighting)) |
 | Big banner text from FIGlet fonts, nine bundled | `Figlet.render`, `Figlet.renderThemed` ([how-to](../how-to/banners.md)) |
 
 ## Flap.Console: tables and layout

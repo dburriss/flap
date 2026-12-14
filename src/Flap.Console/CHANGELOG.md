@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `MarkdownHighlight` module (`tokens`, `renderStyled`, `renderThemed`, `renderWrapped`) with `MarkdownTokenKind` and `MarkdownStyle`: syntax highlighting for Markdown text, the counterpart of `JsonHighlight` and `YamlHighlight`, and a source of lines for `Flap.Tui`'s `DocView`. It colours headings, emphasis, strong, inline code, fenced code blocks, block quote and list markers, links and images, thematic breaks, table pipes and rules, inline HTML, and YAML front matter. Lenient (never throws), lossless and linear on long or deeply nested input, with no dependency on `Flap` or any Markdown library.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
