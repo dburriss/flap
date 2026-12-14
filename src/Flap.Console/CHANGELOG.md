@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 
 - `Ask.toggle` and the `Ask.Toggle` module (`config`, `withLabels`, `update`, `view`): a yes/no prompt drawn as two labels side by side with one highlighted. Left/Right, `h`/`l` and Tab move the highlight, Enter takes it and `y`/`n` still answer at once; `withLabels "Delete" "Keep"` renames the choices. It takes its default when there is no terminal, like `Ask.confirm`.
