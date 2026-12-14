@@ -6,6 +6,8 @@ and the `flap-demo-prompts` and `flap-demo-ops` binaries. They share one version
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 - `flap-demo-prompts ask toggle` tries the new `Ask.toggle` prompt: a Yes/No choice drawn as two labels (Delete / Keep)
   with the highlight moved by the arrow keys.

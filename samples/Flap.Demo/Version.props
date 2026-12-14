@@ -4,10 +4,9 @@
        flap-demo-ops binaries (GitHub release assets), all released together by the tag flap-demo-v<Version>.
        `./publish.sh demo` bumps this file (and the constants that repeat it); a test in Flap.Demo.Tests checks they agree. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
-    <PackageReleaseNotes>`flap-demo`, a .NET tool touring Flap: `theme` (choose a theme with a live preview; `list`, `set` and `preview`
-`flap-demo-tui`, a .NET tool and `flap-demo` plugin (`nuget:Flap.Demo.Tui`): a full-screen fleet console built with
-`flap-demo-prompts`, a `flap-demo` plugin (`gh:dburriss/flap`, a native binary on the GitHub Release): an onboarding
-`flap-demo-ops`, a `flap-demo` plugin (`ghcli:dburriss/flap`, a native binary on the GitHub Release): `fetch`,</PackageReleaseNotes>
+    <Version>0.2.0</Version>
+    <PackageReleaseNotes>`flap-demo-prompts ask toggle` tries the new `Ask.toggle` prompt: a Yes/No choice drawn as two labels (Delete / Keep)
+`flap-demo view` shows Markdown (`.md`, `.markdown`, or `--format markdown`, which stdin needs since it is only
+`flap-demo tui` has a fifth tab, Guide (`5`, Alt+G, `--tab guide`): a short guide to using the console, written in</PackageReleaseNotes>
   </PropertyGroup>
 </Project>

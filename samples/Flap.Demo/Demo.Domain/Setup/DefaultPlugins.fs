@@ -22,7 +22,7 @@ module DefaultPlugins =
     /// `./publish.sh demo` rewrites it on a release and a test (`Flap.Demo.Tests`) fails when they differ. The host's
     /// `Host.Version` is this constant.
     [<Literal>]
-    let Version = "0.1.0"
+    let Version = "0.2.0"
 
     /// The tag of the release: every package of the repository is tagged on its own, so a GitHub source is pinned to
     /// its tag ("the latest release" of the repository could be another package's). A NuGet source is pinned to the
