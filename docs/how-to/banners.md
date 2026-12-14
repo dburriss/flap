@@ -98,4 +98,4 @@ match Figlet.parse (System.IO.File.ReadAllText "doom.flf") with
 
 - [FIGlet reference](../reference/figlet.md)
 - [Themes](../reference/themes.md)
-- [Draw charts and highlight JSON](charts.md)
+- [Draw charts](charts.md)

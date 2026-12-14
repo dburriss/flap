@@ -563,9 +563,9 @@ Pure renderers that return strings and take the width, all ANSI-aware and wide-c
 | `Region` | `leaf name size draw`, `leafIn name size draw` (width, height), `unboundedHeight`, `row gap regions`, `column gap regions`, `sized`, `render region width`, `renderIn region width height`, `measure`; `RegionSize` (`Fixed`, `Ratio`, `Fill`; used qualified) |
 | `Bullets` | `item`, `leaf`, `ofStrings`, `render`, `renderWith`, `renderStyled` (`BulletStyle`), `renderThemed`; `BulletOptions` (`symbols`, `numbered`, `numberedBy`, `custom`, `startAt`, `gap`, `ascii`), `NumberStyle` (`Decimal`, `Paren`, `Alpha`, `Roman`, `Dotted`), `BulletMarker` |
 
-### `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight`, `YamlHighlight`, `MarkdownHighlight` (charts)
+### `BarChart`, `Breakdown`, `Sparkline`, `JsonHighlight`, `YamlHighlight`, `MarkdownHighlight` (charts and highlighters)
 
-Pure renderers like the layout ones (data in, string out, width passed in, a `renderStyled` / `renderThemed` equal to the plain output at `NoColour`). See the [Charts reference](charts.md) and [Draw charts and highlight JSON](../how-to/charts.md).
+Pure renderers like the layout ones (data in, string out, width passed in, a `renderStyled` / `renderThemed` equal to the plain output at `NoColour`). See the [Charts reference](charts.md), the [Highlighting reference](highlighting.md), [Draw charts](../how-to/charts.md) and [Highlight JSON and Markdown](../how-to/highlight-text.md).
 
 | Module | What it does |
 |---|---|

@@ -163,9 +163,9 @@ A standalone package: use it without Flap for your own output. See [Colour outpu
 | Symbols (`✔ ✘ ⚠ ℹ →`) with ASCII fallbacks | `Symbols.glyph`, `[icon=success]`, `GlyphSet` |
 | Display width by grapheme cluster (emoji, flags, CJK, combining marks; Unicode 17) | `Width` ([explanation](../explanation/how-width-is-measured.md)) |
 | ANSI-aware word wrap with hanging indents | `Width.wrap`, `wrapIndented` |
-| Highlight and pretty-print JSON | `JsonHighlight` ([reference](charts.md)) |
-| Highlight YAML (comments, keys, scalars, anchors, tags, flow and block scalars) | `YamlHighlight` ([reference](charts.md)) |
-| Highlight Markdown (headings, emphasis, code, fences, quotes, lists, links, tables, HTML, front matter) | `MarkdownHighlight` ([reference](charts.md#markdown-highlighting)) |
+| Highlight and pretty-print JSON | `JsonHighlight` ([reference](highlighting.md)) |
+| Highlight YAML (comments, keys, scalars, anchors, tags, flow and block scalars) | `YamlHighlight` ([reference](highlighting.md)) |
+| Highlight Markdown (headings, emphasis, code, fences, quotes, lists, links, tables, HTML, front matter) | `MarkdownHighlight` ([reference](highlighting.md#markdown-highlighting)) |
 | Big banner text from FIGlet fonts, nine bundled | `Figlet.render`, `Figlet.renderThemed` ([how-to](../how-to/banners.md)) |
 
 ## Flap.Console: tables and layout
