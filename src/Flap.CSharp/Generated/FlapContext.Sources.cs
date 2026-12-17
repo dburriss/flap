@@ -26,4 +26,22 @@ public static partial class FlapContext
 
     /// <summary>Where the config value of arg <paramref name="id"/> was loaded from, such as a file path. <c>null</c> unless its source is <c>Config</c>.</summary>
     public static string? SourceOrigin(this global::Flap.Context ctx, string id) => Owner(ctx, id)?.SourceOrigin(id);
+
+    /// <summary>What was typed for arg <paramref name="id"/> on the command line, on any command in the chain, in command line order: one list of values per appearance. Empty for a value from the environment, config or a default, and when nothing was typed.</summary>
+    public static global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.IReadOnlyList<string>> Occurrences(this global::Flap.Context ctx, string id)
+    {
+        // What was typed is recorded where it was typed, which is not always the command that holds the value: a global
+        // arg typed before the subcommand is on the root. So collect the appearances of the whole chain, by position.
+        var found = new global::System.Collections.Generic.List<(int Position, global::System.Collections.Generic.IReadOnlyList<string> Values)>();
+        foreach (var m in ctx.Chain)
+        {
+            foreach (var o in m.OccurrenceList(id))
+            {
+                found.Add((o.Position, o.Values));
+            }
+        }
+
+        found.Sort((a, b) => a.Position.CompareTo(b.Position));
+        return found.ConvertAll(f => f.Values);
+    }
 }

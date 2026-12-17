@@ -427,7 +427,16 @@ let private valueSourceFiles () : (string * string) list =
     ctx.AppendLine("    /// <summary>Where the value of arg <paramref name=\"id\"/> came from, on the nearest command that has one: the command line, the environment, config or its default. <c>null</c> when no command has a value for it.</summary>") |> ignore
     ctx.AppendLine("    public static ValueSourceKind? Source(this global::Flap.Context ctx, string id) => Owner(ctx, id)?.Source(id);").AppendLine() |> ignore
     ctx.AppendLine($"    /// <summary>Where the config value of arg <paramref name=\"id\"/> was loaded from, such as a file path. <c>null</c> unless its source is <c>{withOrigin.Name}</c>.</summary>") |> ignore
-    ctx.AppendLine("    public static string? SourceOrigin(this global::Flap.Context ctx, string id) => Owner(ctx, id)?.SourceOrigin(id);") |> ignore
+    ctx.AppendLine("    public static string? SourceOrigin(this global::Flap.Context ctx, string id) => Owner(ctx, id)?.SourceOrigin(id);").AppendLine() |> ignore
+    ctx.AppendLine("    /// <summary>What was typed for arg <paramref name=\"id\"/> on the command line, on any command in the chain, in command line order: one list of values per appearance. Empty for a value from the environment, config or a default, and when nothing was typed.</summary>") |> ignore
+    ctx.AppendLine("    public static global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.IReadOnlyList<string>> Occurrences(this global::Flap.Context ctx, string id)").AppendLine("    {") |> ignore
+    ctx.AppendLine("        // What was typed is recorded where it was typed, which is not always the command that holds the value: a global").AppendLine("        // arg typed before the subcommand is on the root. So collect the appearances of the whole chain, by position.") |> ignore
+    ctx.AppendLine("        var found = new global::System.Collections.Generic.List<(int Position, global::System.Collections.Generic.IReadOnlyList<string> Values)>();") |> ignore
+    ctx.AppendLine("        foreach (var m in ctx.Chain)").AppendLine("        {") |> ignore
+    ctx.AppendLine("            foreach (var o in m.OccurrenceList(id))").AppendLine("            {") |> ignore
+    ctx.AppendLine("                found.Add((o.Position, o.Values));").AppendLine("            }") |> ignore
+    ctx.AppendLine("        }").AppendLine() |> ignore
+    ctx.AppendLine("        found.Sort((a, b) => a.Position.CompareTo(b.Position));").AppendLine("        return found.ConvertAll(f => f.Values);").AppendLine("    }") |> ignore
     ctx.AppendLine("}") |> ignore
     [ "Generated/ValueSourceKind.cs", header (kinds.ToString())
       "Generated/FlapMatches.Sources.cs", header (sb.ToString())

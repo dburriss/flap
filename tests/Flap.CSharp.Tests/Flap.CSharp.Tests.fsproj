@@ -18,6 +18,7 @@
     <Compile Include="ParseErrorTests.fs" />
     <Compile Include="MatchesSourceTests.fs" />
     <Compile Include="ContextSourceTests.fs" />
+    <Compile Include="ContextOccurrencesTests.fs" />
     <Compile Include="BehaviourParity.fs" />
   </ItemGroup>
 
