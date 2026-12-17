@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="SurfaceParity.fs" />
     <Compile Include="GeneratedCodeTests.fs" />
+    <Compile Include="GeneratorMappingTests.fs" />
     <Compile Include="NoFSharpLeaks.fs" />
     <Compile Include="ResultTests.fs" />
     <Compile Include="ParseErrorTests.fs" />

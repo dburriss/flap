@@ -54,7 +54,10 @@ let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
 
 /// Members with no generated twin because C# has no good form for them: an option of a generic parameter has
 /// no nullable form. Each has a hand-written twin in a `*.Extras.cs` file (the surface test checks that it exists).
-let private handwritten : Set<string> = set [ "Matches.tryGet"; "Matches.tryGetWith"; "Context.tryGet" ]
+let private handwritten : Set<string> =
+    set [ "Matches.tryGet"; "Matches.tryGetWith"; "Context.tryGet"
+          // Flap.Console: `parent : 'a -> 'k option`.
+          "Tree.ofFlat" ]
 
 let commas (xs: seq<string>) = String.Join(", ", xs)
 let isG (d: Type) (t: Type) = t.IsGenericType && t.GetGenericTypeDefinition() = d
@@ -64,6 +67,8 @@ let isOpt t = isG typedefof<option<_>> t
 let isAsync t = isG typedefof<Async<_>> t
 let isResult (t: Type) = isG typedefof<Result<_, _>> t
 let isTask (t: Type) = isG typedefof<System.Threading.Tasks.Task<_>> t
+/// An F# `seq<'a>`, which is `IEnumerable<'a>` itself (an F# list is a different type, so it is not one of these).
+let isSeq (t: Type) = isG typedefof<System.Collections.Generic.IEnumerable<_>> t
 let isTuple (t: Type) = t.IsGenericType && t.GetGenericTypeDefinition().FullName.StartsWith "System.Tuple`"
 let isUnit (t: Type) = t = typeof<unit>
 let elem (t: Type) = t.GetGenericArguments()[0]
@@ -78,6 +83,12 @@ let rec flat (t: Type) : Type list * Type =
 
 let rec mentionsAsync (t: Type) =
     isAsync t || (t.IsGenericType && t.GetGenericArguments() |> Array.exists mentionsAsync)
+
+/// The type mentions an option of a generic parameter (`'k option`), which has no C# form: `TK?` is not nullable
+/// when `TK` is a value type, so `None` and `Some default` could not be told apart.
+let rec mentionsGenericOption (t: Type) =
+    (isOpt t && (elem t).IsGenericParameter)
+    || (t.IsGenericType && t.GetGenericArguments() |> Array.exists mentionsGenericOption)
 
 let rec raw (t: Type) : string =
     if t = typeof<Void> then "void"
@@ -114,9 +125,11 @@ let rec pubD (inb: bool) (t: Type) : string =
         if isUnitResult t then pubD inb (rB t) + "?"
         else $"global::Flap.CSharp.Result<{pubD inb (rA t)}, {pubD inb (rB t)}>"
     elif isOpt t then
+        // `genModule` checks for this first and names the function; this is the backstop.
         if (elem t).IsGenericParameter then failwithf "option of a generic parameter needs a hand-written twin: %O" t
         pubD inb (elem t) + "?"
     elif isTask t then $"global::System.Threading.Tasks.Task<{pubD inb (elem t)}>"
+    elif isSeq t then $"global::System.Collections.Generic.IEnumerable<{pubD inb (elem t)}>"
     elif isTuple t then "(" + commas (t.GetGenericArguments() |> Array.map (pubD inb)) + ")"
     elif isFunc t then
         let (args, r) = flat t
@@ -127,7 +140,7 @@ let rec pubD (inb: bool) (t: Type) : string =
         else $"global::System.Func<{commas (argText @ [ pubD inb r ])}>"
     else raw t
 
-let rec needsConv (t: Type) = (isTask t && needsConv (elem t)) || isList t || isResult t || isOpt t || isTuple t || isFunc t
+let rec needsConv (t: Type) = ((isTask t || isSeq t) && needsConv (elem t)) || isList t || isResult t || isOpt t || isTuple t || isFunc t
 
 let rec toFs (t: Type) (e: string) : string = conv true t e
 and fromFs (t: Type) (e: string) : string = conv false t e
@@ -159,6 +172,12 @@ and conv (inb: bool) (t: Type) (e: string) : string =
         if not (needsConv et) then e
         elif inb then $"global::Flap.CSharp.Fs.TaskMap<{pubD true et}, {raw et}>({e}, {lam same et})"
         else $"global::Flap.CSharp.Fs.TaskMap<{raw et}, {pubD false et}>({e}, {lam same et})"
+    elif isSeq t then
+        // Both sides are `IEnumerable`: only the elements may need converting, lazily, as F# would.
+        let et = elem t
+        if not (needsConv et) then e
+        elif inb then $"global::Flap.CSharp.Fs.SeqFrom<{pubD true et}, {raw et}>({e}, {lam same et})"
+        else $"global::Flap.CSharp.Fs.SeqTo<{raw et}, {pubD false et}>({e}, {lam same et})"
     elif isTuple t then
         let parts = t.GetGenericArguments() |> Array.mapi (fun i a -> same a $"{e}.Item{i + 1}")
         if inb then $"global::System.Tuple.Create({commas parts})" else $"({commas parts})"
@@ -171,7 +190,9 @@ and conv (inb: bool) (t: Type) (e: string) : string =
             let call =
                 if args = [ typeof<unit> ] then $"{e}()"
                 else $"{e}({commas (List.map2 (fun a v -> fromFs a v) args vars)})"
-            if args = [ typeof<unit> ] then
+            if args = [ typeof<unit> ] && isUnit r then
+                $"global::Microsoft.FSharp.Core.FuncConvert.FromAction(() => {call})"
+            elif args = [ typeof<unit> ] then
                 $"global::Microsoft.FSharp.Core.FuncConvert.FromFunc<{raw r}>(() => {toFs r call})"
             elif isUnit r then
                 $"global::Microsoft.FSharp.Core.FuncConvert.FromAction<{commas (args |> List.map raw)}>(({commas vars}) => {call})"
@@ -180,12 +201,30 @@ and conv (inb: bool) (t: Type) (e: string) : string =
         else
             // F# function -> public Func
             let call =
-                if args = [ typeof<unit> ] then $"{e}.Invoke(null)"
+                if args = [ typeof<unit> ] then $"{e}.Invoke(null!)"
                 else (e, List.zip args vars) ||> List.fold (fun acc (a, v) -> $"{acc}.Invoke({toFs a v})")
             let vars' = if args = [ typeof<unit> ] then [] else vars
             $"(({commas vars'}) => {fromFs r call})"
     else e
 
+/// The C# `where` clauses for the generic parameters of a method, from the IL constraints. F# `equality` and
+/// `comparison` leave none in IL (the F# compiler checks them), so they need none in C# either; `not struct`,
+/// `struct`, `new()` and type constraints do.
+let whereClauses (m: MethodInfo) : string =
+    if not m.IsGenericMethodDefinition then ""
+    else
+        [ for g in m.GetGenericArguments() do
+            let a = g.GenericParameterAttributes
+            let has (f: GenericParameterAttributes) = a.HasFlag f
+            let isStruct = has GenericParameterAttributes.NotNullableValueTypeConstraint
+            let parts =
+                [ if isStruct then "struct"
+                  elif has GenericParameterAttributes.ReferenceTypeConstraint then "class"
+                  for c in g.GetGenericParameterConstraints() do
+                      if not (isStruct && c = typeof<ValueType>) then raw c
+                  if has GenericParameterAttributes.DefaultConstructorConstraint && not isStruct then "new()" ]
+            if not parts.IsEmpty then $" where {gname g.Name} : {commas parts}" ]
+        |> String.concat ""
 
 // ---------------------------------------------------------------- names
 
@@ -205,6 +244,16 @@ let private ident (s: string) =
 let private pascal (s: string) =
     let s = s.Replace("'", "")
     string (Char.ToUpperInvariant s[0]) + s.Substring 1
+
+/// The names that appear more than once among the C# members of one class (by `(C# name, where it came from)`),
+/// or that are the name of the class itself: C# would not compile either. Each clash, described.
+let clashes (csClass: string) (members: (string * string) list) : string list =
+    [ for (name, group) in members |> List.groupBy fst do
+        if group.Length > 1 then
+            let from = group |> List.map snd |> String.concat " and "
+            $"{csClass}.{name}: {from} would both become {name}"
+      for (name, from) in members do
+          if name = csClass then $"{csClass}.{name}: {from} would have the name of its class" ]
 
 // ---------------------------------------------------------------- F# signatures, for the API listing
 
@@ -309,6 +358,8 @@ let private genModule (spec: ModuleSpec) : string * string list =
     sb.AppendLine("#pragma warning disable CS8619").AppendLine().AppendLine("namespace Flap.CSharp;").AppendLine() |> ignore
     sb.AppendLine($"/// <summary>C# twins of the F# <c>{fsName}</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the {fsName.ToLower()} last.</summary>") |> ignore
     sb.AppendLine($"public static partial class {csName}").AppendLine("{") |> ignore
+    // Every C# member written, with the F# member it came from, for the clash check.
+    let written = ResizeArray<string * string>()
     let docLines prefix name =
         match doc spec.Asm prefix typePath name with
         | [] -> [ $"/// <summary>C# twin of <c>{pascal name}</c>.</summary>" ]
@@ -318,10 +369,17 @@ let private genModule (spec: ModuleSpec) : string * string list =
         if mentionsAsync p.PropertyType then listing.Add(line "no C# twin: Async")
         else
             listing.Add(line $"{csName}.{pascal p.Name}")
+            written.Add((pascal p.Name, $"{fsName}.{p.Name}"))
             for l in docLines "P" p.Name do sb.AppendLine("    " + l) |> ignore
             let access = "global::" + typePath + "." + ident p.Name
             let body = fromFs p.PropertyType access
-            sb.AppendLine($"    public static {pubD false p.PropertyType} {pascal p.Name} => {body};").AppendLine() |> ignore
+            if p.CanWrite && not (isNull (p.GetSetMethod())) then
+                // A `let mutable` in the module: C# can set it too.
+                let set = toFs p.PropertyType "value"
+                sb.AppendLine($"    public static {pubD false p.PropertyType} {pascal p.Name}").AppendLine("    {") |> ignore
+                sb.AppendLine($"        get => {body};").AppendLine($"        set => {access} = {set};").AppendLine("    }").AppendLine() |> ignore
+            else
+                sb.AppendLine($"    public static {pubD false p.PropertyType} {pascal p.Name} => {body};").AppendLine() |> ignore
     for m in ms do
         let pars = m.GetParameters()
         let signature = String.Join(" -> ", (if pars.Length = 0 then [ "unit" ] else [] ) @ [ for p in pars -> (let s = fsType p.ParameterType in if isFunc p.ParameterType || isTuple p.ParameterType then "(" + s + ")" else s) ] @ [ fsType m.ReturnType ])
@@ -329,9 +387,14 @@ let private genModule (spec: ModuleSpec) : string * string list =
         if handwritten.Contains($"{fsName}.{m.Name}") then listing.Add(line $"hand-written: {csName}.{pascal m.Name}")
         elif mentionsAsync m.ReturnType || pars |> Array.exists (fun p -> mentionsAsync p.ParameterType) then
             listing.Add(line "no C# twin: Async")
+        elif mentionsGenericOption m.ReturnType || pars |> Array.exists (fun p -> mentionsGenericOption p.ParameterType) then
+            failwith (
+                $"{fsName}.{m.Name} ({spec.Asm.GetName().Name}) takes or gives an option of a generic parameter, which has no C# form: "
+                + $"add \"{fsName}.{m.Name}\" to `handwritten` in Generator.fs and write its twin in {csName}.Extras.cs")
         else
             counter <- 0
             listing.Add(line $"{csName}.{pascal m.Name}")
+            written.Add((pascal m.Name, $"{fsName}.{m.Name}"))
             let gen = if m.IsGenericMethodDefinition then "<" + commas (m.GetGenericArguments() |> Array.map (fun a -> gname a.Name)) + ">" else ""
             let isExt = pars.Length > 0 && pars[pars.Length - 1].ParameterType = subject
             let plist =
@@ -345,7 +408,7 @@ let private genModule (spec: ModuleSpec) : string * string list =
             let call = $"global::{typePath}.{ident m.Name}{gen}({commas argExprs})"
             for l in docLines "M" m.Name do sb.AppendLine("    " + l) |> ignore
             let ret = pubD false m.ReturnType
-            let decl = $"    public static {ret} {pascal m.Name}{gen}({commas plist})"
+            let decl = $"    public static {ret} {pascal m.Name}{gen}({commas plist}){whereClauses m}"
             if m.ReturnType = typeof<Void> then
                 sb.AppendLine(decl).AppendLine("    {").AppendLine($"        {call};").AppendLine("    }").AppendLine() |> ignore
             elif needsConv m.ReturnType then
@@ -354,6 +417,9 @@ let private genModule (spec: ModuleSpec) : string * string list =
             else
                 sb.AppendLine($"{decl} =>").AppendLine($"        {call};").AppendLine() |> ignore
     sb.AppendLine("}") |> ignore
+    match clashes csName (List.ofSeq written) with
+    | [] -> ()
+    | found -> failwith ("C# names clash, so the generated C# would not compile; rename one or list it in `handwritten`:\n  " + String.Join("\n  ", found))
     (headerFor (spec.Asm.GetName().Name) (sb.ToString()), List.ofSeq listing)
 
 // ---------------------------------------------------------------- ParseError, for C# callers
@@ -362,6 +428,8 @@ let private genModule (spec: ModuleSpec) : string * string list =
 /// accessor per kind of field (`Argument`, `Value`, `Reason`, ...) that gives `null` when the case has none, so a
 /// caller never matches on the union. Both are written from the union's cases, so they follow the F# type.
 let private parseErrorFiles () : (string * string) list =
+    // The names invented for lambdas must not depend on which module was generated last.
+    counter <- 0
     let cases = Microsoft.FSharp.Reflection.FSharpType.GetUnionCases typeof<Flap.ParseError>
     let nested (c: Microsoft.FSharp.Reflection.UnionCaseInfo) = "global::Flap.ParseError." + c.Name
     let fieldOf (names: string list) (c: Microsoft.FSharp.Reflection.UnionCaseInfo) =
@@ -477,6 +545,10 @@ let private valueSourceFiles () : (string * string) list =
       "Generated/FlapContext.Sources.cs", header (ctx.ToString()) ]
 
 let private generate () : (string * string) list =
+    // Two modules with one C# class would be merged into one partial class and written to one file.
+    for (cs, specs) in modules |> List.groupBy (fun m -> m.Cs) do
+        if specs.Length > 1 then
+            failwith $"""C# class {cs} is used by more than one module: {String.Join(" and ", specs |> List.map (fun m -> m.Ns + "." + m.Fs))}"""
     let results = [ for spec in modules -> spec, genModule spec ]
     let classes = [ for (spec, (src, _)) in results -> $"Generated/{spec.Cs}.cs", src ]
     // One listing per assembly that has modules.

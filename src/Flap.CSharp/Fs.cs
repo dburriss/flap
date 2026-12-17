@@ -49,4 +49,9 @@ internal static class Fs
 
     public static FSharpList<TF> ListFrom<T, TF>(IEnumerable<T> xs, Func<T, TF> conv) =>
         ListModule.OfSeq(xs.Select(conv));
+
+    // An F# seq is an IEnumerable already: only its items are converted, lazily, as they are read.
+    public static IEnumerable<T> SeqTo<TF, T>(IEnumerable<TF> xs, Func<TF, T> conv) => xs.Select(conv);
+
+    public static IEnumerable<TF> SeqFrom<T, TF>(IEnumerable<T> xs, Func<T, TF> conv) => xs.Select(conv);
 }
