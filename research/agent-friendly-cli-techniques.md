@@ -46,6 +46,33 @@ Researched 2026-12-14. Most sources are community blog posts, skill files and un
 
 Flap already has: the pure `tryParse*` returning `Result`, `Flap.Testing` snapshots of help and errors, `skills/flap/SKILL.md`, completions, and generated docs. Not yet checked: JSON help or schema output, structured errors, a `--dry-run` convention, an `--output json` mode. Those are the likely gaps.
 
+## Shipping skills with the tool: packslip
+
+Packslip is a spec for a signed release manifest that mise supports as a backend. It ships agent skills, man pages and completions with a tool's release, so they match the installed version. Read: the announcement post and the mise resources page. Not read: the packslip spec or repo.
+
+### Publisher side
+- The manifest is a Sigstore bundle uploaded as a release asset named `packslip.sigstore.json`. It is an in-toto statement listing artifacts (os, arch, url, bin) and `resources`.
+- A skill is a directory with `SKILL.md` plus supporting files. The manifest points at it in the repo at the release commit, for example `skill/hk-configure=repo:skills/hk-configure`.
+- A GitHub Action (`jdx/packslip@v1`) computes checksums and signs the manifest with the workflow's identity. There is no signing key to manage.
+- The CLI spec is a `cli-spec` resource generated from the built binary (`hk usage > hk.usage.kdl`).
+
+### User side
+- `mise use -g packslip:github.com/jdx/hk` fetches the skills into the tool's install directory. This does not run the tool.
+- `mise skills sync --dir .agents/skills` symlinks the skills into an agent's skill directory, and by default adds those links to `.git/info/exclude`. Linking is opt-in: `skills.auto_sync` is off by default.
+- mise runs nothing from a skill, does not mark skill files executable, and excludes symlinks and submodules.
+- A verified signature shows who released the skill, not that its instructions suit your project.
+
+### Man pages and completions
+- Completions prefer a vendor-supplied file, then a static usage spec, then a generator command.
+- Man pages must be real `.1`/`.N` files. mise will not generate them from a spec.
+
+### Relevance to Flap
+- Flap already generates help, completions and docs from the command definition, so it could also emit a skill and man pages at release time. Packslip needs these as static files, signed at release.
+- `skills/flap/SKILL.md` is for users of the library. The idea here is different: the CLI built with Flap ships its own skill.
+- Flap could generate a `SKILL.md` from the command tree, similar to `Docs`. This is an inference; no source describes a parser library doing it.
+- The only machine-readable format the sources name is the usage KDL spec. Flap would need to emit it for packslip-style `cli-spec` and completions.
+- An `exec` resource that prints a `SKILL.md` needs the user to enable `packslip.exec`. It is unsandboxed, with a 5-second limit and a 4 MiB output cap. Static files avoid that.
+
 ## Sources
 - [AI Agent CLI (InfoQ)](https://www.infoq.com/articles/ai-agent-cli)
 - [Writing CLI tools that AI agents actually want to use](https://dev.to/uenyioha/writing-cli-tools-that-ai-agents-actually-want-to-use-39no)
@@ -60,3 +87,6 @@ Flap already has: the pure `tryParse*` returning `Result`, `Flap.Testing` snapsh
 - [Agent-Friendly CLI Design (rararulab)](https://rararulab.github.io/yaya/dev/agent-friendly-cli/)
 - [CLI design best practices (a2acli)](https://raw.githubusercontent.com/ghchinoy/a2acli/main/docs/CLI_DESIGN_BEST_PRACTICES.md)
 - [Top CLI tools for AI agents (Apidog)](https://apidog.com/blog/top-cli-tools-for-ai-agents/)
+- [Introducing packslip](https://jdx.dev/posts/2026-09-05-introducing-packslip/)
+- [Man pages, completions, and skills (mise)](https://mise.jdx.dev/dev-tools/packslip-resources.html)
+- [packslip backend (mise)](https://mise.jdx.dev/dev-tools/backends/packslip.html)
