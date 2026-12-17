@@ -414,8 +414,24 @@ let private valueSourceFiles () : (string * string) list =
     sb.AppendLine("    public static string? SourceOrigin(this global::Flap.Matches m, string id) =>") |> ignore
     sb.AppendLine($"        m.ValueSource(id) is global::Flap.ValueSource.{withOrigin.Name} c ? c.origin : null;") |> ignore
     sb.AppendLine("}") |> ignore
+    // The same for a handler: `Context.get` and `Context.flag` use the nearest command in the chain that has a value
+    // (or a default) for the arg, so a global arg set on the root is found from a subcommand. So does this.
+    let ctx = StringBuilder()
+    ctx.AppendLine("namespace Flap.CSharp;").AppendLine() |> ignore
+    ctx.AppendLine("public static partial class FlapContext").AppendLine("{") |> ignore
+    ctx.AppendLine("    // The matches of the nearest command that has a value (or a default) for the arg: what `Context.get` reads.") |> ignore
+    ctx.AppendLine("    private static global::Flap.Matches? Owner(global::Flap.Context ctx, string id)").AppendLine("    {") |> ignore
+    ctx.AppendLine("        foreach (var m in ctx.Chain)").AppendLine("        {") |> ignore
+    ctx.AppendLine("            if (m.Contains(id))").AppendLine("            {").AppendLine("                return m;").AppendLine("            }") |> ignore
+    ctx.AppendLine("        }").AppendLine().AppendLine("        return null;").AppendLine("    }").AppendLine() |> ignore
+    ctx.AppendLine("    /// <summary>Where the value of arg <paramref name=\"id\"/> came from, on the nearest command that has one: the command line, the environment, config or its default. <c>null</c> when no command has a value for it.</summary>") |> ignore
+    ctx.AppendLine("    public static ValueSourceKind? Source(this global::Flap.Context ctx, string id) => Owner(ctx, id)?.Source(id);").AppendLine() |> ignore
+    ctx.AppendLine($"    /// <summary>Where the config value of arg <paramref name=\"id\"/> was loaded from, such as a file path. <c>null</c> unless its source is <c>{withOrigin.Name}</c>.</summary>") |> ignore
+    ctx.AppendLine("    public static string? SourceOrigin(this global::Flap.Context ctx, string id) => Owner(ctx, id)?.SourceOrigin(id);") |> ignore
+    ctx.AppendLine("}") |> ignore
     [ "Generated/ValueSourceKind.cs", header (kinds.ToString())
-      "Generated/FlapMatches.Sources.cs", header (sb.ToString()) ]
+      "Generated/FlapMatches.Sources.cs", header (sb.ToString())
+      "Generated/FlapContext.Sources.cs", header (ctx.ToString()) ]
 
 let private generate () : (string * string) list =
     let results = [ for (fs, cs, subj, il) in modules -> fs, cs, genModule fs cs subj il ]
