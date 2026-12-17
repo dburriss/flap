@@ -7,6 +7,7 @@
 #   ./publish.sh console [--dry-run]    # release Flap.Console (tag flap-console-vX.Y.Z)
 #   ./publish.sh flap [--dry-run]       # release Flap       (tag flap-vX.Y.Z)
 #   ./publish.sh testing [--dry-run]    # release Flap.Testing (tag flap-testing-vX.Y.Z)
+#   ./publish.sh csharp [--dry-run]     # release Flap.CSharp  (tag flap-csharp-vX.Y.Z)
 #   ./publish.sh tui [--dry-run]        # release Flap.Tui  (tag flap-tui-vX.Y.Z)
 #   ./publish.sh plugins-dotnet [--dry-run]  # release Flap.Plugins.Dotnet (tag flap-plugins-dotnet-vX.Y.Z)
 #   ./publish.sh demo [--dry-run]            # release the demo set (tag flap-demo-vX.Y.Z): the flap-demo host and
@@ -14,7 +15,9 @@
 #
 # --dry-run simulates the process without making any changes to disk or git.
 # Release Flap.Console first when Flap needs a newer Flap.Console than the one on NuGet, and Flap first when
-# Flap.Testing, Flap.Tui or Flap.Plugins.Dotnet needs a newer Flap than the one on NuGet (Flap.Tui needs Flap.Console too).
+# Flap.Testing, Flap.CSharp, Flap.Tui or Flap.Plugins.Dotnet needs a newer Flap than the one on NuGet (Flap.Tui needs Flap.Console too).
+# Flap.CSharp is generated from Flap's API: run `dotnet run --project tools/Flap.CSharp.Gen` first if Flap's API changed
+# (CI fails on stale generated code, so this is a check, not a step you can skip).
 # Release order: the libraries first, then `demo` last: the host installs its plugins from NuGet and from the
 # release of the same tag, and depends on the released Flap and Flap.Plugins.Dotnet. `demo` keeps the version in
 # samples/Flap.Demo/Version.props and DefaultPlugins.Version (also Host.Version) in step.
@@ -28,7 +31,7 @@ if [ $# -gt 0 ] && [[ "$1" != -* ]]; then
   shift
 else
   PS3="Package to release: "
-  select choice in console flap testing tui plugins-dotnet demo; do
+  select choice in console flap testing csharp tui plugins-dotnet demo; do
     if [ -n "$choice" ]; then package="$choice"; break; fi
   done
   [ -n "$package" ] || { echo "No package selected." >&2; exit 1; }
@@ -40,6 +43,7 @@ case "$package" in
   console) name="Flap.Console"; tag="flap-console-v"; dir="src/Flap.Console"; proj="src/Flap.Console/Flap.Console.fsproj" ;;
   flap)    name="Flap";         tag="flap-v";         dir="src/Flap";         proj="src/Flap/Flap.fsproj" ;;
   testing) name="Flap.Testing"; tag="flap-testing-v"; dir="src/Flap.Testing"; proj="src/Flap.Testing/Flap.Testing.fsproj" ;;
+  csharp)  name="Flap.CSharp"; tag="flap-csharp-v"; dir="src/Flap.CSharp"; proj="src/Flap.CSharp/Flap.CSharp.csproj" ;;
   tui)     name="Flap.Tui";     tag="flap-tui-v";     dir="src/Flap.Tui";     proj="src/Flap.Tui/Flap.Tui.fsproj" ;;
   plugins-dotnet) name="Flap.Plugins.Dotnet"; tag="flap-plugins-dotnet-v"; dir="src/Flap.Plugins.Dotnet"; proj="src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj" ;;
   demo)
@@ -51,7 +55,7 @@ case "$package" in
            --sync-file samples/Flap.Demo.Plugins/tui/Tui.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
            --sync-file samples/Flap.Demo.Plugins/prompts/Prompts.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
            --sync-file samples/Flap.Demo.Plugins/ops/Ops.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"') ;;
-  *) echo "Usage: $0 [console|flap|testing|tui|plugins-dotnet|demo] [--dry-run]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [console|flap|testing|csharp|tui|plugins-dotnet|demo] [--dry-run]" >&2; exit 1 ;;
 esac
 
 dotnet fsi scripts/publish.fsx \

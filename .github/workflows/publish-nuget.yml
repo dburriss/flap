@@ -6,6 +6,7 @@ on:
       - 'flap-v*'          # e.g., flap-v1.2.3
       - 'flap-console-v*'  # e.g., flap-console-v1.2.3
       - 'flap-testing-v*'  # e.g., flap-testing-v1.2.3
+      - 'flap-csharp-v*'   # e.g., flap-csharp-v1.2.3
       - 'flap-tui-v*'      # e.g., flap-tui-v1.2.3
       - 'flap-plugins-dotnet-v*'  # e.g., flap-plugins-dotnet-v1.2.3
       - 'flap-demo-v*'     # e.g., flap-demo-v0.1.0-beta1: the whole demo set (NuGet tools and plugin binaries)
@@ -72,7 +73,7 @@ jobs:
           global-json-file: global.json
 
       # Packages are released independently; the tag names the package and its version,
-      # e.g. flap-console-v1.2.3, flap-testing-v1.2.3 or flap-tui-v1.2.3. (workflow_dispatch must be run from such a tag.)
+      # e.g. flap-console-v1.2.3, flap-testing-v1.2.3, flap-csharp-v1.2.3 or flap-tui-v1.2.3. (workflow_dispatch must be run from such a tag.)
       - name: Derive package and version from tag
         id: version
         run: |
@@ -83,10 +84,11 @@ jobs:
             flap)         package=Flap ;;
             flap-console) package=Flap.Console ;;
             flap-testing) package=Flap.Testing ;;
+            flap-csharp) package=Flap.CSharp ;;
             flap-tui) package=Flap.Tui ;;
             flap-plugins-dotnet) package=Flap.Plugins.Dotnet ;;
             flap-demo) package=Flap.Demo ;;
-            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-tui-vX.Y.Z, flap-plugins-dotnet-vX.Y.Z or flap-demo-vX.Y.Z"; exit 1 ;;
+            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-csharp-vX.Y.Z, flap-tui-vX.Y.Z, flap-plugins-dotnet-vX.Y.Z or flap-demo-vX.Y.Z"; exit 1 ;;
           esac
           # Where the version lives, what is packed and where the release notes are. The demo set is one version in
           # Version.props for Flap.Demo and Flap.Demo.Tui (and the plugin binaries); every other package has its own project.
@@ -96,11 +98,14 @@ jobs:
               pack_projects="samples/Flap.Demo/Demo.Cli/Demo.Cli.fsproj samples/Flap.Demo.Plugins/tui/Tui.Cli/Tui.Cli.fsproj"
               changelog=samples/Flap.Demo/CHANGELOG.md ;;
             *)
-              version_file="src/$package/$package.fsproj"
-              pack_projects="src/$package/$package.fsproj"
+              # F# projects, except Flap.CSharp, which is a C# project.
+              project="src/$package/$package.fsproj"
+              [ -f "$project" ] || project="src/$package/$package.csproj"
+              version_file="$project"
+              pack_projects="$project"
               changelog="src/$package/CHANGELOG.md" ;;
           esac
-          # The version in the .fsproj is authoritative (Flap's dependency on Flap.Console and the dependency of Flap.Testing, Flap.Tui and
+          # The version in the project file is authoritative (Flap's dependency on Flap.Console and the dependency of Flap.Testing, Flap.CSharp, Flap.Tui and
           # Flap.Plugins.Dotnet on Flap are taken from it), so the tag must match it. ./publish.sh keeps them in sync.
           fsproj_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$version_file")
           if [ "$fsproj_version" != "$version" ]; then
