@@ -179,6 +179,7 @@ module Arg =
     /// `[OPTIONS]` marker of the usage line.
     let hiddenEverywhere (a: Arg) : bool = a.Hidden || (a.HideShortHelp && a.HideLongHelp)
     /// `global` is reserved in F#; propagates the arg to all subcommands.
+    [<CompiledName "Global">]
     let global' (a: Arg) = { a with Global = true }
 
     /// `--config <FILE>`: the config file to read (id `config`). Global, so it works before or after a subcommand;

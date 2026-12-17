@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `Arg.global'` is compiled as `Global`, so other .NET languages can call it. F# code is unaffected.
+
 ## [0.2.1] - 2026-12-13
 
 ### Fixed
