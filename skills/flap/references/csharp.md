@@ -46,7 +46,7 @@ A failed `TryParse` has a `ParseError`; help and `--version` are errors with `Ex
 - **Use the methods, not the F# fields.** `Arg`, `Command` and `Matches` are F# records, so IntelliSense also shows fields such as `arg.Long` (an F# option) next to the method `Long("x")`. A call `arg.Long("x")` compiles to the method; reading the field gives an F# type.
 - **From F# tests, call the static form** (`FlapArg.Long(arg, "x")`, `FlapMatches.Occurrences(m, "n")`), because in F# a record field hides an extension method of the same name. C# is not affected.
 - **`Parse` and `Run` are the edge**: they print and (for `Parse`) exit the process. Use `TryParse`/`TryRun` in tests and when you handle errors yourself.
-- **Prerelease, and not checked for Native AOT.** Add `--prerelease`. The package is marked AOT compatible on net10.0, but a Native AOT publish of a C# app has not been verified; do not promise it.
+- **Prerelease.** Add `--prerelease`. It is AOT compatible on net10.0: the C# sample publishes as Native AOT with no warnings. Keep your own code free of reflection too.
 - **Contributors:** `src/Flap.CSharp/Generated/` is written by `tools/Flap.CSharp.Gen` from the F# API; never edit it, run `dotnet run --project tools/Flap.CSharp.Gen` after changing the F# API.
 
 ## Not covered

@@ -6,6 +6,7 @@
     <AssemblyName>handlers-cs</AssemblyName>
     <RootNamespace>HandlersCs</RootNamespace>
     <Nullable>enable</Nullable>
+    <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);NU1903</NoWarn>

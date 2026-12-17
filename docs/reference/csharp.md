@@ -140,7 +140,7 @@ The F# model types (`Matches`, `Context`, `Command`, `Arg`) are passed through a
 
 ## Platforms and AOT
 
-`net10.0` and `netstandard2.1`. The package is marked AOT compatible on `net10.0`, but a Native AOT publish of a C# app using it has not been checked. Flap itself is Native AOT and Fable safe; Fable does not apply to C#.
+`net10.0` and `netstandard2.1`. The package is marked AOT compatible on `net10.0`, and the C# sample (`samples/Flap.CSharp.Handlers`) publishes as Native AOT with no warnings and behaves like its F# twin. Flap itself is Native AOT and Fable safe; Fable does not apply to C#.
 
 ## How it is made
 
