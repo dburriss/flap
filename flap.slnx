@@ -2,6 +2,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Flap.Architecture/Todo.Cli/Todo.Cli.fsproj" />
     <Project Path="samples/Flap.Architecture/Todo.Domain/Todo.Domain.fsproj" />
+    <Project Path="samples/Flap.CSharp.Handlers/Flap.CSharp.Handlers.csproj" />
     <Project Path="samples/Flap.Handlers/Flap.Handlers.fsproj" />
     <Project Path="samples/Flap.Help/Flap.Help.fsproj" />
     <Project Path="samples/Flap.Sample/Flap.Sample.fsproj" />
@@ -22,11 +23,13 @@
     <Project Path="src/Flap.Console/Flap.Console.fsproj" />
     <Project Path="src/Flap/Flap.fsproj" />
     <Project Path="src/Flap.Testing/Flap.Testing.fsproj" />
+    <Project Path="src/Flap.CSharp/Flap.CSharp.csproj" />
     <Project Path="src/Flap.Tui/Flap.Tui.fsproj" />
     <Project Path="src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
+    <Project Path="tests/Flap.CSharp.Tests/Flap.CSharp.Tests.fsproj" />
     <Project Path="tests/Flap.Demo.Ops.Tests/Flap.Demo.Ops.Tests.fsproj" />
     <Project Path="tests/Flap.Demo.Prompts.Tests/Flap.Demo.Prompts.Tests.fsproj" />
     <Project Path="tests/Flap.Demo.Tests/Flap.Demo.Tests.fsproj" />

@@ -1,0 +1,8 @@
+Say hello
+
+Usage: handlers hello [OPTIONS]
+
+Options:
+  -n, --name, --who <NAME>  [default: world]
+  -v, --verbose             Log what is happening to stderr
+  -h, --help                Print help (see a summary with '-h')

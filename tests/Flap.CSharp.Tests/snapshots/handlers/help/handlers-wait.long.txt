@@ -1,0 +1,8 @@
+Wait, and stop cleanly on Ctrl+C
+
+Usage: handlers wait [OPTIONS]
+
+Options:
+      --seconds <SECONDS>  [default: 5]
+  -v, --verbose            Log what is happening to stderr
+  -h, --help               Print help (see a summary with '-h')

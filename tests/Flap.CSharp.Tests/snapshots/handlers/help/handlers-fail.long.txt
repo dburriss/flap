@@ -1,0 +1,7 @@
+Fail with an error and an exit code
+
+Usage: handlers fail [OPTIONS]
+
+Options:
+  -v, --verbose  Log what is happening to stderr
+  -h, --help     Print help (see a summary with '-h')
