@@ -1,11 +1,11 @@
 ---
 name: flap
-description: How to build command-line apps in F# with the Flap NuGet packages (Flap, Flap.Console, Flap.Tui, Flap.Testing, Flap.Plugins.Dotnet), a clap-style, pipe-friendly CLI parser with no attributes or reflection. Use this whenever the user is writing or editing F# code that opens `Flap`, `Flap.Console` or `Flap.Tui`, or asks to add a CLI, subcommands, flags, options, help, shell completions, coloured output, tables, prompts, spinners, progress bars, themes, a full-screen terminal UI or a plugin system to an F# project, or how to structure a larger F# CLI (domain plus CLI slices), or mentions `Command.create`, `Arg.create`, `App.ofCommand`, `dotnet add package Flap`, or a clap/argparse equivalent for F#, even if they never say "Flap".
+description: How to build command-line apps in F# (or C#) with the Flap NuGet packages (Flap, Flap.Console, Flap.Tui, Flap.Testing, Flap.CSharp, Flap.Plugins.Dotnet), a clap-style, pipe-friendly CLI parser with no attributes or reflection. Use this whenever the user is writing or editing F# code that opens `Flap`, `Flap.Console` or `Flap.Tui`, or C# code that uses `Flap.CSharp` (`FlapCommand`, `FlapArg`, `using Flap.CSharp`), or asks to add a CLI, subcommands, flags, options, help, shell completions, coloured output, tables, prompts, spinners, progress bars, themes, a full-screen terminal UI or a plugin system to an F# project, or how to structure a larger F# CLI (domain plus CLI slices), or mentions `Command.create`, `Arg.create`, `App.ofCommand`, `FlapCommand.Create`, `dotnet add package Flap`, or a clap/argparse equivalent for F#, even if they never say "Flap".
 ---
 
 # Flap (F# CLI toolkit)
 
-Flap describes a CLI with pipes (`Command.create ... |> Command.arg ...`), parses to typed `Matches`, and renders help, errors and completions itself. No attributes, no reflection, so it is Native AOT and Fable safe. `Flap`, `Flap.Console` and `Flap.Testing` are stable releases; `Flap.Tui` and `Flap.Plugins.Dotnet` are beta (add with `--prerelease`).
+Flap describes a CLI with pipes (`Command.create ... |> Command.arg ...`), parses to typed `Matches`, and renders help, errors and completions itself. No attributes, no reflection, so it is Native AOT and Fable safe. `Flap`, `Flap.Console` and `Flap.Testing` are stable releases; `Flap.Tui`, `Flap.CSharp` and `Flap.Plugins.Dotnet` are beta (add with `--prerelease`).
 
 | Package | Use it for |
 |---|---|
@@ -13,6 +13,7 @@ Flap describes a CLI with pipes (`Command.create ... |> Command.arg ...`), parse
 | `Flap.Console` | colour, themes, tables, panels, charts, prompts, spinners, progress (no dependency on `Flap`) |
 | `Flap.Tui` | full-screen terminal UIs; runs as a Flap command handler |
 | `Flap.Testing` | `Cli.run` and snapshot tests for a CLI (.NET only) |
+| `Flap.CSharp` | the parser, handlers and errors of `Flap` as a fluent C# API, with no F# types (for a C# project) |
 | `Flap.Plugins.Dotnet` | `gh:` / `ghcli:` / `nuget:` plugin installers (.NET only) |
 
 ```
@@ -67,6 +68,7 @@ Handlers get a `Context`: read values with `Context.get key ctx` (leaf first, th
 - `references/tui.md`: `Flap.Tui` programs, components, `TuiCommand`, mouse, scripted tests. Read for full-screen UIs.
 - `references/testing.md`: `Flap.Testing`: `Cli.run`, snapshots of help/errors/completions/docs, `.cli` case files. Read when writing tests for a CLI.
 - `references/architecture.md`: structuring a larger app as a domain project plus a CLI project, one slice per command (typed keys, pure mapper, handler), composition without DI, errors and exit codes. Read when starting a non-trivial app or deciding where code belongs.
+- `references/csharp.md`: `Flap.CSharp`: the C# API over the parser (`FlapCommand`, `FlapArg`, `Result<T, TError>`, `ParseErrorKind`), how F# types map to C#, handlers, reading values and where they came from, what is not wrapped. Read when the user's project is C#.
 - `references/plugins.md`: `git foo`-style plugins: author side, host side, installers. Read when an app should run or be extended by `app-foo` executables.
 
 When these references do not cover a detail, check the package's XML doc comments (hover or `go to definition`) or the docs at https://github.com/dburriss/flap before guessing a signature.

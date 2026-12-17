@@ -14,6 +14,7 @@ Everything Flap, Flap.Console and Flap.Testing do, in one list, with a link to w
 - [Flap.Console: progress and prompts](#flapconsole-progress-and-prompts)
 - [Flap.Console: terminal](#flapconsole-terminal)
 - [Flap.Testing](#flaptesting)
+- [Flap.CSharp](#flapcsharp)
 - [Platforms](#platforms)
 
 ## Flap: parsing
@@ -224,6 +225,17 @@ A separate package that works with any test framework. See [Snapshot test a CLI]
 | Snapshot help for every command, errors, completion scripts and generated docs | `Snapshot.help`, `errors`, `completions`, `docs` |
 | A command line and its expected output in one `*.cli` file | `Cases` |
 | Readable diffs; accept new output with `FLAP_UPDATE_SNAPSHOTS=1` | built in |
+
+## Flap.CSharp
+
+A separate, beta package: the parser, handlers and errors as a fluent C# API with no F# types. See [Use Flap from C#](../how-to/use-flap-from-csharp.md) and the [C# reference](csharp.md).
+
+| Feature | API |
+|---|---|
+| Describe commands and args by chaining, in the same names as F# | `FlapCommand`, `FlapArg`, `FlapApp`, `FlapValue` |
+| Results, nullables and `IReadOnlyList` instead of F# types | `Result<T, TError>` |
+| Read values, and where they came from | `Get`, `TryGet`, `Source`, `SourceOrigin`, `Occurrences` |
+| Handle a parse error without matching an F# union | `Kind()`, `ParseErrorKind`, `Render()`, `ExitCode()` |
 
 ## Platforms
 
