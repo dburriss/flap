@@ -74,7 +74,7 @@ public static partial class FlapApp
     /// <summary>
     /// An error raised by the app in the parser&apos;s style: <c>error: &lt;msg&gt;</c>, then the usage line of the root command,
     /// worded with the app&apos;s messages. The usage line is drawn when the error is rendered, in the theme of the
-    /// stream. Add a tip with <c>ParseError.withTip</c>; <c>ParseError.exitCode</c> is 2.
+    /// stream. Add a tip with <c>WithTip</c>; <c>ExitCode</c> is 2.
     /// </summary>
     public static global::Flap.ParseError Error(global::Flap.App app, string msg) =>
         global::Flap.AppModule.error(app, msg);

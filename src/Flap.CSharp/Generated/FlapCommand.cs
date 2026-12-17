@@ -160,7 +160,7 @@ public static partial class FlapCommand
     /// <summary>
     /// An error raised by the app in the parser&apos;s style: <c>error: &lt;msg&gt;</c>, then the usage line of <c>cmd</c> (as a
     /// root command), worded in English. The usage line is drawn when the error is rendered, in the theme of the
-    /// stream. Add a tip with <c>ParseError.withTip</c>; <c>ParseError.exitCode</c> is 2. Use <c>Error</c> to word the usage
+    /// stream. Add a tip with <c>WithTip</c>; <c>ExitCode</c> is 2. Use <c>Error</c> to word the usage
     /// line with the app&apos;s own messages.
     /// </summary>
     public static global::Flap.ParseError Error(global::Flap.Command cmd, string msg) =>

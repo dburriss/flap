@@ -26,7 +26,8 @@ let private modules : (string * string * Type * string) list =
       "Matches", "FlapMatches", typeof<Flap.Matches>, "MatchesModule"
       "Context", "FlapContext", typeof<Flap.Context>, "ContextModule"
       "HandlerError", "FlapHandlerError", typeof<Flap.HandlerError>, "HandlerErrorModule"
-      "Value", "FlapValue", typeof<unit>, "Value" ]
+      "Value", "FlapValue", typeof<unit>, "Value"
+      "ParseError", "FlapParseError", typeof<Flap.ParseError>, "ParseErrorModule" ]
 
 /// Members with no generated twin because C# has no good form for them: an option of a generic parameter has
 /// no nullable form. Each has a hand-written twin in a `*.Extras.cs` file (the surface test checks that it exists).
@@ -321,6 +322,76 @@ let private genModule (fsName: string) (csName: string) (subject: Type) (ilName:
     sb.AppendLine("}") |> ignore
     (header (sb.ToString()), List.ofSeq listing)
 
+// ---------------------------------------------------------------- ParseError, for C# callers
+
+/// `ParseError` is a union of 24 cases whose fields differ. C# gets a `ParseErrorKind` to switch on, and one
+/// accessor per kind of field (`Argument`, `Value`, `Reason`, ...) that gives `null` when the case has none, so a
+/// caller never matches on the union. Both are written from the union's cases, so they follow the F# type.
+let private parseErrorFiles () : (string * string) list =
+    let cases = Microsoft.FSharp.Reflection.FSharpType.GetUnionCases typeof<Flap.ParseError>
+    let nested (c: Microsoft.FSharp.Reflection.UnionCaseInfo) = "global::Flap.ParseError." + c.Name
+    let fieldOf (names: string list) (c: Microsoft.FSharp.Reflection.UnionCaseInfo) =
+        c.GetFields() |> Array.tryFind (fun f -> List.contains f.Name names)
+
+    let kinds = StringBuilder()
+    kinds.AppendLine("namespace Flap.CSharp;").AppendLine() |> ignore
+    kinds.AppendLine("/// <summary>Why parsing did not produce matches: the case of the F# <c>ParseError</c>. Help and version are here too (exit code 0).</summary>") |> ignore
+    kinds.AppendLine("public enum ParseErrorKind").AppendLine("{") |> ignore
+    for c in cases do
+        kinds.AppendLine($"    /// <summary>The <c>{c.Name}</c> case of <c>ParseError</c>.</summary>").AppendLine($"    {c.Name},") |> ignore
+    kinds.AppendLine("}") |> ignore
+
+    let sb = StringBuilder()
+    sb.AppendLine("#pragma warning disable CS8619").AppendLine().AppendLine("namespace Flap.CSharp;").AppendLine() |> ignore
+    sb.AppendLine("public static partial class FlapParseError").AppendLine("{") |> ignore
+    // Which case this is.
+    sb.AppendLine("    /// <summary>Which case this error is.</summary>") |> ignore
+    sb.AppendLine("    public static ParseErrorKind Kind(this global::Flap.ParseError e) => e switch").AppendLine("    {") |> ignore
+    for c in cases do
+        sb.AppendLine($"        {nested c} => ParseErrorKind.{c.Name},") |> ignore
+    sb.AppendLine("        _ => throw new global::System.ArgumentOutOfRangeException(nameof(e), \"Unknown ParseError case\"),").AppendLine("    };").AppendLine() |> ignore
+    // One accessor per kind of field.
+    let accessor (name: string) (summary: string) (fields: string list) =
+        let arms =
+            [ for c in cases do
+                match fieldOf fields c with
+                | Some f ->
+                    let value = fromFs f.PropertyType ("c." + f.Name)
+                    $"        {nested c} c => {value},"
+                | None -> () ]
+        sb.AppendLine($"    /// <summary>{summary} <c>null</c> when this case has none.</summary>") |> ignore
+        sb.AppendLine($"    public static string? {name}(this global::Flap.ParseError e) => e switch").AppendLine("    {") |> ignore
+        for a in arms do sb.AppendLine a |> ignore
+        sb.AppendLine("        _ => null,").AppendLine("    };").AppendLine() |> ignore
+    accessor "Argument" "The argument, subcommand or group the error is about." [ "arg"; "name"; "group" ]
+    accessor "Value" "The value that was given." [ "value" ]
+    accessor "Reason" "Why the value or file was refused." [ "reason" ]
+    accessor "Related" "The other argument involved: the one in conflict, or the one that is required." [ "other"; "required" ]
+    accessor "Suggestion" "What was probably meant." [ "suggestion" ]
+    accessor "Tip" "A second line of advice." [ "tip" ]
+    // The lists.
+    let missing = cases |> Array.find (fun c -> c.Name = "MissingRequired")
+    let missingField = (fieldOf [ "args" ] missing).Value
+    sb.AppendLine("    /// <summary>The arguments the error is about: all the missing ones for <c>MissingRequired</c>, else <c>Argument</c> (if any).</summary>") |> ignore
+    sb.AppendLine("    public static global::System.Collections.Generic.IReadOnlyList<string> Arguments(this global::Flap.ParseError e) => e switch").AppendLine("    {") |> ignore
+    let missingValue = fromFs missingField.PropertyType ("c." + missingField.Name)
+    sb.AppendLine($"        {nested missing} c => {missingValue},") |> ignore
+    sb.AppendLine("        _ => e.Argument() is { } a ? new[] { a } : global::System.Array.Empty<string>(),").AppendLine("    };").AppendLine() |> ignore
+    let candidates =
+        [ for c in cases do
+            match fieldOf [ "candidates" ] c with
+            | Some f ->
+                let value = fromFs f.PropertyType ("c." + f.Name)
+                $"        {nested c} c => {value},"
+            | None -> () ]
+    sb.AppendLine("    /// <summary>The full spellings an abbreviation could mean (<c>AmbiguousArgument</c>, <c>AmbiguousSubcommand</c>); empty otherwise.</summary>") |> ignore
+    sb.AppendLine("    public static global::System.Collections.Generic.IReadOnlyList<string> Candidates(this global::Flap.ParseError e) => e switch").AppendLine("    {") |> ignore
+    for a in candidates do sb.AppendLine a |> ignore
+    sb.AppendLine("        _ => global::System.Array.Empty<string>(),").AppendLine("    };") |> ignore
+    sb.AppendLine("}") |> ignore
+    [ "Generated/ParseErrorKind.cs", header (kinds.ToString())
+      "Generated/FlapParseError.Fields.cs", header (sb.ToString()) ]
+
 let private generate () : (string * string) list =
     let results = [ for (fs, cs, subj, il) in modules -> fs, cs, genModule fs cs subj il ]
     let classes = [ for (_, cs, (src, _)) in results -> $"Generated/{cs}.cs", src ]
@@ -328,7 +399,7 @@ let private generate () : (string * string) list =
         "# The public functions of the F# modules mirrored by Flap.CSharp, and what became of each.\n"
         + "# Generated by tools/Flap.CSharp.Gen; do not edit. A diff here is a change to the F# API.\n"
         + String.Join("", [ for (fs, _, (_, lines)) in results -> "\n# " + fs + "\n" + String.Join("\n", lines) + "\n" ])
-    classes @ [ "api/flap-api.txt", listing ]
+    classes @ parseErrorFiles () @ [ "api/flap-api.txt", listing ]
 
 let private cached : Lazy<(string * string) list> = lazy (generate ())
 

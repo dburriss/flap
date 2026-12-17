@@ -15,6 +15,7 @@
     <Compile Include="GeneratedCodeTests.fs" />
     <Compile Include="NoFSharpLeaks.fs" />
     <Compile Include="ResultTests.fs" />
+    <Compile Include="ParseErrorTests.fs" />
     <Compile Include="BehaviourParity.fs" />
   </ItemGroup>
 

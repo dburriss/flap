@@ -18,7 +18,8 @@ let private pairs : (string * string) list =
       "Flap.Matches", "Flap.CSharp.FlapMatches"
       "Flap.Context", "Flap.CSharp.FlapContext"
       "Flap.HandlerError", "Flap.CSharp.FlapHandlerError"
-      "Flap.Value", "Flap.CSharp.FlapValue" ]
+      "Flap.Value", "Flap.CSharp.FlapValue"
+      "Flap.ParseError", "Flap.CSharp.FlapParseError" ]
 
 /// Deliberate gaps, keyed `Module.member` (the F# name) with the reason there is no C# twin.
 /// Every entry is a decision: keep the reason short and honest.

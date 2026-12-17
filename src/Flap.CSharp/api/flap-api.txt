@@ -320,3 +320,12 @@ Value.uint : string -> FSharpResult<UInt32, string>  [FlapValue.Uint]
 Value.uint64 : string -> FSharpResult<UInt64, string>  [FlapValue.Uint64]
 Value.uri : string -> FSharpResult<Uri, string>  [FlapValue.Uri]
 Value.uriWithSchemes : string list -> (string -> FSharpResult<Uri, string>) -> string -> FSharpResult<Uri, string>  [FlapValue.UriWithSchemes]
+
+# ParseError
+ParseError.exitCode : ParseError -> int  [FlapParseError.ExitCode]
+ParseError.render : ParseError -> string  [FlapParseError.Render]
+ParseError.renderMessages : Messages -> Theme -> ParseError -> string  [FlapParseError.RenderMessages]
+ParseError.renderThemed : Theme -> ParseError -> string  [FlapParseError.RenderThemed]
+ParseError.renderUsing : (HelpContext -> HelpPage -> string) option -> HelpContext -> ParseError -> string  [FlapParseError.RenderUsing]
+ParseError.renderWith : bool -> ParseError -> string  [FlapParseError.RenderWith]
+ParseError.withTip : string -> ParseError -> ParseError  [FlapParseError.WithTip]
