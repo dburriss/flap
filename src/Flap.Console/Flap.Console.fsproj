@@ -8,9 +8,8 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap.Console</PackageId>
-    <Version>0.3.0</Version>
-    <PackageReleaseNotes>`Ask.toggle` and the `Ask.Toggle` module (`config`, `withLabels`, `update`, `view`): a yes/no prompt drawn as two labels side by side with one highlighted. Left/Right, `h`/`l` and Tab move the highlight, Enter takes it and `y`/`n` still answer at once; `withLabels "Delete" "Keep"` renames the choices. It takes its default when there is no terminal, like `Ask.confirm`.
-`MarkdownHighlight` module (`tokens`, `renderStyled`, `renderThemed`, `renderWrapped`) with `MarkdownTokenKind` and `MarkdownStyle`: syntax highlighting for Markdown text, the counterpart of `JsonHighlight` and `YamlHighlight`, and a source of lines for `Flap.Tui`'s `DocView`. It colours headings, emphasis, strong, inline code, fenced code blocks, block quote and list markers, links and images, thematic breaks, table pipes and rules, inline HTML, and YAML front matter. Lenient (never throws), lossless and linear on long or deeply nested input, with no dependency on `Flap` or any Markdown library.</PackageReleaseNotes>
+    <Version>0.3.1</Version>
+    <PackageReleaseNotes>The `smiley` theme's header (and so the FIGlet banner letters and the calendar title) is a mid-tone orange, `#B05000`, instead of near-black, so `Usage:` and the other headings stay readable when the theme is used on a dark terminal (3:1 or better on `#1E1E1E`; the header is bold). It still reaches 4.5:1 on light backgrounds.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
