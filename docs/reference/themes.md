@@ -167,7 +167,7 @@ Light, blue and white with orange accents. Contrast is against the background `#
 
 | Element | Colour | Contrast |
 |---|---|---|
-| `Header` | `#1A1A1A` | 17.4:1 |
+| `Header` | `#B05000` | 5.3:1 |
 | `Literal` | `#006BB0` | 5.6:1 |
 | `Placeholder` | `#B84E00` | 5.1:1 |
 | `Muted` | `#5F6975` | 5.6:1 |
@@ -236,7 +236,7 @@ Letters `#3C3836` (`Header`, 10.2:1), gradient end `#8F3F71` (`Accent`, 5.9:1), 
 
 ![FIGlet banner in the smiley theme](../images/themes/smiley-figlet.svg)
 
-Letters `#1A1A1A` (`Header`, 17.4:1), gradient end `#9E4300` (`Accent`, 6.4:1), against `#FFFFFF`. At 16 colours: the terminal's own colour, bold.
+Letters `#B05000` (`Header`, 5.3:1), gradient end `#9E4300` (`Accent`, 6.4:1), against `#FFFFFF`. At 16 colours: the terminal's own colour, bold.
 
 ## Calendars
 
@@ -336,7 +336,7 @@ Title bold, weekday names, week numbers, neighbouring days and border dim, weeke
 
 | Part | Element | Colour | Contrast | At 16 colours |
 |---|---|---|---|---|
-| Title | `Header` | `#1A1A1A` | 17.4:1 | terminal default |
+| Title | `Header` | `#B05000` | 5.3:1 | terminal default |
 | Weekday names, week numbers, neighbouring days, border | `Muted` | `#5F6975` | 5.6:1 | `BrightBlack` |
 | Weekends | `Placeholder` | `#B84E00` | 5.1:1 | `Magenta` |
 | Today | `Accent` | `#9E4300` | 6.4:1 | `Cyan` |

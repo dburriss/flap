@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `smiley` theme's header (and so the FIGlet banner letters and the calendar title) is a mid-tone orange, `#B05000`, instead of near-black, so `Usage:` and the other headings stay readable when the theme is used on a dark terminal (3:1 or better on `#1E1E1E`; the header is bold). It still reaches 4.5:1 on light backgrounds.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

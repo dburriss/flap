@@ -194,10 +194,11 @@ module Theme =
         palette "harvest" Background.Light basicLight
             [ "3C3836"; "6B6608"; "0B6378"; "665C54"; "8F3F71"; "5E6B0B"; "8A5A00"; "9D0006"; "0B6378"; "3A6F50" ]
 
-    /// Light, blue and white with orange accents.
+    /// Light, blue and white with orange accents. The header is a mid-tone orange, not near-black, so it stays
+    /// readable when the theme is chosen on a dark terminal.
     let smiley : Theme =
         palette "smiley" Background.Light basicLight
-            [ "1A1A1A"; "006BB0"; "B84E00"; "5F6975"; "9E4300"; "007A3D"; "9A5B00"; "D90000"; "006BB0"; "0B6378" ]
+            [ "B05000"; "006BB0"; "B84E00"; "5F6975"; "9E4300"; "007A3D"; "9A5B00"; "D90000"; "006BB0"; "0B6378" ]
 
     /// Every named theme: `default` first, then the dark ones, then the light ones.
     let all : Theme list =

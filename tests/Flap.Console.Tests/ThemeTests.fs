@@ -47,6 +47,15 @@ let ``every element of every named theme has at least 4.5 contrast on its backgr
                 let ratio = Color.contrastRatio (fgOf (Theme.styleOf e t)) bg
                 Assert.True(ratio >= 4.5, sprintf "%s %A on %A is %.2f" t.Name e bg ratio)
 
+[<Fact>]
+let ``smiley header stays readable on a dark terminal`` () =
+    let header = fgOf (Theme.styleOf ThemeElement.Header Theme.smiley)
+
+    for bg in [ "000000"; "1E1E1E" ] do
+        let ratio = Color.contrastRatio header (Color.tryHex bg).Value
+        // The header is bold, so the 3:1 bar for large and bold text applies on a background the theme isn't made for.
+        Assert.True(ratio >= 3.0, sprintf "smiley Header on %s is %.2f" bg ratio)
+
 // ---- lookup -----------------------------------------------------------------------------------------
 
 [<Fact>]
