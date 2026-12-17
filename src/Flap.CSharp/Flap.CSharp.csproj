@@ -33,5 +33,6 @@ No F# type in the public API. `Result&lt;T, TError&gt;` (`Ok`, `Fail`, `IsOk`, `
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Flap/Flap.fsproj" />
+    <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
   </ItemGroup>
 </Project>

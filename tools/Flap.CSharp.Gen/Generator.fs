@@ -17,17 +17,40 @@ open System.Text.RegularExpressions
 open Microsoft.FSharp.Core
 
 let private flapAsm : Assembly = typeof<Flap.Arg>.Assembly
+let private consoleAsm : Assembly = typeof<Flap.Console.Style>.Assembly
 
-/// The modules mirrored in C#: F# name, C# class, the type its functions take last (the receiver), the IL name.
-let private modules : (string * string * Type * string) list =
-    [ "App", "FlapApp", typeof<Flap.App>, "AppModule"
-      "Command", "FlapCommand", typeof<Flap.Command>, "CommandModule"
-      "Arg", "FlapArg", typeof<Flap.Arg>, "ArgModule"
-      "Matches", "FlapMatches", typeof<Flap.Matches>, "MatchesModule"
-      "Context", "FlapContext", typeof<Flap.Context>, "ContextModule"
-      "HandlerError", "FlapHandlerError", typeof<Flap.HandlerError>, "HandlerErrorModule"
-      "Value", "FlapValue", typeof<unit>, "Value"
-      "ParseError", "FlapParseError", typeof<Flap.ParseError>, "ParseErrorModule" ]
+/// One F# module mirrored in C#: where it lives, its F# name, the C# class, the type its functions take last
+/// (the receiver), the IL name (`XModule` when a type has the same name; `Outer+Inner` for a nested module) and
+/// the API listing it is written to.
+type private ModuleSpec =
+    { Asm: Assembly
+      Ns: string
+      Fs: string
+      Cs: string
+      Subject: Type
+      Il: string
+      Listing: string }
+
+let private flapModule fs cs subject il =
+    { Asm = flapAsm; Ns = "Flap"; Fs = fs; Cs = cs; Subject = subject; Il = il; Listing = "api/flap-api.txt" }
+
+/// The modules of Flap.Console mirrored in C#, in the same form.
+let private consoleModule fs cs subject il =
+    { Asm = consoleAsm; Ns = "Flap.Console"; Fs = fs; Cs = cs; Subject = subject; Il = il; Listing = "api/flap-console-api.txt" }
+
+/// The modules mirrored in C#.
+let private modules : ModuleSpec list =
+    [ flapModule "App" "FlapApp" typeof<Flap.App> "AppModule"
+      flapModule "Command" "FlapCommand" typeof<Flap.Command> "CommandModule"
+      flapModule "Arg" "FlapArg" typeof<Flap.Arg> "ArgModule"
+      flapModule "Matches" "FlapMatches" typeof<Flap.Matches> "MatchesModule"
+      flapModule "Context" "FlapContext" typeof<Flap.Context> "ContextModule"
+      flapModule "HandlerError" "FlapHandlerError" typeof<Flap.HandlerError> "HandlerErrorModule"
+      flapModule "Value" "FlapValue" typeof<unit> "Value"
+      flapModule "ParseError" "FlapParseError" typeof<Flap.ParseError> "ParseErrorModule" ]
+
+/// The IL type of a module.
+let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
 
 /// Members with no generated twin because C# has no good form for them: an option of a generic parameter has
 /// no nullable form. Each has a hand-written twin in a `*.Extras.cs` file (the surface test checks that it exists).
@@ -209,22 +232,29 @@ let rec private fsType (t: Type) : string =
 
 // ---------------------------------------------------------------- doc comments
 
-let private xml : Lazy<string> =
-    lazy
-        (let path = Path.ChangeExtension(flapAsm.Location, ".xml")
-         if File.Exists path then File.ReadAllText path else failwithf "%s not found: build Flap with documentation first" path)
+let private xmlDocs = System.Collections.Generic.Dictionary<string, string>()
+
+/// The XML documentation file of an assembly, read once.
+let private xml (asm: Assembly) : string =
+    match xmlDocs.TryGetValue asm.Location with
+    | true, text -> text
+    | _ ->
+        let path = Path.ChangeExtension(asm.Location, ".xml")
+        let text = if File.Exists path then File.ReadAllText path else failwithf "%s not found: build %s with documentation first" path (asm.GetName().Name)
+        xmlDocs[asm.Location] <- text
+        text
 
 let private memberNames : Lazy<Set<string>> =
     lazy
         (let flags = BindingFlags.Public ||| BindingFlags.Static ||| BindingFlags.DeclaredOnly
-         set [ for (_, _, _, il) in modules do
-                 let t = flapAsm.GetType("Flap." + il)
+         set [ for spec in modules do
+                 let t = ilType spec
                  for m in t.GetMethods flags do
                      if not m.IsSpecialName then m.Name
                  for p in t.GetProperties flags do
                      p.Name ])
 
-let private moduleNames = modules |> List.map (fun (n, _, _, _) -> n) |> Set.ofList
+let private moduleNames = modules |> List.map (fun m -> m.Fs) |> Set.ofList
 
 /// The F# docs, as C# docs: backticked names become `<c>`, and the name of an F# function is the C# one
 /// (`Command.middlewareTask` -> `MiddlewareTask`).
@@ -236,9 +266,9 @@ let private csharpDoc (text: string) : string =
             "<c>" + pascal r.Groups[2].Value + "</c>"
         else "<c>" + inner + "</c>")
 
-let private doc (prefix: string) (typeName: string) (name: string) : string list =
+let private doc (asm: Assembly) (prefix: string) (typeName: string) (name: string) : string list =
     let rx = Regex($"<member name=\"{prefix}:{Regex.Escape typeName}\\.{Regex.Escape name}(\\(|``|\"|\\.)[^>]*>\\s*<summary>(.*?)</summary>", RegexOptions.Singleline)
-    let m = rx.Match xml.Value
+    let m = rx.Match (xml asm)
     if m.Success then
         let body = m.Groups[2].Value
         let body = Regex.Replace(body, "<see cref=\"[A-Z]:?([^\"]*)\" */>", "<c>$1</c>")
@@ -252,17 +282,21 @@ let private doc (prefix: string) (typeName: string) (name: string) : string list
 
 // ---------------------------------------------------------------- one module
 
-let private header (text: string) =
+let private headerFor (source: string) (text: string) =
     "// <auto-generated>\n"
-    + "// Generated by tools/Flap.CSharp.Gen from the F# API of Flap. Do not edit: change the F# code or the\n"
+    + $"// Generated by tools/Flap.CSharp.Gen from the F# API of {source}. Do not edit: change the F# code or the\n"
     + "// generator, then run `dotnet run --project tools/Flap.CSharp.Gen`.\n"
     + "// </auto-generated>\n"
     + "#nullable enable\n"
     + text
 
+let private header (text: string) = headerFor "Flap" text
+
 /// The C# class for one F# module, and its lines of the API listing.
-let private genModule (fsName: string) (csName: string) (subject: Type) (ilName: string) : string * string list =
-    let t = flapAsm.GetType("Flap." + ilName)
+let private genModule (spec: ModuleSpec) : string * string list =
+    let fsName, csName, subject = spec.Fs, spec.Cs, spec.Subject
+    let t = ilType spec
+    let typePath = t.FullName.Replace('+', '.')
     let sb = StringBuilder()
     let listing = ResizeArray<string>()
     let flags = BindingFlags.Public ||| BindingFlags.Static ||| BindingFlags.DeclaredOnly
@@ -276,7 +310,7 @@ let private genModule (fsName: string) (csName: string) (subject: Type) (ilName:
     sb.AppendLine($"/// <summary>C# twins of the F# <c>{fsName}</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the {fsName.ToLower()} last.</summary>") |> ignore
     sb.AppendLine($"public static partial class {csName}").AppendLine("{") |> ignore
     let docLines prefix name =
-        match doc prefix ("Flap." + ilName) name with
+        match doc spec.Asm prefix typePath name with
         | [] -> [ $"/// <summary>C# twin of <c>{pascal name}</c>.</summary>" ]
         | ls -> ("/// <summary>" :: (ls |> List.map (fun l -> "/// " + l))) @ [ "/// </summary>" ]
     for p in ps do
@@ -285,7 +319,7 @@ let private genModule (fsName: string) (csName: string) (subject: Type) (ilName:
         else
             listing.Add(line $"{csName}.{pascal p.Name}")
             for l in docLines "P" p.Name do sb.AppendLine("    " + l) |> ignore
-            let access = "global::Flap." + t.Name + "." + ident p.Name
+            let access = "global::" + typePath + "." + ident p.Name
             let body = fromFs p.PropertyType access
             sb.AppendLine($"    public static {pubD false p.PropertyType} {pascal p.Name} => {body};").AppendLine() |> ignore
     for m in ms do
@@ -308,7 +342,7 @@ let private genModule (fsName: string) (csName: string) (subject: Type) (ilName:
             // C# wants `this` first: move the receiver to the front.
             let plist = if isExt then Array.append [| plist[plist.Length - 1] |] plist[.. plist.Length - 2] else plist
             let argExprs = pars |> Array.map (fun p -> toFs p.ParameterType (ident p.Name))
-            let call = $"global::Flap.{t.Name}.{ident m.Name}{gen}({commas argExprs})"
+            let call = $"global::{typePath}.{ident m.Name}{gen}({commas argExprs})"
             for l in docLines "M" m.Name do sb.AppendLine("    " + l) |> ignore
             let ret = pubD false m.ReturnType
             let decl = $"    public static {ret} {pascal m.Name}{gen}({commas plist})"
@@ -320,7 +354,7 @@ let private genModule (fsName: string) (csName: string) (subject: Type) (ilName:
             else
                 sb.AppendLine($"{decl} =>").AppendLine($"        {call};").AppendLine() |> ignore
     sb.AppendLine("}") |> ignore
-    (header (sb.ToString()), List.ofSeq listing)
+    (headerFor (spec.Asm.GetName().Name) (sb.ToString()), List.ofSeq listing)
 
 // ---------------------------------------------------------------- ParseError, for C# callers
 
@@ -443,13 +477,21 @@ let private valueSourceFiles () : (string * string) list =
       "Generated/FlapContext.Sources.cs", header (ctx.ToString()) ]
 
 let private generate () : (string * string) list =
-    let results = [ for (fs, cs, subj, il) in modules -> fs, cs, genModule fs cs subj il ]
-    let classes = [ for (_, cs, (src, _)) in results -> $"Generated/{cs}.cs", src ]
-    let listing =
-        "# The public functions of the F# modules mirrored by Flap.CSharp, and what became of each.\n"
-        + "# Generated by tools/Flap.CSharp.Gen; do not edit. A diff here is a change to the F# API.\n"
-        + String.Join("", [ for (fs, _, (_, lines)) in results -> "\n# " + fs + "\n" + String.Join("\n", lines) + "\n" ])
-    classes @ parseErrorFiles () @ valueSourceFiles () @ [ "api/flap-api.txt", listing ]
+    let results = [ for spec in modules -> spec, genModule spec ]
+    let classes = [ for (spec, (src, _)) in results -> $"Generated/{spec.Cs}.cs", src ]
+    // One listing per assembly that has modules.
+    let listings =
+        results
+        |> List.groupBy (fun (spec, _) -> spec.Listing)
+        |> List.map (fun (path, group) ->
+            let assemblyName = (fst group.Head).Asm.GetName().Name
+            let text =
+                (if assemblyName = "Flap" then "# The public functions of the F# modules mirrored by Flap.CSharp, and what became of each.\n"
+                 else $"# The public functions of the F# modules of {assemblyName} mirrored by Flap.CSharp, and what became of each.\n")
+                + "# Generated by tools/Flap.CSharp.Gen; do not edit. A diff here is a change to the F# API.\n"
+                + String.Join("", [ for (spec, (_, lines)) in group -> "\n# " + spec.Fs + "\n" + String.Join("\n", lines) + "\n" ])
+            path, text)
+    classes @ parseErrorFiles () @ valueSourceFiles () @ listings
 
 let private cached : Lazy<(string * string) list> = lazy (generate ())
 

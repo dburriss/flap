@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Flap/Flap.fsproj" />
+    <ProjectReference Include="../../src/Flap.Console/Flap.Console.fsproj" />
   </ItemGroup>
 
 </Project>
