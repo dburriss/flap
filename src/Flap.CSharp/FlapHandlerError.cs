@@ -3,7 +3,7 @@
 namespace Flap.CSharp;
 
 /// <summary>C# twins of the F# <c>HandlerError</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the handlererror last.</summary>
-public static class FlapHandlerError
+public static partial class FlapHandlerError
 {
     /// <summary>
     /// An error with a message and exit code 1.

@@ -3,7 +3,7 @@
 namespace Flap.CSharp;
 
 /// <summary>C# twins of the F# <c>Context</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the context last.</summary>
-public static class FlapContext
+public static partial class FlapContext
 {
     /// <summary>C# twin of <c>Context.contains</c>.</summary>
     public static bool Contains(this global::Flap.Context ctx, string id) =>
@@ -31,17 +31,17 @@ public static class FlapContext
     /// <summary>
     /// All typed values of an arg; empty if absent. Throws `Failure` only for a mistake in the app (see `Matches.tryGet`).
     /// </summary>
-    public static global::System.Collections.Generic.IEnumerable<T> GetAll<T>(this global::Flap.Context ctx, global::Flap.ArgKey<T> k)
+    public static global::System.Collections.Generic.IReadOnlyList<T> GetAll<T>(this global::Flap.Context ctx, global::Flap.ArgKey<T> k)
     {
         var result = global::Flap.ContextModule.getAll<T>(k, ctx);
-        return result;
+        return global::Flap.CSharp.Fs.ListTo<T, T>(result, v1 => v1);
     }
 
     /// <summary>C# twin of <c>Context.getMany</c>.</summary>
-    public static global::System.Collections.Generic.IEnumerable<string> GetMany(this global::Flap.Context ctx, string id)
+    public static global::System.Collections.Generic.IReadOnlyList<string> GetMany(this global::Flap.Context ctx, string id)
     {
         var result = global::Flap.ContextModule.getMany(id, ctx);
-        return result;
+        return global::Flap.CSharp.Fs.ListTo<string, string>(result, v1 => v1);
     }
 
     /// <summary>
@@ -65,21 +65,14 @@ public static class FlapContext
     public static global::Flap.PluginHost? PluginHost(this global::Flap.Context ctx)
     {
         var result = global::Flap.ContextModule.pluginHost(ctx);
-        return global::Microsoft.FSharp.Core.OptionModule.ToObj(result);
+        return global::Flap.CSharp.Fs.OptionToRef<global::Flap.PluginHost, global::Flap.PluginHost>(result, v1 => v1);
     }
-
-    /// <summary>
-    /// Typed value of an arg (see `Arg.typed`), or `None` if absent. Throws `Failure` only for a mistake in the app
-    /// (see `Matches.tryGet`).
-    /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpOption<T> TryGet<T>(this global::Flap.Context ctx, global::Flap.ArgKey<T> k) =>
-        global::Flap.ContextModule.tryGet<T>(k, ctx);
 
     /// <summary>C# twin of <c>Context.tryString</c>.</summary>
     public static string? TryString(this global::Flap.Context ctx, string id)
     {
         var result = global::Flap.ContextModule.tryString(id, ctx);
-        return global::Microsoft.FSharp.Core.OptionModule.ToObj(result);
+        return global::Flap.CSharp.Fs.OptionToRef<string, string>(result, v1 => v1);
     }
 
 }

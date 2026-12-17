@@ -9,7 +9,6 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Flap;
 using Flap.CSharp;
-using Microsoft.FSharp.Core;
 
 namespace HandlersCs;
 
@@ -30,7 +29,7 @@ public static class Sample
             .ArgKey(name)
             .Handler(ctx =>
             {
-                ctx.Out.Invoke("hello, " + ctx.Get(name) + "\n");
+                ctx.Write("hello, " + ctx.Get(name) + "\n");
                 return 0;
             });
     }
@@ -44,10 +43,10 @@ public static class Sample
             .ArgKey(seconds)
             .HandlerTask(async ctx =>
             {
-                ctx.Out.Invoke("waiting (Ctrl+C to stop)\n");
+                ctx.Write("waiting (Ctrl+C to stop)\n");
                 // The token is cancelled by the first Ctrl+C.
                 await Task.Delay(ctx.Get(seconds) * 1000, ctx.Cancel);
-                ctx.Out.Invoke("done\n");
+                ctx.Write("done\n");
                 return 0;
             });
     }
@@ -56,7 +55,7 @@ public static class Sample
         FlapCommand.Create("fail")
             .About("Fail with an error and an exit code")
             .HandlerResult(_ =>
-                FSharpResult<int, HandlerError>.NewError(
+                Result<int, HandlerError>.Fail(
                     FlapHandlerError.Fail("the disk is full").WithTip("free some space").WithCode(74)));
 
     public static Command Root()
@@ -81,18 +80,19 @@ public static class Sample
                 var code = next(ctx);
                 if (ctx.Flag("verbose"))
                 {
-                    ctx.Err.Invoke($"took {clock.ElapsedMilliseconds} ms, exit code {code}\n");
+                    ctx.WriteError($"took {clock.ElapsedMilliseconds} ms, exit code {code}\n");
                 }
                 return code;
             })
-            // A hook before every handler: a place to set up logging from -v.
+            // A hook before every handler: a place to set up logging from -v. Return null to carry on, or a
+            // HandlerError to stop.
             .Before(ctx =>
             {
                 if (ctx.Flag("verbose"))
                 {
-                    ctx.Err.Invoke("running " + string.Join(" ", ctx.Path) + "\n");
+                    ctx.WriteError("running " + string.Join(" ", ctx.Path) + "\n");
                 }
-                return FSharpResult<Unit, HandlerError>.NewOk(null!);
+                return null;
             })
             .Subcommand(Hello())
             .Subcommand(Wait())

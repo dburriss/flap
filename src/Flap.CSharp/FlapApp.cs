@@ -3,7 +3,7 @@
 namespace Flap.CSharp;
 
 /// <summary>C# twins of the F# <c>App</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the app last.</summary>
-public static class FlapApp
+public static partial class FlapApp
 {
     /// <summary>
     /// The look of a program that sets none of it: the default theme, automatic colour, no help width.
@@ -20,10 +20,10 @@ public static class FlapApp
     /// prefix, `multicall` without subcommands, or two args that read the same environment variable. Returns a
     /// list of problems (empty when OK).
     /// </summary>
-    public static global::System.Collections.Generic.IEnumerable<string> Check(this global::Flap.App app)
+    public static global::System.Collections.Generic.IReadOnlyList<string> Check(this global::Flap.App app)
     {
         var result = global::Flap.AppModule.check(app);
-        return result;
+        return global::Flap.CSharp.Fs.ListTo<string, string>(result, v1 => v1);
     }
 
     /// <summary>
@@ -78,29 +78,32 @@ public static class FlapApp
     /// Like `errorAtWith`, ignoring the environment: `error` for a subcommand.
     /// </summary>
     public static global::Flap.ParseError ErrorAt(global::System.Collections.Generic.IEnumerable<string> path, global::Flap.App app, string msg) =>
-        global::Flap.AppModule.errorAt(global::Microsoft.FSharp.Collections.ListModule.OfSeq(path), app, msg);
+        global::Flap.AppModule.errorAt(global::Flap.CSharp.Fs.ListFrom<string, string>(path, v1 => v1), app, msg);
 
     /// <summary>
     /// Like `errorWith`, for a subcommand: `path` is the subcommand names from the root (`[&quot;remote&quot;; &quot;add&quot;]`). The
     /// usage shows the full path and the inherited global args. An unknown name is a `DefinitionError`.
     /// </summary>
     public static global::Flap.ParseError ErrorAtWith(global::System.Func<string, string?> env, global::System.Collections.Generic.IEnumerable<string> path, global::Flap.App app, string msg) =>
-        global::Flap.AppModule.errorAtWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Microsoft.FSharp.Core.OptionModule.OfObj(env(v1))), global::Microsoft.FSharp.Collections.ListModule.OfSeq(path), app, msg);
+        global::Flap.AppModule.errorAtWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Flap.CSharp.Fs.OptionFromRef<string, string>(env(v1), v2 => v2)), global::Flap.CSharp.Fs.ListFrom<string, string>(path, v3 => v3), app, msg);
 
     /// <summary>
     /// Like `error`, for a plugin: with the environment (`FLAP_PLUGIN_HOST` and `FLAP_PLUGIN_NAME`, see
     /// `App.plugin`) the usage line says `app foo`, as the parser&apos;s own errors do. Without a plugin it is `error`.
     /// </summary>
     public static global::Flap.ParseError ErrorWith(global::System.Func<string, string?> env, global::Flap.App app, string msg) =>
-        global::Flap.AppModule.errorWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Microsoft.FSharp.Core.OptionModule.OfObj(env(v1))), app, msg);
+        global::Flap.AppModule.errorWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Flap.CSharp.Fs.OptionFromRef<string, string>(env(v1), v2 => v2)), app, msg);
 
     /// <summary>
     /// Expand the `@file` words of `argv` (see `App.responseFiles`), reading each file with `read` (`None`: it
     /// cannot be read). Pure: the file system is only touched by the `read` you pass. A command without
     /// `responseFiles` gets `argv` back unchanged. The first problem is a `ResponseFileError`.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Microsoft.FSharp.Collections.FSharpList<string>, global::Flap.ParseError> ExpandResponseFiles(this global::Flap.App app, global::System.Func<string, string?> read, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.expandResponseFiles(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Microsoft.FSharp.Core.OptionModule.OfObj(read(v1))), global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::System.Collections.Generic.IReadOnlyList<string>, global::Flap.ParseError> ExpandResponseFiles(this global::Flap.App app, global::System.Func<string, string?> read, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.expandResponseFiles(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Flap.CSharp.Fs.OptionFromRef<string, string>(read(v1), v2 => v2)), global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v3 => v3), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Microsoft.FSharp.Collections.FSharpList<string>, global::Flap.ParseError, global::System.Collections.Generic.IReadOnlyList<string>, global::Flap.ParseError>(result, v4 => global::Flap.CSharp.Fs.ListTo<string, string>(v4, v5 => v5), v6 => v6);
+    }
 
     /// <summary>
     /// The path of the config file the end user named: the value of the arg `explicitArg` (`--config FILE`, see
@@ -109,8 +112,8 @@ public static class FlapApp
     /// </summary>
     public static string? ExplicitConfigPath(this global::Flap.App app, global::System.Func<string, string?> env, string? explicitArg, global::System.Collections.Generic.IEnumerable<string> argv)
     {
-        var result = global::Flap.AppModule.explicitConfigPath(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Microsoft.FSharp.Core.OptionModule.OfObj(env(v1))), global::Microsoft.FSharp.Core.OptionModule.OfObj(explicitArg), global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
-        return global::Microsoft.FSharp.Core.OptionModule.ToObj(result);
+        var result = global::Flap.AppModule.explicitConfigPath(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Flap.CSharp.Fs.OptionFromRef<string, string>(env(v1), v2 => v2)), global::Flap.CSharp.Fs.OptionFromRef<string, string>(explicitArg, v3 => v3), global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v4 => v4), app);
+        return global::Flap.CSharp.Fs.OptionToRef<string, string>(result, v5 => v5);
     }
 
     /// <summary>
@@ -188,7 +191,7 @@ public static class FlapApp
     /// when the command uses `App.responseFiles`. Not available under Fable; use `parseIn` or `tryParse` there.
     /// </summary>
     public static global::Flap.Matches Parse(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.parse(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.parse(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// The edge of parsing: answers completion requests, then parses with `tryParseIn` and prints what is not
@@ -198,8 +201,11 @@ public static class FlapApp
     /// nothing here exits the process. Help and other exit-0 text goes to `io.Out`, errors to `io.Err`, each drawn
     /// in the theme of its stream (see `renderErrorWith`). The environment is `io.Env` (`input.Env` is ignored here).
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Matches, int> ParseIn(this global::Flap.App app, global::Flap.RunIo io, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.parseIn(io, input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Matches, int> ParseIn(this global::Flap.App app, global::Flap.RunIo io, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.parseIn(io, input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Matches, int, global::Flap.Matches, int>(result, v2 => v2, v3 => v3);
+    }
 
     /// <summary>
     /// Parse real process arguments with config files: reads the layers of `search` (a missing file is skipped),
@@ -210,7 +216,7 @@ public static class FlapApp
     /// To do the same with your own files, build a `ParseInput` (`withConfig`, `withConfigProblems`) and call `parseIn`.
     /// </summary>
     public static global::Flap.Matches ParseWithConfigFiles(this global::Flap.App app, global::Flap.ConfigSearch search, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.parseWithConfigFiles(search, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.parseWithConfigFiles(search, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// `pluginWith` for a plugin of `host`: `App.plugin &quot;app&quot;`.
@@ -252,7 +258,7 @@ public static class FlapApp
     /// colour and theme are decided here, after it.
     /// </summary>
     public static string RenderErrorWith(global::System.Func<string, string?> env, bool outTty, bool errTty, global::Flap.App app, global::Flap.ParseError e) =>
-        global::Flap.AppModule.renderErrorWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Microsoft.FSharp.Core.OptionModule.OfObj(env(v1))), outTty, errTty, app, e);
+        global::Flap.AppModule.renderErrorWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Flap.CSharp.Fs.OptionFromRef<string, string>(env(v1), v2 => v2)), outTty, errTty, app, e);
 
     /// <summary>
     /// Read `@file` words as response files (javac, MSBuild, System.CommandLine): a word that starts with `prefix`
@@ -280,7 +286,7 @@ public static class FlapApp
     /// Not available under Fable; use `runWith` there.
     /// </summary>
     public static int Run(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.run(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.run(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// Parse and run the handler of the deepest matched command, with its I/O in `io`; returns the exit code.
@@ -294,14 +300,14 @@ public static class FlapApp
     /// `io.Env`. Never exits the process; `Command.run` is this with the process&apos;s I/O.
     /// </summary>
     public static int RunIn(this global::Flap.App app, global::Flap.RunIo io, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.runIn(io, input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.runIn(io, input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// Like `run`, returning a `Task` (see `runTaskIn`): Ctrl+C cancels the handler&apos;s token once, and exits with
     /// code 130 the second time. .NET only.
     /// </summary>
     public static global::System.Threading.Tasks.Task<int> RunTask(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.runTask(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.runTask(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// Like `runIn`, returning a `Task` so a `Task` or `Async` handler is awaited instead of blocked on. While
@@ -310,19 +316,19 @@ public static class FlapApp
     /// gives exit code 130.
     /// </summary>
     public static global::System.Threading.Tasks.Task<int> RunTaskIn(this global::Flap.App app, global::Flap.RunIo io, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.runTaskIn(io, input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.runTaskIn(io, input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// `runTaskIn` with no config, response files or config problems (`ParseInput.defaults`).
     /// </summary>
     public static global::System.Threading.Tasks.Task<int> RunTaskWith(this global::Flap.App app, global::Flap.RunIo io, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.runTaskWith(io, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.runTaskWith(io, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// `runIn` with no config, response files or config problems (`ParseInput.defaults`).
     /// </summary>
     public static int RunWith(this global::Flap.App app, global::Flap.RunIo io, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.runWith(io, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+        global::Flap.AppModule.runWith(io, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
     /// Choose the colours of help, usage and error output: a `Flap.Console.Theme` such as `Theme.winter` or
@@ -356,14 +362,20 @@ public static class FlapApp
     /// <summary>
     /// `tryParseIn` ignoring environment variables.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Matches, global::Flap.ParseError> TryParse(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryParse(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Matches, global::Flap.ParseError> TryParse(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryParse(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Matches, global::Flap.ParseError, global::Flap.Matches, global::Flap.ParseError>(result, v2 => v2, v3 => v3);
+    }
 
     /// <summary>
     /// `tryParseAllIn` ignoring environment variables.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Matches, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.ParseError>> TryParseAll(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryParseAll(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Matches, global::System.Collections.Generic.IReadOnlyList<global::Flap.ParseError>> TryParseAll(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryParseAll(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Matches, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.ParseError>, global::Flap.Matches, global::System.Collections.Generic.IReadOnlyList<global::Flap.ParseError>>(result, v2 => v2, v3 => global::Flap.CSharp.Fs.ListTo<global::Flap.ParseError, global::Flap.ParseError>(v3, v4 => v4));
+    }
 
     /// <summary>
     /// Like `tryParseIn`, but reports every problem it can find instead of the first: each unknown or invalid
@@ -375,8 +387,11 @@ public static class FlapApp
     /// report the first error only, like clap; the first error of this list is the one they report, except where
     /// a later help or version request wins.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Matches, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.ParseError>> TryParseAllIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryParseAllIn(input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Matches, global::System.Collections.Generic.IReadOnlyList<global::Flap.ParseError>> TryParseAllIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryParseAllIn(input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Matches, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.ParseError>, global::Flap.Matches, global::System.Collections.Generic.IReadOnlyList<global::Flap.ParseError>>(result, v2 => v2, v3 => global::Flap.CSharp.Fs.ListTo<global::Flap.ParseError, global::Flap.ParseError>(v3, v4 => v4));
+    }
 
     /// <summary>
     /// Parse without side effects: no console, no process, no terminal. Everything outside `argv` comes from
@@ -387,16 +402,19 @@ public static class FlapApp
     /// The result is data, so it holds no colour, theme or width: draw an error with `ParseError.render*` or
     /// `App.renderErrorWith`.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Matches, global::Flap.ParseError> TryParseIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryParseIn(input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Matches, global::Flap.ParseError> TryParseIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryParseIn(input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Matches, global::Flap.ParseError, global::Flap.Matches, global::Flap.ParseError>(result, v2 => v2, v3 => v3);
+    }
 
     /// <summary>
     /// `tryParsePartialIn` ignoring environment variables.
     /// </summary>
-    public static (global::Flap.Matches, global::System.Collections.Generic.IEnumerable<global::Flap.ParseError>) TryParsePartial(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv)
+    public static (global::Flap.Matches, global::System.Collections.Generic.IReadOnlyList<global::Flap.ParseError>) TryParsePartial(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv)
     {
-        var result = global::Flap.AppModule.tryParsePartial(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
-        return (result.Item1, result.Item2);
+        var result = global::Flap.AppModule.tryParsePartial(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return (result.Item1, global::Flap.CSharp.Fs.ListTo<global::Flap.ParseError, global::Flap.ParseError>(result.Item2, v2 => v2));
     }
 
     /// <summary>
@@ -407,30 +425,39 @@ public static class FlapApp
     /// come back as the only error with empty matches. `Command.validate` validators run only when nothing else
     /// failed, as in `tryParseAll`.
     /// </summary>
-    public static (global::Flap.Matches, global::System.Collections.Generic.IEnumerable<global::Flap.ParseError>) TryParsePartialIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv)
+    public static (global::Flap.Matches, global::System.Collections.Generic.IReadOnlyList<global::Flap.ParseError>) TryParsePartialIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv)
     {
-        var result = global::Flap.AppModule.tryParsePartialIn(input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
-        return (result.Item1, result.Item2);
+        var result = global::Flap.AppModule.tryParsePartialIn(input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return (result.Item1, global::Flap.CSharp.Fs.ListTo<global::Flap.ParseError, global::Flap.ParseError>(result.Item2, v2 => v2));
     }
 
     /// <summary>
     /// `tryParseIn` with an environment lookup for `Arg.env` and nothing else.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Matches, global::Flap.ParseError> TryParseWith(this global::Flap.App app, global::System.Func<string, string?> env, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryParseWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Microsoft.FSharp.Core.OptionModule.OfObj(env(v1))), global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Matches, global::Flap.ParseError> TryParseWith(this global::Flap.App app, global::System.Func<string, string?> env, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryParseWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpOption<string>>((v1) => global::Flap.CSharp.Fs.OptionFromRef<string, string>(env(v1), v2 => v2)), global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v3 => v3), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Matches, global::Flap.ParseError, global::Flap.Matches, global::Flap.ParseError>(result, v4 => v4, v5 => v5);
+    }
 
     /// <summary>
     /// `tryRunIn` ignoring the environment.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Invocation, global::Flap.ParseError> TryRun(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryRun(global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Invocation, global::Flap.ParseError> TryRun(this global::Flap.App app, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryRun(global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Invocation, global::Flap.ParseError, global::Flap.Invocation, global::Flap.ParseError>(result, v2 => v2, v3 => v3);
+    }
 
     /// <summary>
     /// Parse like `tryParseIn` and pick the handler of the deepest matched command, without running
     /// anything. Pure: test dispatch by looking at `Context.Path`, `Context.External` and the values.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Flap.Invocation, global::Flap.ParseError> TryRunIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv) =>
-        global::Flap.AppModule.tryRunIn(input, global::Microsoft.FSharp.Collections.ListModule.OfSeq(argv), app);
+    public static global::Flap.CSharp.Result<global::Flap.Invocation, global::Flap.ParseError> TryRunIn(this global::Flap.App app, global::Flap.ParseInput input, global::System.Collections.Generic.IEnumerable<string> argv)
+    {
+        var result = global::Flap.AppModule.tryRunIn(input, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
+        return global::Flap.CSharp.Fs.ResultTo<global::Flap.Invocation, global::Flap.ParseError, global::Flap.Invocation, global::Flap.ParseError>(result, v2 => v2, v3 => v3);
+    }
 
     /// <summary>
     /// `withCompletionCommandWith` with the defaults: named `completion`, visible, all shells.

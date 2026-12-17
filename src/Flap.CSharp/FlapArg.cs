@@ -3,7 +3,7 @@
 namespace Flap.CSharp;
 
 /// <summary>C# twins of the F# <c>Arg</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the arg last.</summary>
-public static class FlapArg
+public static partial class FlapArg
 {
     /// <summary>
     /// `--config &lt;FILE&gt;`: the config file to read (id `config`). Global, so it works before or after a subcommand;
@@ -46,15 +46,21 @@ public static class FlapArg
     /// <summary>
     /// Check one value against the arg&apos;s possible values, then its parser, then its validator.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Microsoft.FSharp.Core.Unit, string> CheckValue(global::Flap.Arg a, string v) =>
-        global::Flap.ArgModule.checkValue(a, v);
+    public static string? CheckValue(global::Flap.Arg a, string v)
+    {
+        var result = global::Flap.ArgModule.checkValue(a, v);
+        return global::Flap.CSharp.Fs.UnitResultTo<string, string>(result, v1 => v1);
+    }
 
     /// <summary>
     /// Check one value against the arg&apos;s possible values, then its parser, then its validator, wording a
     /// rejected possible value with `m`.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<global::Microsoft.FSharp.Core.Unit, string> CheckValueWith(global::Flap.Messages m, global::Flap.Arg a, string v) =>
-        global::Flap.ArgModule.checkValueWith(m, a, v);
+    public static string? CheckValueWith(global::Flap.Messages m, global::Flap.Arg a, string v)
+    {
+        var result = global::Flap.ArgModule.checkValueWith(m, a, v);
+        return global::Flap.CSharp.Fs.UnitResultTo<string, string>(result, v1 => v1);
+    }
 
     /// <summary>
     /// Complete this argument&apos;s value at runtime. The function receives the partial word being
@@ -62,19 +68,19 @@ public static class FlapArg
     /// To see the args typed so far, use `completerWith`.
     /// </summary>
     public static global::Flap.Arg Completer(this global::Flap.Arg a, global::System.Func<string, global::System.Collections.Generic.IEnumerable<global::Flap.Candidate>> f) =>
-        global::Flap.ArgModule.completer(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.Candidate>>((v1) => global::Microsoft.FSharp.Collections.ListModule.OfSeq(f(v1))), a);
+        global::Flap.ArgModule.completer(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.Candidate>>((v1) => global::Flap.CSharp.Fs.ListFrom<global::Flap.Candidate, global::Flap.Candidate>(f(v1), v2 => v2)), a);
 
     /// <summary>
     /// Like `completer`, for suggestions without descriptions.
     /// </summary>
     public static global::Flap.Arg CompleterValues(this global::Flap.Arg a, global::System.Func<string, global::System.Collections.Generic.IEnumerable<string>> f) =>
-        global::Flap.ArgModule.completerValues(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Collections.FSharpList<string>>((v1) => global::Microsoft.FSharp.Collections.ListModule.OfSeq(f(v1))), a);
+        global::Flap.ArgModule.completerValues(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Collections.FSharpList<string>>((v1) => global::Flap.CSharp.Fs.ListFrom<string, string>(f(v1), v2 => v2)), a);
 
     /// <summary>
     /// Like `completerWith`, for suggestions without descriptions.
     /// </summary>
     public static global::Flap.Arg CompleterValuesWith(this global::Flap.Arg a, global::System.Func<global::Flap.CompletionContext, global::System.Collections.Generic.IEnumerable<string>> f) =>
-        global::Flap.ArgModule.completerValuesWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<global::Flap.CompletionContext, global::Microsoft.FSharp.Collections.FSharpList<string>>((v1) => global::Microsoft.FSharp.Collections.ListModule.OfSeq(f(v1))), a);
+        global::Flap.ArgModule.completerValuesWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<global::Flap.CompletionContext, global::Microsoft.FSharp.Collections.FSharpList<string>>((v1) => global::Flap.CSharp.Fs.ListFrom<string, string>(f(v1), v2 => v2)), a);
 
     /// <summary>
     /// Complete this argument&apos;s value at runtime from a `CompletionContext`: the partially parsed `Matches` of
@@ -82,7 +88,7 @@ public static class FlapArg
     /// returned as is, not filtered by the word.
     /// </summary>
     public static global::Flap.Arg CompleterWith(this global::Flap.Arg a, global::System.Func<global::Flap.CompletionContext, global::System.Collections.Generic.IEnumerable<global::Flap.Candidate>> f) =>
-        global::Flap.ArgModule.completerWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<global::Flap.CompletionContext, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.Candidate>>((v1) => global::Microsoft.FSharp.Collections.ListModule.OfSeq(f(v1))), a);
+        global::Flap.ArgModule.completerWith(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<global::Flap.CompletionContext, global::Microsoft.FSharp.Collections.FSharpList<global::Flap.Candidate>>((v1) => global::Flap.CSharp.Fs.ListFrom<global::Flap.Candidate, global::Flap.Candidate>(f(v1), v2 => v2)), a);
 
     /// <summary>
     /// The key the arg is read from in config, relative to its command&apos;s section (`&quot;server.port&quot;` for
@@ -121,7 +127,7 @@ public static class FlapArg
     public static string? DefaultOf(this global::Flap.Arg a)
     {
         var result = global::Flap.ArgModule.defaultOf(a);
-        return global::Microsoft.FSharp.Core.OptionModule.ToObj(result);
+        return global::Flap.CSharp.Fs.OptionToRef<string, string>(result, v1 => v1);
     }
 
     /// <summary>
@@ -153,7 +159,7 @@ public static class FlapArg
     /// `defaultValueIf` / `defaultValueIfPresent` for several `(id, value option, default)` rules.
     /// </summary>
     public static global::Flap.Arg DefaultValueIfs(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<(string, string?, string)> rules) =>
-        global::Flap.ArgModule.defaultValueIfs(global::Microsoft.FSharp.Collections.ListModule.OfSeq(global::System.Linq.Enumerable.Select(rules, v1 => global::System.Tuple.Create(v1.Item1, global::Microsoft.FSharp.Core.OptionModule.OfObj(v1.Item2), v1.Item3))), a);
+        global::Flap.ArgModule.defaultValueIfs(global::Flap.CSharp.Fs.ListFrom<(string, string?, string), global::System.Tuple<string, global::Microsoft.FSharp.Core.FSharpOption<string>, string>>(rules, v1 => global::System.Tuple.Create(v1.Item1, global::Flap.CSharp.Fs.OptionFromRef<string, string>(v1.Item2, v2 => v2), v1.Item3)), a);
 
     /// <summary>
     /// A default computed when it is needed: at parse time, and when help, docs or `Command.check` show it.
@@ -336,10 +342,10 @@ public static class FlapArg
     /// <summary>
     /// Every long name the parser accepts: the long name, then the visible and hidden aliases.
     /// </summary>
-    public static global::System.Collections.Generic.IEnumerable<string> LongNames(this global::Flap.Arg a)
+    public static global::System.Collections.Generic.IReadOnlyList<string> LongNames(this global::Flap.Arg a)
     {
         var result = global::Flap.ArgModule.longNames(a);
-        return result;
+        return global::Flap.CSharp.Fs.ListTo<string, string>(result, v1 => v1);
     }
 
     /// <summary>
@@ -400,8 +406,8 @@ public static class FlapArg
     /// convert is a usage error (`InvalidValue`, exit code 2), like a value outside `possibleValues`.
     /// Runs before `validate`. Values are still stored as strings; use `Arg.typed` for typed access.
     /// </summary>
-    public static global::Flap.Arg Parser<T>(this global::Flap.Arg a, global::System.Func<string, global::Microsoft.FSharp.Core.FSharpResult<T, string>> p) =>
-        global::Flap.ArgModule.parser<T>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpResult<T, string>>((v1) => p(v1)), a);
+    public static global::Flap.Arg Parser<T>(this global::Flap.Arg a, global::System.Func<string, global::Flap.CSharp.Result<T, string>> p) =>
+        global::Flap.ArgModule.parser<T>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpResult<T, string>>((v1) => global::Flap.CSharp.Fs.ResultFrom<T, string, T, string>(p(v1), v2 => v2, v3 => v3)), a);
 
     /// <summary>
     /// Like `parser`, for a `ValueParser`: also sets its value name and completion hint, unless the arg
@@ -427,13 +433,13 @@ public static class FlapArg
     /// for each name. Replaces any possible values set before.
     /// </summary>
     public static global::Flap.Arg PossibleValues(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<string> vs) =>
-        global::Flap.ArgModule.possibleValues(global::Microsoft.FSharp.Collections.ListModule.OfSeq(vs), a);
+        global::Flap.ArgModule.possibleValues(global::Flap.CSharp.Fs.ListFrom<string, string>(vs, v1 => v1), a);
 
     /// <summary>
     /// Restrict the arg to these values. Replaces any possible values set before.
     /// </summary>
     public static global::Flap.Arg PossibleValuesWith(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<global::Flap.PossibleValue> pvs) =>
-        global::Flap.ArgModule.possibleValuesWith(global::Microsoft.FSharp.Collections.ListModule.OfSeq(pvs), a);
+        global::Flap.ArgModule.possibleValuesWith(global::Flap.CSharp.Fs.ListFrom<global::Flap.PossibleValue, global::Flap.PossibleValue>(pvs, v1 => v1), a);
 
     /// <summary>
     /// Mark the arg as one whose value can be `-`, meaning standard input, for a parser of your own (the built-in
@@ -465,13 +471,13 @@ public static class FlapArg
     /// Required when all of these `(id, value)` pairs match.
     /// </summary>
     public static global::Flap.Arg RequiredIfEqAll(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<(string, string)> pairs) =>
-        global::Flap.ArgModule.requiredIfEqAll(global::Microsoft.FSharp.Collections.ListModule.OfSeq(global::System.Linq.Enumerable.Select(pairs, v1 => global::System.Tuple.Create(v1.Item1, v1.Item2))), a);
+        global::Flap.ArgModule.requiredIfEqAll(global::Flap.CSharp.Fs.ListFrom<(string, string), global::System.Tuple<string, string>>(pairs, v1 => global::System.Tuple.Create(v1.Item1, v1.Item2)), a);
 
     /// <summary>
     /// Required when any of these `(id, value)` pairs matches. Same as one `requiredIfEq` per pair.
     /// </summary>
     public static global::Flap.Arg RequiredIfEqAny(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<(string, string)> pairs) =>
-        global::Flap.ArgModule.requiredIfEqAny(global::Microsoft.FSharp.Collections.ListModule.OfSeq(global::System.Linq.Enumerable.Select(pairs, v1 => global::System.Tuple.Create(v1.Item1, v1.Item2))), a);
+        global::Flap.ArgModule.requiredIfEqAny(global::Flap.CSharp.Fs.ListFrom<(string, string), global::System.Tuple<string, string>>(pairs, v1 => global::System.Tuple.Create(v1.Item1, v1.Item2)), a);
 
     /// <summary>C# twin of <c>Arg.requiredUnless</c>.</summary>
     public static global::Flap.Arg RequiredUnless(this global::Flap.Arg a, string id) =>
@@ -482,7 +488,7 @@ public static class FlapArg
     /// required unless at least one is present.
     /// </summary>
     public static global::Flap.Arg RequiredUnlessAll(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<string> ids) =>
-        global::Flap.ArgModule.requiredUnlessAll(global::Microsoft.FSharp.Collections.ListModule.OfSeq(ids), a);
+        global::Flap.ArgModule.requiredUnlessAll(global::Flap.CSharp.Fs.ListFrom<string, string>(ids, v1 => v1), a);
 
     /// <summary>C# twin of <c>Arg.requires</c>.</summary>
     public static global::Flap.Arg Requires(this global::Flap.Arg a, string id) =>
@@ -498,21 +504,27 @@ public static class FlapArg
     /// `requiresIf` for several `(value, id)` pairs.
     /// </summary>
     public static global::Flap.Arg RequiresIfs(this global::Flap.Arg a, global::System.Collections.Generic.IEnumerable<(string, string)> pairs) =>
-        global::Flap.ArgModule.requiresIfs(global::Microsoft.FSharp.Collections.ListModule.OfSeq(global::System.Linq.Enumerable.Select(pairs, v1 => global::System.Tuple.Create(v1.Item1, v1.Item2))), a);
+        global::Flap.ArgModule.requiresIfs(global::Flap.CSharp.Fs.ListFrom<(string, string), global::System.Tuple<string, string>>(pairs, v1 => global::System.Tuple.Create(v1.Item1, v1.Item2)), a);
 
     /// <summary>
     /// `resolveValueWith` with the English messages.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<string, string> ResolveValue(global::Flap.Arg a, string v) =>
-        global::Flap.ArgModule.resolveValue(a, v);
+    public static global::Flap.CSharp.Result<string, string> ResolveValue(global::Flap.Arg a, string v)
+    {
+        var result = global::Flap.ArgModule.resolveValue(a, v);
+        return global::Flap.CSharp.Fs.ResultTo<string, string, string, string>(result, v1 => v1, v2 => v2);
+    }
 
     /// <summary>
     /// Check one value against the arg&apos;s possible values, then its parser, then its validator, and return
     /// the value to store: the canonical name when it matched a possible value or alias, else `v`. The
     /// parser and validator see the canonical value.
     /// </summary>
-    public static global::Microsoft.FSharp.Core.FSharpResult<string, string> ResolveValueWith(global::Flap.Messages m, global::Flap.Arg a, string v) =>
-        global::Flap.ArgModule.resolveValueWith(m, a, v);
+    public static global::Flap.CSharp.Result<string, string> ResolveValueWith(global::Flap.Messages m, global::Flap.Arg a, string v)
+    {
+        var result = global::Flap.ArgModule.resolveValueWith(m, a, v);
+        return global::Flap.CSharp.Fs.ResultTo<string, string, string, string>(result, v1 => v1, v2 => v2);
+    }
 
     /// <summary>C# twin of <c>Arg.short</c>.</summary>
     public static global::Flap.Arg Short(this global::Flap.Arg a, char c) =>
@@ -527,10 +539,10 @@ public static class FlapArg
     /// <summary>
     /// Every short name the parser accepts: the short name, then the visible and hidden short aliases.
     /// </summary>
-    public static global::System.Collections.Generic.IEnumerable<char> ShortNames(this global::Flap.Arg a)
+    public static global::System.Collections.Generic.IReadOnlyList<char> ShortNames(this global::Flap.Arg a)
     {
         var result = global::Flap.ArgModule.shortNames(a);
-        return result;
+        return global::Flap.CSharp.Fs.ListTo<char, char>(result, v1 => v1);
     }
 
     /// <summary>C# twin of <c>Arg.takesValue</c>.</summary>
@@ -549,8 +561,8 @@ public static class FlapArg
     /// Finish the arg as a typed handle: sets `parser p` and returns an `ArgKey&lt;&apos;T&gt;` for
     /// `Command.argKey` and `Matches.get`. Put it last in the pipeline.
     /// </summary>
-    public static global::Flap.ArgKey<T> Typed<T>(this global::Flap.Arg a, global::System.Func<string, global::Microsoft.FSharp.Core.FSharpResult<T, string>> p) =>
-        global::Flap.ArgModule.typed<T>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpResult<T, string>>((v1) => p(v1)), a);
+    public static global::Flap.ArgKey<T> Typed<T>(this global::Flap.Arg a, global::System.Func<string, global::Flap.CSharp.Result<T, string>> p) =>
+        global::Flap.ArgModule.typed<T>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpResult<T, string>>((v1) => global::Flap.CSharp.Fs.ResultFrom<T, string, T, string>(p(v1), v2 => v2, v3 => v3)), a);
 
     /// <summary>
     /// Like `typed`, for a `ValueParser`; see `parserWith`.
@@ -559,8 +571,8 @@ public static class FlapArg
         global::Flap.ArgModule.typedWith<T>(p, a);
 
     /// <summary>C# twin of <c>Arg.validate</c>.</summary>
-    public static global::Flap.Arg Validate(this global::Flap.Arg a, global::System.Func<string, global::Microsoft.FSharp.Core.FSharpResult<global::Microsoft.FSharp.Core.Unit, string>> f) =>
-        global::Flap.ArgModule.validate(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpResult<global::Microsoft.FSharp.Core.Unit, string>>((v1) => f(v1)), a);
+    public static global::Flap.Arg Validate(this global::Flap.Arg a, global::System.Func<string, string?> f) =>
+        global::Flap.ArgModule.validate(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, global::Microsoft.FSharp.Core.FSharpResult<global::Microsoft.FSharp.Core.Unit, string>>((v1) => global::Flap.CSharp.Fs.UnitResultFrom<string, string>(f(v1), v2 => v2)), a);
 
     /// <summary>
     /// Hint the kind of value (e.g. `FilePath`, `DirPath`) so shell completions can complete paths.

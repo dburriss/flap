@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <Compile Include="SurfaceParity.fs" />
+    <Compile Include="NoFSharpLeaks.fs" />
+    <Compile Include="ResultTests.fs" />
     <Compile Include="BehaviourParity.fs" />
   </ItemGroup>
 
