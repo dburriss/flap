@@ -27,6 +27,9 @@
     <Project Path="src/Flap.Tui/Flap.Tui.fsproj" />
     <Project Path="src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Flap.CSharp.Gen/Flap.CSharp.Gen.fsproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
     <Project Path="tests/Flap.CSharp.Tests/Flap.CSharp.Tests.fsproj" />

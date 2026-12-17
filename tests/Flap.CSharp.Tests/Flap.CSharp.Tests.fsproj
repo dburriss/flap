@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="SurfaceParity.fs" />
+    <Compile Include="GeneratedCodeTests.fs" />
     <Compile Include="NoFSharpLeaks.fs" />
     <Compile Include="ResultTests.fs" />
     <Compile Include="BehaviourParity.fs" />
@@ -22,6 +23,7 @@
     <ProjectReference Include="../../src/Flap/Flap.fsproj" />
     <ProjectReference Include="../../src/Flap.CSharp/Flap.CSharp.csproj" />
     <ProjectReference Include="../../src/Flap.Testing/Flap.Testing.fsproj" />
+    <ProjectReference Include="../../tools/Flap.CSharp.Gen/Flap.CSharp.Gen.fsproj" />
     <ProjectReference Include="../../samples/Flap.Handlers/Flap.Handlers.fsproj" />
     <ProjectReference Include="../../samples/Flap.CSharp.Handlers/Flap.CSharp.Handlers.csproj" />
   </ItemGroup>

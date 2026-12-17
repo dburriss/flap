@@ -1,0 +1,337 @@
+/// Generates the C# API of Flap.CSharp from the F# API of Flap, by reflection.
+///
+/// For each F# module (`Command`, `Arg`, ...) it writes a static partial class of extension methods with the same
+/// functions in PascalCase, converting F# types to C# ones at the edge (`Result`, nullables, `IReadOnlyList`,
+/// `Func`/`Action`; see `pubD` and `conv`). It also writes `api/flap-api.txt`: every public function, its F#
+/// signature and what became of it, so an F# change shows up as a reviewable diff.
+///
+/// Nothing here is called at run time: `files` is used by `Program.fs` (to write the files) and by the drift test
+/// (to check they are current). Run `dotnet run --project tools/Flap.CSharp.Gen` after changing the F# API.
+module Flap.CSharp.Gen.Generator
+
+open System
+open System.IO
+open System.Reflection
+open System.Text
+open System.Text.RegularExpressions
+open Microsoft.FSharp.Core
+
+let private flapAsm : Assembly = typeof<Flap.Arg>.Assembly
+
+/// The modules mirrored in C#: F# name, C# class, the type its functions take last (the receiver), the IL name.
+let private modules : (string * string * Type * string) list =
+    [ "App", "FlapApp", typeof<Flap.App>, "AppModule"
+      "Command", "FlapCommand", typeof<Flap.Command>, "CommandModule"
+      "Arg", "FlapArg", typeof<Flap.Arg>, "ArgModule"
+      "Matches", "FlapMatches", typeof<Flap.Matches>, "MatchesModule"
+      "Context", "FlapContext", typeof<Flap.Context>, "ContextModule"
+      "HandlerError", "FlapHandlerError", typeof<Flap.HandlerError>, "HandlerErrorModule"
+      "Value", "FlapValue", typeof<unit>, "Value" ]
+
+/// Members with no generated twin because C# has no good form for them: an option of a generic parameter has
+/// no nullable form. Each has a hand-written twin in a `*.Extras.cs` file (the surface test checks that it exists).
+let private handwritten : Set<string> = set [ "Matches.tryGet"; "Matches.tryGetWith"; "Context.tryGet" ]
+
+let commas (xs: seq<string>) = String.Join(", ", xs)
+let isG (d: Type) (t: Type) = t.IsGenericType && t.GetGenericTypeDefinition() = d
+let isFunc t = isG typedefof<FSharpFunc<_, _>> t
+let isList t = isG typedefof<list<_>> t
+let isOpt t = isG typedefof<option<_>> t
+let isAsync t = isG typedefof<Async<_>> t
+let isResult (t: Type) = isG typedefof<Result<_, _>> t
+let isTask (t: Type) = isG typedefof<System.Threading.Tasks.Task<_>> t
+let isTuple (t: Type) = t.IsGenericType && t.GetGenericTypeDefinition().FullName.StartsWith "System.Tuple`"
+let isUnit (t: Type) = t = typeof<unit>
+let elem (t: Type) = t.GetGenericArguments()[0]
+let gname (n: string) = if Char.IsLower n[0] then "T" + n.ToUpperInvariant() else n
+
+let rec flat (t: Type) : Type list * Type =
+    if isFunc t then
+        let a = t.GetGenericArguments()
+        let (args, r) = flat a[1]
+        (a[0] :: args, r)
+    else ([], t)
+
+let rec mentionsAsync (t: Type) =
+    isAsync t || (t.IsGenericType && t.GetGenericArguments() |> Array.exists mentionsAsync)
+
+let rec raw (t: Type) : string =
+    if t = typeof<Void> then "void"
+    elif t.IsGenericParameter then gname t.Name
+    elif t = typeof<string> then "string"
+    elif t = typeof<int> then "int"
+    elif t = typeof<int64> then "long"
+    elif t = typeof<bool> then "bool"
+    elif t = typeof<char> then "char"
+    elif t = typeof<obj> then "object"
+    elif t.IsArray then raw (t.GetElementType()) + "[]"
+    elif t.IsGenericType then
+        let d = t.GetGenericTypeDefinition().FullName
+        let d = d.Substring(0, d.IndexOf '`').Replace('+', '.')
+        $"global::{d}<{commas (t.GetGenericArguments() |> Array.map raw)}>"
+    else "global::" + t.FullName.Replace('+', '.')
+
+
+let mutable counter = 0
+let fresh () = counter <- counter + 1; $"v{counter}"
+
+let isUnitResult (t: Type) = isResult t && isUnit (t.GetGenericArguments()[0])
+let isValueLike (t: Type) = t.IsValueType || isTuple t
+let rA (t: Type) = t.GetGenericArguments()[0]
+let rB (t: Type) = t.GetGenericArguments()[1]
+
+/// The C# type for `t`. `inb`: the value flows from the caller into Flap (a parameter), so a list is an
+/// `IEnumerable`; otherwise (a return value) it is an `IReadOnlyList`. Function arguments flip the direction.
+let rec pubD (inb: bool) (t: Type) : string =
+    if isList t then
+        let e = pubD inb (elem t)
+        if inb then $"global::System.Collections.Generic.IEnumerable<{e}>" else $"global::System.Collections.Generic.IReadOnlyList<{e}>"
+    elif isResult t then
+        if isUnitResult t then pubD inb (rB t) + "?"
+        else $"global::Flap.CSharp.Result<{pubD inb (rA t)}, {pubD inb (rB t)}>"
+    elif isOpt t then
+        if (elem t).IsGenericParameter then failwithf "option of a generic parameter needs a hand-written twin: %O" t
+        pubD inb (elem t) + "?"
+    elif isTask t then $"global::System.Threading.Tasks.Task<{pubD inb (elem t)}>"
+    elif isTuple t then "(" + commas (t.GetGenericArguments() |> Array.map (pubD inb)) + ")"
+    elif isFunc t then
+        let (args, r) = flat t
+        let args = args |> List.filter (isUnit >> not)
+        let argText = args |> List.map (pubD (not inb))
+        if isUnit r then
+            if argText.IsEmpty then "global::System.Action" else $"global::System.Action<{commas argText}>"
+        else $"global::System.Func<{commas (argText @ [ pubD inb r ])}>"
+    else raw t
+
+let rec needsConv (t: Type) = (isTask t && needsConv (elem t)) || isList t || isResult t || isOpt t || isTuple t || isFunc t
+
+let rec toFs (t: Type) (e: string) : string = conv true t e
+and fromFs (t: Type) (e: string) : string = conv false t e
+
+/// `inb = true`: public value -> F# value. `inb = false`: F# value -> public value.
+and conv (inb: bool) (t: Type) (e: string) : string =
+    let lam (f: Type -> string -> string) (ty: Type) = let v = fresh () in $"{v} => {f ty v}"
+    let same = conv inb
+    if isList t then
+        let et = elem t
+        if inb then $"global::Flap.CSharp.Fs.ListFrom<{pubD true et}, {raw et}>({e}, {lam same et})"
+        else $"global::Flap.CSharp.Fs.ListTo<{raw et}, {pubD false et}>({e}, {lam same et})"
+    elif isResult t then
+        let b = rB t
+        if isUnitResult t then
+            if inb then $"global::Flap.CSharp.Fs.UnitResultFrom<{pubD true b}, {raw b}>({e}, {lam same b})"
+            else $"global::Flap.CSharp.Fs.UnitResultTo<{raw b}, {pubD false b}>({e}, {lam same b})"
+        else
+            let a = rA t
+            if inb then $"global::Flap.CSharp.Fs.ResultFrom<{pubD true a}, {pubD true b}, {raw a}, {raw b}>({e}, {lam same a}, {lam same b})"
+            else $"global::Flap.CSharp.Fs.ResultTo<{raw a}, {raw b}, {pubD false a}, {pubD false b}>({e}, {lam same a}, {lam same b})"
+    elif isOpt t then
+        let et = elem t
+        let kind = if isValueLike et then "Val" else "Ref"
+        if inb then $"global::Flap.CSharp.Fs.OptionFrom{kind}<{pubD true et}, {raw et}>({e}, {lam same et})"
+        else $"global::Flap.CSharp.Fs.OptionTo{kind}<{raw et}, {pubD false et}>({e}, {lam same et})"
+    elif isTask t then
+        let et = elem t
+        if not (needsConv et) then e
+        elif inb then $"global::Flap.CSharp.Fs.TaskMap<{pubD true et}, {raw et}>({e}, {lam same et})"
+        else $"global::Flap.CSharp.Fs.TaskMap<{raw et}, {pubD false et}>({e}, {lam same et})"
+    elif isTuple t then
+        let parts = t.GetGenericArguments() |> Array.mapi (fun i a -> same a $"{e}.Item{i + 1}")
+        if inb then $"global::System.Tuple.Create({commas parts})" else $"({commas parts})"
+    elif isFunc t then
+        // Arguments flow the other way to the result.
+        let (args, r) = flat t
+        let vars = args |> List.map (fun _ -> fresh ())
+        if inb then
+            // public Func -> F# function
+            let call =
+                if args = [ typeof<unit> ] then $"{e}()"
+                else $"{e}({commas (List.map2 (fun a v -> fromFs a v) args vars)})"
+            if args = [ typeof<unit> ] then
+                $"global::Microsoft.FSharp.Core.FuncConvert.FromFunc<{raw r}>(() => {toFs r call})"
+            elif isUnit r then
+                $"global::Microsoft.FSharp.Core.FuncConvert.FromAction<{commas (args |> List.map raw)}>(({commas vars}) => {call})"
+            else
+                $"global::Microsoft.FSharp.Core.FuncConvert.FromFunc<{commas ((args |> List.map raw) @ [ raw r ])}>(({commas vars}) => {toFs r call})"
+        else
+            // F# function -> public Func
+            let call =
+                if args = [ typeof<unit> ] then $"{e}.Invoke(null)"
+                else (e, List.zip args vars) ||> List.fold (fun acc (a, v) -> $"{acc}.Invoke({toFs a v})")
+            let vars' = if args = [ typeof<unit> ] then [] else vars
+            $"(({commas vars'}) => {fromFs r call})"
+    else e
+
+
+// ---------------------------------------------------------------- names
+
+let private keywords =
+    set [ "short"; "long"; "default"; "params"; "string"; "object"; "event"; "base"; "ref"; "out"; "in"; "is"; "as"
+          "class"; "namespace"; "lock"; "fixed"; "checked"; "char"; "int"; "bool"; "byte"; "decimal"; "delegate"
+          "do"; "double"; "enum"; "explicit"; "extern"; "false"; "true"; "finally"; "float"; "for"; "foreach"; "goto"
+          "if"; "implicit"; "interface"; "internal"; "new"; "null"; "operator"; "override"; "private"; "protected"
+          "public"; "readonly"; "return"; "sbyte"; "sealed"; "sizeof"; "stackalloc"; "static"; "struct"; "switch"
+          "this"; "throw"; "try"; "typeof"; "uint"; "ulong"; "unchecked"; "unsafe"; "ushort"; "using"; "virtual"
+          "void"; "volatile"; "while"; "case"; "catch"; "const"; "continue"; "abstract"; "break"; "else"; "var"; "type"; "global" ]
+
+let private ident (s: string) =
+    let s = s.Replace("'", "")
+    if keywords.Contains s then "@" + s else s
+
+let private pascal (s: string) =
+    let s = s.Replace("'", "")
+    string (Char.ToUpperInvariant s[0]) + s.Substring 1
+
+// ---------------------------------------------------------------- F# signatures, for the API listing
+
+let rec private fsType (t: Type) : string =
+    let arg (x: Type) = let s = fsType x in if isFunc x || isTuple x then "(" + s + ")" else s
+    if t = typeof<Void> || isUnit t then "unit"
+    elif t.IsGenericParameter then "'" + t.Name.TrimStart('\'')
+    elif t = typeof<string> then "string"
+    elif t = typeof<int> then "int"
+    elif t = typeof<int64> then "int64"
+    elif t = typeof<bool> then "bool"
+    elif t = typeof<char> then "char"
+    elif t = typeof<double> then "float"
+    elif t = typeof<obj> then "obj"
+    elif isList t then arg (elem t) + " list"
+    elif isOpt t then arg (elem t) + " option"
+    elif isTuple t then String.Join(" * ", t.GetGenericArguments() |> Array.map arg)
+    elif isFunc t then
+        let (args, r) = flat t
+        String.Join(" -> ", (args |> List.map arg) @ [ fsType r ])
+    elif t.IsGenericType then
+        let n = t.Name.Substring(0, t.Name.IndexOf '`')
+        n + "<" + commas (t.GetGenericArguments() |> Array.map fsType) + ">"
+    else t.Name
+
+// ---------------------------------------------------------------- doc comments
+
+let private xml : Lazy<string> =
+    lazy
+        (let path = Path.ChangeExtension(flapAsm.Location, ".xml")
+         if File.Exists path then File.ReadAllText path else failwithf "%s not found: build Flap with documentation first" path)
+
+let private memberNames : Lazy<Set<string>> =
+    lazy
+        (let flags = BindingFlags.Public ||| BindingFlags.Static ||| BindingFlags.DeclaredOnly
+         set [ for (_, _, _, il) in modules do
+                 let t = flapAsm.GetType("Flap." + il)
+                 for m in t.GetMethods flags do
+                     if not m.IsSpecialName then m.Name
+                 for p in t.GetProperties flags do
+                     p.Name ])
+
+let private moduleNames = modules |> List.map (fun (n, _, _, _) -> n) |> Set.ofList
+
+/// The F# docs, as C# docs: backticked names become `<c>`, and the name of an F# function is the C# one
+/// (`Command.middlewareTask` -> `MiddlewareTask`).
+let private csharpDoc (text: string) : string =
+    Regex.Replace(text, "`([^`]+)`", fun m ->
+        let inner = m.Groups[1].Value
+        let r = Regex.Match(inner, @"^(?:([A-Z][A-Za-z]*)\.)?([a-z][A-Za-z0-9']*)$")
+        if r.Success && memberNames.Value.Contains r.Groups[2].Value && (not r.Groups[1].Success || moduleNames.Contains r.Groups[1].Value) then
+            "<c>" + pascal r.Groups[2].Value + "</c>"
+        else "<c>" + inner + "</c>")
+
+let private doc (prefix: string) (typeName: string) (name: string) : string list =
+    let rx = Regex($"<member name=\"{prefix}:{Regex.Escape typeName}\\.{Regex.Escape name}(\\(|``|\"|\\.)[^>]*>\\s*<summary>(.*?)</summary>", RegexOptions.Singleline)
+    let m = rx.Match xml.Value
+    if m.Success then
+        let body = m.Groups[2].Value
+        let body = Regex.Replace(body, "<see cref=\"[A-Z]:?([^\"]*)\" */>", "<c>$1</c>")
+        let body = Regex.Replace(body, "<see cref=\"([^\"]*)\" */>", "<c>$1</c>")
+        body.Trim().Split('\n')
+        |> Array.map (fun l -> l.Trim())
+        |> Array.filter ((<>) "")
+        |> Array.map csharpDoc
+        |> List.ofArray
+    else []
+
+// ---------------------------------------------------------------- one module
+
+let private header (text: string) =
+    "// <auto-generated>\n"
+    + "// Generated by tools/Flap.CSharp.Gen from the F# API of Flap. Do not edit: change the F# code or the\n"
+    + "// generator, then run `dotnet run --project tools/Flap.CSharp.Gen`.\n"
+    + "// </auto-generated>\n"
+    + "#nullable enable\n"
+    + text
+
+/// The C# class for one F# module, and its lines of the API listing.
+let private genModule (fsName: string) (csName: string) (subject: Type) (ilName: string) : string * string list =
+    let t = flapAsm.GetType("Flap." + ilName)
+    let sb = StringBuilder()
+    let listing = ResizeArray<string>()
+    let flags = BindingFlags.Public ||| BindingFlags.Static ||| BindingFlags.DeclaredOnly
+    let ms =
+        t.GetMethods flags
+        |> Array.filter (fun m -> not m.IsSpecialName && not (m.Name.Contains "@"))
+        |> Array.sortBy (fun m -> m.Name)
+    let ps = t.GetProperties flags |> Array.sortBy (fun p -> p.Name)
+    // F# types carry no nullable annotations, so `string?` options do not line up with them.
+    sb.AppendLine("#pragma warning disable CS8619").AppendLine().AppendLine("namespace Flap.CSharp;").AppendLine() |> ignore
+    sb.AppendLine($"/// <summary>C# twins of the F# <c>{fsName}</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the {fsName.ToLower()} last.</summary>") |> ignore
+    sb.AppendLine($"public static partial class {csName}").AppendLine("{") |> ignore
+    let docLines prefix name =
+        match doc prefix ("Flap." + ilName) name with
+        | [] -> [ $"/// <summary>C# twin of <c>{pascal name}</c>.</summary>" ]
+        | ls -> ("/// <summary>" :: (ls |> List.map (fun l -> "/// " + l))) @ [ "/// </summary>" ]
+    for p in ps do
+        let line status = $"{fsName}.{p.Name} : {fsType p.PropertyType}  [{status}]"
+        if mentionsAsync p.PropertyType then listing.Add(line "no C# twin: Async")
+        else
+            listing.Add(line $"{csName}.{pascal p.Name}")
+            for l in docLines "P" p.Name do sb.AppendLine("    " + l) |> ignore
+            let access = "global::Flap." + t.Name + "." + ident p.Name
+            let body = fromFs p.PropertyType access
+            sb.AppendLine($"    public static {pubD false p.PropertyType} {pascal p.Name} => {body};").AppendLine() |> ignore
+    for m in ms do
+        let pars = m.GetParameters()
+        let signature = String.Join(" -> ", (if pars.Length = 0 then [ "unit" ] else [] ) @ [ for p in pars -> (let s = fsType p.ParameterType in if isFunc p.ParameterType || isTuple p.ParameterType then "(" + s + ")" else s) ] @ [ fsType m.ReturnType ])
+        let line status = $"{fsName}.{m.Name} : {signature}  [{status}]"
+        if handwritten.Contains($"{fsName}.{m.Name}") then listing.Add(line $"hand-written: {csName}.{pascal m.Name}")
+        elif mentionsAsync m.ReturnType || pars |> Array.exists (fun p -> mentionsAsync p.ParameterType) then
+            listing.Add(line "no C# twin: Async")
+        else
+            counter <- 0
+            listing.Add(line $"{csName}.{pascal m.Name}")
+            let gen = if m.IsGenericMethodDefinition then "<" + commas (m.GetGenericArguments() |> Array.map (fun a -> gname a.Name)) + ">" else ""
+            let isExt = pars.Length > 0 && pars[pars.Length - 1].ParameterType = subject
+            let plist =
+                pars
+                |> Array.mapi (fun i p ->
+                    let thisKw = if isExt && i = pars.Length - 1 then "this " else ""
+                    $"{thisKw}{pubD true p.ParameterType} {ident p.Name}")
+            // C# wants `this` first: move the receiver to the front.
+            let plist = if isExt then Array.append [| plist[plist.Length - 1] |] plist[.. plist.Length - 2] else plist
+            let argExprs = pars |> Array.map (fun p -> toFs p.ParameterType (ident p.Name))
+            let call = $"global::Flap.{t.Name}.{ident m.Name}{gen}({commas argExprs})"
+            for l in docLines "M" m.Name do sb.AppendLine("    " + l) |> ignore
+            let ret = pubD false m.ReturnType
+            let decl = $"    public static {ret} {pascal m.Name}{gen}({commas plist})"
+            if m.ReturnType = typeof<Void> then
+                sb.AppendLine(decl).AppendLine("    {").AppendLine($"        {call};").AppendLine("    }").AppendLine() |> ignore
+            elif needsConv m.ReturnType then
+                let conv = fromFs m.ReturnType "result"
+                sb.AppendLine(decl).AppendLine("    {").AppendLine($"        var result = {call};").AppendLine($"        return {conv};").AppendLine("    }").AppendLine() |> ignore
+            else
+                sb.AppendLine($"{decl} =>").AppendLine($"        {call};").AppendLine() |> ignore
+    sb.AppendLine("}") |> ignore
+    (header (sb.ToString()), List.ofSeq listing)
+
+let private generate () : (string * string) list =
+    let results = [ for (fs, cs, subj, il) in modules -> fs, cs, genModule fs cs subj il ]
+    let classes = [ for (_, cs, (src, _)) in results -> $"Generated/{cs}.cs", src ]
+    let listing =
+        "# The public functions of the F# modules mirrored by Flap.CSharp, and what became of each.\n"
+        + "# Generated by tools/Flap.CSharp.Gen; do not edit. A diff here is a change to the F# API.\n"
+        + String.Join("", [ for (fs, _, (_, lines)) in results -> "\n# " + fs + "\n" + String.Join("\n", lines) + "\n" ])
+    classes @ [ "api/flap-api.txt", listing ]
+
+let private cached : Lazy<(string * string) list> = lazy (generate ())
+
+/// The files to write, as `(path relative to src/Flap.CSharp, text)`. Computed once (the generator keeps a counter
+/// for the names it invents, so it must not run concurrently).
+let files () : (string * string) list = cached.Value
