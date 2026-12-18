@@ -5,6 +5,7 @@
 ///   handlers wait --seconds 30        (press Ctrl+C once: it stops with code 130)
 ///   handlers fail                     (error: ..., exit code 74)
 ///   handlers -v hello                 (a before hook and a timing middleware log to stderr)
+///   handlers report --width 30        (a table, drawn with Flap.Console)
 module Handlers.Program
 
 open Flap
@@ -39,6 +40,21 @@ let wait =
             return 0
         })
 
+let report =
+    let width = Arg.create "width" |> Arg.long "width" |> Arg.defaultValue "40" |> Arg.typed Value.int
+    Command.create "report"
+    |> Command.about "Print a table, drawn with Flap.Console"
+    |> Command.argKey width
+    |> Command.handler (fun ctx ->
+        let table =
+            Flap.Console.Table.empty
+            |> Flap.Console.Table.column "Item"
+            |> Flap.Console.Table.column "Qty"
+            |> Flap.Console.Table.row [ "apple"; "3" ]
+            |> Flap.Console.Table.row [ "pear"; "12" ]
+        ctx.Out(Flap.Console.Table.render table (Context.get width ctx) + "\n")
+        0)
+
 let fail =
     Command.create "fail"
     |> Command.about "Fail with an error and an exit code"
@@ -68,6 +84,7 @@ let root =
         Ok())
     |> Command.subcommand hello
     |> Command.subcommand wait
+    |> Command.subcommand report
     |> Command.subcommand fail
 
 [<EntryPoint>]

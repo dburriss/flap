@@ -5,6 +5,7 @@
 //   handlers-cs wait --seconds 30       (press Ctrl+C once: it stops with code 130)
 //   handlers-cs fail                    (error: ..., exit code 74)
 //   handlers-cs -v hello                (a before hook and a timing middleware log to stderr)
+//   handlers-cs report --width 30       (a table, drawn with Flap.Console)
 using System.Diagnostics;
 using System.Threading.Tasks;
 using Flap;
@@ -47,6 +48,26 @@ public static class Sample
                 // The token is cancelled by the first Ctrl+C.
                 await Task.Delay(ctx.Get(seconds) * 1000, ctx.Cancel);
                 ctx.Write("done\n");
+                return 0;
+            });
+    }
+
+    private static Command Report()
+    {
+        var width = FlapArg.Create("width").Long("width").DefaultValue("40").Typed(FlapValue.Int);
+
+        return FlapCommand.Create("report")
+            .About("Print a table, drawn with Flap.Console")
+            .ArgKey(width)
+            .Handler(ctx =>
+            {
+                // Flap.CSharp mirrors Flap.Console too: ConsoleTable is the C# twin of the F# Table module.
+                var table = ConsoleTable.Empty
+                    .Column("Item")
+                    .Column("Qty")
+                    .Row(new[] { "apple", "3" })
+                    .Row(new[] { "pear", "12" });
+                ctx.Write(table.Render(ctx.Get(width)) + "\n");
                 return 0;
             });
     }
@@ -96,6 +117,7 @@ public static class Sample
             })
             .Subcommand(Hello())
             .Subcommand(Wait())
+            .Subcommand(Report())
             .Subcommand(Fail());
     }
 

@@ -1,0 +1,8 @@
+Print a table, drawn with Flap.Console
+
+Usage: handlers report [OPTIONS]
+
+Options:
+      --width <WIDTH>  [default: 40]
+  -v, --verbose        Log what is happening to stderr
+  -h, --help           Print help (see more with '--help')
