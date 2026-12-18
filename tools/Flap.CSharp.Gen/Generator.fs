@@ -65,7 +65,31 @@ let private modules : ModuleSpec list =
       consoleModule "Cell" "ConsoleCell" typeof<Flap.Console.Cell>
       consoleModule "Border" "ConsoleBorder" typeof<Flap.Console.Border>
       consoleModule "TableStyle" "ConsoleTableStyle" typeof<Flap.Console.TableStyle>
-      consoleModule "Table" "ConsoleTable" typeof<Flap.Console.Table> ]
+      consoleModule "Table" "ConsoleTable" typeof<Flap.Console.Table>
+      consoleModule "Panel" "ConsolePanel" typeof<Flap.Console.Panel>
+      consoleModule "PanelStyle" "ConsolePanelStyle" typeof<Flap.Console.PanelStyle>
+      consoleModule "Tree" "ConsoleTree" typeof<Flap.Console.Tree>
+      consoleModule "TreeGuides" "ConsoleTreeGuides" typeof<Flap.Console.TreeGuides>
+      consoleModule "TreeOptions" "ConsoleTreeOptions" typeof<Flap.Console.TreeOptions>
+      consoleModule "TreeStyle" "ConsoleTreeStyle" typeof<Flap.Console.TreeStyle>
+      consoleModule "Divider" "ConsoleDivider" typeof<Flap.Console.Divider>
+      consoleModule "DividerStyle" "ConsoleDividerStyle" typeof<Flap.Console.DividerStyle>
+      consoleModule "Bullets" "ConsoleBullets" typeof<unit>
+      consoleModule "BulletOptions" "ConsoleBulletOptions" typeof<Flap.Console.BulletOptions>
+      consoleModule "BulletStyle" "ConsoleBulletStyle" typeof<Flap.Console.BulletStyle>
+      consoleModule "Region" "ConsoleRegion" typeof<Flap.Console.Region>
+      consoleModule "BarChart" "ConsoleBarChart" typeof<Flap.Console.BarChart>
+      consoleModule "ChartStyle" "ConsoleChartStyle" typeof<Flap.Console.ChartStyle>
+      consoleModule "Breakdown" "ConsoleBreakdown" typeof<Flap.Console.Breakdown>
+      consoleModule "BreakdownStyle" "ConsoleBreakdownStyle" typeof<Flap.Console.BreakdownStyle>
+      consoleModule "Sparkline" "ConsoleSparkline" typeof<Flap.Console.Sparkline>
+      consoleModule "SparklineStyle" "ConsoleSparklineStyle" typeof<Flap.Console.SparklineStyle>
+      consoleModule "JsonStyle" "ConsoleJsonStyle" typeof<Flap.Console.JsonStyle>
+      consoleModule "JsonHighlight" "ConsoleJsonHighlight" typeof<unit>
+      consoleModule "YamlStyle" "ConsoleYamlStyle" typeof<Flap.Console.YamlStyle>
+      consoleModule "YamlHighlight" "ConsoleYamlHighlight" typeof<unit>
+      consoleModule "MarkdownStyle" "ConsoleMarkdownStyle" typeof<Flap.Console.MarkdownStyle>
+      consoleModule "MarkdownHighlight" "ConsoleMarkdownHighlight" typeof<unit> ]
 
 /// The IL type of a module.
 let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
