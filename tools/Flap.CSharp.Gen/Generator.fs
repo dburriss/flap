@@ -27,18 +27,20 @@ type private ModuleSpec =
       Ns: string
       Fs: string
       Cs: string
-      Subject: Type
+      Subjects: Type list
       Il: string
       Listing: string }
 
 let private flapModule fs cs subject il =
-    { Asm = flapAsm; Ns = "Flap"; Fs = fs; Cs = cs; Subject = subject; Il = il; Listing = "api/flap-api.txt" }
+    { Asm = flapAsm; Ns = "Flap"; Fs = fs; Cs = cs; Subjects = [ subject ]; Il = il; Listing = "api/flap-api.txt" }
 
 /// A module of Flap.Console mirrored in C#. F# compiles a module that shares its name with a type (`Style`) to
 /// `StyleModule`, and a module that does not to its own name, so the IL name is found, not written.
-let private consoleModule fs cs subject =
-    let il = if consoleAsm.GetType("Flap.Console." + fs + "Module") <> null then fs + "Module" else fs
-    { Asm = consoleAsm; Ns = "Flap.Console"; Fs = fs; Cs = cs; Subject = subject; Il = il; Listing = "api/flap-console-api.txt" }
+let private consoleModule (fs: string) cs (subjects: Type list) =
+    // A module inside another (`Ask.Text`) is a nested type: `Ask+Text`, or `Ask+TextModule` when a type has its name.
+    let path = fs.Replace('.', '+')
+    let il = if consoleAsm.GetType("Flap.Console." + path + "Module") <> null then path + "Module" else path
+    { Asm = consoleAsm; Ns = "Flap.Console"; Fs = fs; Cs = cs; Subjects = subjects; Il = il; Listing = "api/flap-console-api.txt" }
 
 /// The modules mirrored in C#.
 let private modules : ModuleSpec list =
@@ -51,60 +53,72 @@ let private modules : ModuleSpec list =
       flapModule "Value" "FlapValue" typeof<unit> "Value"
       flapModule "ParseError" "FlapParseError" typeof<Flap.ParseError> "ParseErrorModule"
       // `ConsoleColor` would clash with `System.ConsoleColor` in any file with `using System;`.
-      consoleModule "Color" "ConsoleColour" typeof<Flap.Console.Color>
-      consoleModule "Link" "ConsoleLink" typeof<Flap.Console.Link>
-      consoleModule "Style" "ConsoleStyle" typeof<Flap.Console.Style>
-      consoleModule "Paint" "ConsolePaint" typeof<unit>
-      consoleModule "Capability" "ConsoleCapability" typeof<unit>
-      consoleModule "Theme" "ConsoleTheme" typeof<Flap.Console.Theme>
-      consoleModule "Symbols" "ConsoleSymbols" typeof<Flap.Console.Symbol>
-      consoleModule "Width" "ConsoleWidth" typeof<unit>
-      consoleModule "Markup" "ConsoleMarkup" typeof<unit>
-      consoleModule "MarkupOptions" "ConsoleMarkupOptions" typeof<Flap.Console.MarkupOptions>
-      consoleModule "Block" "ConsoleBlock" typeof<unit>
-      consoleModule "GridOptions" "ConsoleGridOptions" typeof<Flap.Console.GridOptions>
-      consoleModule "Cell" "ConsoleCell" typeof<Flap.Console.Cell>
-      consoleModule "Border" "ConsoleBorder" typeof<Flap.Console.Border>
-      consoleModule "TableStyle" "ConsoleTableStyle" typeof<Flap.Console.TableStyle>
-      consoleModule "Table" "ConsoleTable" typeof<Flap.Console.Table>
-      consoleModule "Panel" "ConsolePanel" typeof<Flap.Console.Panel>
-      consoleModule "PanelStyle" "ConsolePanelStyle" typeof<Flap.Console.PanelStyle>
-      consoleModule "Tree" "ConsoleTree" typeof<Flap.Console.Tree>
-      consoleModule "TreeGuides" "ConsoleTreeGuides" typeof<Flap.Console.TreeGuides>
-      consoleModule "TreeOptions" "ConsoleTreeOptions" typeof<Flap.Console.TreeOptions>
-      consoleModule "TreeStyle" "ConsoleTreeStyle" typeof<Flap.Console.TreeStyle>
-      consoleModule "Divider" "ConsoleDivider" typeof<Flap.Console.Divider>
-      consoleModule "DividerStyle" "ConsoleDividerStyle" typeof<Flap.Console.DividerStyle>
-      consoleModule "Bullets" "ConsoleBullets" typeof<unit>
-      consoleModule "BulletOptions" "ConsoleBulletOptions" typeof<Flap.Console.BulletOptions>
-      consoleModule "BulletStyle" "ConsoleBulletStyle" typeof<Flap.Console.BulletStyle>
-      consoleModule "Region" "ConsoleRegion" typeof<Flap.Console.Region>
-      consoleModule "BarChart" "ConsoleBarChart" typeof<Flap.Console.BarChart>
-      consoleModule "ChartStyle" "ConsoleChartStyle" typeof<Flap.Console.ChartStyle>
-      consoleModule "Breakdown" "ConsoleBreakdown" typeof<Flap.Console.Breakdown>
-      consoleModule "BreakdownStyle" "ConsoleBreakdownStyle" typeof<Flap.Console.BreakdownStyle>
-      consoleModule "Sparkline" "ConsoleSparkline" typeof<Flap.Console.Sparkline>
-      consoleModule "SparklineStyle" "ConsoleSparklineStyle" typeof<Flap.Console.SparklineStyle>
-      consoleModule "JsonStyle" "ConsoleJsonStyle" typeof<Flap.Console.JsonStyle>
-      consoleModule "JsonHighlight" "ConsoleJsonHighlight" typeof<unit>
-      consoleModule "YamlStyle" "ConsoleYamlStyle" typeof<Flap.Console.YamlStyle>
-      consoleModule "YamlHighlight" "ConsoleYamlHighlight" typeof<unit>
-      consoleModule "MarkdownStyle" "ConsoleMarkdownStyle" typeof<Flap.Console.MarkdownStyle>
-      consoleModule "MarkdownHighlight" "ConsoleMarkdownHighlight" typeof<unit>
-      consoleModule "FigletOptions" "ConsoleFigletOptions" typeof<Flap.Console.FigletOptions>
-      consoleModule "FigletStyle" "ConsoleFigletStyle" typeof<Flap.Console.FigletStyle>
-      consoleModule "Figlet" "ConsoleFiglet" typeof<unit>
-      consoleModule "CalendarDate" "ConsoleCalendarDate" typeof<Flap.Console.CalendarDate>
-      consoleModule "CalendarStyle" "ConsoleCalendarStyle" typeof<Flap.Console.CalendarStyle>
-      consoleModule "Calendar" "ConsoleCalendar" typeof<Flap.Console.Calendar>
-      consoleModule "Progress" "ConsoleProgress" typeof<Flap.Console.ProgressBar>
-      consoleModule "Spinner" "ConsoleSpinner" typeof<Flap.Console.Spinner>
-      consoleModule "Format" "ConsoleFormat" typeof<unit>
-      consoleModule "Line" "ConsoleLine" typeof<unit>
-      consoleModule "Multi" "ConsoleMulti" typeof<unit>
-      consoleModule "Ansi" "ConsoleAnsi" typeof<Flap.Console.AnsiHtmlOptions>
-      consoleModule "Viewport" "ConsoleViewport" typeof<unit>
-      consoleModule "EditBuffer" "ConsoleEditBuffer" typeof<Flap.Console.EditBuffer> ]
+      consoleModule "Color" "ConsoleColour" [ typeof<Flap.Console.Color> ]
+      consoleModule "Link" "ConsoleLink" [ typeof<Flap.Console.Link> ]
+      consoleModule "Style" "ConsoleStyle" [ typeof<Flap.Console.Style> ]
+      consoleModule "Paint" "ConsolePaint" []
+      consoleModule "Capability" "ConsoleCapability" []
+      consoleModule "Theme" "ConsoleTheme" [ typeof<Flap.Console.Theme> ]
+      consoleModule "Symbols" "ConsoleSymbols" [ typeof<Flap.Console.Symbol> ]
+      consoleModule "Width" "ConsoleWidth" []
+      consoleModule "Markup" "ConsoleMarkup" []
+      consoleModule "MarkupOptions" "ConsoleMarkupOptions" [ typeof<Flap.Console.MarkupOptions> ]
+      consoleModule "Block" "ConsoleBlock" []
+      consoleModule "GridOptions" "ConsoleGridOptions" [ typeof<Flap.Console.GridOptions> ]
+      consoleModule "Cell" "ConsoleCell" [ typeof<Flap.Console.Cell> ]
+      consoleModule "Border" "ConsoleBorder" [ typeof<Flap.Console.Border> ]
+      consoleModule "TableStyle" "ConsoleTableStyle" [ typeof<Flap.Console.TableStyle> ]
+      consoleModule "Table" "ConsoleTable" [ typeof<Flap.Console.Table> ]
+      consoleModule "Panel" "ConsolePanel" [ typeof<Flap.Console.Panel> ]
+      consoleModule "PanelStyle" "ConsolePanelStyle" [ typeof<Flap.Console.PanelStyle> ]
+      consoleModule "Tree" "ConsoleTree" [ typeof<Flap.Console.Tree> ]
+      consoleModule "TreeGuides" "ConsoleTreeGuides" [ typeof<Flap.Console.TreeGuides> ]
+      consoleModule "TreeOptions" "ConsoleTreeOptions" [ typeof<Flap.Console.TreeOptions> ]
+      consoleModule "TreeStyle" "ConsoleTreeStyle" [ typeof<Flap.Console.TreeStyle> ]
+      consoleModule "Divider" "ConsoleDivider" [ typeof<Flap.Console.Divider> ]
+      consoleModule "DividerStyle" "ConsoleDividerStyle" [ typeof<Flap.Console.DividerStyle> ]
+      consoleModule "Bullets" "ConsoleBullets" []
+      consoleModule "BulletOptions" "ConsoleBulletOptions" [ typeof<Flap.Console.BulletOptions> ]
+      consoleModule "BulletStyle" "ConsoleBulletStyle" [ typeof<Flap.Console.BulletStyle> ]
+      consoleModule "Region" "ConsoleRegion" [ typeof<Flap.Console.Region> ]
+      consoleModule "BarChart" "ConsoleBarChart" [ typeof<Flap.Console.BarChart> ]
+      consoleModule "ChartStyle" "ConsoleChartStyle" [ typeof<Flap.Console.ChartStyle> ]
+      consoleModule "Breakdown" "ConsoleBreakdown" [ typeof<Flap.Console.Breakdown> ]
+      consoleModule "BreakdownStyle" "ConsoleBreakdownStyle" [ typeof<Flap.Console.BreakdownStyle> ]
+      consoleModule "Sparkline" "ConsoleSparkline" [ typeof<Flap.Console.Sparkline> ]
+      consoleModule "SparklineStyle" "ConsoleSparklineStyle" [ typeof<Flap.Console.SparklineStyle> ]
+      consoleModule "JsonStyle" "ConsoleJsonStyle" [ typeof<Flap.Console.JsonStyle> ]
+      consoleModule "JsonHighlight" "ConsoleJsonHighlight" []
+      consoleModule "YamlStyle" "ConsoleYamlStyle" [ typeof<Flap.Console.YamlStyle> ]
+      consoleModule "YamlHighlight" "ConsoleYamlHighlight" []
+      consoleModule "MarkdownStyle" "ConsoleMarkdownStyle" [ typeof<Flap.Console.MarkdownStyle> ]
+      consoleModule "MarkdownHighlight" "ConsoleMarkdownHighlight" []
+      consoleModule "FigletOptions" "ConsoleFigletOptions" [ typeof<Flap.Console.FigletOptions> ]
+      consoleModule "FigletStyle" "ConsoleFigletStyle" [ typeof<Flap.Console.FigletStyle> ]
+      consoleModule "Figlet" "ConsoleFiglet" []
+      consoleModule "CalendarDate" "ConsoleCalendarDate" [ typeof<Flap.Console.CalendarDate> ]
+      consoleModule "CalendarStyle" "ConsoleCalendarStyle" [ typeof<Flap.Console.CalendarStyle> ]
+      consoleModule "Calendar" "ConsoleCalendar" [ typeof<Flap.Console.Calendar> ]
+      consoleModule "Progress" "ConsoleProgress" [ typeof<Flap.Console.ProgressBar> ]
+      consoleModule "Spinner" "ConsoleSpinner" [ typeof<Flap.Console.Spinner> ]
+      consoleModule "Format" "ConsoleFormat" []
+      consoleModule "Line" "ConsoleLine" []
+      consoleModule "Multi" "ConsoleMulti" []
+      consoleModule "Ansi" "ConsoleAnsi" [ typeof<Flap.Console.AnsiHtmlOptions> ]
+      consoleModule "Viewport" "ConsoleViewport" []
+      consoleModule "EditBuffer" "ConsoleEditBuffer" [ typeof<Flap.Console.EditBuffer> ]
+      consoleModule "Terminal" "ConsoleTerminal" [ typeof<Flap.Console.Terminal> ]
+      consoleModule "TerminalInput" "ConsoleTerminalInput" [ typeof<Flap.Console.TerminalInput> ]
+      consoleModule "Recording" "ConsoleRecording" [ typeof<Flap.Console.Recorder> ]
+      consoleModule "Ask" "ConsoleAsk" [ typeof<Flap.Console.PromptEnv> ]
+      consoleModule "Ask.Text" "ConsoleAskText" [ typedefof<Flap.Console.Ask.Text.Config<_>> ]
+      consoleModule "Ask.Confirm" "ConsoleAskConfirm" [ typeof<Flap.Console.Ask.Confirm.Config> ]
+      consoleModule "Ask.Toggle" "ConsoleAskToggle" [ typeof<Flap.Console.Ask.Toggle.Config> ]
+      consoleModule "Ask.Password" "ConsoleAskPassword" [ typeof<Flap.Console.Ask.Password.Config> ]
+      consoleModule "Ask.Select" "ConsoleAskSelect" [ typedefof<Flap.Console.Ask.Select.Config<_>> ]
+      consoleModule "Ask.MultiSelect" "ConsoleAskMultiSelect" [ typedefof<Flap.Console.Ask.MultiSelect.Config<_>> ]
+      consoleModule "Ask.Editor" "ConsoleAskEditor" [ typeof<Flap.Console.Ask.Editor.Config> ]
+      consoleModule "Driver" "ConsoleDriver" [ typeof<Flap.Console.Driver.Handle>; typeof<Flap.Console.Driver.Group>; typeof<Flap.Console.Driver.TaskHandle>; typeof<Flap.Console.Terminal> ] ]
 
 /// The IL type of a module.
 let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
@@ -114,7 +128,9 @@ let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
 let private handwritten : Set<string> =
     set [ "Matches.tryGet"; "Matches.tryGetWith"; "Context.tryGet"
           // Flap.Console: `parent : 'a -> 'k option`.
-          "Tree.ofFlat" ]
+          "Tree.ofFlat"
+          // Flap.Console: `value : 'T option`.
+          "Ask.ifMissing" ]
 
 let commas (xs: seq<string>) = String.Join(", ", xs)
 let isG (d: Type) (t: Type) = t.IsGenericType && t.GetGenericTypeDefinition() = d
@@ -424,9 +440,17 @@ let private headerFor (source: string) (text: string) =
 
 let private header (text: string) = headerFor "Flap" text
 
+/// Whether `t` is one of the subject types of a module. A subject that is an open generic type (`Config<_>`) is any
+/// instance of it, so `Config<'T>` is a receiver whatever its `'T`.
+let private isSubject (subjects: Type list) (t: Type) =
+    subjects |> List.exists (fun s -> t = s || (s.IsGenericTypeDefinition && t.IsGenericType && t.GetGenericTypeDefinition() = s))
+
+/// Members with an option of a generic parameter that nobody has marked `handwritten` yet.
+let private unresolved = ResizeArray<string>()
+
 /// The C# class for one F# module, and its lines of the API listing.
 let private genModule (spec: ModuleSpec) : string * string list =
-    let fsName, csName, subject = spec.Fs, spec.Cs, spec.Subject
+    let fsName, csName, subjects = spec.Fs, spec.Cs, spec.Subjects
     let t = ilType spec
     let typePath = t.FullName.Replace('+', '.')
     let sb = StringBuilder()
@@ -472,9 +496,13 @@ let private genModule (spec: ModuleSpec) : string * string list =
         elif mentionsAsync m.ReturnType || pars |> Array.exists (fun p -> mentionsAsync p.ParameterType) then
             listing.Add(line "no C# twin: Async")
         elif mentionsGenericOption m.ReturnType || pars |> Array.exists (fun p -> mentionsGenericOption p.ParameterType) then
-            failwith (
-                $"{fsName}.{m.Name} ({spec.Asm.GetName().Name}) takes or gives an option of a generic parameter, which has no C# form: "
-                + $"add \"{fsName}.{m.Name}\" to `handwritten` in Generator.fs and write its twin in {csName}.Extras.cs")
+            // Collected, so one run names them all; `generate` fails with the list.
+            unresolved.Add($"{fsName}.{m.Name} ({spec.Asm.GetName().Name}): {signature}")
+            listing.Add(line "unresolved")
+        elif (pars |> Array.exists (fun p -> not (isUnit p.ParameterType) && (pubD true p.ParameterType).Contains "Microsoft.FSharp")
+              || (pubD false m.ReturnType).Contains "Microsoft.FSharp") then
+            // `PromptMachine<unit, bool>`, a generic argument that is an F# list: no C# form, whatever the conversion.
+            listing.Add(line "no C# twin: an F# type in the signature")
         else
             counter <- 0
             listing.Add(line $"{csName}.{pascal m.Name}")
@@ -483,22 +511,25 @@ let private genModule (spec: ModuleSpec) : string * string list =
             // The receiver is the parameter of the subject type: the last one in Flap, whose functions all take it last,
             // and the one parameter of that type, wherever it is, in a Flap.Console function (`Table.render table width`).
             let recv =
-                if spec.Asm = flapAsm then (if pars.Length > 0 && pars[pars.Length - 1].ParameterType = subject then pars.Length - 1 else -1)
+                if spec.Asm = flapAsm then (if pars.Length > 0 && isSubject subjects pars[pars.Length - 1].ParameterType then pars.Length - 1 else -1)
                 else
                     // Where the subject type is given twice (`daysBetween a b`, `withBasic basic theme`) no one of them
                     // is "the" receiver: the function stays a plain static method and the caller says which is which.
-                    match pars |> Array.filter (fun p -> p.ParameterType = subject) with
-                    | [| _ |] -> pars |> Array.findIndexBack (fun p -> p.ParameterType = subject)
+                    match pars |> Array.filter (fun p -> isSubject subjects p.ParameterType) with
+                    | [| _ |] -> pars |> Array.findIndexBack (fun p -> isSubject subjects p.ParameterType)
                     | _ -> -1
             let isExt = recv >= 0
+            // A `unit` parameter (`noResize handler ()`) is not one in C#: it is left out, and `null` is passed.
+            let visible = pars |> Array.mapi (fun i p -> i, p) |> Array.filter (fun (_, p) -> not (isUnit p.ParameterType))
             let plist =
-                pars
-                |> Array.mapi (fun i p ->
+                visible
+                |> Array.map (fun (i, p) ->
                     let thisKw = if isExt && i = recv then "this " else ""
                     $"{thisKw}{pubD true p.ParameterType} {ident p.Name}")
             // C# wants `this` first: move the receiver to the front.
-            let plist = if isExt then Array.concat [ [| plist[recv] |]; plist[.. recv - 1]; plist[recv + 1 ..] ] else plist
-            let argExprs = pars |> Array.map (fun p -> toFs p.ParameterType (ident p.Name))
+            let recvAt = visible |> Array.tryFindIndex (fun (i, _) -> i = recv) |> Option.defaultValue -1
+            let plist = if recvAt >= 0 then Array.concat [ [| plist[recvAt] |]; plist[.. recvAt - 1]; plist[recvAt + 1 ..] ] else plist
+            let argExprs = pars |> Array.map (fun p -> if isUnit p.ParameterType then "null!" else toFs p.ParameterType (ident p.Name))
             let call = $"global::{typePath}.{ident m.Name}{gen}({commas argExprs})"
             for l in docLines (pars |> Array.map (fun p -> p.Name) |> Set.ofArray) "M" m.Name do sb.AppendLine("    " + l) |> ignore
             let ret = pubD false m.ReturnType
@@ -644,6 +675,10 @@ let private generate () : (string * string) list =
         if specs.Length > 1 then
             failwith $"""C# class {cs} is used by more than one module: {String.Join(" and ", specs |> List.map (fun m -> m.Ns + "." + m.Fs))}"""
     let results = [ for spec in modules -> spec, genModule spec ]
+    if unresolved.Count > 0 then
+        failwith (
+            $"{unresolved.Count} members take or give an option of a generic parameter, which has no C# form. For each, add its name to `handwritten` in Generator.fs and write its twin in a *.Extras.cs file:\n  "
+            + String.Join("\n  ", unresolved))
     let classes = [ for (spec, (src, _)) in results -> $"Generated/{spec.Cs}.cs", src ]
     // One listing per assembly that has modules.
     let listings =

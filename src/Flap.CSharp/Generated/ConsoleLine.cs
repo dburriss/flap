@@ -16,7 +16,7 @@ public static partial class ConsoleLine
     public static global::System.Collections.Generic.IReadOnlyList<global::Flap.Console.LineColumn> Classic => global::Flap.CSharp.Fs.ListTo<global::Flap.Console.LineColumn, global::Flap.Console.LineColumn>(global::Flap.Console.Line.classic, v2 => v2);
 
     /// <summary>
-    /// The line <c>Driver.track</c> draws for an unknown length: <c>⠋ reading 42 (7.3/s)</c>.
+    /// The line <c>ConsoleDriver.Track</c> draws for an unknown length: <c>⠋ reading 42 (7.3/s)</c>.
     /// </summary>
     public static global::System.Collections.Generic.IReadOnlyList<global::Flap.Console.LineColumn> Counter => global::Flap.CSharp.Fs.ListTo<global::Flap.Console.LineColumn, global::Flap.Console.LineColumn>(global::Flap.Console.Line.counter, v3 => v3);
 
@@ -26,7 +26,7 @@ public static partial class ConsoleLine
     public static global::System.Collections.Generic.IReadOnlyList<global::Flap.Console.LineColumn> Spinner => global::Flap.CSharp.Fs.ListTo<global::Flap.Console.LineColumn, global::Flap.Console.LineColumn>(global::Flap.Console.Line.spinner, v4 => v4);
 
     /// <summary>
-    /// The line <c>Driver.track</c> draws for a known length: <c>copy [█████░░░░░] 3/5 eta 0:04</c>.
+    /// The line <c>ConsoleDriver.Track</c> draws for a known length: <c>copy [█████░░░░░] 3/5 eta 0:04</c>.
     /// </summary>
     public static global::System.Collections.Generic.IReadOnlyList<global::Flap.Console.LineColumn> Tracked => global::Flap.CSharp.Fs.ListTo<global::Flap.Console.LineColumn, global::Flap.Console.LineColumn>(global::Flap.Console.Line.tracked, v5 => v5);
 

@@ -14,7 +14,7 @@ public static partial class ConsoleWidth
     /// Whether East Asian Ambiguous characters (<c>°</c>, <c>±</c>, box drawing, Greek and Cyrillic letters...) are two
     /// columns wide. False by default, as in most terminals; set it for a terminal configured for East Asian
     /// text (for example a CJK locale in xterm or iTerm2 with &quot;ambiguous characters are double width&quot;).
-    /// <c>Terminal.system</c> and <c>Terminal.stderr</c> set it from <c>FLAP_AMBIGUOUS_WIDE=1</c>.
+    /// <c>ConsoleTerminal.System</c> and <c>ConsoleTerminal.Stderr</c> set it from <c>FLAP_AMBIGUOUS_WIDE=1</c>.
     /// </summary>
     public static bool AmbiguousWide
     {

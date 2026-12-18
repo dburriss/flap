@@ -32,20 +32,7 @@ let private consoleClass (t: Type) =
 
 /// Modules of Flap.Console that are not mirrored yet, by F# name, with the reason. Phase 2 of the Flap.Console
 /// wrappers removes each of these as it is mirrored; none should be left.
-let private notMirrored : Map<string, string> =
-    let phase2 = "interactive module: mirrored in phase 2 of the Flap.Console wrappers"
-    Map [ "Terminal", phase2
-          "TerminalInput", phase2
-          "Recording", phase2
-          "Ask", phase2
-          "Ask.Text", phase2
-          "Ask.Confirm", phase2
-          "Ask.Toggle", phase2
-          "Ask.Password", phase2
-          "Ask.Select", phase2
-          "Ask.MultiSelect", phase2
-          "Ask.Editor", phase2
-          "Driver", phase2 ]
+let private notMirrored : Map<string, string> = Map.empty
 
 /// The mirrored modules: the module type, and the static class in `Flap.CSharp` that mirrors it.
 let private pairs : (Type * string) list =
@@ -65,6 +52,7 @@ let private pairs : (Type * string) list =
 /// Every entry is a decision: keep the reason short and honest.
 let private excluded : Map<string, string> =
     let async = "F# Async has no C# counterpart; use the Task variant"
+    let machine = "the state of the prompt is F# unit or an F# list, which has no C# form; use the runner (Ask.confirm, Ask.multiSelect)"
     Map [ "App.runAsync", async
           "App.runAsyncIn", async
           "App.runAsyncWith", async
@@ -74,7 +62,11 @@ let private excluded : Map<string, string> =
           "Command.middlewareAsyncHere", async
           "Command.runAsync", async
           "Command.runAsyncIn", async
-          "Command.runAsyncWith", async ]
+          "Command.runAsyncWith", async
+          "Ask.Confirm.machine", machine
+          "Ask.Confirm.update", machine
+          "Ask.MultiSelect.machine", machine
+          "Ask.MultiSelect.update", machine ]
 
 /// Public static functions and values of a type, by name (compiler-generated members left out).
 let private memberNames (t: Type) : string list =
