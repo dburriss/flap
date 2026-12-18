@@ -1,5 +1,6 @@
-/// Surface parity: every public function of the F# modules `App`, `Command` and `Arg` has a C# twin in
-/// `Flap.CSharp` (same name, PascalCase), or a documented reason why it does not.
+/// Surface parity: every public function of the F# modules of Flap and Flap.Console has a C# twin in
+/// `Flap.CSharp` (same name, PascalCase), or a documented reason why it does not. The modules of Flap are listed;
+/// those of Flap.Console are found in the assembly, so a new module that is not mirrored fails the test.
 ///
 /// The C# assembly is loaded by name, not referenced, so this project builds whether or not the library exists:
 /// the list of missing members is the to-do list for `Flap.CSharp`.
@@ -10,16 +11,41 @@ open System.Reflection
 open Microsoft.FSharp.Core
 open Xunit
 
-/// F# module (full name) -> the static class in `Flap.CSharp` that mirrors it.
-let private pairs : (string * string) list =
-    [ "Flap.App", "Flap.CSharp.FlapApp"
-      "Flap.Command", "Flap.CSharp.FlapCommand"
-      "Flap.Arg", "Flap.CSharp.FlapArg"
-      "Flap.Matches", "Flap.CSharp.FlapMatches"
-      "Flap.Context", "Flap.CSharp.FlapContext"
-      "Flap.HandlerError", "Flap.CSharp.FlapHandlerError"
-      "Flap.Value", "Flap.CSharp.FlapValue"
-      "Flap.ParseError", "Flap.CSharp.FlapParseError" ]
+let private flapAssembly = typeof<Flap.Arg>.Assembly
+let private consoleAssembly = typeof<Flap.Console.Style>.Assembly
+
+/// Whether the compiler marked a type as an F# module.
+let private isModule (t: Type) =
+    t.GetCustomAttributes(typeof<CompilationMappingAttribute>, false)
+    |> Array.exists (fun a -> (a :?> CompilationMappingAttribute).SourceConstructFlags = SourceConstructFlags.Module)
+
+/// The F# name of a module: a module that shares its name with a type is compiled as `<Name>Module`.
+let private fsName (t: Type) =
+    if t.Name.EndsWith "Module" && t.Name <> "Module" then t.Name.Substring(0, t.Name.Length - 6) else t.Name
+
+/// Modules of Flap.Console that are not mirrored yet, by F# name, with the reason. Phase 2 of the Flap.Console
+/// wrappers removes each of these as it is mirrored; none should be left.
+let private notMirrored : Map<string, string> =
+    let phase2 = "interactive module: mirrored in phase 2 of the Flap.Console wrappers"
+    Map [ "Terminal", phase2
+          "TerminalInput", phase2
+          "Recording", phase2
+          "Ask", phase2
+          "Driver", phase2 ]
+
+/// The mirrored modules: the module type, and the static class in `Flap.CSharp` that mirrors it.
+let private pairs : (Type * string) list =
+    let flapModule (name: string) =
+        flapAssembly.GetTypes()
+        |> Array.tryFind (fun t -> (t.FullName = name || t.FullName = name + "Module") && isModule t)
+        |> function
+            | Some t -> t
+            | None -> failwithf "F# module %s not found in %s" name flapAssembly.FullName
+    [ for n in [ "App"; "Command"; "Arg"; "Matches"; "Context"; "HandlerError"; "Value"; "ParseError" ] do
+        yield flapModule ("Flap." + n), "Flap.CSharp.Flap" + n
+      for t in consoleAssembly.GetTypes() do
+        if t.IsPublic && isModule t && not (notMirrored.ContainsKey(fsName t)) then
+            yield t, "Flap.CSharp.Console" + fsName t ]
 
 /// Deliberate gaps, keyed `Module.member` (the F# name) with the reason there is no C# twin.
 /// Every entry is a decision: keep the reason short and honest.
@@ -36,20 +62,6 @@ let private excluded : Map<string, string> =
           "Command.runAsyncIn", async
           "Command.runAsyncWith", async ]
 
-let private flapAssembly = typeof<Flap.Arg>.Assembly
-
-/// The F# module `fullName`. A module that shares its name with a type (`Arg`, `Command`, `App`) is compiled as
-/// `<Name>Module`, so look for either, and check the compiler marked it as a module.
-let private fsharpModule (fullName: string) : Type =
-    flapAssembly.GetTypes()
-    |> Array.tryFind (fun t ->
-        (t.FullName = fullName || t.FullName = fullName + "Module")
-        && t.GetCustomAttributes(typeof<CompilationMappingAttribute>, false)
-           |> Array.exists (fun a -> (a :?> CompilationMappingAttribute).SourceConstructFlags = SourceConstructFlags.Module))
-    |> function
-        | Some t -> t
-        | None -> failwithf "F# module %s not found in %s" fullName flapAssembly.FullName
-
 /// Public static functions and values of a type, by name (compiler-generated members left out).
 let private memberNames (t: Type) : string list =
     let flags = BindingFlags.Public ||| BindingFlags.Static ||| BindingFlags.DeclaredOnly
@@ -65,7 +77,6 @@ let private csharpName (fsName: string) : string =
     let n = fsName.Replace("'", "")
     string (Char.ToUpperInvariant n[0]) + n.Substring 1
 
-let private shortName (fullName: string) = fullName.Substring(fullName.LastIndexOf '.' + 1)
 
 /// `Flap.CSharp`, if it can be loaded.
 let private csharpAssembly : Result<Assembly, string> =
@@ -80,9 +91,10 @@ let private csharpType (assembly: Assembly) (fullName: string) : Type option =
 [<Fact>]
 let ``the F# modules are found and have members to mirror`` () =
     // Guards the lookup itself, so a green parity test cannot mean "compared nothing".
-    for (fsName, _) in pairs do
-        let members = memberNames (fsharpModule fsName)
-        Assert.True(members.Length > 0, $"{fsName}: only {members.Length} public members found")
+    Assert.True(pairs.Length > 50, $"only {pairs.Length} modules found")
+    for (t, _) in pairs do
+        let members = memberNames t
+        Assert.True(members.Length > 0, $"{fsName t}: only {members.Length} public members found")
 
 [<Fact>]
 let ``every public F# function has a C# twin or a documented exclusion`` () =
@@ -90,16 +102,15 @@ let ``every public F# function has a C# twin or a documented exclusion`` () =
     | Error why -> Assert.Fail why
     | Ok assembly ->
         let missing =
-            [ for (fsName, csName) in pairs do
-                let fsMembers = memberNames (fsharpModule fsName)
+            [ for (t, csName) in pairs do
                 let twins =
                     match csharpType assembly csName with
-                    | Some t -> memberNames t |> Set.ofList
+                    | Some c -> memberNames c |> Set.ofList
                     | None -> Set.empty
                 if (csharpType assembly csName).IsNone then
                     $"{csName} (the whole class)"
-                for m in fsMembers do
-                    let key = $"{shortName fsName}.{m}"
+                for m in memberNames t do
+                    let key = $"{fsName t}.{m}"
                     if not (twins.Contains(csharpName m)) && not (excluded.ContainsKey key) then
                         $"{key}  ->  {csName}.{csharpName m}" ]
         Assert.True(
@@ -112,16 +123,18 @@ let ``exclusions are not stale`` () =
     let stale =
         [ for KeyValue(key, _) in excluded do
             let parts = key.Split '.'
-            let fsName, name = pairs |> List.find (fun (n, _) -> shortName n = parts[0]) |> fst, parts[1]
-            let existsInFs = memberNames (fsharpModule fsName) |> List.contains name
-            let hasTwin =
-                match csharpAssembly with
-                | Ok assembly ->
-                    let csName = pairs |> List.find (fun (n, _) -> n = fsName) |> snd
-                    match csharpType assembly csName with
-                    | Some t -> memberNames t |> List.contains (csharpName name)
-                    | None -> false
-                | Error _ -> false
-            if not existsInFs then $"{key}: no longer in the F# module"
-            elif hasTwin then $"{key}: now has a C# twin" ]
+            match pairs |> List.tryFind (fun (t, _) -> fsName t = parts[0]) with
+            | None -> $"{key}: the module is not mirrored"
+            | Some (t, csName) ->
+                let name = parts[1]
+                let existsInFs = memberNames t |> List.contains name
+                let hasTwin =
+                    match csharpAssembly with
+                    | Ok assembly ->
+                        match csharpType assembly csName with
+                        | Some c -> memberNames c |> List.contains (csharpName name)
+                        | None -> false
+                    | Error _ -> false
+                if not existsInFs then $"{key}: no longer in the F# module"
+                elif hasTwin then $"{key}: now has a C# twin" ]
     Assert.True(List.isEmpty stale, "Stale exclusions:\n  " + String.Join("\n  ", stale))

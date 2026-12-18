@@ -89,7 +89,21 @@ let private modules : ModuleSpec list =
       consoleModule "YamlStyle" "ConsoleYamlStyle" typeof<Flap.Console.YamlStyle>
       consoleModule "YamlHighlight" "ConsoleYamlHighlight" typeof<unit>
       consoleModule "MarkdownStyle" "ConsoleMarkdownStyle" typeof<Flap.Console.MarkdownStyle>
-      consoleModule "MarkdownHighlight" "ConsoleMarkdownHighlight" typeof<unit> ]
+      consoleModule "MarkdownHighlight" "ConsoleMarkdownHighlight" typeof<unit>
+      consoleModule "FigletOptions" "ConsoleFigletOptions" typeof<Flap.Console.FigletOptions>
+      consoleModule "FigletStyle" "ConsoleFigletStyle" typeof<Flap.Console.FigletStyle>
+      consoleModule "Figlet" "ConsoleFiglet" typeof<unit>
+      consoleModule "CalendarDate" "ConsoleCalendarDate" typeof<Flap.Console.CalendarDate>
+      consoleModule "CalendarStyle" "ConsoleCalendarStyle" typeof<Flap.Console.CalendarStyle>
+      consoleModule "Calendar" "ConsoleCalendar" typeof<Flap.Console.Calendar>
+      consoleModule "Progress" "ConsoleProgress" typeof<Flap.Console.ProgressBar>
+      consoleModule "Spinner" "ConsoleSpinner" typeof<Flap.Console.Spinner>
+      consoleModule "Format" "ConsoleFormat" typeof<unit>
+      consoleModule "Line" "ConsoleLine" typeof<unit>
+      consoleModule "Multi" "ConsoleMulti" typeof<unit>
+      consoleModule "Ansi" "ConsoleAnsi" typeof<Flap.Console.AnsiHtmlOptions>
+      consoleModule "Viewport" "ConsoleViewport" typeof<unit>
+      consoleModule "EditBuffer" "ConsoleEditBuffer" typeof<Flap.Console.EditBuffer> ]
 
 /// The IL type of a module.
 let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
