@@ -34,8 +34,10 @@ type private ModuleSpec =
 let private flapModule fs cs subject il =
     { Asm = flapAsm; Ns = "Flap"; Fs = fs; Cs = cs; Subject = subject; Il = il; Listing = "api/flap-api.txt" }
 
-/// The modules of Flap.Console mirrored in C#, in the same form.
-let private consoleModule fs cs subject il =
+/// A module of Flap.Console mirrored in C#. F# compiles a module that shares its name with a type (`Style`) to
+/// `StyleModule`, and a module that does not to its own name, so the IL name is found, not written.
+let private consoleModule fs cs subject =
+    let il = if consoleAsm.GetType("Flap.Console." + fs + "Module") <> null then fs + "Module" else fs
     { Asm = consoleAsm; Ns = "Flap.Console"; Fs = fs; Cs = cs; Subject = subject; Il = il; Listing = "api/flap-console-api.txt" }
 
 /// The modules mirrored in C#.
@@ -48,14 +50,22 @@ let private modules : ModuleSpec list =
       flapModule "HandlerError" "FlapHandlerError" typeof<Flap.HandlerError> "HandlerErrorModule"
       flapModule "Value" "FlapValue" typeof<unit> "Value"
       flapModule "ParseError" "FlapParseError" typeof<Flap.ParseError> "ParseErrorModule"
-      consoleModule "Color" "ConsoleColor" typeof<Flap.Console.Color> "ColorModule"
-      consoleModule "Link" "ConsoleLink" typeof<Flap.Console.Link> "LinkModule"
-      consoleModule "Style" "ConsoleStyle" typeof<Flap.Console.Style> "StyleModule"
-      consoleModule "Paint" "ConsolePaint" typeof<unit> "Paint"
-      consoleModule "Capability" "ConsoleCapability" typeof<unit> "Capability"
-      consoleModule "Theme" "ConsoleTheme" typeof<Flap.Console.Theme> "ThemeModule"
-      consoleModule "Symbols" "ConsoleSymbols" typeof<Flap.Console.Symbol> "Symbols"
-      consoleModule "Width" "ConsoleWidth" typeof<unit> "Width" ]
+      consoleModule "Color" "ConsoleColor" typeof<Flap.Console.Color>
+      consoleModule "Link" "ConsoleLink" typeof<Flap.Console.Link>
+      consoleModule "Style" "ConsoleStyle" typeof<Flap.Console.Style>
+      consoleModule "Paint" "ConsolePaint" typeof<unit>
+      consoleModule "Capability" "ConsoleCapability" typeof<unit>
+      consoleModule "Theme" "ConsoleTheme" typeof<Flap.Console.Theme>
+      consoleModule "Symbols" "ConsoleSymbols" typeof<Flap.Console.Symbol>
+      consoleModule "Width" "ConsoleWidth" typeof<unit>
+      consoleModule "Markup" "ConsoleMarkup" typeof<unit>
+      consoleModule "MarkupOptions" "ConsoleMarkupOptions" typeof<Flap.Console.MarkupOptions>
+      consoleModule "Block" "ConsoleBlock" typeof<unit>
+      consoleModule "GridOptions" "ConsoleGridOptions" typeof<Flap.Console.GridOptions>
+      consoleModule "Cell" "ConsoleCell" typeof<Flap.Console.Cell>
+      consoleModule "Border" "ConsoleBorder" typeof<Flap.Console.Border>
+      consoleModule "TableStyle" "ConsoleTableStyle" typeof<Flap.Console.TableStyle>
+      consoleModule "Table" "ConsoleTable" typeof<Flap.Console.Table> ]
 
 /// The IL type of a module.
 let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
@@ -429,14 +439,19 @@ let private genModule (spec: ModuleSpec) : string * string list =
             listing.Add(line $"{csName}.{pascal m.Name}")
             written.Add((pascal m.Name, $"{fsName}.{m.Name}"))
             let gen = if m.IsGenericMethodDefinition then "<" + commas (m.GetGenericArguments() |> Array.map (fun a -> gname a.Name)) + ">" else ""
-            let isExt = pars.Length > 0 && pars[pars.Length - 1].ParameterType = subject
+            // The receiver is the parameter of the subject type: the last one in Flap, whose functions all take it last,
+            // and the last one of that type anywhere in a Flap.Console function (`Table.render table width`).
+            let recv =
+                if spec.Asm = flapAsm then (if pars.Length > 0 && pars[pars.Length - 1].ParameterType = subject then pars.Length - 1 else -1)
+                else pars |> Array.tryFindIndexBack (fun p -> p.ParameterType = subject) |> Option.defaultValue -1
+            let isExt = recv >= 0
             let plist =
                 pars
                 |> Array.mapi (fun i p ->
-                    let thisKw = if isExt && i = pars.Length - 1 then "this " else ""
+                    let thisKw = if isExt && i = recv then "this " else ""
                     $"{thisKw}{pubD true p.ParameterType} {ident p.Name}")
             // C# wants `this` first: move the receiver to the front.
-            let plist = if isExt then Array.append [| plist[plist.Length - 1] |] plist[.. plist.Length - 2] else plist
+            let plist = if isExt then Array.concat [ [| plist[recv] |]; plist[.. recv - 1]; plist[recv + 1 ..] ] else plist
             let argExprs = pars |> Array.map (fun p -> toFs p.ParameterType (ident p.Name))
             let call = $"global::{typePath}.{ident m.Name}{gen}({commas argExprs})"
             for l in docLines "M" m.Name do sb.AppendLine("    " + l) |> ignore

@@ -84,7 +84,7 @@ public static partial class ConsoleStyle
     /// after each inner reset (except one at the very end of the text); the same goes for a link and an inner
     /// link close. This always writes the escape sequences; see <c>RenderFor</c> to adapt to a terminal.
     /// </summary>
-    public static string Render(global::Flap.Console.Style s, string text) =>
+    public static string Render(this global::Flap.Console.Style s, string text) =>
         global::Flap.Console.StyleModule.render(s, text);
 
     /// <summary>
@@ -92,7 +92,7 @@ public static partial class ConsoleStyle
     /// <c>ConsoleColor.Downgrade</c>). At <c>NoColour</c> returns plain text, like <c>renderIf false</c>. Links are not written
     /// (the text is followed by <c> (url)</c>); use <c>RenderFor</c> for a terminal that supports them.
     /// </summary>
-    public static string RenderAt(global::Flap.Console.ColourLevel level, global::Flap.Console.Style s, string text) =>
+    public static string RenderAt(this global::Flap.Console.Style s, global::Flap.Console.ColourLevel level, string text) =>
         global::Flap.Console.StyleModule.renderAt(level, s, text);
 
     /// <summary>
@@ -100,14 +100,14 @@ public static partial class ConsoleStyle
     /// colours are downgraded (see <c>ConsoleColor.Downgrade</c>), and a link is written as OSC 8 when <c>links</c> is true,
     /// otherwise as <c>text (url)</c>. At <c>NoColour</c> there are no colour codes, only the link when <c>links</c> is true.
     /// </summary>
-    public static string RenderFor(global::Flap.Console.ColourLevel level, bool links, global::Flap.Console.Style s, string text) =>
+    public static string RenderFor(this global::Flap.Console.Style s, global::Flap.Console.ColourLevel level, bool links, string text) =>
         global::Flap.Console.StyleModule.renderFor(level, links, s, text);
 
     /// <summary>
     /// Like <c>Render</c>, but returns plain text when <c>enabled</c> is false (for piped output or NO_COLOR). A style
     /// with a link gives <c>text (url)</c>.
     /// </summary>
-    public static string RenderIf(bool enabled, global::Flap.Console.Style s, string text) =>
+    public static string RenderIf(this global::Flap.Console.Style s, bool enabled, string text) =>
         global::Flap.Console.StyleModule.renderIf(enabled, s, text);
 
     /// <summary>

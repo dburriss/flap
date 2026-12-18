@@ -91,7 +91,7 @@ public static partial class ConsoleTheme
     /// is plain at <c>NoColour</c>. Pass the result of <c>Downgrade</c> and <c>ConsoleStyle.RenderAt</c> yourself to render many
     /// pieces cheaply.
     /// </summary>
-    public static string Paint(global::Flap.Console.ColourLevel level, global::Flap.Console.Theme theme, global::Flap.Console.ThemeElement element, string text) =>
+    public static string Paint(this global::Flap.Console.Theme theme, global::Flap.Console.ColourLevel level, global::Flap.Console.ThemeElement element, string text) =>
         global::Flap.Console.ThemeModule.paint(level, theme, element, text);
 
     /// <summary>
