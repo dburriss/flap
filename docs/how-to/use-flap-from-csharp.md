@@ -1,6 +1,6 @@
 # How to use Flap from C#
 
-`Flap.CSharp` is a thin C# layer over Flap: the same functions as the F# API, written as fluent extension methods, with no F# type in what you call or get back. You describe a command with `FlapCommand` and `FlapArg`, read values with `ctx.Get`, and get a `Result` instead of an F# `Result`. For every function and the rules that map F# to C# see the [C# reference](../reference/csharp.md).
+`Flap.CSharp` is a thin C# layer over Flap and `Flap.Console`: the same functions as the F# API, written as fluent extension methods, with no F# type in what you call or get back. You describe a command with `FlapCommand` and `FlapArg`, read values with `ctx.Get`, and get a `Result` instead of an F# `Result`. For every function and the rules that map F# to C# see the [C# reference](../reference/csharp.md).
 
 ```
 dotnet add package Flap.CSharp --prerelease
@@ -171,6 +171,54 @@ root.DebugAssert();
 
 `Check` returns the problems as a list instead of throwing.
 
+## Draw tables, colour and prompts with Flap.Console
+
+`Flap.CSharp` mirrors `Flap.Console` too, in classes named `Console` and the F# module: `ConsoleTable`, `ConsoleStyle`, `ConsoleAsk`, `ConsoleDriver`, `ConsoleTerminal`, and so on. Add `using Flap.Console;` for the types.
+
+```csharp
+using Flap.Console;
+using Flap.CSharp;
+
+// A table. Rendering never adds colour; the width is the room you have.
+var table = ConsoleTable.Empty
+    .Column("Item").Column("Qty")
+    .Row(new[] { "apple", "3" })
+    .Row(new[] { "pear", "12" });
+ctx.Write(table.Render(40) + "\n");
+
+// Colour: a style is built up and rendered at the colour level of the terminal.
+var style = ConsoleStyle.Empty.Bold().Fg(ConsoleColour.Rgb(255, 0, 0));
+ctx.Write(style.RenderAt(ColourLevel.TrueColour, "error") + "\n");
+```
+
+For a prompt or a spinner you need a terminal. `ConsoleTerminal.System()` is the real one; it reads the console and the environment, so colour, width and `NO_COLOR` follow the user's setup.
+
+```csharp
+var terminal = ConsoleTerminal.System();
+var env = ConsoleAsk.Env(terminal, ConsoleTerminalInput.System());
+
+// Ask for a name, or take it from an argument that may be missing.
+var name = ConsoleAsk.IfMissing(
+    ctx.TryString("name"),
+    () => env.Text(ConsoleAskText.Config("Name").WithDefault("world")));   // Result<string, PromptError>
+
+// A spinner around some work; the work's value comes back.
+var count = terminal.Run(ConsoleSpinner.Dots, "counting", () => Count());
+```
+
+When there is no terminal (a pipe, CI) a prompt takes its default and a spinner prints a start and an end line, so the same code runs everywhere.
+
+To test code that prompts or draws, build a terminal that writes to a `StringBuilder` and feed the prompt scripted keys. Nothing reads the console:
+
+```csharp
+var output = new StringBuilder();
+var terminal = ConsoleTerminal.Create(s => output.Append(s), isTty: true);
+var input = ConsoleTerminalInput.Scripted(true, ConsoleTerminalInput.TypeText("Ada").Append(Key.Enter), []);
+var answer = ConsoleAsk.Env(terminal, input).Text(ConsoleAskText.Config("Name"));   // Ok("Ada")
+```
+
+Where an F# type is the only way in, a hand-written factory stands in for it (`ConsoleColour.Rgb`, `ConsoleTable.AfterRows`, `ConsoleTree.OfFlat`); the [C# reference](../reference/csharp.md#flapconsole) lists them. The [tables](tables.md) and [progress bars](progress-bars.md) how-tos describe the same functions in F#.
+
 ## What is not covered
 
-`Flap.CSharp` wraps the parser and its handlers. Colour, tables, prompts and spinners (`Flap.Console`), full-screen UIs (`Flap.Tui`), snapshot testing (`Flap.Testing`), plugins, config files and generated documentation are not wrapped. They are F# libraries, so a C# caller can reach them but meets F# types and curried functions. The [C# reference](../reference/csharp.md#not-wrapped) lists what is and is not wrapped.
+`Flap.CSharp` wraps the parser and its handlers, and `Flap.Console`. Full-screen UIs (`Flap.Tui`), snapshot testing (`Flap.Testing`), plugins, config files and generated documentation are not wrapped. They are F# libraries, so a C# caller can reach them but meets F# types and curried functions. The [C# reference](../reference/csharp.md#not-wrapped) lists what is and is not wrapped.

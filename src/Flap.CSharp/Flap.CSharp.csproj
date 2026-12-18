@@ -19,11 +19,11 @@ No F# type in the public API. `Result&lt;T, TError&gt;` (`Ok`, `Fail`, `IsOk`, `
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>csharp;cli;command-line;parser;clap;flap</PackageTags>
+    <PackageTags>csharp;cli;command-line;parser;clap;flap;terminal;table;prompt</PackageTags>
     <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
     <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <Description>Fluent C# API over Flap, a clap-inspired command line parser.</Description>
+    <Description>Fluent C# API over Flap, a clap-inspired command line parser, and over its Flap.Console terminal toolkit.</Description>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <IsAotCompatible>true</IsAotCompatible>

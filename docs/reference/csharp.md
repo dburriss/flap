@@ -1,8 +1,8 @@
 # C# reference
 
-`Flap.CSharp` (`dotnet add package Flap.CSharp --prerelease`) is a C# layer over Flap. Every public function of the F# modules it covers has a C# twin with the same name in PascalCase, and no `Microsoft.FSharp` type appears in a parameter, a return type or a property of the package. The how-to is [Use Flap from C#](../how-to/use-flap-from-csharp.md).
+`Flap.CSharp` (`dotnet add package Flap.CSharp --prerelease`) is a C# layer over Flap and `Flap.Console`. Every public function of the F# modules it covers has a C# twin with the same name in PascalCase, and no `Microsoft.FSharp` type appears in a parameter, a return type or a property of the package. The how-to is [Use Flap from C#](../how-to/use-flap-from-csharp.md).
 
-Namespaces: `Flap` for the types (`Command`, `Arg`, `App`, `Context`, `Matches`, `HandlerError`, `ParseError`), `Flap.CSharp` for the functions and the types of this package (`Result<T, TError>`, `ParseErrorKind`, `ValueSourceKind`).
+Namespaces: `Flap` for the types (`Command`, `Arg`, `App`, `Context`, `Matches`, `HandlerError`, `ParseError`), `Flap.Console` for the types of the terminal toolkit (`Table`, `Style`, `Theme`, `Terminal`, ...), `Flap.CSharp` for the functions and the types of this package (`Result<T, TError>`, `ParseErrorKind`, `ValueSourceKind`). `Look` and `ValueSource` are a type in both `Flap` and `Flap.Console`: qualify the one you mean when you import both namespaces.
 
 ## Classes
 
@@ -20,6 +20,24 @@ Each F# module is a static class of the same functions.
 | `ParseError` | `FlapParseError` | draw a parse error, its exit code and its fields |
 
 The complete list, with the F# signature of each function and the C# member it became, is generated with the code and kept in the repository: [`src/Flap.CSharp/api/flap-api.txt`](../../src/Flap.CSharp/api/flap-api.txt). Its line `Arg.required : Arg -> Arg [FlapArg.Required]` says the C# call is `arg.Required()`.
+
+### Flap.Console
+
+Every public module of `Flap.Console` is a static class named `Console` and the module: `Table` is `ConsoleTable`, a nested module such as `Ask.Text` is `ConsoleAskText`. The one exception is `Color`, which is `ConsoleColour`, because `ConsoleColor` is a type of `System`. A test fails if a module of `Flap.Console` has no class, or a function no twin.
+
+| Area | Classes |
+|---|---|
+| colour and text | `ConsoleColour`, `ConsoleLink`, `ConsoleStyle`, `ConsolePaint`, `ConsoleCapability`, `ConsoleTheme`, `ConsoleSymbols`, `ConsoleWidth`, `ConsoleMarkup`, `ConsoleMarkupOptions`, `ConsoleFormat` |
+| layout | `ConsoleBlock`, `ConsoleGridOptions`, `ConsoleRegion`, `ConsoleViewport`, `ConsoleEditBuffer` |
+| components | `ConsoleTable` (with `ConsoleCell`, `ConsoleBorder`, `ConsoleTableStyle`), `ConsolePanel`, `ConsoleTree`, `ConsoleDivider`, `ConsoleBullets`, `ConsoleBarChart`, `ConsoleBreakdown`, `ConsoleSparkline`, `ConsoleFiglet`, `ConsoleCalendar`, `ConsoleCalendarDate`, the highlighters `ConsoleJsonHighlight`, `ConsoleYamlHighlight`, `ConsoleMarkdownHighlight`, and the `...Style` and `...Options` class of each |
+| progress | `ConsoleProgress`, `ConsoleSpinner`, `ConsoleLine`, `ConsoleMulti`, `ConsoleDriver` |
+| terminal and prompts | `ConsoleTerminal`, `ConsoleTerminalInput`, `ConsoleRecording`, `ConsoleAsk`, `ConsoleAskText`, `ConsoleAskConfirm`, `ConsoleAskToggle`, `ConsoleAskPassword`, `ConsoleAskSelect`, `ConsoleAskMultiSelect`, `ConsoleAskEditor`, `ConsoleAnsi` |
+
+The list with the F# signatures is [`src/Flap.CSharp/api/flap-console-api.txt`](../../src/Flap.CSharp/api/flap-console-api.txt). The calling rules are those of Flap, with one difference: a function is an extension method on its subject type wherever that parameter is (`table.Render(width)` for `Table.render table width`), and a function that takes its subject type twice (`ConsoleCalendarDate.DaysBetween(a, b)`, `ConsoleTheme.WithBasic(basic, theme)`) is a plain static method, so the arguments cannot be swapped. A prompt config is the receiver of its builders: `ConsoleAskText.Config("Name").WithDefault("world")`.
+
+The records and unions of `Flap.Console` (`Table`, `Style`, `Color`, ...) are passed through as they are, so you build them with the functions, and a union case with no fields is a static property (`ColourLevel.TrueColour`). A case that holds an F# list or option has a hand-written factory: `ConsoleColour.Rgb(r, g, b)`, `ConsoleTable.AfterRows(rows)`, `ConsoleLine.Bar(style, width)`, `ConsoleLine.TaskView(...)`, `ConsoleMulti.TaskLine(...)`, `ConsoleBarChart.CustomGlyphs(full, partials)`, `ConsoleAnsi.Palette(...)`. Other hand-written members: `ConsoleTree.OfFlat` (a class key) and `OfFlatStruct` (a struct key), `ConsoleAsk.IfMissing` and `IfMissingStruct`, and `ConsoleTerminal.Create(write, ...)`, a terminal that writes through an `Action<string>` and reads nothing from the console, for tests and logs.
+
+Not mirrored: the state machines of the `Confirm` and `MultiSelect` prompts (`machine`, `update`), whose state is an F# `unit` or list. Run those prompts with `ConsoleAsk.Confirm` and `ConsoleAsk.MultiSelect`.
 
 ## Naming and calling
 
@@ -128,20 +146,20 @@ Each accessor is `null`, or an empty list, when the case does not have that fiel
 
 ## Not wrapped
 
-Covered: `Command`, `Arg`, `App`, `Value`, `Matches`, `Context`, `HandlerError` and `ParseError`. Not wrapped, because they are F# libraries or take F# data you cannot build from C#:
+Covered: `Command`, `Arg`, `App`, `Value`, `Matches`, `Context`, `HandlerError` and `ParseError` of Flap, and every module of `Flap.Console`. Not wrapped, because they are F# libraries or take F# data you cannot build from C#:
 
-- `Flap.Console` (colour, tables, prompts, spinners), `Flap.Tui` and `Flap.Testing`;
+- `Flap.Tui` and `Flap.Testing`;
 - plugins, config files, generated documentation, completion scripts and help models (`Plugins`, `Config`, `Docs`, `Completions`, `Help`);
 - the F# `Async` variants (`RunAsync`, `HandlerAsync`, `MiddlewareAsync`, ...): use the `Task` ones.
 
 `TryParseIn` and `RunIn` exist, but take an F# `ParseInput` or `RunIo`: records whose fields are F# types (functions, maps, options). Build them from F#; from C# you use `TryParse`, `TryParseWith(env, argv)` (an environment lookup as a `Func<string, string?>`) and `Run`.
 
-The F# model types (`Matches`, `Context`, `Command`, `Arg`) are passed through as they are, so their F# fields show in IntelliSense next to the C# methods: `ctx.Path` is an F# list and `ctx.Theme` a `Flap.Console` type, and a call such as `arg.Long("x")` picks the method, not the field of that name. Prefer the methods; `ctx.Cancel` is the one field you can use as it is, and `Write` and `WriteError` stand in for the F# `Out` and `Err` functions.
+The F# model types (`Matches`, `Context`, `Command`, `Arg`, and the records of `Flap.Console`) are passed through as they are, so their F# fields show in IntelliSense next to the C# methods: `ctx.Path` is an F# list and `ctx.Theme` a `Flap.Console` type, and a call such as `arg.Long("x")` picks the method, not the field of that name. Prefer the methods; `ctx.Cancel` is the one field you can use as it is, and `Write` and `WriteError` stand in for the F# `Out` and `Err` functions.
 
 ## Platforms and AOT
 
-`net10.0` and `netstandard2.1`. The package is marked AOT compatible on `net10.0`, and the C# sample (`samples/Flap.CSharp.Handlers`) publishes as Native AOT with no warnings and behaves like its F# twin. Flap itself is Native AOT and Fable safe; Fable does not apply to C#.
+`net10.0` and `netstandard2.1`. The package is marked AOT compatible on `net10.0`, and the C# sample (`samples/Flap.CSharp.Handlers`, which draws a `Flap.Console` table) publishes as Native AOT with no warnings and behaves like its F# twin. Flap itself is Native AOT and Fable safe; Fable does not apply to C#.
 
 ## How it is made
 
-The classes in `src/Flap.CSharp/Generated` are written by `tools/Flap.CSharp.Gen` from the public API of `Flap` by reflection, and a test fails when they are out of date. A few members that have no good generated form (an option of a type parameter) are written by hand next to them. This only matters if you contribute: see `AGENTS.md`.
+The classes in `src/Flap.CSharp/Generated` are written by `tools/Flap.CSharp.Gen` from the public API of `Flap` and `Flap.Console` by reflection, and a test fails when they are out of date. A few members that have no good generated form (an option of a type parameter, a record built from F# lists) are written by hand next to them, in the `*.Extras.cs` files. This only matters if you contribute: see `AGENTS.md`.
