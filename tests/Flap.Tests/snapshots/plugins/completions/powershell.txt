@@ -23,7 +23,8 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
             'app__plugin,exec' { 'app__plugin__exec' }
             'app__plugin,install' { 'app__plugin__install' }
             'app__plugin,upgrade' { 'app__plugin__upgrade' }
-            'app__plugin,remove' { 'app__plugin__remove' }
+            'app__plugin,uninstall' { 'app__plugin__uninstall' }
+            'app__plugin,remove' { 'app__plugin__uninstall' }
             'app__foo,deploy' { 'app__foo__deploy' }
             default { $null }
         }
@@ -71,7 +72,7 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
             }
             'app__plugin' {
                 $opts = @('-h', '--help', '-v', '--verbose')
-                $subs = @('list', 'describe', 'exec', 'install', 'upgrade', 'remove')
+                $subs = @('list', 'describe', 'exec', 'install', 'upgrade', 'uninstall', 'remove')
             }
             'app__plugin__list' {
                 $opts = @('-h', '--help', '-o', '--output', '-v', '--verbose')
@@ -93,7 +94,7 @@ Register-ArgumentCompleter -Native -CommandName 'app' -ScriptBlock {
                 $opts = @('-h', '--help', '--all', '-v', '--verbose')
                 $subs = @()
             }
-            'app__plugin__remove' {
+            'app__plugin__uninstall' {
                 $opts = @('-h', '--help', '-v', '--verbose')
                 $subs = @()
             }

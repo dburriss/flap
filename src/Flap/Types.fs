@@ -216,7 +216,7 @@ module Installer =
 
     /// An installer from its id, its name for messages, what it recognises and how it fetches. It has no pin, plans
     /// the name from the last path segment of the source and has nothing to undo; change that with `withPin`,
-    /// `withPlan` and `withRemove`.
+    /// `withPlan` and `withUninstall`.
     let create
         (id: string)
         (name: string)
@@ -237,9 +237,14 @@ module Installer =
     /// Say what a source stands for instead of the last path segment rule.
     let withPlan (plan: PluginEnv -> string -> Result<InstallPlan, string>) (i: Installer) : Installer = { i with Plan = plan }
 
-    /// Undo what the installer did outside the plugin's folder when the plugin is removed.
+    /// Undo what the installer did outside the plugin's folder when the plugin is uninstalled.
+    let withUninstall (uninstall: PluginEnv -> InstalledPlugin -> Result<unit, string>) (i: Installer) : Installer =
+        { i with Remove = Some uninstall }
+
+    /// Renamed `withUninstall`, to match `plugin install`. To be removed before 1.0.
+    [<System.Obsolete("Use Installer.withUninstall. withRemove will be removed before 1.0.")>]
     let withRemove (remove: PluginEnv -> InstalledPlugin -> Result<unit, string>) (i: Installer) : Installer =
-        { i with Remove = Some remove }
+        withUninstall remove i
 
     /// The installer for a file on disk (id `local-file`): it copies the file the user names to
     /// `<folder>/<file name>`, makes it executable on Unix and records the source path (made absolute), so `upgrade`

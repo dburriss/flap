@@ -173,7 +173,7 @@ type PluginEnv =
       Os: Os }
 ```
 
-`ProcessArgs` is `Arguments of string list` (separate arguments, no shell in between) or `RawCommandLine of string` (one command line used verbatim, only for `cmd.exe` running a script). `Exec` runs a program with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking; `Capture` returns the stdout of a program that exits with 0. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `CreateDirectory`, `CopyFile`, `DeleteDirectory` and `MakeExecutable` are what `plugin install`, `upgrade` and `remove` need; the four fields after `WriteFile` were added with them, so a `PluginEnv` built by hand needs them. `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
+`ProcessArgs` is `Arguments of string list` (separate arguments, no shell in between) or `RawCommandLine of string` (one command line used verbatim, only for `cmd.exe` running a script). `Exec` runs a program with its stdio inherited and the extra variables, and returns its exit code; `ExecTask` does the same without blocking; `Capture` returns the stdout of a program that exits with 0. `Os` is the `Dirs` type (`Linux`, `MacOs`, `Windows`). `CreateDirectory`, `CopyFile`, `DeleteDirectory` and `MakeExecutable` are what `plugin install`, `upgrade` and `uninstall` need; the four fields after `WriteFile` were added with them, so a `PluginEnv` built by hand needs them. `PluginEnv.system ()` is the real one on .NET (`System.IO` and `System.Diagnostics.Process`; not under Fable): `Capture` closes stdin, drains stderr and kills the process after the timeout, and `HostBin` is the running program's path (none under `dotnet app.dll`). A Fable app on Node builds its own from `child_process` and `fs`.
 
 ### Finding and describing
 
@@ -260,11 +260,11 @@ On Windows only `app-<name>.exe` is a plugin (`PATHEXT` is not followed). `Plugi
 | `plugin exec <name> [args...]` | Run a plugin even when a built-in command has its name: the same run path as a normal plugin (contract, 126 and 127, script quoting, Ctrl+C). Everything after the name is passed on untouched. With `multiWord` the longest matching plugin runs. Exit 127 when there is none. |
 | `plugin install <source> [--pin <ref>] [--name <name>] [--force]` | Fetch a plugin into `<managed>/<name>`, describe it and write the index. |
 | `plugin upgrade [<name> \| --all]` | Fetch again, with the installer the index recorded, from the recorded source, pin and state; describe, update the entry. `<name>` and `--all` conflict; one is needed (exit 2). `--all` goes on after a failure, reports it and exits 1. |
-| `plugin remove <name>` | Run the installer's `Remove` hook (when it has one), then delete the plugin's folder and index entry. A hook that fails stops the removal: nothing is deleted. |
+| `plugin uninstall <name>` (alias `remove`) | Run the installer's `Remove` hook (when it has one), then delete the plugin's folder and index entry. A hook that fails stops the removal: nothing is deleted. |
 
-A name is what `list` shows (`remote sync`) or the plugin's folder (`remote-sync`). Plugin names are completed for `describe` and `exec` (every plugin) and for `upgrade` and `remove` (installed ones).
+A name is what `list` shows (`remote sync`) or the plugin's folder (`remote-sync`). Plugin names are completed for `describe` and `exec` (every plugin) and for `upgrade` and `uninstall` (installed ones).
 
-`install`, `upgrade` and `remove` work only on the managed folder (exit 1 with `there is no folder for installed plugins` under `noManagedDirectory`) and never touch a plugin found on the PATH or in a named folder (`plugin 'x' was not installed with this command`). `install`:
+`install`, `upgrade` and `uninstall` work only on the managed folder (exit 1 with `there is no folder for installed plugins` under `noManagedDirectory`) and never touch a plugin found on the PATH or in a named folder (`plugin 'x' was not installed with this command`). `install`:
 
 1. picks the first installer whose `Recognises` accepts the source (`do not know how to install '...'` when none does);
 2. refuses `--pin` when the installer does not support one (exit 2);
@@ -298,7 +298,7 @@ type InstalledPlugin =
 Installer.create     : id: string -> name: string -> recognises: (string -> bool) -> fetch: (PluginEnv -> FetchRequest -> Result<Fetched, string>) -> Installer
 Installer.withPin    : Installer -> Installer
 Installer.withPlan   : (PluginEnv -> string -> Result<InstallPlan, string>) -> Installer -> Installer
-Installer.withRemove : (PluginEnv -> InstalledPlugin -> Result<unit, string>) -> Installer -> Installer
+Installer.withUninstall : (PluginEnv -> InstalledPlugin -> Result<unit, string>) -> Installer -> Installer
 Installer.localFile  : Installer
 Fetched.create       : path: string -> source: string -> Fetched
 Fetched.withVersion  : string -> Fetched -> Fetched
@@ -313,7 +313,7 @@ An installer says whether it recognises a source (pure, from the text alone), wh
 - **`Plan`** is cheap and starts nothing slow (no network): it returns the plugin `Name` it proposes and the `Source` to fetch and record (a default feed filled in, say). The host strips its prefix from the name (`app-foo` is `foo`), then checks it like any name: `[a-z0-9][a-z0-9_-]*`, not a built-in command, not installed yet (unless `--force`). `--name <name>` replaces the planned name (and is the way out of a collision), but `Plan` still runs, for its `Source`. Without `withPlan` the name is the last path segment of the source without `.exe`, `.cmd` and `.bat`. `Plan` does not see `--pin`.
 - **`Fetch`** gets the `PluginEnv` (all its I/O goes through it, so a test passes a fake) and a request: the `Source` (from `Plan`, or the one recorded for `upgrade`), the `Pin` (only when `SupportsPin`), the `Folder` `<managed>/<name>`, which exists, the `FileName` to give the file inside it (a suggestion for an installer that lays out its own files), the `State` it recorded last time and the `Messages` of the running command for its own errors. It returns the `Path` of the executable that now runs, which may be outside `Folder` (`scan` finds it through the index), the `Source` to record, the `Version` it installed and the `State` it wants back. An `Error` is the reason, shown as `cannot install '<source>': <reason>`; an exception is reported the same way. The installer makes the file executable (`env.MakeExecutable`).
 - **`Remove`** undoes what `Fetch` put outside the plugin's `Folder`. It runs before the host deletes the folder and the index entry; an `Error` (or exception) is reported as `cannot remove '<name>': <reason>` and nothing is deleted, so the plugin can be removed again later.
-- **`upgrade` and `remove` find the installer by `Id`**, the one the index recorded. An entry written before ids existed uses the first installer whose `Recognises` accepts its source. An id that is no longer in `installers` cannot upgrade (`do not know how to install '<source>'`); `remove` then only deletes the folder and the entry.
+- **`upgrade` and `uninstall` find the installer by `Id`**, the one the index recorded. An entry written before ids existed uses the first installer whose `Recognises` accepts its source. An id that is no longer in `installers` cannot upgrade (`do not know how to install '<source>'`); `remove` then only deletes the folder and the entry.
 
 `Installer.localFile` (id `local-file`) recognises any source without `://`, copies the file with `env.CopyFile`, makes it executable and records the **absolute** path of the source, so `upgrade` works from any folder. `SupportsPin` is false: `install --pin` is an error (`installing from a local file cannot be pinned`). Installers that download live in the [`Flap.Plugins.Dotnet`](#github-releases-flapplugindotnet) package; write your own for anything else, an internal store for example:
 

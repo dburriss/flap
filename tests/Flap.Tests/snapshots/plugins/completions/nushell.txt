@@ -72,6 +72,13 @@ export extern "app plugin upgrade" [
 ]
 
 # Remove an installed plugin
+export extern "app plugin uninstall" [
+    --help (-h) # Print help (see more with '--help')
+    --verbose (-v) # Print more
+    name: string # The name of the plugin
+]
+
+# Remove an installed plugin
 export extern "app plugin remove" [
     --help (-h) # Print help (see more with '--help')
     --verbose (-v) # Print more

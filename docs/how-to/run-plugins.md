@@ -55,7 +55,7 @@ The `plugin` command has three states: visible (the default), hidden (`hideManag
 app plugin list [--output json]
 app plugin install ./app-foo
 app plugin upgrade --all
-app plugin remove foo
+app plugin uninstall foo
 app plugin describe foo [--refresh]
 app plugin exec foo --some-flag          # run a plugin even if a built-in has its name
 ```
@@ -94,7 +94,7 @@ A tool manager (npm, `dotnet tool`, mise) owns its files. Report where the plugi
 `plugin remove` deletes `<managed>/<name>` and the index entry. When the installer put something outside that folder, give it a hook that runs first:
 
 ```fsharp
-|> Installer.withRemove (fun env plugin -> uninstall plugin.State)   // Error reason: nothing is deleted
+|> Installer.withUninstall (fun env plugin -> uninstall plugin.State)   // Error reason: nothing is deleted
 ```
 
 ### Migrating a custom installer
@@ -149,7 +149,7 @@ app plugin install nuget:Acme.Tool                        # the latest version, 
 app plugin install nuget:Acme.Tool --pin 1.2.0            # that version
 app plugin install nuget:Acme.Tool@https://feed.example/v3/index.json   # from another feed
 app plugin upgrade acme-tool                              # the latest again, or 1.2.0 again when pinned
-app plugin remove acme-tool                               # uninstalls the tool, then deletes the folder
+app plugin uninstall acme-tool                               # uninstalls the tool, then deletes the folder
 ```
 
 The plugin is named after the package (`Acme.Tool` is `acme-tool`; `--name` changes it). The tool's command may be called anything: the installer finds it. See the [reference](../reference/plugins.md#nuget-tools-flapplugindotnet) for the details.

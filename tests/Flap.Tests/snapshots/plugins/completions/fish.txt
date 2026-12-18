@@ -54,8 +54,12 @@ function __app_flap_ctx
                 set cmd 'app__plugin__upgrade'
                 set pos 0
                 continue
+            case 'app__plugin,uninstall'
+                set cmd 'app__plugin__uninstall'
+                set pos 0
+                continue
             case 'app__plugin,remove'
-                set cmd 'app__plugin__remove'
+                set cmd 'app__plugin__uninstall'
                 set pos 0
                 continue
             case 'app__foo,deploy'
@@ -104,7 +108,7 @@ complete -c app -n '__app_flap_ctx app__plugin' -f -a 'describe' -d 'Show what a
 complete -c app -n '__app_flap_ctx app__plugin' -f -a 'exec' -d 'Run a plugin, even when a built-in command has the same name'
 complete -c app -n '__app_flap_ctx app__plugin' -f -a 'install' -d 'Install a plugin into the managed folder'
 complete -c app -n '__app_flap_ctx app__plugin' -f -a 'upgrade' -d 'Fetch installed plugins again from where they came from'
-complete -c app -n '__app_flap_ctx app__plugin' -f -a 'remove' -d 'Remove an installed plugin'
+complete -c app -n '__app_flap_ctx app__plugin' -f -a 'uninstall' -d 'Remove an installed plugin'
 complete -c app -n '__app_flap_ctx app__plugin__list' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c app -n '__app_flap_ctx app__plugin__list' -s o -l output -d 'How to print the list' -r -f -a '(printf "%s\\n" "table" "json" "yaml" "csv" "tsv" "markdown")'
 complete -c app -n '__app_flap_ctx app__plugin__list' -s v -l verbose -d 'Print more'
@@ -121,8 +125,8 @@ complete -c app -n '__app_flap_ctx app__plugin__install' -s v -l verbose -d 'Pri
 complete -c app -n '__app_flap_ctx app__plugin__upgrade' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c app -n '__app_flap_ctx app__plugin__upgrade' -l all -d 'Upgrade every installed plugin'
 complete -c app -n '__app_flap_ctx app__plugin__upgrade' -s v -l verbose -d 'Print more'
-complete -c app -n '__app_flap_ctx app__plugin__remove' -s h -l help -d 'Print help (see more with \'--help\')'
-complete -c app -n '__app_flap_ctx app__plugin__remove' -s v -l verbose -d 'Print more'
+complete -c app -n '__app_flap_ctx app__plugin__uninstall' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c app -n '__app_flap_ctx app__plugin__uninstall' -s v -l verbose -d 'Print more'
 complete -c app -n '__app_flap_ctx app__foo' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c app -n '__app_flap_ctx app__foo' -s V -l version -d 'Print version'
 complete -c app -n '__app_flap_ctx app__foo' -f -a 'deploy' -d 'Deploy now'

@@ -146,7 +146,7 @@ module NuGet =
         Installer.create "nuget" "NuGet package" (fun source -> source.StartsWith(prefix, StringComparison.Ordinal)) fetch
         |> Installer.withPin
         |> Installer.withPlan plan
-        |> Installer.withRemove remove
+        |> Installer.withUninstall remove
 
     /// `NuGet.installer NuGet.defaults`.
     let nuget : Installer = installer defaults

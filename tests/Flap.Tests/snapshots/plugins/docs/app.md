@@ -18,7 +18,7 @@ The host
 | [`app plugin exec`](#app-plugin-exec) | Run a plugin, even when a built-in command has the same name |
 | [`app plugin install`](#app-plugin-install) | Install a plugin into the managed folder |
 | [`app plugin upgrade`](#app-plugin-upgrade) | Fetch installed plugins again from where they came from |
-| [`app plugin remove`](#app-plugin-remove) | Remove an installed plugin |
+| [`app plugin uninstall`](#app-plugin-uninstall) | Remove an installed plugin |
 | [`app bare`](#app-bare) |  |
 | [`app foo`](#app-foo) | Deploy things |
 | [`app foo deploy`](#app-foo-deploy) | Deploy now |
@@ -108,7 +108,7 @@ Manage plugins
 | [`exec`](#app-plugin-exec) | Run a plugin, even when a built-in command has the same name |
 | [`install`](#app-plugin-install) | Install a plugin into the managed folder |
 | [`upgrade`](#app-plugin-upgrade) | Fetch installed plugins again from where they came from |
-| [`remove`](#app-plugin-remove) | Remove an installed plugin |
+| [`uninstall`](#app-plugin-uninstall) (alias `remove`) | Remove an installed plugin |
 
 **Options:**
 
@@ -211,11 +211,13 @@ Fetch installed plugins again from where they came from
 
 - `-v, --verbose` — Print more
 
-## app plugin remove
+## app plugin uninstall
 
 Remove an installed plugin
 
-**Usage:** `app plugin remove [OPTIONS] <NAME>`
+**Usage:** `app plugin uninstall [OPTIONS] <NAME>`
+
+**Aliases:** `remove`
 
 **Arguments:**
 

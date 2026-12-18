@@ -63,7 +63,7 @@ let private tool (calls: Calls) : Installer =
             Ok(Fetched.create path req.Source |> Fetched.withVersion "2.0.0" |> Fetched.withState [ "feed", feed; "installs", string n ])
     Installer.create "tool" "tool manager" (fun s -> s.StartsWith "tool:") fetch
     |> Installer.withPlan plan
-    |> Installer.withRemove (fun _ p ->
+    |> Installer.withUninstall (fun _ p ->
         calls.Removed.Add p
         match calls.RemoveError with
         | Some e -> Error e

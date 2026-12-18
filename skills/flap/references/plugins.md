@@ -40,7 +40,7 @@ How it behaves:
 - **Dynamic completions** are forwarded: `app foo --pro<TAB>` runs the plugin with `FOO_COMPLETE=<shell>`, falling back to the static description.
 
 ## `plugin` management subcommand (added by `Plugins.enable`)
-`plugin list [-o FORMAT]` (table/json/yaml/...), `plugin describe <name> [--refresh]`, `plugin exec <name> [args...]` (run even if a built-in has that name), `plugin install <source> [--pin REF] [--name NAME] [--force]`, `plugin upgrade <name> | --all`, `plugin remove <name>`. Install, upgrade and remove touch only the managed folder, never PATH plugins. Names match `[a-z0-9][a-z0-9_-]*` and may not collide with a built-in. Exit 0 ok, 1 failure, 2 usage. It needs `Plugins.run`; with plain `App.run` it parses but has nothing to run. Help text is English, Dutch and German.
+`plugin list [-o FORMAT]` (table/json/yaml/...), `plugin describe <name> [--refresh]`, `plugin exec <name> [args...]` (run even if a built-in has that name), `plugin install <source> [--pin REF] [--name NAME] [--force]`, `plugin upgrade <name> | --all`, `plugin uninstall <name>` (alias `remove`). Install, upgrade and uninstall touch only the managed folder, never PATH plugins. Names match `[a-z0-9][a-z0-9_-]*` and may not collide with a built-in. Exit 0 ok, 1 failure, 2 usage. It needs `Plugins.run`; with plain `App.run` it parses but has nothing to run. Help text is English, Dutch and German.
 
 ## Installers
 `PluginHostOptions.installers [ ... ]` lists them in order; the first whose `Recognises source` accepts wins; `upgrade`/`remove` find the installer by its recorded `Id`. Built-in: `Installer.localFile` (any source without `://`, copies the file; list it last). From `Flap.Plugins.Dotnet` (`open Flap.Plugins.Dotnet`):
@@ -50,7 +50,7 @@ How it behaves:
 | `GitHubCli.gh` | `ghcli:owner/repo` | same releases through the `gh` CLI (its login, `GH_HOST`); error `the gh CLI is needed` if missing |
 | `NuGet.nuget` | `nuget:Id` or `nuget:Id@feed` | a .NET tool via `dotnet tool update --tool-path`; needs the SDK; pin is the version |
 
-Own installer: `Installer.create "id" "name" recognises fetch` then `Installer.withPin`, `withPlan` (name and normalised source, no network), `withRemove`; `fetch` gets `FetchRequest` (`Source`, `Pin`, `Folder`, `FileName`, `State`) and returns `Fetched.create path source |> Fetched.withVersion v`. Build with the functions, not record literals (fields are added over time). `App.check` rejects empty or duplicate ids.
+Own installer: `Installer.create "id" "name" recognises fetch` then `Installer.withPin`, `withPlan` (name and normalised source, no network), `withUninstall`; `fetch` gets `FetchRequest` (`Source`, `Pin`, `Folder`, `FileName`, `State`) and returns `Fetched.create path source |> Fetched.withVersion v`. Build with the functions, not record literals (fields are added over time). `App.check` rejects empty or duplicate ids.
 
 ## Gotchas
 - An any-host plugin runs as a standalone program (usage says `foo`, no host theme) until the host has described it: installed with `plugin install`, or listed, completed or shown in help. Running a plugin never starts it just to ask.

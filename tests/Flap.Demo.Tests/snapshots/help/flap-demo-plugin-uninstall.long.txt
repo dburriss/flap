@@ -1,6 +1,6 @@
 Remove an installed plugin
 
-Usage: app plugin remove [OPTIONS] <NAME>
+Usage: flap-demo plugin uninstall [OPTIONS] <NAME>
 
 Arguments:
   <NAME>  The name of the plugin

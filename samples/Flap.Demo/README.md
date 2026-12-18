@@ -13,7 +13,7 @@ flap-demo view README.md   # JSON, YAML or Markdown, highlighted in the theme (p
   `~/.config/flap-demo/settings` and passed on to plugins; `FLAP_DEMO_THEME` overrides it for one run.
 - `setup` installs each default plugin with `flap-demo plugin install`, showing a spinner per plugin and a bar across
   them: `tui` is a NuGet tool (it needs the .NET SDK), `prompts` a GitHub release, and `ops` a GitHub release fetched
-  with the `gh` CLI (it needs `gh auth login`). `flap-demo plugin list`, `upgrade` and `remove` manage them afterwards.
+  with the `gh` CLI (it needs `gh auth login`). `flap-demo plugin list`, `upgrade` and `uninstall` manage them afterwards.
 
 The source is in `samples/Flap.Demo`: a domain project with no reference to Flap, and a CLI project with a folder per
 command.

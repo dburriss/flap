@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Plugins: `plugin remove` is now `plugin uninstall`, to pair with `plugin install`. `remove` still works as an alias.
+- Plugins: `Installer.withRemove` is now `Installer.withUninstall`.
+
+### Deprecated
+
+- `Installer.withRemove`: use `Installer.withUninstall`. It will be removed before 1.0.
+
 - `Arg.global'` is compiled as `Global`, so other .NET languages can call it. F# code is unaffected.
 
 ## [0.2.1] - 2026-12-13

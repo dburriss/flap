@@ -34,7 +34,7 @@ app plugin install nuget:Acme.Tool                 # the latest version, from nu
 app plugin install nuget:Acme.Tool --pin 1.2.0     # that version
 app plugin install nuget:Acme.Tool@https://feed.example/v3/index.json
 app plugin upgrade acme-tool
-app plugin remove acme-tool
+app plugin uninstall acme-tool
 ```
 
 The installer has the id `nuget`. It needs the .NET SDK: it runs `dotnet tool update --tool-path <plugin folder>` (so the tool lives in the plugin's own folder and nothing is installed globally) and the plugin is the shim `dotnet` creates, whatever the tool's command is called. The plugin is named after the package in lower case with `.` as `-` (`Acme.Tool` is `acme-tool`), or whatever `--name` says; the package version is recorded as the version when the plugin does not describe one. `--pin` is the package version. `remove` runs `dotnet tool uninstall`. `NuGet.Options` holds the `dotnet` to run and the default feed.

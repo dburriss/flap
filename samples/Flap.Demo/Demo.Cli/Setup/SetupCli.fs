@@ -33,7 +33,7 @@ module SetupCli =
         Command.create "setup"
         |> Command.about "Install the default plugins: tui, prompts and ops"
         |> Command.longAbout
-            "Install the default plugins that are missing: tui (a NuGet tool), prompts (a GitHub release) and ops (a GitHub release, downloaded with the gh CLI). Each goes through 'flap-demo plugin install', so 'plugin list', 'upgrade' and 'remove' manage them afterwards."
+            "Install the default plugins that are missing: tui (a NuGet tool), prompts (a GitHub release) and ops (a GitHub release, downloaded with the gh CLI). Each goes through 'flap-demo plugin install', so 'plugin list', 'upgrade' and 'uninstall' manage them afterwards."
         |> Command.arg force
         |> Command.handlerResult (fun ctx ->
             let status = SetupStatus.create deps.Status

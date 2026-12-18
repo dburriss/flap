@@ -1003,14 +1003,16 @@
           "commands": []
         },
         {
-          "name": "remove",
-          "aliases": [],
+          "name": "uninstall",
+          "aliases": [
+            "remove"
+          ],
           "about": "Remove an installed plugin",
           "longAbout": null,
           "version": null,
           "author": null,
           "hidden": false,
-          "usage": "app plugin remove [OPTIONS] <NAME>",
+          "usage": "app plugin uninstall [OPTIONS] <NAME>",
           "subcommandRequired": false,
           "args": [
             {

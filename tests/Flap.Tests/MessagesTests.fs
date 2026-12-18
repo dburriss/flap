@@ -101,7 +101,7 @@ let private pluginTexts () : string list =
     let _ = go installed opts [ "install"; "/src/app-foo" ]
     let failing = fresh ()
     failing.FailWrites <- true
-    let hooked = opts |> PluginHostOptions.installers [ Installer.localFile |> Installer.withRemove (fun _ _ -> Error "busy") ]
+    let hooked = opts |> PluginHostOptions.installers [ Installer.localFile |> Installer.withUninstall (fun _ _ -> Error "busy") ]
     let hookedFake = fresh ()
     let _ = go hookedFake hooked [ "install"; "/src/app-foo" ]
     help

@@ -3,7 +3,7 @@ namespace Flap
 open System
 open Flexi.Json
 
-/// The management subcommand (`app plugin list|describe|exec|install|upgrade|remove`): its definition, and its
+/// The management subcommand (`app plugin list|describe|exec|install|upgrade|uninstall`): its definition, and its
 /// handlers, which need a `PluginEnv`.
 module internal PluginManage =
 
@@ -53,7 +53,7 @@ module internal PluginManage =
             sub "upgrade" m.Plugin.UpgradeAbout
             |> Command.arg (Arg.create "name" |> Arg.positional 1 |> Arg.valueName "NAME" |> Arg.conflictsWith "all" |> Arg.help m.Plugin.NameHelp)
             |> Command.arg (flag "all" m.Plugin.AllHelp)
-        let remove = sub "remove" m.Plugin.RemoveAbout |> Command.arg nameArg
+        let remove = sub "uninstall" m.Plugin.RemoveAbout |> Command.alias "remove" |> Command.arg nameArg
         sub name m.Plugin.About
         |> Command.subcommandRequired
         |> Command.subcommand list
@@ -497,7 +497,7 @@ module internal PluginManage =
                 | "exec" -> { completing false sub with Handler = Some exec }
                 | "install" -> { sub with Handler = sync (installCommand env o root m) }
                 | "upgrade" -> { completing true sub with Handler = sync (upgradeCommand env o m) }
-                | "remove" -> { completing true sub with Handler = sync (removeCommand env o m) }
+                | "uninstall" -> { completing true sub with Handler = sync (removeCommand env o m) }
                 | _ -> sub
             let manage = o.ManageCommand.Value
             app

@@ -224,17 +224,17 @@ app plugin describe <name> [--refresh] the stored envelope, or describe it again
 app plugin exec <name> [args...]       run a plugin even when a built-in has the same name
 app plugin install <source> [--pin <ref>] [--name <name>] [--force]
 app plugin upgrade [<name> | --all]
-app plugin remove <name>
+app plugin uninstall <name>
 ```
 
 - **`list`** prints the table in any [`Output`](../reference/api.md) format (`table`, `json`, `yaml`, `csv`, `tsv`, `markdown`; the JSON and YAML keys are always English). The source is `managed`, `directory` or `PATH`. The notes column holds `script` for a Windows script and the paths of shadowed copies. Windows scripts found while `windowsScripts` is off are named on stderr (`found but not enabled: app-foo.cmd`), so they never mix into the data.
 - **`describe`** prints the envelope that help and completions read: from the index for a managed plugin, else from the describe cache, asking the plugin once when neither has it. `--refresh` always asks again and keeps the answer in the index entry or the cache. A plugin that gives no valid answer is an error here (exit 1), where help and completions just list it by name.
 - **`exec`** is for a plugin that a built-in command hides (a plugin found on the PATH, say, named like a later built-in). It resolves the name like running does (with `multiWord`, the longest match) and goes through the same code as a normal plugin run: the environment contract, exit codes 126 and 127, script quoting, Ctrl+C. Everything after the name is passed on untouched, `--help` included.
-- **`install`, `upgrade` and `remove`** work only on the managed folder, `<managed>/<name>`, and keep `index.json` in step with it.
+- **`install`, `upgrade` and `uninstall`** work only on the managed folder, `<managed>/<name>`, and keep `index.json` in step with it.
   - `install` takes the first installer that recognises the source and refuses a name already installed (unless `--force`) and a name a built-in command has: `app foo` would never reach the plugin. With `multiWord`, `app-build-extra` may still extend a built-in `build` group. It then runs describe (stdin closed, with the timeout) and writes the index. A plugin that does not describe itself is still installed, with a warning on stderr.
   - `upgrade <name>` and `upgrade --all` fetch again from the source and the pin recorded in the index, describe again and update the entry. `--all` goes on after a failure and reports it.
   - `remove` runs the installer's `Remove` hook when it has one, then deletes the plugin's folder and its index entry. A plugin that was not installed this way (found on the PATH or in a named folder) is never touched: the error says so. Names are checked against `[a-z0-9][a-z0-9_-]*` before any path is built, so `remove ../x` cannot leave the managed folder.
-- Plugin names are completed for the commands that take one (`describe` and `exec` any plugin; `upgrade` and `remove` the installed ones).
+- Plugin names are completed for the commands that take one (`describe` and `exec` any plugin; `upgrade` and `uninstall` the installed ones).
 - Every text goes through [`Messages`](../reference/messages.md) (English, Dutch, German). Set `App.messages` before `Plugins.enable`, which words the help when it is added.
 
 ### Installers
