@@ -50,7 +50,8 @@ let private modules : ModuleSpec list =
       flapModule "HandlerError" "FlapHandlerError" typeof<Flap.HandlerError> "HandlerErrorModule"
       flapModule "Value" "FlapValue" typeof<unit> "Value"
       flapModule "ParseError" "FlapParseError" typeof<Flap.ParseError> "ParseErrorModule"
-      consoleModule "Color" "ConsoleColor" typeof<Flap.Console.Color>
+      // `ConsoleColor` would clash with `System.ConsoleColor` in any file with `using System;`.
+      consoleModule "Color" "ConsoleColour" typeof<Flap.Console.Color>
       consoleModule "Link" "ConsoleLink" typeof<Flap.Console.Link>
       consoleModule "Style" "ConsoleStyle" typeof<Flap.Console.Style>
       consoleModule "Paint" "ConsolePaint" typeof<unit>
@@ -243,9 +244,10 @@ and conv (inb: bool) (t: Type) (e: string) : string =
         let vars = args |> List.map (fun _ -> fresh ())
         if inb then
             // public Func -> F# function
+            // A unit argument is not a parameter of the public delegate (see `pubD`), so it is not passed.
             let call =
-                if args = [ typeof<unit> ] then $"{e}()"
-                else $"{e}({commas (List.map2 (fun a v -> fromFs a v) args vars)})"
+                let given = List.zip args vars |> List.filter (fun (a, _) -> not (isUnit a)) |> List.map (fun (a, v) -> fromFs a v)
+                $"{e}({commas given})"
             if args = [ typeof<unit> ] && isUnit r then
                 $"global::Microsoft.FSharp.Core.FuncConvert.FromAction(() => {call})"
             elif args = [ typeof<unit> ] then
@@ -256,10 +258,10 @@ and conv (inb: bool) (t: Type) (e: string) : string =
                 $"global::Microsoft.FSharp.Core.FuncConvert.FromFunc<{commas ((args |> List.map raw) @ [ raw r ])}>(({commas vars}) => {toFs r call})"
         else
             // F# function -> public Func
+            // The F# function takes every argument; the public delegate leaves out the unit ones, which are `null`.
             let call =
-                if args = [ typeof<unit> ] then $"{e}.Invoke(null!)"
-                else (e, List.zip args vars) ||> List.fold (fun acc (a, v) -> $"{acc}.Invoke({toFs a v})")
-            let vars' = if args = [ typeof<unit> ] then [] else vars
+                (e, List.zip args vars) ||> List.fold (fun acc (a, v) -> if isUnit a then $"{acc}.Invoke(null!)" else $"{acc}.Invoke({toFs a v})")
+            let vars' = List.zip args vars |> List.filter (fun (a, _) -> not (isUnit a)) |> List.map snd
             $"(({commas vars'}) => {fromFs r call})"
     else e
 
@@ -441,8 +443,9 @@ let private genModule (spec: ModuleSpec) : string * string list =
     sb.AppendLine($"public static partial class {csName}").AppendLine("{") |> ignore
     // Every C# member written, with the F# member it came from, for the clash check.
     let written = ResizeArray<string * string>()
-    let docLines prefix name =
-        match doc spec.Asm membersOf.Value[spec.Fs] prefix typePath name with
+    // `exclude`: the parameters of the member, whose names a doc comment uses for them, not for a function of the module.
+    let docLines (exclude: Set<string>) prefix name =
+        match doc spec.Asm (Set.difference membersOf.Value[spec.Fs] exclude) prefix typePath name with
         | [] -> [ $"/// <summary>C# twin of <c>{pascal name}</c>.</summary>" ]
         | ls -> ("/// <summary>" :: (ls |> List.map (fun l -> "/// " + l))) @ [ "/// </summary>" ]
     for p in ps do
@@ -451,7 +454,7 @@ let private genModule (spec: ModuleSpec) : string * string list =
         else
             listing.Add(line $"{csName}.{pascal p.Name}")
             written.Add((pascal p.Name, $"{fsName}.{p.Name}"))
-            for l in docLines "P" p.Name do sb.AppendLine("    " + l) |> ignore
+            for l in docLines Set.empty "P" p.Name do sb.AppendLine("    " + l) |> ignore
             let access = "global::" + typePath + "." + ident p.Name
             let body = fromFs p.PropertyType access
             if p.CanWrite && not (isNull (p.GetSetMethod())) then
@@ -478,10 +481,15 @@ let private genModule (spec: ModuleSpec) : string * string list =
             written.Add((pascal m.Name, $"{fsName}.{m.Name}"))
             let gen = if m.IsGenericMethodDefinition then "<" + commas (m.GetGenericArguments() |> Array.map (fun a -> gname a.Name)) + ">" else ""
             // The receiver is the parameter of the subject type: the last one in Flap, whose functions all take it last,
-            // and the last one of that type anywhere in a Flap.Console function (`Table.render table width`).
+            // and the one parameter of that type, wherever it is, in a Flap.Console function (`Table.render table width`).
             let recv =
                 if spec.Asm = flapAsm then (if pars.Length > 0 && pars[pars.Length - 1].ParameterType = subject then pars.Length - 1 else -1)
-                else pars |> Array.tryFindIndexBack (fun p -> p.ParameterType = subject) |> Option.defaultValue -1
+                else
+                    // Where the subject type is given twice (`daysBetween a b`, `withBasic basic theme`) no one of them
+                    // is "the" receiver: the function stays a plain static method and the caller says which is which.
+                    match pars |> Array.filter (fun p -> p.ParameterType = subject) with
+                    | [| _ |] -> pars |> Array.findIndexBack (fun p -> p.ParameterType = subject)
+                    | _ -> -1
             let isExt = recv >= 0
             let plist =
                 pars
@@ -492,7 +500,7 @@ let private genModule (spec: ModuleSpec) : string * string list =
             let plist = if isExt then Array.concat [ [| plist[recv] |]; plist[.. recv - 1]; plist[recv + 1 ..] ] else plist
             let argExprs = pars |> Array.map (fun p -> toFs p.ParameterType (ident p.Name))
             let call = $"global::{typePath}.{ident m.Name}{gen}({commas argExprs})"
-            for l in docLines "M" m.Name do sb.AppendLine("    " + l) |> ignore
+            for l in docLines (pars |> Array.map (fun p -> p.Name) |> Set.ofArray) "M" m.Name do sb.AppendLine("    " + l) |> ignore
             let ret = pubD false m.ReturnType
             let decl = $"    public static {ret} {pascal m.Name}{gen}({commas plist}){whereClauses m}"
             if m.ReturnType = typeof<Void> then

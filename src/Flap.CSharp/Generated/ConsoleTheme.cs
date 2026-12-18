@@ -118,7 +118,7 @@ public static partial class ConsoleTheme
     /// <summary>
     /// Set the theme to use on a 16-colour terminal.
     /// </summary>
-    public static global::Flap.Console.Theme WithBasic(this global::Flap.Console.Theme theme, global::Flap.Console.Theme basic) =>
+    public static global::Flap.Console.Theme WithBasic(global::Flap.Console.Theme basic, global::Flap.Console.Theme theme) =>
         global::Flap.Console.ThemeModule.withBasic(basic, theme);
 
     /// <summary>

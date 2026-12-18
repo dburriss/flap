@@ -67,7 +67,7 @@ public static partial class ConsoleCalendar
         global::Flap.Console.CalendarModule.mondayFirst(c);
 
     /// <summary>
-    /// The month <c>Month</c> (1 to 12) of <c>year</c> (1 to 9999): weeks start on Monday, a two-letter header, English
+    /// The month <c>month</c> (1 to 12) of <c>year</c> (1 to 9999): weeks start on Monday, a two-letter header, English
     /// names, no week numbers, no neighbouring days, no border. A year or month out of range is moved to the
     /// nearest valid one, so a calendar can always be drawn.
     /// </summary>

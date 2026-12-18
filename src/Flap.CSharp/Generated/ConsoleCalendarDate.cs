@@ -28,7 +28,7 @@ public static partial class ConsoleCalendarDate
     /// <summary>
     /// The days from the first date to the second (negative when the second is earlier).
     /// </summary>
-    public static int DaysBetween(this global::Flap.Console.CalendarDate b, global::Flap.Console.CalendarDate a) =>
+    public static int DaysBetween(global::Flap.Console.CalendarDate a, global::Flap.Console.CalendarDate b) =>
         global::Flap.Console.CalendarDateModule.daysBetween(a, b);
 
     /// <summary>

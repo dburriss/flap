@@ -47,10 +47,10 @@ public static partial class ConsoleBlock
         global::Flap.Console.Block.fullRow(block);
 
     /// <summary>
-    /// Blocks in rows and columns, drawn in at most <c>Width</c> columns. Blocks flow left to right, then down.
+    /// Blocks in rows and columns, drawn in at most <c>width</c> columns. Blocks flow left to right, then down.
     /// The number of columns comes from the width (or <c>ConsoleGridOptions.Columns</c>); the cells of a column share a
     /// width, the cells of a row share a height, and a block wider than its column is wrapped (or cut with
-    /// <c>noWrap</c>), so the grid never exceeds <c>Width</c>. An empty list gives the empty string.
+    /// <c>noWrap</c>), so the grid never exceeds <c>width</c>. An empty list gives the empty string.
     /// </summary>
     public static string Grid(global::Flap.Console.GridOptions options, global::System.Collections.Generic.IEnumerable<string> blocks, int width) =>
         global::Flap.Console.Block.grid(options, global::Flap.CSharp.Fs.ListFrom<string, string>(blocks, v1 => v1), width);

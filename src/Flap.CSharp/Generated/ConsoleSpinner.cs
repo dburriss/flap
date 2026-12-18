@@ -103,7 +103,7 @@ public static partial class ConsoleSpinner
         global::Flap.Console.SpinnerModule.forGlyphs(glyphs, spinner);
 
     /// <summary>
-    /// The frame to draw at step <c>Tick</c> (wraps around, negative ticks too). Pure: no state to carry.
+    /// The frame to draw at step <c>tick</c> (wraps around, negative ticks too). Pure: no state to carry.
     /// </summary>
     public static string FrameAt(this global::Flap.Console.Spinner spinner, int tick) =>
         global::Flap.Console.SpinnerModule.frameAt(spinner, tick);

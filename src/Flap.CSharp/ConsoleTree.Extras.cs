@@ -11,7 +11,8 @@ public static partial class ConsoleTree
     /// <summary>
     /// Build a forest from a flat list and a parent function: items keep their order, and an item whose parent
     /// is <c>null</c>, or is not in the list, is a root. Items that form a cycle are shown once, starting at the
-    /// first of them; an id used twice shows the first item only. For a key that is a class (a string, say); see
+    /// first of them; an id used twice shows the first item only. A <c>null</c> key throws
+    /// <see cref="System.ArgumentNullException"/>, as in F#. For a key that is a class (a string, say); see
     /// <see cref="OfFlatStruct{TA, TK}"/> for a key that is a struct (an int or a Guid). C# twin of <c>Tree.ofFlat</c>,
     /// with a nullable parent in place of an F# option.
     /// </summary>

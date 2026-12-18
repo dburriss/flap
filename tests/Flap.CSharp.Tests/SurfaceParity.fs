@@ -19,9 +19,16 @@ let private isModule (t: Type) =
     t.GetCustomAttributes(typeof<CompilationMappingAttribute>, false)
     |> Array.exists (fun a -> (a :?> CompilationMappingAttribute).SourceConstructFlags = SourceConstructFlags.Module)
 
-/// The F# name of a module: a module that shares its name with a type is compiled as `<Name>Module`.
-let private fsName (t: Type) =
-    if t.Name.EndsWith "Module" && t.Name <> "Module" then t.Name.Substring(0, t.Name.Length - 6) else t.Name
+/// The F# name of a module: a module that shares its name with a type is compiled as `<Name>Module`. A module
+/// inside another is `Outer.Inner` (`Ask.Text`).
+let rec private fsName (t: Type) =
+    let own = if t.Name.EndsWith "Module" && t.Name <> "Module" then t.Name.Substring(0, t.Name.Length - 6) else t.Name
+    if t.IsNested then fsName t.DeclaringType + "." + own else own
+
+/// The name of the static class in `Flap.CSharp` that mirrors a module of Flap.Console: `Console` and the F# names
+/// joined (`Ask.Text` is `ConsoleAskText`). `Color` is `Colour`, because `ConsoleColor` is a type of `System`.
+let private consoleClass (t: Type) =
+    "Flap.CSharp.Console" + (fsName t).Replace(".", "").Replace("Color", "Colour")
 
 /// Modules of Flap.Console that are not mirrored yet, by F# name, with the reason. Phase 2 of the Flap.Console
 /// wrappers removes each of these as it is mirrored; none should be left.
@@ -31,6 +38,13 @@ let private notMirrored : Map<string, string> =
           "TerminalInput", phase2
           "Recording", phase2
           "Ask", phase2
+          "Ask.Text", phase2
+          "Ask.Confirm", phase2
+          "Ask.Toggle", phase2
+          "Ask.Password", phase2
+          "Ask.Select", phase2
+          "Ask.MultiSelect", phase2
+          "Ask.Editor", phase2
           "Driver", phase2 ]
 
 /// The mirrored modules: the module type, and the static class in `Flap.CSharp` that mirrors it.
@@ -44,8 +58,8 @@ let private pairs : (Type * string) list =
     [ for n in [ "App"; "Command"; "Arg"; "Matches"; "Context"; "HandlerError"; "Value"; "ParseError" ] do
         yield flapModule ("Flap." + n), "Flap.CSharp.Flap" + n
       for t in consoleAssembly.GetTypes() do
-        if t.IsPublic && isModule t && not (notMirrored.ContainsKey(fsName t)) then
-            yield t, "Flap.CSharp.Console" + fsName t ]
+        if (t.IsPublic || t.IsNestedPublic) && isModule t && not (notMirrored.ContainsKey(fsName t)) then
+            yield t, consoleClass t ]
 
 /// Deliberate gaps, keyed `Module.member` (the F# name) with the reason there is no C# twin.
 /// Every entry is a decision: keep the reason short and honest.
@@ -122,11 +136,11 @@ let ``every public F# function has a C# twin or a documented exclusion`` () =
 let ``exclusions are not stale`` () =
     let stale =
         [ for KeyValue(key, _) in excluded do
-            let parts = key.Split '.'
-            match pairs |> List.tryFind (fun (t, _) -> fsName t = parts[0]) with
+            let dot = key.LastIndexOf '.'
+            let moduleName, name = key.Substring(0, dot), key.Substring(dot + 1)
+            match pairs |> List.tryFind (fun (t, _) -> fsName t = moduleName) with
             | None -> $"{key}: the module is not mirrored"
             | Some (t, csName) ->
-                let name = parts[1]
                 let existsInFs = memberNames t |> List.contains name
                 let hasTwin =
                     match csharpAssembly with

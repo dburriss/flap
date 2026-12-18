@@ -1,6 +1,6 @@
 namespace Flap.CSharp;
 
-public static partial class ConsoleColor
+public static partial class ConsoleColour
 {
     /// <summary>A 24-bit colour. C# twin of the <c>Rgb</c> case of <c>Color</c>.</summary>
     public static global::Flap.Console.Color Rgb(byte red, byte green, byte blue) =>

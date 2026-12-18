@@ -85,9 +85,9 @@ public static partial class ConsolePanel
         global::Flap.Console.PanelModule.paddingEach(top, right, bottom, left, p);
 
     /// <summary>
-    /// Draw the panel in at most <c>Width</c> columns (the margin is part of it). Layout is decided on plain
+    /// Draw the panel in at most <c>width</c> columns (the margin is part of it). Layout is decided on plain
     /// text. Content wider than the inner width is wrapped (or cut with <c>NoWrap</c>), a title that does not fit
-    /// is shortened with <c>…</c>, and a panel never exceeds <c>Width</c> unless it cannot be drawn narrower.
+    /// is shortened with <c>…</c>, and a panel never exceeds <c>width</c> unless it cannot be drawn narrower.
     /// </summary>
     public static string Render(this global::Flap.Console.Panel p, int width) =>
         global::Flap.Console.PanelModule.render(p, width);

@@ -111,7 +111,7 @@ public static partial class ConsoleMarkup
         global::Flap.Console.Markup.width(input);
 
     /// <summary>
-    /// Word-wrap markup to <c>Width</c> columns, returning the lines. Renders for <c>level</c> first; a style open at a
+    /// Word-wrap markup to <c>width</c> columns, returning the lines. Renders for <c>level</c> first; a style open at a
     /// line break is reset at the end of the line and re-applied on the next one (see <c>ConsoleWidth.Wrap</c>).
     /// </summary>
     public static global::System.Collections.Generic.IReadOnlyList<string> Wrap(global::Flap.Console.ColourLevel level, int width, string input)

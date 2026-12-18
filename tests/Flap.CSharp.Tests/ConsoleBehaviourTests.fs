@@ -33,12 +33,12 @@ let ``an option result is a nullable`` () =
 let ``an option of a union is a nullable`` () =
     for symbol in Symbols.all do
         Assert.Equal(Symbols.emoji symbol |> Option.toObj, ConsoleSymbols.Emoji symbol)
-    Assert.Equal(Color.Rgb(1uy, 2uy, 3uy), ConsoleColor.Rgb(1uy, 2uy, 3uy))
-    Assert.Equal(Color.Ansi256 7uy, ConsoleColor.Ansi256 7uy)
+    Assert.Equal(Color.Rgb(1uy, 2uy, 3uy), ConsoleColour.Rgb(1uy, 2uy, 3uy))
+    Assert.Equal(Color.Ansi256 7uy, ConsoleColour.Ansi256 7uy)
 
 [<Fact>]
 let ``a tuple result is a value tuple`` () =
-    let struct (r, g, b) = ConsoleColor.ToRgb(Color.Rgb(10uy, 20uy, 30uy))
+    let struct (r, g, b) = ConsoleColour.ToRgb(Color.Rgb(10uy, 20uy, 30uy))
     Assert.Equal((10uy, 20uy, 30uy), (r, g, b))
     let date = CalendarDate.tryCreate 2026 12 17 |> Option.get
     let struct (week, year) = ConsoleCalendarDate.IsoWeek date
@@ -49,7 +49,7 @@ let ``a tuple result is a value tuple`` () =
 [<Fact>]
 let ``a styled string is the same`` () =
     let style = Style.empty |> Style.bold |> Style.fg (Color.Rgb(255uy, 0uy, 0uy))
-    let styleCs = ConsoleStyle.Fg(ConsoleStyle.Bold ConsoleStyle.Empty, ConsoleColor.Rgb(255uy, 0uy, 0uy))
+    let styleCs = ConsoleStyle.Fg(ConsoleStyle.Bold ConsoleStyle.Empty, ConsoleColour.Rgb(255uy, 0uy, 0uy))
     Assert.Equal(Style.renderAt ColourLevel.TrueColour style "hi", ConsoleStyle.RenderAt(styleCs, ColourLevel.TrueColour, "hi"))
     Assert.Contains("\u001b[", ConsoleStyle.RenderAt(styleCs, ColourLevel.TrueColour, "hi"))
 
@@ -122,3 +122,29 @@ let ``a result is a Result`` () =
     Assert.True ok.IsOk
     let bad = ConsoleMarkup.TryParse "[bold]unclosed"
     Assert.False bad.IsOk
+
+[<Fact>]
+let ``a function that takes the same type twice keeps its argument order`` () =
+    // `daysBetween a b` is b - a: the C# twin is a plain static method, so it cannot swap them.
+    let a = CalendarDate.tryCreate 2026 1 1 |> Option.get
+    let b = CalendarDate.tryCreate 2026 1 11 |> Option.get
+    Assert.Equal(10, CalendarDate.daysBetween a b)
+    Assert.Equal(10, ConsoleCalendarDate.DaysBetween(a, b))
+    Assert.Equal(-10, ConsoleCalendarDate.DaysBetween(b, a))
+    Assert.Equal(Color.contrastRatio Color.Black Color.White, ConsoleColour.ContrastRatio(Color.Black, Color.White))
+
+[<Fact>]
+let ``the builders of records with F# lists and options build the same record`` () =
+    Assert.Equal(
+        { Message = "x"; Pos = 1L; Len = Some 5L; Unit = ProgressUnit.Items; ElapsedMs = 10L; Finished = false; Tick = 0 },
+        ConsoleLine.TaskView("x", 1L, Nullable 5L, ProgressUnit.Items, 10L, false, 0)
+    )
+    Assert.Equal(None, (ConsoleLine.TaskView("x", 1L, Nullable<int64>(), ProgressUnit.Bytes, 0L, true, 3)).Len)
+    let view = ConsoleLine.TaskView("x", 1L, Nullable<int64>(), ProgressUnit.Items, 0L, true, 0)
+    let line = ConsoleMulti.TaskLine([ LineColumn.Text "a"; LineColumn.Text "b" ], view, Nullable<struct (bool * string)>(struct (true, "done")))
+    Assert.Equal(2, line.Columns.Length)
+    Assert.Equal(Some(true, "done"), line.Outcome)
+    Assert.Equal(None, (ConsoleMulti.TaskLine([], view)).Outcome)
+    Assert.Equal(ChartGlyphs.Custom("=", [ "-" ]), ConsoleBarChart.CustomGlyphs("=", [ "-" ]))
+    let colours = List.replicate 16 "#000"
+    Assert.Equal({ Foreground = "#fff"; Background = "#000"; Colours = colours }, ConsoleAnsi.Palette("#fff", "#000", colours))

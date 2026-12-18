@@ -89,7 +89,7 @@ public static partial class ConsoleStyle
 
     /// <summary>
     /// Like <c>Render</c>, but first downgrades the colours to what a terminal at <c>level</c> can show (see
-    /// <c>ConsoleColor.Downgrade</c>). At <c>NoColour</c> returns plain text, like <c>renderIf false</c>. Links are not written
+    /// <c>ConsoleColour.Downgrade</c>). At <c>NoColour</c> returns plain text, like <c>renderIf false</c>. Links are not written
     /// (the text is followed by <c> (url)</c>); use <c>RenderFor</c> for a terminal that supports them.
     /// </summary>
     public static string RenderAt(this global::Flap.Console.Style s, global::Flap.Console.ColourLevel level, string text) =>
@@ -97,7 +97,7 @@ public static partial class ConsoleStyle
 
     /// <summary>
     /// Like <c>Render</c>, but for a terminal at colour <c>level</c> and with or without <c>links</c> (OSC 8) support: the
-    /// colours are downgraded (see <c>ConsoleColor.Downgrade</c>), and a link is written as OSC 8 when <c>links</c> is true,
+    /// colours are downgraded (see <c>ConsoleColour.Downgrade</c>), and a link is written as OSC 8 when <c>links</c> is true,
     /// otherwise as <c>text (url)</c>. At <c>NoColour</c> there are no colour codes, only the link when <c>links</c> is true.
     /// </summary>
     public static string RenderFor(this global::Flap.Console.Style s, global::Flap.Console.ColourLevel level, bool links, string text) =>

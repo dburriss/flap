@@ -8,13 +8,13 @@
 namespace Flap.CSharp;
 
 /// <summary>C# twins of the F# <c>Color</c> module: the same functions, named in PascalCase, as extension methods where the F# function takes the color last.</summary>
-public static partial class ConsoleColor
+public static partial class ConsoleColour
 {
     /// <summary>
     /// The WCAG contrast ratio between two colours, from 1.0 (identical) to 21.0 (black on white). Body text
     /// should reach 4.5 (level AA). Symmetric.
     /// </summary>
-    public static global::System.Double ContrastRatio(this global::Flap.Console.Color b, global::Flap.Console.Color a) =>
+    public static global::System.Double ContrastRatio(global::Flap.Console.Color a, global::Flap.Console.Color b) =>
         global::Flap.Console.ColorModule.contrastRatio(a, b);
 
     /// <summary>

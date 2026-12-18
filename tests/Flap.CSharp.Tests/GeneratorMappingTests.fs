@@ -63,3 +63,13 @@ let ``members that would share a C# name are reported, as is one named like its 
     Assert.Equal(2, found.Length)
     Assert.Contains("Tree.leaf and Tree.Leaf", found[0])
     Assert.Contains("name of its class", found[1])
+
+[<Fact>]
+let ``a unit argument among others is not a parameter of the public delegate`` () =
+    // `unit -> int -> unit`: the C# delegate is `Action<int>`, so only the int is passed on, and the F# function
+    // is handed the unit it expects when it is called the other way.
+    Assert.Equal("global::System.Action<int>", Generator.pubD true typeof<unit -> int -> unit>)
+    let into = conv true typeof<unit -> int -> unit> "f"
+    Assert.Matches(@"FromAction<global::Microsoft\.FSharp\.Core\.Unit, int>\(\(v\d+, v\d+\) => f\(v\d+\)\)", into)
+    let out = conv false typeof<unit -> int -> unit> "g"
+    Assert.Matches(@"\(\(v\d+\) => g\.Invoke\(null!\)\.Invoke\(v\d+\)\)", out)
