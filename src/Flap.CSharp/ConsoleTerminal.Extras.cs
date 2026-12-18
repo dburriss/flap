@@ -6,6 +6,12 @@ namespace Flap.CSharp;
 public static partial class ConsoleTerminal
 {
     /// <summary>
+    /// A subscription for a terminal that never reports a resize: the handler is never called, and the
+    /// <see cref="Action"/> returned (which unsubscribes) does nothing. C# twin of <c>Terminal.noResize</c>.
+    /// </summary>
+    public static Action NoResize(Action<(int, int)> handler) => () => { };
+
+    /// <summary>
     /// A terminal that writes through <paramref name="write"/> (text exactly as given, no newline added): to a
     /// <c>StringBuilder</c> in a test, or to a log. It does not read the console or the environment, so the same
     /// output comes out wherever it runs; <see cref="System"/> and <see cref="Stderr"/> give the real ones. Its size

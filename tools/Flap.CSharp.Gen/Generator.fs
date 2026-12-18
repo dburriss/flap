@@ -130,7 +130,10 @@ let private handwritten : Set<string> =
           // Flap.Console: `parent : 'a -> 'k option`.
           "Tree.ofFlat"
           // Flap.Console: `value : 'T option`.
-          "Ask.ifMissing" ]
+          "Ask.ifMissing"
+          // Flap.Console: `int * int -> unit -> unit`, a function that returns a function: generated, it would be a
+          // void method that subscribes and unsubscribes at once.
+          "Terminal.noResize" ]
 
 let commas (xs: seq<string>) = String.Join(", ", xs)
 let isG (d: Type) (t: Type) = t.IsGenericType && t.GetGenericTypeDefinition() = d

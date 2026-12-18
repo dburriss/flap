@@ -109,3 +109,43 @@ let ``a recorder keeps what was written`` () =
     ConsoleTerminal.Println(recorder.Terminal, Style.empty, "kept")
     Assert.Contains("kept", ConsoleRecording.Plain recorder)
     Assert.Equal(Recording.plain recorder, ConsoleRecording.Plain recorder)
+
+[<Fact>]
+let ``work that returns nothing runs under a spinner`` () =
+    let sb = StringBuilder()
+    let ran = ref false
+    ConsoleDriver.Run(fake sb, Spinner.dots, "quiet", Action(fun () -> ran.Value <- true))
+    Assert.True ran.Value
+    Assert.Contains("quiet", sb.ToString())
+    let task = ConsoleDriver.RunTask(fake (StringBuilder()), Spinner.dots, "later", Func<System.Threading.Tasks.Task>(fun () -> System.Threading.Tasks.Task.CompletedTask))
+    task.Wait()
+    Assert.True task.IsCompletedSuccessfully
+    let group = Driver.group (fake (StringBuilder()))
+    let suspended = ref false
+    ConsoleDriver.Suspend(group, Action(fun () -> suspended.Value <- true))
+    Assert.True suspended.Value
+
+[<Fact>]
+let ``work that throws under a spinner fails the line and rethrows`` () =
+    let a, b = StringBuilder(), StringBuilder()
+    let boom () = failwith "bad"
+    Assert.Throws<Exception>(fun () -> Driver.run (fake a) Spinner.dots "boom" boom |> ignore) |> ignore
+    let e = Assert.Throws<Exception>(fun () -> ConsoleDriver.Run(fake b, Spinner.dots, "boom", Func<int>(boom)) |> ignore)
+    Assert.Equal("bad", e.Message)
+    Assert.Equal(a.ToString(), b.ToString())
+    Assert.Contains("boom", b.ToString())
+
+[<Fact>]
+let ``a tracked sequence that is abandoned early fails its line as in F#`` () =
+    let a, b = StringBuilder(), StringBuilder()
+    Driver.track (fake a) "copy" (seq [ 1; 2; 3 ]) |> Seq.head |> ignore
+    ConsoleDriver.Track(fake b, "copy", [ 1; 2; 3 ]) |> Seq.head |> ignore
+    Assert.Equal(a.ToString(), b.ToString())
+    Assert.Contains("copy", b.ToString())
+
+[<Fact>]
+let ``a terminal that never resizes gives an unsubscribe that does nothing`` () =
+    let called = ref false
+    let unsubscribe = ConsoleTerminal.NoResize(Action<struct (int * int)>(fun _ -> called.Value <- true))
+    unsubscribe.Invoke()
+    Assert.False called.Value

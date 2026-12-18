@@ -62,14 +62,6 @@ public static partial class ConsoleTerminal
         global::Flap.Console.TerminalModule.markupOptions(term);
 
     /// <summary>
-    /// A subscription for a terminal that never reports a resize: the handler is never called.
-    /// </summary>
-    public static void NoResize(global::System.Action<(int, int)> _handler)
-    {
-        global::Flap.Console.TerminalModule.noResize(global::Microsoft.FSharp.Core.FuncConvert.FromAction<global::System.Tuple<int, int>>((v1) => _handler((v1.Item1, v1.Item2))), null!);
-    }
-
-    /// <summary>
     /// Write <c>text</c> in <c>style</c> with no newline, downgraded to the terminal&apos;s <c>ColourLevel</c>. Plain text (no
     /// escape codes) when the terminal does not support colour, so callers need no <c>renderIf</c>. A style with a
     /// link (<c>ConsoleStyle.Link</c>) is written as a hyperlink when <c>Links</c> is true, otherwise as <c>text (url)</c>. Pure
