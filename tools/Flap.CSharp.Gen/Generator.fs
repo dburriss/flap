@@ -47,7 +47,15 @@ let private modules : ModuleSpec list =
       flapModule "Context" "FlapContext" typeof<Flap.Context> "ContextModule"
       flapModule "HandlerError" "FlapHandlerError" typeof<Flap.HandlerError> "HandlerErrorModule"
       flapModule "Value" "FlapValue" typeof<unit> "Value"
-      flapModule "ParseError" "FlapParseError" typeof<Flap.ParseError> "ParseErrorModule" ]
+      flapModule "ParseError" "FlapParseError" typeof<Flap.ParseError> "ParseErrorModule"
+      consoleModule "Color" "ConsoleColor" typeof<Flap.Console.Color> "ColorModule"
+      consoleModule "Link" "ConsoleLink" typeof<Flap.Console.Link> "LinkModule"
+      consoleModule "Style" "ConsoleStyle" typeof<Flap.Console.Style> "StyleModule"
+      consoleModule "Paint" "ConsolePaint" typeof<unit> "Paint"
+      consoleModule "Capability" "ConsoleCapability" typeof<unit> "Capability"
+      consoleModule "Theme" "ConsoleTheme" typeof<Flap.Console.Theme> "ThemeModule"
+      consoleModule "Symbols" "ConsoleSymbols" typeof<Flap.Console.Symbol> "Symbols"
+      consoleModule "Width" "ConsoleWidth" typeof<unit> "Width" ]
 
 /// The IL type of a module.
 let private ilType (m: ModuleSpec) : Type = m.Asm.GetType(m.Ns + "." + m.Il)
@@ -293,29 +301,54 @@ let private xml (asm: Assembly) : string =
         xmlDocs[asm.Location] <- text
         text
 
-let private memberNames : Lazy<Set<string>> =
+/// The member names of each mirrored module, by F# module name.
+let private membersOf : Lazy<Map<string, Set<string>>> =
     lazy
         (let flags = BindingFlags.Public ||| BindingFlags.Static ||| BindingFlags.DeclaredOnly
-         set [ for spec in modules do
-                 let t = ilType spec
-                 for m in t.GetMethods flags do
+         modules
+         |> List.map (fun spec ->
+             let t = ilType spec
+             let names =
+                 [ for m in t.GetMethods flags do
                      if not m.IsSpecialName then m.Name
-                 for p in t.GetProperties flags do
-                     p.Name ])
+                   for p in t.GetProperties flags do
+                     p.Name ]
+             spec.Fs, Set.ofList names)
+         |> Map.ofList)
 
-let private moduleNames = modules |> List.map (fun m -> m.Fs) |> Set.ofList
+/// Every member name of the Flap modules: what a bare backticked name in a Flap doc comment may refer to.
+let private flapMemberNames : Lazy<Set<string>> =
+    lazy
+        (modules
+         |> List.filter (fun spec -> spec.Asm = flapAsm)
+         |> List.map (fun spec -> membersOf.Value[spec.Fs])
+         |> Set.unionMany)
 
 /// The F# docs, as C# docs: backticked names become `<c>`, and the name of an F# function is the C# one
-/// (`Command.middlewareTask` -> `MiddlewareTask`).
-let private csharpDoc (text: string) : string =
+/// (`Command.middlewareTask` -> `MiddlewareTask`). `asm` is where the doc comes from and `own` the members of the
+/// module it documents. A bare name is resolved among the Flap members in a Flap doc (as it always was), and among
+/// `own` only in another assembly, whose many short names (`text`, `width`) are mostly parameters. `Module.name` is
+/// resolved in that module; within Flap it stays `Name`, but across assemblies, or into another assembly, the C#
+/// class is kept: `Theme.winter` in a Flap doc is `ConsoleTheme.Winter`.
+let private csharpDoc (asm: Assembly) (own: Set<string>) (text: string) : string =
     Regex.Replace(text, "`([^`]+)`", fun m ->
         let inner = m.Groups[1].Value
         let r = Regex.Match(inner, @"^(?:([A-Z][A-Za-z]*)\.)?([a-z][A-Za-z0-9']*)$")
-        if r.Success && memberNames.Value.Contains r.Groups[2].Value && (not r.Groups[1].Success || moduleNames.Contains r.Groups[1].Value) then
-            "<c>" + pascal r.Groups[2].Value + "</c>"
-        else "<c>" + inner + "</c>")
+        let plain = "<c>" + inner + "</c>"
+        if not r.Success then plain
+        else
+            let fn = r.Groups[2].Value
+            if r.Groups[1].Success then
+                match modules |> List.tryFind (fun spec -> spec.Fs = r.Groups[1].Value) with
+                | Some spec when membersOf.Value[spec.Fs].Contains fn ->
+                    if asm = flapAsm && spec.Asm = flapAsm then "<c>" + pascal fn + "</c>"
+                    else "<c>" + spec.Cs + "." + pascal fn + "</c>"
+                | _ -> plain
+            else
+                let known = if asm = flapAsm then flapMemberNames.Value else own
+                if known.Contains fn then "<c>" + pascal fn + "</c>" else plain)
 
-let private doc (asm: Assembly) (prefix: string) (typeName: string) (name: string) : string list =
+let private doc (asm: Assembly) (own: Set<string>) (prefix: string) (typeName: string) (name: string) : string list =
     let rx = Regex($"<member name=\"{prefix}:{Regex.Escape typeName}\\.{Regex.Escape name}(\\(|``|\"|\\.)[^>]*>\\s*<summary>(.*?)</summary>", RegexOptions.Singleline)
     let m = rx.Match (xml asm)
     if m.Success then
@@ -325,7 +358,7 @@ let private doc (asm: Assembly) (prefix: string) (typeName: string) (name: strin
         body.Trim().Split('\n')
         |> Array.map (fun l -> l.Trim())
         |> Array.filter ((<>) "")
-        |> Array.map csharpDoc
+        |> Array.map (csharpDoc asm own)
         |> List.ofArray
     else []
 
@@ -361,7 +394,7 @@ let private genModule (spec: ModuleSpec) : string * string list =
     // Every C# member written, with the F# member it came from, for the clash check.
     let written = ResizeArray<string * string>()
     let docLines prefix name =
-        match doc spec.Asm prefix typePath name with
+        match doc spec.Asm membersOf.Value[spec.Fs] prefix typePath name with
         | [] -> [ $"/// <summary>C# twin of <c>{pascal name}</c>.</summary>" ]
         | ls -> ("/// <summary>" :: (ls |> List.map (fun l -> "/// " + l))) @ [ "/// </summary>" ]
     for p in ps do

@@ -336,9 +336,9 @@ public static partial class FlapApp
         global::Flap.AppModule.runWith(io, global::Flap.CSharp.Fs.ListFrom<string, string>(argv, v1 => v1), app);
 
     /// <summary>
-    /// Choose the colours of help, usage and error output: a <c>Flap.Console.Theme</c> such as <c>Theme.winter</c> or
-    /// your own. Subcommands show their help in it too. The default is <c>Theme.defaultTheme</c>, the 16 standard
-    /// colours. The theme is converted to what the terminal can show (see <c>Theme.downgrade</c>), and nothing is
+    /// Choose the colours of help, usage and error output: a <c>Flap.Console.Theme</c> such as <c>ConsoleTheme.Winter</c> or
+    /// your own. Subcommands show their help in it too. The default is <c>ConsoleTheme.DefaultTheme</c>, the 16 standard
+    /// colours. The theme is converted to what the terminal can show (see <c>ConsoleTheme.Downgrade</c>), and nothing is
     /// coloured when colour is off (see <c>Colour</c>). With <c>ColourChoice.Always</c> the level the environment
     /// advertises is used, or 16 colours when it advertises none.
     /// </summary>
@@ -347,7 +347,7 @@ public static partial class FlapApp
 
     /// <summary>
     /// Let the end user choose the theme with the option whose id is <c>id</c>, for example <c>--theme winter</c>
-    /// (the author defines the option, with <c>Arg.possibleValues Theme.names</c> to list the themes; see <c>Theme.names</c>,
+    /// (the author defines the option, with <c>Arg.possibleValues Theme.names</c> to list the themes; see <c>ConsoleTheme.Names</c>,
     /// case-insensitive). It wins over <c>ThemeFromEnv</c> and <c>Theme</c>, and it applies to help and errors too: the command
     /// line is searched for the option&apos;s names before it is parsed (up to a <c>--</c>; the last use wins, and a name that
     /// is not a theme is ignored). <c>Context.Theme</c> and <c>Context.Look</c> follow it. <c>Check</c> reports an id that is
@@ -358,7 +358,7 @@ public static partial class FlapApp
 
     /// <summary>
     /// Let the end user choose the theme by name in the environment variable <c>name</c>, for example
-    /// <c>MYAPP_THEME=winter</c> (see <c>Theme.names</c>; case-insensitive). A name that is not a theme is ignored. The
+    /// <c>MYAPP_THEME=winter</c> (see <c>ConsoleTheme.Names</c>; case-insensitive). A name that is not a theme is ignored. The
     /// variable wins over <c>Theme</c>.
     /// </summary>
     public static global::Flap.App ThemeFromEnv(this global::Flap.App app, string name) =>

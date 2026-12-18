@@ -38,7 +38,7 @@ public static partial class FlapParseError
     /// <summary>
     /// The message to show the user, with the error label (<c>error:</c>, the theme&apos;s <c>Failure</c> style, bold) and the
     /// tip label (<c>tip:</c>, <c>Tip</c>) from the messages of <c>ctx</c>, in its theme, wrapped to its width. The theme should
-    /// already be converted to the terminal&apos;s colour level (see <c>Theme.downgrade</c>); <c>Theme.plain</c> gives plain
+    /// already be converted to the terminal&apos;s colour level (see <c>ConsoleTheme.Downgrade</c>); <c>ConsoleTheme.Plain</c> gives plain
     /// text. The usage line and requested help are drawn here: help with <c>renderer</c> (<c>HelpRenderer</c>; <c>None</c> =
     /// the built-in layout), usage with the labels of the messages. Version and other output text is returned as
     /// built. Any reasons inside the error were built when it was raised, with the app&apos;s own messages.
