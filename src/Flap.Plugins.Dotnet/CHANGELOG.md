@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `gh:owner/repo#plugin` and `ghcli:owner/repo#plugin` name the plugin to install from a release that holds several (`app plugin install gh:acme/tools#foo` installs `app-foo`), so `--name` is no longer needed for it. The `#plugin` is kept in the recorded source, so `upgrade` installs the same plugin again.
+
 ## [0.1.1] - 2026-12-13
 
 ### Changed

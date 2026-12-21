@@ -117,6 +117,14 @@ app plugin install gh:acme/app-foo --pin v1.2  # the release tagged v1.2
 app plugin upgrade foo                         # the latest again, or v1.2 again when pinned
 ```
 
+One release can hold several plugins. Add `#name` to pick one, or pass `--name`; the plugin's file name (`app-foo`) is what chooses its asset and its file in an archive:
+
+```
+app plugin install gh:acme/tools#foo     # app-foo-<os>-<cpu>... from acme/tools
+app plugin install gh:acme/tools#bar
+app plugin install gh:acme/tools --name foo   # the same as the first
+```
+
 The release needs an asset with your OS and CPU in its name (`app-foo-linux-x64.tar.gz`, `app-foo-osx-arm64`, `app-foo-win-x64.zip`); a plain file, a `.zip` and a `.tar.gz` all work. Set `GITHUB_TOKEN` for a private repository. See the [reference](../reference/plugins.md#github-releases-flapplugindotnet) for how the asset is chosen.
 
 ### With the `gh` CLI

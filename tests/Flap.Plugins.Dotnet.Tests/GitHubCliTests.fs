@@ -67,16 +67,17 @@ let ``the installer is gh, takes ghcli: sources only and supports a pin`` () =
     Assert.False(GitHub.github.Recognises "ghcli:acme/app-foo")
     Assert.True(i.SupportsPin)
     Assert.Equal(Ok { Name = "app-foo"; Source = "ghcli:acme/app-foo" }, i.Plan f.Env "ghcli:acme/app-foo")
+    Assert.Equal(Ok { Name = "foo"; Source = "ghcli:acme/tools#foo" }, i.Plan f.Env "ghcli:acme/tools#foo")
 
 [<Fact>]
 let ``a bad source is rejected without running gh`` () =
     let f = linux ()
-    for source in [ "ghcli:acme"; "ghcli:acme/a/b"; "ghcli:/app"; "ghcli:-x/app"; "ghcli:acme/-app"; "ghcli:ac me/app"; "gh:acme/app" ] do
+    for source in [ "ghcli:acme"; "ghcli:acme/a/b"; "ghcli:/app"; "ghcli:-x/app"; "ghcli:acme/-app"; "ghcli:ac me/app"; "gh:acme/app"; "ghcli:acme/tools#"; "ghcli:acme/tools#-x"; "ghcli:acme/tools#a b" ] do
         let g = Gh(Error "", [])
         Assert.True(Result.isError (fetch g f source None), source)
         Assert.True(Result.isError ((GitHubCli.installer (g.Options f)).Plan f.Env source), source)
         Assert.Empty g.Calls
-    Assert.Equal(Error "'ghcli:acme' is not ghcli:owner/repo", fetch (Gh(Error "", [])) f "ghcli:acme" None)
+    Assert.Equal(Error "'ghcli:acme' is not ghcli:owner/repo[#plugin]", fetch (Gh(Error "", [])) f "ghcli:acme" None)
 
 [<Fact>]
 let ``a tag that could be an option or has whitespace is rejected without running gh`` () =

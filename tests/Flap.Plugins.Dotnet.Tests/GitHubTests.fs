@@ -218,7 +218,7 @@ let ``fetch reports a failed request, a missing asset and a bad source`` () =
     match (GitHub.installer (Net([ latest, Ok(bytes (release [ "app-foo-osx-arm64" ])) ]).Options f)).Fetch f.Env (request "gh:acme/app-foo" None) with
     | Error e -> Assert.Contains("no release asset is for Linux on X64", e)
     | Ok _ -> failwith "expected an error"
-    Assert.Equal(Error "'gh:acme' is not gh:owner/repo", (GitHub.installer (Net([]).Options f)).Fetch f.Env (request "gh:acme" None))
+    Assert.Equal(Error "'gh:acme' is not gh:owner/repo[#plugin]", (GitHub.installer (Net([]).Options f)).Fetch f.Env (request "gh:acme" None))
 
 [<Fact>]
 let ``fetch reports a download that fails`` () =
@@ -291,6 +291,36 @@ let ``plan names the plugin after the repository`` () =
     Assert.True(Result.isError (i.Plan f.Env "gh:acme"))
     Assert.Equal("github", i.Id)
     Assert.True(i.SupportsPin)
+
+[<Fact>]
+let ``a #name on the source names the plugin and is kept in the recorded source`` () =
+    let f = linux ()
+    let i = GitHub.installer (Net([]).Options f)
+    Assert.Equal(Ok { Name = "foo"; Source = "gh:acme/tools#foo" }, i.Plan f.Env "gh:acme/tools#foo")
+    Assert.Equal(Ok { Name = "tools"; Source = "gh:acme/tools" }, i.Plan f.Env "gh:acme/tools")
+    for bad in [ "gh:acme/tools#"; "gh:acme/tools#a#b"; "gh:acme#foo"; "gh:acme/tools/x#foo" ] do
+        Assert.True(Result.isError (i.Plan f.Env bad), bad)
+    Assert.Equal(Some("acme", "tools", Some "foo"), GitHub.parseSourceNamed "gh:acme/tools#foo")
+    Assert.Equal(Some("acme", "tools", None), GitHub.parseSourceNamed "gh:acme/tools")
+
+[<Fact>]
+let ``two plugins from one repo install by #name, each with its own asset, and upgrade keeps it`` () =
+    let f = linux ()
+    f.Answer("/data/plugins/foo/app-foo", Error "no answer")
+    f.Answer("/data/plugins/bar/app-bar", Error "no answer")
+    let url = "https://api/repos/acme/tools/releases/latest"
+    let net =
+        Net [ url, Ok(bytes (release [ "app-foo-linux-x64"; "app-bar-linux-x64" ]))
+              "https://api/assets/app-foo-linux-x64", Ok(bytes "foo-binary")
+              "https://api/assets/app-bar-linux-x64", Ok(bytes "bar-binary") ]
+    let o = host f net
+    for name in [ "foo"; "bar" ] do
+        Assert.Equal(0, (runPlugins f.Env [] [ "plugin"; "install"; $"gh:acme/tools#{name}" ] (app o)).ExitCode)
+    Assert.Equal<string>("foo-binary", f.Content "/data/plugins/foo/app-foo" |> Option.get)
+    Assert.Equal<string>("bar-binary", f.Content "/data/plugins/bar/app-bar" |> Option.get)
+    Assert.Equal<string list>([ "gh:acme/tools#bar"; "gh:acme/tools#foo" ], Plugins.readIndex f.Env o |> List.map (fun e -> e.Source) |> List.sort)
+    Assert.Equal(0, (runPlugins f.Env [] [ "plugin"; "upgrade"; "foo" ] (app o)).ExitCode)
+    Assert.Equal<string>("foo-binary", f.Content "/data/plugins/foo/app-foo" |> Option.get)
 
 [<Fact>]
 let ``two plugins in one release: the plugin's own file name picks its asset on every OS and CPU`` () =

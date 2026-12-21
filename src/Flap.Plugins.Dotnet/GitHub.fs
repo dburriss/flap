@@ -26,17 +26,30 @@ module GitHub =
 
     let private prefix = "gh:"
 
-    /// `<prefix>owner/repo` as (owner, repo); `None` for anything else. Both installers read their source with it.
-    let internal parseSourceWith (prefix: string) (source: string) : (string * string) option =
+    /// `<prefix>owner/repo[#plugin]` as (owner, repo, plugin); `None` for anything else. The `#plugin` part names the
+    /// plugin when one release holds several (`gh:acme/tools#foo` installs `app-foo` from it). Both installers read
+    /// their source with it.
+    let internal parseSourceNamedWith (prefix: string) (source: string) : (string * string * string option) option =
         if source.StartsWith(prefix, StringComparison.Ordinal) then
-            match source.Substring(prefix.Length).Split('/') with
-            | [| owner; repo |] when owner <> "" && repo <> "" -> Some(owner, repo)
+            let repoPart, plugin =
+                match source.Substring(prefix.Length).Split('#') with
+                | [| r |] -> Some r, None
+                | [| r; p |] when p <> "" -> Some r, Some p
+                | _ -> None, None
+            match repoPart |> Option.map (fun r -> r.Split('/')) with
+            | Some [| owner; repo |] when owner <> "" && repo <> "" -> Some(owner, repo, plugin)
             | _ -> None
         else
             None
 
-    /// `gh:owner/repo` as (owner, repo); `None` for anything else.
-    let internal parseSource (source: string) : (string * string) option = parseSourceWith prefix source
+    /// `gh:owner/repo[#plugin]` as (owner, repo, plugin); `None` for anything else.
+    let internal parseSourceNamed (source: string) : (string * string * string option) option = parseSourceNamedWith prefix source
+
+    /// `gh:owner/repo` as (owner, repo); `None` for anything else, a `#plugin` included.
+    let internal parseSource (source: string) : (string * string) option =
+        match parseSourceNamed source with
+        | Some(owner, repo, None) -> Some(owner, repo)
+        | _ -> None
 
     // ---- the release ----
 
@@ -222,18 +235,19 @@ module GitHub =
     /// CPU (a plain file, a `.zip` or a `.tar.gz`) with `Spec.Transport`, and puts the plugin at `<folder>/<file>`,
     /// executable, with the release tag as its version.
     let internal assemble (s: Spec) : Installer =
-        let shape = s.Prefix + "owner/repo"
+        let shape = s.Prefix + "owner/repo[#plugin]"
         let parse (source: string) =
-            parseSourceWith s.Prefix source |> Option.filter (fun (owner, repo) -> s.Safe owner && s.Safe repo)
+            parseSourceNamedWith s.Prefix source
+            |> Option.filter (fun (owner, repo, plugin) -> s.Safe owner && s.Safe repo && plugin |> Option.forall s.Safe)
         let plan (_: PluginEnv) (source: string) : Result<InstallPlan, string> =
             match parse source with
-            | Some(_, repo) -> Ok { Name = repo; Source = source }
+            | Some(_, repo, plugin) -> Ok { Name = defaultArg plugin repo; Source = source }
             | None -> Error $"'{source}' is not {shape}"
         let fetch (env: PluginEnv) (req: FetchRequest) : Result<Fetched, string> =
             match parse req.Source with
             | None -> Error $"'{req.Source}' is not {shape}"
             | Some _ when req.Pin |> Option.exists (s.Safe >> not) -> Error $"'{req.Pin.Value}' is not a release tag"
-            | Some(owner, repo) ->
+            | Some(owner, repo, _) ->
                 let r = { Env = env; Owner = owner; Repo = repo; Pin = req.Pin }
                 let target = join env.Os req.Folder req.FileName
                 let result =
