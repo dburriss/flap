@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Changed
 
 - Plugins: `plugin remove` is now `plugin uninstall`, to pair with `plugin install`. `remove` still works as an alias.

@@ -8,8 +8,11 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap</PackageId>
-    <Version>0.2.1</Version>
-    <PackageReleaseNotes>Plugins: a SIGTERM that reached the host while it was still starting a plugin ended the host instead of being forwarded. The handler is now registered before the plugin starts, and a SIGTERM in that gap is sent to the plugin as soon as it exists.</PackageReleaseNotes>
+    <Version>0.3.0</Version>
+    <PackageReleaseNotes>Plugins: `plugin remove` is now `plugin uninstall`, to pair with `plugin install`. `remove` still works as an alias.
+Plugins: `Installer.withRemove` is now `Installer.withUninstall`.
+`Installer.withRemove`: use `Installer.withUninstall`. It will be removed before 1.0.
+`Arg.global'` is compiled as `Global`, so other .NET languages can call it. F# code is unaffected.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
