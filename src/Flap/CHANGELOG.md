@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
 ### Added
 
 - Plugins: `Plugins.install` installs a plugin from code, as `plugin install <source>` does (`InstallOptions` holds `Pin`, `Name` and `Force`; `Plugins.installDefaults`), and `Plugins.ensure` installs it only when it is not installed yet, for a plugin an app needs on first run. Neither prints. `plugin install` is built on `install`.
