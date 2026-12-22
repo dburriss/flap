@@ -79,6 +79,23 @@ module Plugins =
     /// `scan` then `describe`: every plugin the host can find, with what each says about itself.
     let discoverWith (env: PluginEnv) (o: PluginHostOptions) : DiscoveredPlugin list = PluginIndex.discoverWith env o
 
+    /// Fetch one managed plugin again, as `app plugin upgrade <name>` does, but from code and without printing:
+    /// the installer that put it there is called with the source, pin and state its index entry records, the plugin
+    /// describes itself again and the entry is rewritten. Returns the new entry (`Describe` is `None` when the
+    /// plugin did not describe itself). An `Error` says why it could not be upgraded: no managed plugin of that
+    /// name, no recorded source, the installer is no longer configured, or the fetch failed (`Code` is 1). Use it
+    /// from a handler of your own, to upgrade a plugin on first run for example; `Plugins.readIndex` says what is
+    /// installed. `Messages` gives the texts of the errors (the ones you gave `App.messages`, or `Messages.english`). Needs the same
+    /// `PluginHostOptions` the program runs with, so its installers are known.
+    let upgrade (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (name: string) : Result<IndexEntry, HandlerError> =
+        PluginManage.upgradeNamed env o m name
+
+    /// `upgrade` for every plugin in the index, as `app plugin upgrade --all` does, without printing. Each one is
+    /// tried: a failure is its own `Error` and does not stop the rest. Results are `(name, result)`, in index
+    /// order; empty when nothing is installed.
+    let upgradeAll (env: PluginEnv) (o: PluginHostOptions) (m: Messages) : (string * Result<IndexEntry, HandlerError>) list =
+        PluginManage.upgradeAll env o m
+
     /// Add the plugins to the command as subcommands (pure). Each becomes a `Command.passthrough` stub carrying what
     /// it described (or just its name), listed under the heading of `PluginHostOptions.heading` (`Plugins:`), so help,
     /// man pages, Markdown, the JSON spec, static completions and `Command.check` treat it like a built-in command.

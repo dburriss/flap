@@ -62,6 +62,33 @@ app plugin exec foo --some-flag          # run a plugin even if a built-in has i
 
 `install` takes a plugin from a local file (or from another source, see below) and describes it. It refuses a name that a built-in command already has, and a name that is already installed unless `--force`. Rename the subcommand with `PluginHostOptions.managementCommand "extension"`, or leave it out with `noManagementCommand` if your app installs plugins some other way. The texts are in [`Messages`](../reference/messages.md), so `App.messages Messages.dutch` translates them.
 
+## Upgrade plugins from code
+
+`app plugin upgrade` is for the user. To do it from your own code, call `Plugins.upgrade` (one plugin, by name) or `Plugins.upgradeAll`. Neither prints; you decide what to say. `env` is `PluginEnv.system ()` and `options` the `PluginHostOptions` you gave `Plugins.enable`, and `messages` the texts of the errors (`Messages.english`, or what you gave `App.messages`).
+
+A command of your own that upgrades everything:
+
+```fsharp
+let update (env: PluginEnv) (options: PluginHostOptions) (messages: Messages) : Command =
+    Command.create "update-plugins"
+    |> Command.about "Upgrade every installed plugin"
+    |> Command.handlerResult (fun ctx ->
+        let failed =
+            Plugins.upgradeAll env options messages
+            |> List.filter (fun (name, result) ->
+                match result with
+                | Ok entry -> ctx.Out(name + " " + defaultArg entry.Version "upgraded" + "\n"); false
+                | Error e -> ctx.Err(name + ": " + e.Message + "\n"); true)
+        Ok(if failed.IsEmpty then 0 else 1))
+```
+
+Upgrading on first run is the same call, guarded by what is installed:
+
+```fsharp
+if Plugins.readIndex env options |> List.exists (fun e -> e.Name = "foo") then
+    Plugins.upgrade env options messages "foo" |> ignore
+```
+
 ## Install from somewhere other than a file
 
 An [`Installer`](../reference/plugins.md#installers) says which sources it recognises, what plugin name a source stands for and how to fetch it. Build one with `Installer.create` and list it before `Installer.localFile`:

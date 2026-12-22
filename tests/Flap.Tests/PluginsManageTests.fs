@@ -554,3 +554,83 @@ let ``plugin names are completed for the commands that take one`` () =
         Assert.Contains("foo", r.Stdout)
         Assert.Contains("fig", r.Stdout)
         Assert.DoesNotContain("bar", r.Stdout)
+
+// ---------------------------------------------------------------- upgrading from code
+
+[<Fact>]
+let ``Plugins.upgrade fetches again from the recorded source and updates the entry`` () =
+    let f = installed ()
+    f.File("/src/app-foo", "#!/bin/sh\necho new\n")
+    f.Answer(foo, Ok(envelope "app" "foo" "Do new foo"))
+    let before = f.Copies.Count
+    let r = Plugins.upgrade f.Env opts Messages.english "foo"
+    let entry = match r with Ok e -> e | Error e -> failwith e.Message
+    Assert.Equal("foo", entry.Name)
+    Assert.Equal(before + 1, f.Copies.Count)
+    Assert.Equal(Some "#!/bin/sh\necho new\n", f.Content foo)
+    Assert.Contains("Do new foo", (index f opts |> List.exactlyOne).Describe.Value)
+
+[<Fact>]
+let ``Plugins.upgrade prints nothing and says why for an unknown plugin`` () =
+    let f = installed ()
+    match Plugins.upgrade f.Env opts Messages.english "nope" with
+    | Error e ->
+        Assert.Equal(1, e.Code)
+        Assert.Contains("no plugin named 'nope'", e.Message)
+    | Ok _ -> failwith "expected an error"
+
+[<Fact>]
+let ``Plugins.upgrade refuses a plugin that is not managed`` () =
+    let f = installed ()
+    f.Exe "/usr/local/bin/app-bar"
+    f.Vars.["PATH"] <- "/usr/local/bin"
+    let o = opts |> PluginHostOptions.searchPath
+    match Plugins.upgrade f.Env o Messages.english "bar" with
+    | Error e -> Assert.Contains("was not installed with this command", e.Message)
+    | Ok _ -> failwith "expected an error"
+
+[<Fact>]
+let ``Plugins.upgradeAll gives one result per installed plugin`` () =
+    let f = installed ()
+    f.File("/src/app-bar", "x")
+    f.Answer("/data/plugins/bar/app-bar", Ok(envelope "app" "bar" "Do bar"))
+    run f.Env [] [ "plugin"; "install"; "/src/app-bar" ] (root opts) |> ignore
+    let results = Plugins.upgradeAll f.Env opts Messages.english
+    Assert.Equal<string list>([ "bar"; "foo" ], results |> List.map fst)
+    Assert.True(results |> List.forall (snd >> Result.isOk))
+
+[<Fact>]
+let ``Plugins.upgradeAll goes on after a failure`` () =
+    let f = installed ()
+    f.File("/srcbar/app-bar", "x")
+    f.Answer("/data/plugins/bar/app-bar", Ok(envelope "app" "bar" "Do bar"))
+    run f.Env [] [ "plugin"; "install"; "/srcbar/app-bar" ] (root opts) |> ignore
+    // bar's source is gone: its upgrade fails, foo's still runs
+    f.Env.DeleteDirectory "/srcbar"
+    let results = Plugins.upgradeAll f.Env opts Messages.english |> Map.ofList
+    Assert.True(Result.isError results.["bar"])
+    Assert.True(Result.isOk results.["foo"])
+
+[<Fact>]
+let ``Plugins.upgradeAll with nothing installed is empty`` () =
+    let f = Fake(Os.Linux, [ "HOME", "/home/u" ])
+    Assert.Empty(Plugins.upgradeAll f.Env opts Messages.english)
+
+[<Fact>]
+let ``a handler can upgrade every plugin through Plugins.upgradeAll`` () =
+    let f = installed ()
+    f.File("/src/app-foo", "new")
+    let o = opts
+    let app =
+        Command.create "app"
+        |> Command.subcommand (
+            Command.create "refresh"
+            |> Command.handlerResult (fun ctx ->
+                for name, r in Plugins.upgradeAll f.Env o Messages.english do
+                    ctx.Out((match r with Ok _ -> "ok " | Error _ -> "failed ") + name + "\n")
+                Ok 0))
+        |> App.ofCommand
+        |> Plugins.enable o
+    let r = run f.Env [] [ "refresh" ] app
+    Assert.Equal(0, r.ExitCode)
+    Assert.Contains("ok foo", r.Stdout)

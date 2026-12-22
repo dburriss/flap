@@ -235,18 +235,50 @@ module internal PluginManage =
             return entry, described
         }
 
-    // Fetch an installed plugin again from the source its index entry records, keeping its pin.
-    let private upgradeOne (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (e: IndexEntry) : Result<IndexEntry * bool, HandlerError> =
+    // Fetch an installed plugin again from the source its index entry records, keeping its pin. `Describe` of the
+    // entry is `None` when the plugin did not describe itself.
+    let private upgradeOne (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (e: IndexEntry) : Result<IndexEntry, HandlerError> =
         result {
             do! guard (validName e.Name) (failure 1 (m.Plugin.ErrNotFound e.Name))
             do! guard (e.Source <> "") (failure 1 (m.Plugin.ErrNoSource e.Name))
             let! installer = installerOf o e |> orFail (failure 1 (m.Plugin.ErrNoInstaller e.Source))
             let pin = if installer.SupportsPin then e.Pin else None
             let! fetched = fetchInto env o m installer e.Name (lastSegment e.Path) e.Source pin e.State
-            let entry, described = entryFor env o installer e.Name fetched pin
+            let entry, _ = entryFor env o installer e.Name fetched pin
             do! putEntry env o m entry
-            return entry, described
+            return entry
         }
+
+    // The index entry a name given by the user stands for: only a managed plugin can be upgraded.
+    let private upgradeTarget (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (arg: string) : Result<IndexEntry, HandlerError> =
+        match readIndex env o |> List.tryFind (entryNamed arg) with
+        | Some e -> Ok e
+        | None ->
+            if scan env o |> List.exists (fun p -> isNamed p arg) then Error(failure 1 (m.Plugin.ErrNotManaged arg))
+            else Error(failure 1 (m.Plugin.ErrNotFound arg))
+
+    // Upgrade each entry in turn; every one is tried, a failure does not stop the rest. `report` sees each result as
+    // soon as it is known.
+    let private upgradeEach
+        (env: PluginEnv)
+        (o: PluginHostOptions)
+        (m: Messages)
+        (report: string -> Result<IndexEntry, HandlerError> -> unit)
+        (entries: IndexEntry list)
+        : (string * Result<IndexEntry, HandlerError>) list =
+        entries
+        |> List.map (fun e ->
+            let r = upgradeOne env o m e
+            report e.Name r
+            e.Name, r)
+
+    /// `Plugins.upgrade`: one installed plugin, by name. Prints nothing.
+    let upgradeNamed (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (name: string) : Result<IndexEntry, HandlerError> =
+        upgradeTarget env o m name |> Result.bind (upgradeOne env o m)
+
+    /// `Plugins.upgradeAll`: every plugin in the index. Prints nothing.
+    let upgradeAll (env: PluginEnv) (o: PluginHostOptions) (m: Messages) : (string * Result<IndexEntry, HandlerError>) list =
+        upgradeEach env o m (fun _ _ -> ()) (readIndex env o)
 
     // Delete an installed plugin's folder and its index entry.
     let private remove (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (arg: string) : Result<string, HandlerError> =
@@ -422,16 +454,10 @@ module internal PluginManage =
             Ok 0
 
     let private upgradeCommand (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
-        let index = readIndex env o
         let targets =
             match Context.tryString "name" ctx with
-            | Some arg ->
-                match index |> List.tryFind (entryNamed arg) with
-                | Some e -> Ok [ e ]
-                | None ->
-                    if scan env o |> List.exists (fun p -> isNamed p arg) then Error(failure 1 (m.Plugin.ErrNotManaged arg))
-                    else Error(failure 1 (m.Plugin.ErrNotFound arg))
-            | None when Context.flag "all" ctx -> Ok index
+            | Some arg -> upgradeTarget env o m arg |> Result.map List.singleton
+            | None when Context.flag "all" ctx -> Ok(readIndex env o)
             | None -> Error(failure 2 m.Plugin.ErrUpgradeWhat)
         match targets with
         | Error e -> Error e
@@ -439,17 +465,14 @@ module internal PluginManage =
             ctx.Out(m.Plugin.NothingToUpgrade + "\n")
             Ok 0
         | Ok entries ->
+            let report _ r =
+                match r with
+                | Ok(entry: IndexEntry) ->
+                    ctx.Out(m.Plugin.Upgraded entry.Name + "\n")
+                    if entry.Describe.IsNone then ctx.Err(m.Plugin.NoDescribe entry.Name + "\n")
+                | Error _ -> ()
             // Every plugin is tried; the first problem is the one reported, after the others were upgraded.
-            let outcomes =
-                entries
-                |> List.map (fun e ->
-                    match upgradeOne env o m e with
-                    | Ok(entry, described) ->
-                        ctx.Out(m.Plugin.Upgraded entry.Name + "\n")
-                        if not described then ctx.Err(m.Plugin.NoDescribe entry.Name + "\n")
-                        None
-                    | Error err -> Some err)
-            match outcomes |> List.choose id with
+            match upgradeEach env o m report entries |> List.choose (snd >> function Error err -> Some err | Ok _ -> None) with
             | [] -> Ok 0
             | [ err ] -> Error err
             | err :: rest ->

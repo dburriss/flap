@@ -204,6 +204,15 @@ Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result
 
 `index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "installer", "state": { <string>: <string> }, "describe": <the envelope> } ] }`. `installer` (the `Installer.Id`) and `state` are optional: an index written before they existed is read as is, and its entries upgrade through `Recognises` on `source`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written by `plugin install` and `upgrade` and updated by `plugin describe --refresh`, so help and completions never start a managed plugin. A plugin copied into the managed folder by hand has no entry; it is described like any other (cache first).
 
+### Upgrading from code
+
+```fsharp
+Plugins.upgrade    : PluginEnv -> PluginHostOptions -> Messages -> name: string -> Result<IndexEntry, HandlerError>
+Plugins.upgradeAll : PluginEnv -> PluginHostOptions -> Messages -> (string * Result<IndexEntry, HandlerError>) list
+```
+
+What `plugin upgrade <name>` and `plugin upgrade --all` do, without printing. The recorded installer is called again with the `Source`, pin and `State` of the index entry, the plugin describes itself and the entry is rewritten; the result is the new entry, whose `Describe` is `None` when the plugin did not describe itself. An `Error` (`Code` 1) says why: no managed plugin of that name (a plugin found elsewhere is not managed), no recorded source, an installer that is no longer in `PluginHostOptions.installers`, or a failed fetch. `upgradeAll` tries every entry of the index and returns `(name, result)` in index order; one failure does not stop the others, and the list is empty when nothing is installed. `Messages` gives the texts of the errors: the ones you gave `App.messages`, or `Messages.english`. Pass the same `PluginHostOptions` the program runs with. The built-in subcommand uses these functions.
+
 ### Attaching
 
 `Plugins.attach plugins app` adds each plugin as a [passthrough](#passthrough) stub under the heading, carrying its described tree (aliases dropped: plugins are looked up by file name) or only its name when it did not describe itself. So help, man pages, Markdown, the spec, static completions and `Command.check` treat it like a built-in command, and `app foo deploy prod` gives `Matches.externalArgs` `["deploy"; "prod"]`.
