@@ -204,16 +204,24 @@ module internal PluginManage =
         | Some id -> o.Installers |> List.tryFind (fun i -> i.Id = id)
         | None -> installerFor o e.Source
 
-    let private install
+    /// What `install` does about a plugin that is already there.
+    type Existing =
+        | Refuse
+        | Replace
+        | Keep
+
+    // Put a plugin in place and record it. `existing` says what an installed name means: an error (`Refuse`), a
+    // fetch over it (`Replace`, `--force`), or the entry that is already in the index, returned as it is (`Keep`).
+    let install
         (env: PluginEnv)
         (o: PluginHostOptions)
-        (root: App)
+        (root: Command)
         (m: Messages)
         (source: string)
         (pin: string option)
         (nameOverride: string option)
-        (force: bool)
-        : Result<IndexEntry * bool, HandlerError> =
+        (existing: Existing)
+        : Result<IndexEntry, HandlerError> =
         result {
             let! _ = managedOrFail env o m
             let! installer = installerFor o source |> orFail (failure 1 (m.Plugin.ErrNoInstaller source))
@@ -223,16 +231,19 @@ module internal PluginManage =
                 match nameOverride with
                 | Some n -> acceptName o n |> orFail (failure 2 (m.Plugin.ErrBadName n))
                 | None -> acceptName o plan.Name |> orFail (failure 2 (m.Plugin.ErrName source))
-            do! guard (not (builtinNamed root.Command o (defaultArg (wordsOf o name) [ name ]))) (failure 1 (m.Plugin.ErrBuiltin name))
-            let installed =
-                readIndex env o |> List.exists (fun e -> e.Name = name)
-                || scan env o |> List.exists (fun p -> p.Source = Managed && isNamed p name)
-            do! guard (force || not installed) (failure 1 (m.Plugin.ErrExists name))
-            let! fileName = installedFileName env o m name plan.Source |> Result.mapError (failure 1)
-            let! fetched = fetchInto env o m installer name fileName plan.Source pin []
-            let entry, described = entryFor env o installer name fetched pin
-            do! putEntry env o m entry
-            return entry, described
+            do! guard (not (builtinNamed root o (defaultArg (wordsOf o name) [ name ]))) (failure 1 (m.Plugin.ErrBuiltin name))
+            match existing, readIndex env o |> List.tryFind (fun e -> e.Name = name) with
+            | Keep, Some entry -> return entry
+            | _ ->
+                let installed =
+                    readIndex env o |> List.exists (fun e -> e.Name = name)
+                    || scan env o |> List.exists (fun p -> p.Source = Managed && isNamed p name)
+                do! guard (existing = Replace || not installed) (failure 1 (m.Plugin.ErrExists name))
+                let! fileName = installedFileName env o m name plan.Source |> Result.mapError (failure 1)
+                let! fetched = fetchInto env o m installer name fileName plan.Source pin []
+                let entry, _ = entryFor env o installer name fetched pin
+                do! putEntry env o m entry
+                return entry
         }
 
     // Fetch an installed plugin again from the source its index entry records, keeping its pin. `Describe` of the
@@ -446,11 +457,12 @@ module internal PluginManage =
         Ok 0
 
     let private installCommand (env: PluginEnv) (o: PluginHostOptions) (root: App) (m: Messages) (ctx: Context) : Result<int, HandlerError> =
-        match install env o root m (Context.getString "source" ctx) (Context.tryString "pin" ctx) (Context.tryString "name" ctx) (Context.flag "force" ctx) with
+        let existing = if Context.flag "force" ctx then Replace else Refuse
+        match install env o root.Command m (Context.getString "source" ctx) (Context.tryString "pin" ctx) (Context.tryString "name" ctx) existing with
         | Error e -> Error e
-        | Ok(entry, described) ->
+        | Ok entry ->
             ctx.Out(m.Plugin.Installed entry.Name entry.Source + "\n")
-            if not described then ctx.Err(m.Plugin.NoDescribe entry.Name + "\n")
+            if entry.Describe.IsNone then ctx.Err(m.Plugin.NoDescribe entry.Name + "\n")
             Ok 0
 
     let private upgradeCommand (env: PluginEnv) (o: PluginHostOptions) (m: Messages) (ctx: Context) : Result<int, HandlerError> =

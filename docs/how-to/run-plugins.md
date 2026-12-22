@@ -62,9 +62,9 @@ app plugin exec foo --some-flag          # run a plugin even if a built-in has i
 
 `install` takes a plugin from a local file (or from another source, see below) and describes it. It refuses a name that a built-in command already has, and a name that is already installed unless `--force`. Rename the subcommand with `PluginHostOptions.managementCommand "extension"`, or leave it out with `noManagementCommand` if your app installs plugins some other way. The texts are in [`Messages`](../reference/messages.md), so `App.messages Messages.dutch` translates them.
 
-## Upgrade plugins from code
+## Install and upgrade plugins from code
 
-`app plugin upgrade` is for the user. To do it from your own code, call `Plugins.upgrade` (one plugin, by name) or `Plugins.upgradeAll`. Neither prints; you decide what to say. `env` is `PluginEnv.system ()` and `options` the `PluginHostOptions` you gave `Plugins.enable`, and `messages` the texts of the errors (`Messages.english`, or what you gave `App.messages`).
+`app plugin install` and `app plugin upgrade` are for the user. To do the same from your own code, call `Plugins.install`, `Plugins.ensure`, `Plugins.upgrade` (one plugin, by name) or `Plugins.upgradeAll`. None of them prints; you decide what to say. `env` is `PluginEnv.system ()` and `options` the `PluginHostOptions` you gave `Plugins.enable`, and `messages` the texts of the errors (`Messages.english`, or what you gave `App.messages`).
 
 A command of your own that upgrades everything:
 
@@ -82,12 +82,15 @@ let update (env: PluginEnv) (options: PluginHostOptions) (messages: Messages) : 
         Ok(if failed.IsEmpty then 0 else 1))
 ```
 
-Upgrading on first run is the same call, guarded by what is installed:
+`Plugins.ensure` installs a plugin the app needs when it is missing, and does nothing when it is there, so it can run on every start:
 
 ```fsharp
-if Plugins.readIndex env options |> List.exists (fun e -> e.Name = "foo") then
-    Plugins.upgrade env options messages "foo" |> ignore
+match Plugins.ensure env options app messages "gh:acme/app-foo" Plugins.installDefaults with
+| Ok entry -> ()                     // entry.Version is what is installed
+| Error e -> eprintfn "%s" e.Message
 ```
+
+`Plugins.install` is the same without the check: it fails when the name is installed, unless `{ Plugins.installDefaults with Force = true }`. `Pin` and `Name` are `--pin` and `--name`. Both refuse a name a built-in command of the `app` has, which is why they take it. To bring an installed plugin up to date, call `Plugins.upgrade env options messages "foo"`.
 
 ## Install from somewhere other than a file
 

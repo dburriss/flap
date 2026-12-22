@@ -79,6 +79,36 @@ module Plugins =
     /// `scan` then `describe`: every plugin the host can find, with what each says about itself.
     let discoverWith (env: PluginEnv) (o: PluginHostOptions) : DiscoveredPlugin list = PluginIndex.discoverWith env o
 
+    /// What `plugin install` takes besides the source: `--pin`, `--name` and `--force`.
+    type InstallOptions =
+        { /// The reference to install (a tag), for an installer that supports pins. A local file has none.
+          Pin: string option
+          /// The plugin name, instead of the one the source stands for.
+          Name: string option
+          /// Fetch over a plugin of that name that is already installed, instead of failing.
+          Force: bool }
+
+    /// No pin, the name the source stands for, no force.
+    let installDefaults: InstallOptions = { Pin = None; Name = None; Force = false }
+
+    /// Install a plugin, as `app plugin install <source>` does, but from code and without printing: the first
+    /// installer in `PluginHostOptions.installers` that recognises the source fetches it, the plugin describes
+    /// itself and the index records it. Returns the new entry (`Describe` is `None` when the plugin did not
+    /// describe itself, which is not a failure). An `Error` says why: no managed folder, no installer for the
+    /// source, `Pin` for an installer without pins (`Code` 2), a bad name (2), a name a built-in command of
+    /// `app` already has, a name already installed without `Force`, or a failed fetch. The `App` is only used to
+    /// look for that collision; `Messages` gives the error texts.
+    let install (env: PluginEnv) (o: PluginHostOptions) (app: App) (m: Messages) (source: string) (options: InstallOptions) : Result<IndexEntry, HandlerError> =
+        PluginManage.install env o app.Command m source options.Pin options.Name (if options.Force then PluginManage.Replace else PluginManage.Refuse)
+
+    /// `install` unless the plugin is installed already: then the entry the index has is returned and nothing is
+    /// fetched, whatever its version, so it is cheap to call on every start. The name is the one `options.Name`
+    /// gives, else the one the source stands for. Use `upgrade` to bring an installed plugin up to date. `Force`
+    /// has no effect here. A plugin of that name in the managed folder that the index does not record (copied by
+    /// hand) is refused, as `install` refuses it.
+    let ensure (env: PluginEnv) (o: PluginHostOptions) (app: App) (m: Messages) (source: string) (options: InstallOptions) : Result<IndexEntry, HandlerError> =
+        PluginManage.install env o app.Command m source options.Pin options.Name PluginManage.Keep
+
     /// Fetch one managed plugin again, as `app plugin upgrade <name>` does, but from code and without printing:
     /// the installer that put it there is called with the source, pin and state its index entry records, the plugin
     /// describes itself again and the entry is rewritten. Returns the new entry (`Describe` is `None` when the

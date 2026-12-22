@@ -204,14 +204,20 @@ Plugins.writeIndex : PluginEnv -> PluginHostOptions -> IndexEntry list -> Result
 
 `index.json` is in the managed folder: `{ "indexVersion": 1, "plugins": [ { "name", "path", "source", "version", "pin", "installer", "state": { <string>: <string> }, "describe": <the envelope> } ] }`. `installer` (the `Installer.Id`) and `state` are optional: an index written before they existed is read as is, and its entries upgrade through `Recognises` on `source`. A missing or broken file, or an `indexVersion` this Flap does not know, reads as empty. The index is written by `plugin install` and `upgrade` and updated by `plugin describe --refresh`, so help and completions never start a managed plugin. A plugin copied into the managed folder by hand has no entry; it is described like any other (cache first).
 
-### Upgrading from code
+### Installing and upgrading from code
 
 ```fsharp
+type InstallOptions = { Pin: string option; Name: string option; Force: bool }
+Plugins.installDefaults : InstallOptions
+Plugins.install    : PluginEnv -> PluginHostOptions -> App -> Messages -> source: string -> InstallOptions -> Result<IndexEntry, HandlerError>
+Plugins.ensure     : PluginEnv -> PluginHostOptions -> App -> Messages -> source: string -> InstallOptions -> Result<IndexEntry, HandlerError>
 Plugins.upgrade    : PluginEnv -> PluginHostOptions -> Messages -> name: string -> Result<IndexEntry, HandlerError>
 Plugins.upgradeAll : PluginEnv -> PluginHostOptions -> Messages -> (string * Result<IndexEntry, HandlerError>) list
 ```
 
-What `plugin upgrade <name>` and `plugin upgrade --all` do, without printing. The recorded installer is called again with the `Source`, pin and `State` of the index entry, the plugin describes itself and the entry is rewritten; the result is the new entry, whose `Describe` is `None` when the plugin did not describe itself. An `Error` (`Code` 1) says why: no managed plugin of that name (a plugin found elsewhere is not managed), no recorded source, an installer that is no longer in `PluginHostOptions.installers`, or a failed fetch. `upgradeAll` tries every entry of the index and returns `(name, result)` in index order; one failure does not stop the others, and the list is empty when nothing is installed. `Messages` gives the texts of the errors: the ones you gave `App.messages`, or `Messages.english`. Pass the same `PluginHostOptions` the program runs with. The built-in subcommand uses these functions.
+`install` is `plugin install <source> [--pin] [--name] [--force]` without printing: the first installer that recognises the source fetches it, the plugin describes itself and the index records it. An `Error` says why: no managed folder, no installer for the source, a `Pin` for an installer without pins (`Code` 2), a bad name (2), a name a built-in command of the `App` already has, a name already installed without `Force`, or a failed fetch. The `App` is only used for that collision check. `ensure` is `install` unless the name is in the index already: then that entry is returned, nothing is fetched and `Force` is ignored. A plugin copied into the managed folder by hand, with no index entry, is refused by both.
+
+`upgrade` and `upgradeAll` are what `plugin upgrade <name>` and `plugin upgrade --all` do, without printing. The recorded installer is called again with the `Source`, pin and `State` of the index entry, the plugin describes itself and the entry is rewritten; the result is the new entry, whose `Describe` is `None` when the plugin did not describe itself. An `Error` (`Code` 1) says why: no managed plugin of that name (a plugin found elsewhere is not managed), no recorded source, an installer that is no longer in `PluginHostOptions.installers`, or a failed fetch. `upgradeAll` tries every entry of the index and returns `(name, result)` in index order; one failure does not stop the others, and the list is empty when nothing is installed. `Messages` gives the texts of the errors: the ones you gave `App.messages`, or `Messages.english`. Pass the same `PluginHostOptions` the program runs with. The built-in subcommand uses these functions.
 
 ### Attaching
 

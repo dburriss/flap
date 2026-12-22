@@ -634,3 +634,65 @@ let ``a handler can upgrade every plugin through Plugins.upgradeAll`` () =
     let r = run f.Env [] [ "refresh" ] app
     Assert.Equal(0, r.ExitCode)
     Assert.Contains("ok foo", r.Stdout)
+
+// ---------------------------------------------------------------- installing from code
+
+let private english = Messages.english
+
+[<Fact>]
+let ``Plugins.install copies, describes and records the plugin`` () =
+    let f = installFake ()
+    match Plugins.install f.Env opts (root opts) english "/src/app-foo" Plugins.installDefaults with
+    | Ok entry ->
+        Assert.Equal("foo", entry.Name)
+        Assert.True(entry.Describe.IsSome)
+        Assert.Equal<string list>([ "foo" ], index f opts |> List.map (fun e -> e.Name))
+    | Error e -> failwith e.Message
+
+[<Fact>]
+let ``Plugins.install takes the name and force from its options`` () =
+    let f = installFake ()
+    let named = { Plugins.installDefaults with Name = Some "other" }
+    Assert.Equal("other", (match Plugins.install f.Env opts (root opts) english "/src/app-foo" named with Ok e -> e.Name | Error e -> failwith e.Message))
+    // the same name again: refused, unless forced
+    match Plugins.install f.Env opts (root opts) english "/src/app-foo" named with
+    | Error e -> Assert.Contains("already", e.Message)
+    | Ok _ -> failwith "expected an error"
+    let forced = { named with Force = true }
+    Assert.True(Plugins.install f.Env opts (root opts) english "/src/app-foo" forced |> Result.isOk)
+
+[<Fact>]
+let ``Plugins.install refuses a built-in name and a pin for a local file`` () =
+    let f = installFake ()
+    f.File("/src/app-build", "x")
+    match Plugins.install f.Env opts (root opts) english "/src/app-build" Plugins.installDefaults with
+    | Error e -> Assert.Equal(1, e.Code)
+    | Ok _ -> failwith "expected an error"
+    match Plugins.install f.Env opts (root opts) english "/src/app-foo" { Plugins.installDefaults with Pin = Some "v1" } with
+    | Error e -> Assert.Equal(2, e.Code)
+    | Ok _ -> failwith "expected an error"
+
+[<Fact>]
+let ``Plugins.ensure installs a missing plugin`` () =
+    let f = installFake ()
+    match Plugins.ensure f.Env opts (root opts) english "/src/app-foo" Plugins.installDefaults with
+    | Ok entry -> Assert.Equal("foo", entry.Name)
+    | Error e -> failwith e.Message
+    Assert.Equal(1, (index f opts).Length)
+
+[<Fact>]
+let ``Plugins.ensure leaves an installed plugin alone`` () =
+    let f = installed ()
+    let before = f.Copies.Count
+    f.File("/src/app-foo", "changed")
+    match Plugins.ensure f.Env opts (root opts) english "/src/app-foo" Plugins.installDefaults with
+    | Ok entry -> Assert.Equal("foo", entry.Name)
+    | Error e -> failwith e.Message
+    Assert.Equal(before, f.Copies.Count)
+    Assert.NotEqual(Some "changed", f.Content foo)
+
+[<Fact>]
+let ``Plugins.ensure still refuses a built-in name`` () =
+    let f = installFake ()
+    f.File("/src/app-build", "x")
+    Assert.True(Plugins.ensure f.Env opts (root opts) english "/src/app-build" Plugins.installDefaults |> Result.isError)

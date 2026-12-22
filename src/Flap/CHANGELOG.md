@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Plugins: `Plugins.upgrade` and `Plugins.upgradeAll` upgrade managed plugins from code, as `plugin upgrade <name>` and `plugin upgrade --all` do, without printing. Each returns the new `IndexEntry` or a `HandlerError`.
+- Plugins: `Plugins.install` installs a plugin from code, as `plugin install <source>` does (`InstallOptions` holds `Pin`, `Name` and `Force`; `Plugins.installDefaults`), and `Plugins.ensure` installs it only when it is not installed yet, for a plugin an app needs on first run. Neither prints. `plugin install` is built on `install`.
 
 ## [0.3.0] - 2026-12-21
 
