@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
 ### Added
 
 - Plugins: `Plugins.upgrade` and `Plugins.upgradeAll` upgrade managed plugins from code, as `plugin upgrade <name>` and `plugin upgrade --all` do, without printing. Each returns the new `IndexEntry` or a `HandlerError`.

@@ -8,11 +8,8 @@
     <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <PackageId>Flap</PackageId>
-    <Version>0.3.0</Version>
-    <PackageReleaseNotes>Plugins: `plugin remove` is now `plugin uninstall`, to pair with `plugin install`. `remove` still works as an alias.
-Plugins: `Installer.withRemove` is now `Installer.withUninstall`.
-`Installer.withRemove`: use `Installer.withUninstall`. It will be removed before 1.0.
-`Arg.global'` is compiled as `Global`, so other .NET languages can call it. F# code is unaffected.</PackageReleaseNotes>
+    <Version>0.3.1</Version>
+    <PackageReleaseNotes>Plugins: `Plugins.upgrade` and `Plugins.upgradeAll` upgrade managed plugins from code, as `plugin upgrade &lt;name&gt;` and `plugin upgrade --all` do, without printing. Each returns the new `IndexEntry` or a `HandlerError`.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
