@@ -27,7 +27,9 @@ type World =
       /// The lines piped in on stdin.
       Stdin: string list
       /// What `Ports.Launch` does.
-      Launch: string -> string list -> Result<Launched, string> }
+      Launch: string -> string list -> Result<Launched, string>
+      /// What `Ports.Spawn` does.
+      Spawn: LaunchSpec -> Result<Spawned, LaunchFailure> }
 
 /// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
 let world : World =
@@ -41,7 +43,8 @@ let world : World =
       Keys = []
       StdinTty = false
       Stdin = []
-      Launch = fun program _ -> Error(program + ": not available in tests") }
+      Launch = fun program _ -> Error(program + ": not available in tests")
+      Spawn = fun spec -> Error(LaunchFailure.CannotRun(spec.Program, "not available in tests")) }
 
 let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
 
@@ -78,7 +81,9 @@ let ports (w: World) : Ports =
       Now = fun () -> w.Now
       OnResize = Terminal.noResize
       IsWindows = false
-      Launch = w.Launch }
+      Launch = w.Launch
+      Spawn = w.Spawn
+      Ticker = fun _ -> { new System.IDisposable with member _.Dispose() = () } }
 
 /// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
 let options (w: World) : CliOptions =

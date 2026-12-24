@@ -1,0 +1,27 @@
+Run a command under a spinner; its output and exit code are flap's
+
+Usage: flap spin [OPTIONS] <COMMAND>...
+
+Arguments:
+  <COMMAND>...  The command and its arguments; put -- before it when it has
+                flags of its own
+
+Options:
+      --title <TEXT>     The text beside the spinner (default: the command line)
+      --spinner <NAME>   The spinner's frames (ASCII ones with --ascii)
+                         [default: dots] [possible values: dots, dots2, dots3,
+                         line, arrow, ascii, simpleDots, balloon, bounce, star,
+                         grow, toggle, arc, circle, pipe, moon]
+      --show-output      Show the command's stderr above the spinner as it
+                         comes, instead of after it ends
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see a summary with '-h')

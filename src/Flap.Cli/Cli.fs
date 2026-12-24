@@ -3,6 +3,7 @@
 module Flap.Cli.Cli
 
 open Flap
+open Flap.Cli.Activity
 open Flap.Cli.Display
 open Flap.Cli.Meta
 open Flap.Cli.Prompts
@@ -23,6 +24,7 @@ let private root (ports: Ports) : Command =
     |> Command.subcommands (Text.commands ports)
     |> Command.subcommands (Data.commands ports)
     |> Command.subcommands (Highlight.commands ports)
+    |> Command.subcommand (Spin.command ports)
 
 /// The `flap` program over these ports (`Ports.system ()` in `Program.fs`, fakes in tests): the root command,
 /// with the theme chosen by `--theme` or `FLAP_THEME`.
