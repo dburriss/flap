@@ -1,0 +1,43 @@
+.TH "FLAP\-JSON" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-json \- Print JSON from stdin, highlighted
+.SH SYNOPSIS
+\fBflap json\fR [\fIOPTIONS\fR]
+.SH OPTIONS
+.TP
+\fB\-\-pretty\fR
+Lay the JSON out with two spaces per level, one value per line
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

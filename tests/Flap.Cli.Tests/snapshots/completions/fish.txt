@@ -1,0 +1,485 @@
+function __flap_flap_ctx
+    set -l toks (commandline -opc)
+    set -e toks[1]
+    set -l cmd 'flap'
+    set -l pos 0
+    set -l skip 0
+    for w in $toks
+        if test $skip -eq 1
+            set skip 0
+            continue
+        end
+        switch "$cmd,$w"
+            case 'flap,theme'
+                set cmd 'flap__theme'
+                set pos 0
+                continue
+            case 'flap,input'
+                set cmd 'flap__input'
+                set pos 0
+                continue
+            case 'flap,password'
+                set cmd 'flap__password'
+                set pos 0
+                continue
+            case 'flap,confirm'
+                set cmd 'flap__confirm'
+                set pos 0
+                continue
+            case 'flap,toggle'
+                set cmd 'flap__toggle'
+                set pos 0
+                continue
+            case 'flap,choose'
+                set cmd 'flap__choose'
+                set pos 0
+                continue
+            case 'flap,filter'
+                set cmd 'flap__filter'
+                set pos 0
+                continue
+            case 'flap,write'
+                set cmd 'flap__write'
+                set pos 0
+                continue
+            case 'flap,panel'
+                set cmd 'flap__panel'
+                set pos 0
+                continue
+            case 'flap,rule'
+                set cmd 'flap__rule'
+                set pos 0
+                continue
+            case 'flap,banner'
+                set cmd 'flap__banner'
+                set pos 0
+                continue
+            case 'flap,style'
+                set cmd 'flap__style'
+                set pos 0
+                continue
+            case 'flap,format'
+                set cmd 'flap__format'
+                set pos 0
+                continue
+            case 'flap,list'
+                set cmd 'flap__list'
+                set pos 0
+                continue
+            case 'flap,table'
+                set cmd 'flap__table'
+                set pos 0
+                continue
+            case 'flap,tree'
+                set cmd 'flap__tree'
+                set pos 0
+                continue
+            case 'flap,bar'
+                set cmd 'flap__bar'
+                set pos 0
+                continue
+            case 'flap,sparkline'
+                set cmd 'flap__sparkline'
+                set pos 0
+                continue
+            case 'flap,calendar'
+                set cmd 'flap__calendar'
+                set pos 0
+                continue
+            case 'flap,json'
+                set cmd 'flap__json'
+                set pos 0
+                continue
+            case 'flap,yaml'
+                set cmd 'flap__yaml'
+                set pos 0
+                continue
+            case 'flap,markdown'
+                set cmd 'flap__markdown'
+                set pos 0
+                continue
+            case 'flap,spin'
+                set cmd 'flap__spin'
+                set pos 0
+                continue
+            case 'flap,docs'
+                set cmd 'flap__docs'
+                set pos 0
+                continue
+            case 'flap,completions'
+                set cmd 'flap__completions'
+                set pos 0
+                continue
+            case 'flap__theme,list'
+                set cmd 'flap__theme__list'
+                set pos 0
+                continue
+            case 'flap__theme,preview'
+                set cmd 'flap__theme__preview'
+                set pos 0
+                continue
+        end
+        switch "$cmd,$w"
+            case 'flap,--theme' 'flap,--width'
+                set skip 1
+                continue
+            case 'flap__theme,--theme' 'flap__theme,--width'
+                set skip 1
+                continue
+            case 'flap__theme__list,--theme' 'flap__theme__list,--width'
+                set skip 1
+                continue
+            case 'flap__theme__preview,--theme' 'flap__theme__preview,--width'
+                set skip 1
+                continue
+            case 'flap__input,--default' 'flap__input,--placeholder' 'flap__input,--pattern' 'flap__input,--theme' 'flap__input,--width'
+                set skip 1
+                continue
+            case 'flap__password,--theme' 'flap__password,--width'
+                set skip 1
+                continue
+            case 'flap__confirm,--default' 'flap__confirm,--theme' 'flap__confirm,--width'
+                set skip 1
+                continue
+            case 'flap__toggle,--affirmative' 'flap__toggle,--negative' 'flap__toggle,--default' 'flap__toggle,--theme' 'flap__toggle,--width'
+                set skip 1
+                continue
+            case 'flap__choose,--header' 'flap__choose,--limit' 'flap__choose,--height' 'flap__choose,--default' 'flap__choose,--theme' 'flap__choose,--width'
+                set skip 1
+                continue
+            case 'flap__filter,--header' 'flap__filter,--limit' 'flap__filter,--height' 'flap__filter,--default' 'flap__filter,--theme' 'flap__filter,--width'
+                set skip 1
+                continue
+            case 'flap__write,--default' 'flap__write,--extension' 'flap__write,--theme' 'flap__write,--width'
+                set skip 1
+                continue
+            case 'flap__panel,--title' 'flap__panel,--subtitle' 'flap__panel,--border' 'flap__panel,--padding' 'flap__panel,--theme' 'flap__panel,--width'
+                set skip 1
+                continue
+            case 'flap__rule,--title' 'flap__rule,--align' 'flap__rule,--theme' 'flap__rule,--width'
+                set skip 1
+                continue
+            case 'flap__banner,--font' 'flap__banner,--theme' 'flap__banner,--width'
+                set skip 1
+                continue
+            case 'flap__style,--fg' 'flap__style,--bg' 'flap__style,--theme' 'flap__style,--width'
+                set skip 1
+                continue
+            case 'flap__format,--theme' 'flap__format,--width'
+                set skip 1
+                continue
+            case 'flap__list,--style' 'flap__list,--theme' 'flap__list,--width'
+                set skip 1
+                continue
+            case 'flap__table,--sep' 'flap__table,--border' 'flap__table,--theme' 'flap__table,--width'
+                set skip 1
+                continue
+            case 'flap__tree,--guide' 'flap__tree,--theme' 'flap__tree,--width'
+                set skip 1
+                continue
+            case 'flap__bar,--title' 'flap__bar,--max' 'flap__bar,--theme' 'flap__bar,--width'
+                set skip 1
+                continue
+            case 'flap__sparkline,--theme' 'flap__sparkline,--width'
+                set skip 1
+                continue
+            case 'flap__calendar,--month' 'flap__calendar,--highlight' 'flap__calendar,--week-start' 'flap__calendar,--theme' 'flap__calendar,--width'
+                set skip 1
+                continue
+            case 'flap__json,--theme' 'flap__json,--width'
+                set skip 1
+                continue
+            case 'flap__yaml,--theme' 'flap__yaml,--width'
+                set skip 1
+                continue
+            case 'flap__markdown,--theme' 'flap__markdown,--width'
+                set skip 1
+                continue
+            case 'flap__spin,--title' 'flap__spin,--spinner' 'flap__spin,--theme' 'flap__spin,--width'
+                set skip 1
+                continue
+            case 'flap__docs,--format' 'flap__docs,--theme' 'flap__docs,--width'
+                set skip 1
+                continue
+            case 'flap__completions,--theme' 'flap__completions,--width'
+                set skip 1
+                continue
+        end
+        if not string match -q -- '-*' $w
+            set pos (math $pos + 1)
+        end
+    end
+    test "$cmd" = $argv[1]; or return 1
+    set -q argv[2]; or return 0
+    test $skip -eq 0; or return 1
+    string match -q -- '-*' (commandline -ct); and return 1
+    test $pos -ge $argv[2]; or return 1
+    test "$argv[3]" = inf; or test $pos -le $argv[3]
+end
+complete -c flap -n '__flap_flap_ctx flap' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap' -s V -l version -d 'Print version'
+complete -c flap -n '__flap_flap_ctx flap' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'theme' -d 'List the colour themes, or preview them'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'input' -d 'Ask for a line of text and print it'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'password' -d 'Ask for a secret without showing it, and print it'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'confirm' -d 'Ask a yes/no question: exit 0 for yes, 1 for no'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'toggle' -d 'Choose between two labels and print the chosen one'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'choose' -d 'Choose an item from a list (arguments, or lines on stdin) and print it'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'filter' -d 'Type to narrow a list (arguments, or lines on stdin), then choose and print an item'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'write' -d 'Ask for multi-line text in your editor and print it'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'panel' -d 'Draw text in a box, with an optional title and subtitle'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'rule' -d 'Draw a line across the width, with an optional title'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'banner' -d 'Draw text as large letters (FIGlet)'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'style' -d 'Draw text in a colour and with text attributes'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'format' -d 'Print text with Flap.Console markup, such as [bold red]alert[/]'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'list' -d 'Draw one item per line as a list'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'table' -d 'Draw rows from stdin (CSV by default) as a table'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'tree' -d 'Draw indented lines (spaces or tabs) as a tree'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'bar' -d 'Draw \'label value\' lines as a bar chart'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'sparkline' -d 'Draw numbers as a one-line sparkline'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'calendar' -d 'Draw a month, marking today and chosen days'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'json' -d 'Print JSON from stdin, highlighted'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'yaml' -d 'Print YAML from stdin, highlighted'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'markdown' -d 'Print Markdown from stdin, highlighted'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'spin' -d 'Run a command under a spinner; its output and exit code are flap\'s'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'docs' -d 'Print the reference for flap: Markdown (default), a man page or the command tree as JSON'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'completions' -d 'Generate the autocompletion script for the specified shell'
+complete -c flap -n '__flap_flap_ctx flap__theme' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__theme' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__theme' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__theme' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__theme' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__theme' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__theme' -f -a 'list' -d 'List the theme names, one per line'
+complete -c flap -n '__flap_flap_ctx flap__theme' -f -a 'preview' -d 'Draw a sample in one theme, or in every theme'
+complete -c flap -n '__flap_flap_ctx flap__theme__list' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__theme__list' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__theme__list' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__theme__list' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__theme__list' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__theme__list' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__theme__preview' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__theme__preview' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__theme__preview' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__theme__preview' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__theme__preview' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__theme__preview' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__theme__preview 0 0' -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__input' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__input' -l default -d 'The answer to take on an empty answer, and with nobody to ask' -r
+complete -c flap -n '__flap_flap_ctx flap__input' -l placeholder -d 'A hint shown while nothing is typed' -r
+complete -c flap -n '__flap_flap_ctx flap__input' -l pattern -d 'Accept only an answer the regular expression matches as a whole (the default too)' -r
+complete -c flap -n '__flap_flap_ctx flap__input' -l required -d 'Reject an empty answer'
+complete -c flap -n '__flap_flap_ctx flap__input' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__input' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__input' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__input' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__input' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__input' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__input' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__password' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__password' -l confirm -d 'Ask a second time and require both answers to match'
+complete -c flap -n '__flap_flap_ctx flap__password' -l required -d 'Reject an empty answer'
+complete -c flap -n '__flap_flap_ctx flap__password' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__password' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__password' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__password' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__password' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__password' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__password' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l default -d 'The answer Enter takes (no when not given), and the answer with nobody to ask' -r -f -a '(printf "%s\\n" "yes" "no")'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l affirmative -d 'The first label' -r
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l negative -d 'The second label' -r
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l default -d 'The label highlighted first, and the answer with nobody to ask' -r
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__choose' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l header -d 'The question shown above the list' -r
+complete -c flap -n '__flap_flap_ctx flap__choose' -l multi -d 'Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l limit -d 'With --multi, the most items that can be chosen' -r
+complete -c flap -n '__flap_flap_ctx flap__choose' -l height -d 'How many rows of the list to show at once (default: 7)' -r
+complete -c flap -n '__flap_flap_ctx flap__choose' -l default -d 'The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected' -r
+complete -c flap -n '__flap_flap_ctx flap__choose' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__choose' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__filter' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l header -d 'The question shown above the list' -r
+complete -c flap -n '__flap_flap_ctx flap__filter' -l multi -d 'Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l limit -d 'With --multi, the most items that can be chosen' -r
+complete -c flap -n '__flap_flap_ctx flap__filter' -l height -d 'How many rows of the list to show at once (default: 7)' -r
+complete -c flap -n '__flap_flap_ctx flap__filter' -l default -d 'The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected' -r
+complete -c flap -n '__flap_flap_ctx flap__filter' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__filter' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__write' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__write' -l default -d 'The text the editor starts with, and the answer with nobody to ask' -r
+complete -c flap -n '__flap_flap_ctx flap__write' -l extension -d 'The temp file\'s extension (md or .md), so the editor picks the right syntax' -r
+complete -c flap -n '__flap_flap_ctx flap__write' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__write' -l answers-from-stdin -d 'Take all of stdin, up to its end, as the answer, instead of opening the editor'
+complete -c flap -n '__flap_flap_ctx flap__write' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__write' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__write' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__write' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__write' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__panel' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__panel' -l title -d 'Text set into the top edge' -r
+complete -c flap -n '__flap_flap_ctx flap__panel' -l subtitle -d 'Text set into the bottom edge' -r
+complete -c flap -n '__flap_flap_ctx flap__panel' -l border -d 'The frame (default: rounded)' -r -f -a '(printf "%s\\n" "rounded" "heavy" "double" "minimal" "horizontal")'
+complete -c flap -n '__flap_flap_ctx flap__panel' -l padding -d 'Spaces between the text and the frame on each side (default: 1)' -r
+complete -c flap -n '__flap_flap_ctx flap__panel' -l expand -d 'Draw the panel as wide as the terminal, not only as wide as its text'
+complete -c flap -n '__flap_flap_ctx flap__panel' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__panel' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__panel' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__panel' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__panel' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__rule' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__rule' -l title -d 'Text set into the line' -r
+complete -c flap -n '__flap_flap_ctx flap__rule' -l align -d 'Where the title sits on the line (default: centre)' -r -f -a '(printf "%s\\n" "left" "centre" "right")'
+complete -c flap -n '__flap_flap_ctx flap__rule' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__rule' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__rule' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__rule' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__rule' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__banner' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__banner' -l font -d 'The FIGlet font (default: the one that suits the theme)' -r -f -a '(printf "%s\\n" "standard" "small" "mini" "digital" "lean" "big" "script" "slant" "banner")'
+complete -c flap -n '__flap_flap_ctx flap__banner' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__banner' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__banner' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__banner' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__banner' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__style' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__style' -l fg -d 'Foreground colour: a name, hex (#ff8800) or ansi256:N' -r
+complete -c flap -n '__flap_flap_ctx flap__style' -l bg -d 'Background colour: a name, hex (#ff8800) or ansi256:N' -r
+complete -c flap -n '__flap_flap_ctx flap__style' -l bold -d 'Bold text'
+complete -c flap -n '__flap_flap_ctx flap__style' -l dim -d 'Dimmed text'
+complete -c flap -n '__flap_flap_ctx flap__style' -l italic -d 'Italic text'
+complete -c flap -n '__flap_flap_ctx flap__style' -l underline -d 'Underlined text'
+complete -c flap -n '__flap_flap_ctx flap__style' -l inverse -d 'Swap the foreground and background'
+complete -c flap -n '__flap_flap_ctx flap__style' -l strike -d 'Struck-through text'
+complete -c flap -n '__flap_flap_ctx flap__style' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__style' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__style' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__style' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__style' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__format' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__format' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__format' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__format' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__format' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__format' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__list' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__list' -l style -d 'The marker: bullet (default), dash, star, number, alpha or roman' -r -f -a '(printf "%s\\n" "bullet" "dash" "star" "number" "alpha" "roman")'
+complete -c flap -n '__flap_flap_ctx flap__list' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__list' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__list' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__list' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__list' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__table' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__table' -l tsv -d 'Fields are separated by tabs, not commas'
+complete -c flap -n '__flap_flap_ctx flap__table' -l sep -d 'The field separator (default: comma). A space or tab splits on runs of whitespace; one character may quote fields, as in CSV' -r
+complete -c flap -n '__flap_flap_ctx flap__table' -l no-header -d 'The first row is data, not column names'
+complete -c flap -n '__flap_flap_ctx flap__table' -l border -d 'The frame (default: rounded)' -r -f -a '(printf "%s\\n" "rounded" "heavy" "double" "minimal" "horizontal" "none")'
+complete -c flap -n '__flap_flap_ctx flap__table' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__table' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__table' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__table' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__table' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__tree' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__tree' -l guide -d 'The guide lines (default: unicode)' -r -f -a '(printf "%s\\n" "unicode" "rounded" "heavy" "double" "compact" "ascii")'
+complete -c flap -n '__flap_flap_ctx flap__tree' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__tree' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__tree' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__tree' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__tree' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__bar' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__bar' -l title -d 'A line above the chart' -r
+complete -c flap -n '__flap_flap_ctx flap__bar' -l max -d 'The value a full bar stands for (default: the largest value)' -r
+complete -c flap -n '__flap_flap_ctx flap__bar' -l vertical -d 'Draw columns growing up, not bars across'
+complete -c flap -n '__flap_flap_ctx flap__bar' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__bar' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__bar' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__bar' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__bar' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__sparkline' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__sparkline' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__sparkline' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__sparkline' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__sparkline' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__sparkline' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l month -d 'The month to draw (default: the current month)' -r
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l highlight -d 'A day to mark, shown as [ ]; repeat for several' -r
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l week-start -d 'The day a week starts on (default: monday)' -r -f -a '(printf "%s\\n" "monday" "sunday")'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l week-numbers -d 'Show ISO week numbers'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__calendar' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__json' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__json' -l pretty -d 'Lay the JSON out with two spaces per level, one value per line'
+complete -c flap -n '__flap_flap_ctx flap__json' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__json' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__json' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__json' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__json' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__yaml' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__yaml' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__yaml' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__yaml' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__yaml' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__yaml' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__markdown' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__markdown' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__markdown' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__markdown' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__markdown' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__markdown' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__spin' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l title -d 'The text beside the spinner (default: the command line)' -r
+complete -c flap -n '__flap_flap_ctx flap__spin' -l spinner -d 'The spinner\'s frames (ASCII ones with --ascii)' -r -f -a '(printf "%s\\n" "dots" "dots2" "dots3" "line" "arrow" "ascii" "simpleDots" "balloon" "bounce" "star" "grow" "toggle" "arc" "circle" "pipe" "moon")'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l show-output -d 'Show the command\'s stderr above the spinner as it comes, instead of after it ends'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__spin' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__docs' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__docs' -l format -d 'markdown: one Markdown document (default); man: a man page; json: the command tree as JSON' -r -f -a '(printf "%s\\n" "markdown" "man" "json")'
+complete -c flap -n '__flap_flap_ctx flap__docs' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__docs' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__docs' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__docs' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__docs' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__completions' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__completions' -l instructions -d 'Print how to install the script instead of the script'
+complete -c flap -n '__flap_flap_ctx flap__completions' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__completions' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__completions' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__completions' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__completions' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__completions 0 0' -f -a '(printf "%s\\t%s\\n" "bash" "Bash 4.1 or newer" "zsh" "Zsh" "fish" "Fish" "powershell" "PowerShell 5.1 or newer, and pwsh" "nushell" "Nushell" "elvish" "Elvish 0.18 or newer")'

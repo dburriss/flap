@@ -10,7 +10,7 @@ open Flap.Cli.Prompts
 
 /// The root command with its global options. Command groups are added here as they are built, each given the
 /// ports.
-let private root (ports: Ports) : Command =
+let private root (ports: Ports) (app: unit -> App) : Command =
     Global.args
     |> List.fold (fun cmd arg -> cmd |> Command.arg arg) (
         Command.create "flap"
@@ -25,11 +25,13 @@ let private root (ports: Ports) : Command =
     |> Command.subcommands (Data.commands ports)
     |> Command.subcommands (Highlight.commands ports)
     |> Command.subcommand (Spin.command ports)
+    |> Command.subcommand (DocsCmd.command ports app)
 
 /// The `flap` program over these ports (`Ports.system ()` in `Program.fs`, fakes in tests): the root command,
-/// with the theme chosen by `--theme` or `FLAP_THEME`.
-let app (ports: Ports) : App =
-    root ports
+/// with the theme chosen by `--theme` or `FLAP_THEME`, and `completions SHELL` for the shells Flap writes.
+let rec app (ports: Ports) : App =
+    root ports (fun () -> app ports)
     |> App.ofCommand
+    |> App.withCompletionCommandWith (CompletionOptions.named "completions")
     |> App.themeFlag Global.Option.theme
     |> App.themeFromEnv Global.Variable.theme

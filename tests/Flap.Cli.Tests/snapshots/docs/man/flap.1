@@ -1,0 +1,118 @@
+.TH "FLAP" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap \- Prompts, tables, panels and spinners for shell scripts
+.SH SYNOPSIS
+\fBflap\fR [\fIOPTIONS\fR] [COMMAND]
+.SH OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH SUBCOMMANDS
+.TP
+\fBflap\-theme\fR(1)
+List the colour themes, or preview them
+.TP
+\fBflap\-input\fR(1)
+Ask for a line of text and print it
+.TP
+\fBflap\-password\fR(1)
+Ask for a secret without showing it, and print it
+.TP
+\fBflap\-confirm\fR(1)
+Ask a yes/no question: exit 0 for yes, 1 for no
+.TP
+\fBflap\-toggle\fR(1)
+Choose between two labels and print the chosen one
+.TP
+\fBflap\-choose\fR(1)
+Choose an item from a list (arguments, or lines on stdin) and print it
+.TP
+\fBflap\-filter\fR(1)
+Type to narrow a list (arguments, or lines on stdin), then choose and print an item
+.TP
+\fBflap\-write\fR(1)
+Ask for multi-line text in your editor and print it
+.TP
+\fBflap\-panel\fR(1)
+Draw text in a box, with an optional title and subtitle
+.TP
+\fBflap\-rule\fR(1)
+Draw a line across the width, with an optional title
+.TP
+\fBflap\-banner\fR(1)
+Draw text as large letters (FIGlet)
+.TP
+\fBflap\-style\fR(1)
+Draw text in a colour and with text attributes
+.TP
+\fBflap\-format\fR(1)
+Print text with Flap.Console markup, such as [bold red]alert[/]
+.TP
+\fBflap\-list\fR(1)
+Draw one item per line as a list
+.TP
+\fBflap\-table\fR(1)
+Draw rows from stdin (CSV by default) as a table
+.TP
+\fBflap\-tree\fR(1)
+Draw indented lines (spaces or tabs) as a tree
+.TP
+\fBflap\-bar\fR(1)
+Draw 'label value' lines as a bar chart
+.TP
+\fBflap\-sparkline\fR(1)
+Draw numbers as a one-line sparkline
+.TP
+\fBflap\-calendar\fR(1)
+Draw a month, marking today and chosen days
+.TP
+\fBflap\-json\fR(1)
+Print JSON from stdin, highlighted
+.TP
+\fBflap\-yaml\fR(1)
+Print YAML from stdin, highlighted
+.TP
+\fBflap\-markdown\fR(1)
+Print Markdown from stdin, highlighted
+.TP
+\fBflap\-spin\fR(1)
+Run a command under a spinner; its output and exit code are flap's
+.TP
+\fBflap\-docs\fR(1)
+Print the reference for flap: Markdown (default), a man page or the command tree as JSON
+.TP
+\fBflap\-completions\fR(1)
+Generate the autocompletion script for the specified shell
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\-theme\fR(1), \fBflap\-input\fR(1), \fBflap\-password\fR(1), \fBflap\-confirm\fR(1), \fBflap\-toggle\fR(1), \fBflap\-choose\fR(1), \fBflap\-filter\fR(1), \fBflap\-write\fR(1), \fBflap\-panel\fR(1), \fBflap\-rule\fR(1), \fBflap\-banner\fR(1), \fBflap\-style\fR(1), \fBflap\-format\fR(1), \fBflap\-list\fR(1), \fBflap\-table\fR(1), \fBflap\-tree\fR(1), \fBflap\-bar\fR(1), \fBflap\-sparkline\fR(1), \fBflap\-calendar\fR(1), \fBflap\-json\fR(1), \fBflap\-yaml\fR(1), \fBflap\-markdown\fR(1), \fBflap\-spin\fR(1), \fBflap\-docs\fR(1), \fBflap\-completions\fR(1)

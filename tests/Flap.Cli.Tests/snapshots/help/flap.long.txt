@@ -3,32 +3,36 @@ Prompts, tables, panels and spinners for shell scripts
 Usage: flap [OPTIONS] [COMMAND]
 
 Commands:
-  theme      List the colour themes, or preview them
-  input      Ask for a line of text and print it
-  password   Ask for a secret without showing it, and print it
-  confirm    Ask a yes/no question: exit 0 for yes, 1 for no
-  toggle     Choose between two labels and print the chosen one
-  choose     Choose an item from a list (arguments, or lines on stdin) and print
-             it
-  filter     Type to narrow a list (arguments, or lines on stdin), then choose
-             and print an item
-  write      Ask for multi-line text in your editor and print it
-  panel      Draw text in a box, with an optional title and subtitle
-  rule       Draw a line across the width, with an optional title
-  banner     Draw text as large letters (FIGlet)
-  style      Draw text in a colour and with text attributes
-  format     Print text with Flap.Console markup, such as [bold red]alert[/]
-  list       Draw one item per line as a list
-  table      Draw rows from stdin (CSV by default) as a table
-  tree       Draw indented lines (spaces or tabs) as a tree
-  bar        Draw 'label value' lines as a bar chart
-  sparkline  Draw numbers as a one-line sparkline
-  calendar   Draw a month, marking today and chosen days
-  json       Print JSON from stdin, highlighted
-  yaml       Print YAML from stdin, highlighted
-  markdown   Print Markdown from stdin, highlighted
-  spin       Run a command under a spinner; its output and exit code are flap's
-  help       Print this message or the help of the given subcommand(s)
+  theme        List the colour themes, or preview them
+  input        Ask for a line of text and print it
+  password     Ask for a secret without showing it, and print it
+  confirm      Ask a yes/no question: exit 0 for yes, 1 for no
+  toggle       Choose between two labels and print the chosen one
+  choose       Choose an item from a list (arguments, or lines on stdin) and
+               print it
+  filter       Type to narrow a list (arguments, or lines on stdin), then choose
+               and print an item
+  write        Ask for multi-line text in your editor and print it
+  panel        Draw text in a box, with an optional title and subtitle
+  rule         Draw a line across the width, with an optional title
+  banner       Draw text as large letters (FIGlet)
+  style        Draw text in a colour and with text attributes
+  format       Print text with Flap.Console markup, such as [bold red]alert[/]
+  list         Draw one item per line as a list
+  table        Draw rows from stdin (CSV by default) as a table
+  tree         Draw indented lines (spaces or tabs) as a tree
+  bar          Draw 'label value' lines as a bar chart
+  sparkline    Draw numbers as a one-line sparkline
+  calendar     Draw a month, marking today and chosen days
+  json         Print JSON from stdin, highlighted
+  yaml         Print YAML from stdin, highlighted
+  markdown     Print Markdown from stdin, highlighted
+  spin         Run a command under a spinner; its output and exit code are
+               flap's
+  docs         Print the reference for flap: Markdown (default), a man page or
+               the command tree as JSON
+  completions  Generate the autocompletion script for the specified shell
+  help         Print this message or the help of the given subcommand(s)
 
 Options:
       --theme <NAME>     The colour theme of the output (env FLAP_THEME; an

@@ -1,0 +1,53 @@
+.TH "FLAP\-SPIN" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-spin \- Run a command under a spinner; its output and exit code are flap's
+.SH SYNOPSIS
+\fBflap spin\fR [\fIOPTIONS\fR] <\fICOMMAND\fR>...
+.SH ARGUMENTS
+.TP
+\fI<COMMAND>...\fR
+The command and its arguments; put -- before it when it has flags of its own [required]
+.SH OPTIONS
+.TP
+\fB\-\-title\fR \fI<TEXT>\fR
+The text beside the spinner (default: the command line)
+.TP
+\fB\-\-spinner\fR \fI<NAME>\fR
+The spinner's frames (ASCII ones with --ascii) [default: dots] [possible values: dots, dots2, dots3, line, arrow, ascii, simpleDots, balloon, bounce, star, grow, toggle, arc, circle, pipe, moon]
+.TP
+\fB\-\-show\-output\fR
+Show the command's stderr above the spinner as it comes, instead of after it ends
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

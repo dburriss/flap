@@ -1,0 +1,62 @@
+.TH "FLAP\-INPUT" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-input \- Ask for a line of text and print it
+.SH SYNOPSIS
+\fBflap input\fR [\fIOPTIONS\fR] [<\fIQUESTION\fR>]
+.SH ARGUMENTS
+.TP
+\fI<QUESTION>\fR
+The question to ask [default: Input]
+.SH OPTIONS
+.TP
+\fB\-\-default\fR \fI<TEXT>\fR
+The answer to take on an empty answer, and with nobody to ask
+.TP
+\fB\-\-placeholder\fR \fI<TEXT>\fR
+A hint shown while nothing is typed
+.TP
+\fB\-\-pattern\fR \fI<REGEX>\fR
+Accept only an answer the regular expression matches as a whole (the default too)
+.TP
+\fB\-\-required\fR
+Reject an empty answer
+.TP
+\fB\-\-fail\-if\-no\-tty\fR
+With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+.TP
+\fB\-\-answers\-from\-stdin\fR
+Read the answer from stdin, one line per question, instead of asking
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

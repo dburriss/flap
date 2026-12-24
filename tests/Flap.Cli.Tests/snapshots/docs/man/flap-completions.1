@@ -1,0 +1,110 @@
+.TH "FLAP\-COMPLETIONS" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-completions \- Generate the autocompletion script for the specified shell
+.SH SYNOPSIS
+\fBflap completions\fR [\fIOPTIONS\fR] <\fISHELL\fR>
+.SH DESCRIPTION
+Generate the autocompletion script for the specified shell
+.PP
+Installing:
+  bash:
+    # Bash: add this line to ~/.bashrc to load the completions in every session
+    eval "$(flap completions bash)"
+.PP
+# or install the script once (needs the bash-completion package)
+    mkdir -p ~/.local/share/bash-completion/completions
+    flap completions bash > ~/.local/share/bash-completion/completions/flap
+.PP
+zsh:
+    # Zsh: add this line to ~/.zshrc, after compinit, to load the completions in every session
+    source <(flap completions zsh)
+.PP
+# or install the script into a directory on your $fpath (and run compinit)
+    mkdir -p ~/.zfunc
+    flap completions zsh > ~/.zfunc/_flap
+    # then add to ~/.zshrc before compinit:  fpath=(~/.zfunc $fpath)
+.PP
+fish:
+    # Fish: install the script once
+    mkdir -p ~/.config/fish/completions
+    flap completions fish > ~/.config/fish/completions/flap.fish
+.PP
+# or add this line to ~/.config/fish/config.fish
+    flap completions fish | source
+.PP
+powershell:
+    # PowerShell: add this line to your profile (open it with: notepad $PROFILE)
+    flap completions powershell | Out-String | Invoke-Expression
+.PP
+nushell:
+    # Nushell: save the script, then load it from your config (open it with: config nu)
+    mkdir ($nu.default-config-dir | path join completions)
+    flap completions nushell | save -f ($nu.default-config-dir | path join completions flap.nu)
+    # add to config.nu:
+    source ($nu.default-config-dir | path join completions flap.nu)
+.PP
+elvish:
+    # Elvish: add this line to ~/.config/elvish/rc.elv (open it with: vi ~/.config/elvish/rc.elv)
+    eval (flap completions elvish | slurp)
+.SH ARGUMENTS
+.TP
+\fI<SHELL>\fR
+The shell to generate the script for [required]
+.RS
+.TP
+\fBbash\fR
+Bash 4.1 or newer
+.TP
+\fBzsh\fR
+Zsh
+.TP
+\fBfish\fR
+Fish
+.TP
+\fBpowershell\fR
+PowerShell 5.1 or newer, and pwsh
+.TP
+\fBnushell\fR
+Nushell
+.TP
+\fBelvish\fR
+Elvish 0.18 or newer
+.RE
+.SH OPTIONS
+.TP
+\fB\-\-instructions\fR
+Print how to install the script instead of the script
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

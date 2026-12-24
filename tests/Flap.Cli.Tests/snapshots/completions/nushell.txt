@@ -1,0 +1,407 @@
+def "nu-complete flap theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Prompts, tables, panels and spinners for shell scripts
+export extern "flap" [
+    --help (-h) # Print help (see more with '--help')
+    --version (-V) # Print version
+    --theme: string@"nu-complete flap theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap theme theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# List the colour themes, or preview them
+export extern "flap theme" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap theme theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap theme list theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# List the theme names, one per line
+export extern "flap theme list" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap theme list theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap theme preview theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+def "nu-complete flap theme preview name" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw a sample in one theme, or in every theme
+export extern "flap theme preview" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap theme preview theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    name?: string@"nu-complete flap theme preview name" # The theme to preview (default: every theme)
+]
+
+def "nu-complete flap input theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Ask for a line of text and print it
+export extern "flap input" [
+    --help (-h) # Print help (see more with '--help')
+    --default: string # The answer to take on an empty answer, and with nobody to ask
+    --placeholder: string # A hint shown while nothing is typed
+    --pattern: string # Accept only an answer the regular expression matches as a whole (the default too)
+    --required # Reject an empty answer
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --theme: string@"nu-complete flap input theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    question?: string # The question to ask
+]
+
+def "nu-complete flap password theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Ask for a secret without showing it, and print it
+export extern "flap password" [
+    --help (-h) # Print help (see more with '--help')
+    --confirm # Ask a second time and require both answers to match
+    --required # Reject an empty answer
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --theme: string@"nu-complete flap password theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    question?: string # The question to ask
+]
+
+def "nu-complete flap confirm default" [] { [ "yes" "no" ] }
+def "nu-complete flap confirm theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Ask a yes/no question: exit 0 for yes, 1 for no
+export extern "flap confirm" [
+    --help (-h) # Print help (see more with '--help')
+    --default: string@"nu-complete flap confirm default" # The answer Enter takes (no when not given), and the answer with nobody to ask
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --theme: string@"nu-complete flap confirm theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    question?: string # The question to ask
+]
+
+def "nu-complete flap toggle theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Choose between two labels and print the chosen one
+export extern "flap toggle" [
+    --help (-h) # Print help (see more with '--help')
+    --affirmative: string # The first label
+    --negative: string # The second label
+    --default: string # The label highlighted first, and the answer with nobody to ask
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --theme: string@"nu-complete flap toggle theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    question?: string # The question to ask
+]
+
+def "nu-complete flap choose theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Choose an item from a list (arguments, or lines on stdin) and print it
+export extern "flap choose" [
+    --help (-h) # Print help (see more with '--help')
+    --header: string # The question shown above the list
+    --multi # Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+    --limit: string # With --multi, the most items that can be chosen
+    --height: string # How many rows of the list to show at once (default: 7)
+    --default: string # The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --theme: string@"nu-complete flap choose theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...items: string # The items to choose from (default: the lines on stdin)
+]
+
+def "nu-complete flap filter theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Type to narrow a list (arguments, or lines on stdin), then choose and print an item
+export extern "flap filter" [
+    --help (-h) # Print help (see more with '--help')
+    --header: string # The question shown above the list
+    --multi # Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+    --limit: string # With --multi, the most items that can be chosen
+    --height: string # How many rows of the list to show at once (default: 7)
+    --default: string # The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --theme: string@"nu-complete flap filter theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...items: string # The items to choose from (default: the lines on stdin)
+]
+
+def "nu-complete flap write theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Ask for multi-line text in your editor and print it
+export extern "flap write" [
+    --help (-h) # Print help (see more with '--help')
+    --default: string # The text the editor starts with, and the answer with nobody to ask
+    --extension: string # The temp file's extension (md or .md), so the editor picks the right syntax
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --answers-from-stdin # Take all of stdin, up to its end, as the answer, instead of opening the editor
+    --theme: string@"nu-complete flap write theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    question?: string # The question to ask
+]
+
+def "nu-complete flap panel border" [] { [ "rounded" "heavy" "double" "minimal" "horizontal" ] }
+def "nu-complete flap panel theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw text in a box, with an optional title and subtitle
+export extern "flap panel" [
+    --help (-h) # Print help (see more with '--help')
+    --title: string # Text set into the top edge
+    --subtitle: string # Text set into the bottom edge
+    --border: string@"nu-complete flap panel border" # The frame (default: rounded)
+    --padding: string # Spaces between the text and the frame on each side (default: 1)
+    --expand # Draw the panel as wide as the terminal, not only as wide as its text
+    --theme: string@"nu-complete flap panel theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The text, one argument per line (default: the lines on stdin)
+]
+
+def "nu-complete flap rule align" [] { [ "left" "centre" "right" ] }
+def "nu-complete flap rule theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw a line across the width, with an optional title
+export extern "flap rule" [
+    --help (-h) # Print help (see more with '--help')
+    --title: string # Text set into the line
+    --align: string@"nu-complete flap rule align" # Where the title sits on the line (default: centre)
+    --theme: string@"nu-complete flap rule theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap banner font" [] { [ "standard" "small" "mini" "digital" "lean" "big" "script" "slant" "banner" ] }
+def "nu-complete flap banner theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw text as large letters (FIGlet)
+export extern "flap banner" [
+    --help (-h) # Print help (see more with '--help')
+    --font: string@"nu-complete flap banner font" # The FIGlet font (default: the one that suits the theme)
+    --theme: string@"nu-complete flap banner theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The text, one argument per line (default: the lines on stdin)
+]
+
+def "nu-complete flap style theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw text in a colour and with text attributes
+export extern "flap style" [
+    --help (-h) # Print help (see more with '--help')
+    --fg: string # Foreground colour: a name, hex (#ff8800) or ansi256:N
+    --bg: string # Background colour: a name, hex (#ff8800) or ansi256:N
+    --bold # Bold text
+    --dim # Dimmed text
+    --italic # Italic text
+    --underline # Underlined text
+    --inverse # Swap the foreground and background
+    --strike # Struck-through text
+    --theme: string@"nu-complete flap style theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The text, one argument per line (default: the lines on stdin)
+]
+
+def "nu-complete flap format theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Print text with Flap.Console markup, such as [bold red]alert[/]
+export extern "flap format" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap format theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The text, one argument per line (default: the lines on stdin)
+]
+
+def "nu-complete flap list style" [] { [ "bullet" "dash" "star" "number" "alpha" "roman" ] }
+def "nu-complete flap list theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw one item per line as a list
+export extern "flap list" [
+    --help (-h) # Print help (see more with '--help')
+    --style: string@"nu-complete flap list style" # The marker: bullet (default), dash, star, number, alpha or roman
+    --theme: string@"nu-complete flap list theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The text, one argument per line (default: the lines on stdin)
+]
+
+def "nu-complete flap table border" [] { [ "rounded" "heavy" "double" "minimal" "horizontal" "none" ] }
+def "nu-complete flap table theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw rows from stdin (CSV by default) as a table
+export extern "flap table" [
+    --help (-h) # Print help (see more with '--help')
+    --tsv # Fields are separated by tabs, not commas
+    --sep: string # The field separator (default: comma). A space or tab splits on runs of whitespace; one character may quote fields, as in CSV
+    --no-header # The first row is data, not column names
+    --border: string@"nu-complete flap table border" # The frame (default: rounded)
+    --theme: string@"nu-complete flap table theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap tree guide" [] { [ "unicode" "rounded" "heavy" "double" "compact" "ascii" ] }
+def "nu-complete flap tree theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw indented lines (spaces or tabs) as a tree
+export extern "flap tree" [
+    --help (-h) # Print help (see more with '--help')
+    --guide: string@"nu-complete flap tree guide" # The guide lines (default: unicode)
+    --theme: string@"nu-complete flap tree theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The indented lines, one argument per line (default: the lines on stdin)
+]
+
+def "nu-complete flap bar theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw 'label value' lines as a bar chart
+export extern "flap bar" [
+    --help (-h) # Print help (see more with '--help')
+    --title: string # A line above the chart
+    --max: string # The value a full bar stands for (default: the largest value)
+    --vertical # Draw columns growing up, not bars across
+    --theme: string@"nu-complete flap bar theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # Lines of 'label value', 'label,value' or label and value split by a tab (default: the lines on stdin)
+]
+
+def "nu-complete flap sparkline theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw numbers as a one-line sparkline
+export extern "flap sparkline" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap sparkline theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...numbers: string # The numbers, separated by spaces or commas (default: those on stdin, spaces, commas or lines)
+]
+
+def "nu-complete flap calendar week-start" [] { [ "monday" "sunday" ] }
+def "nu-complete flap calendar theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw a month, marking today and chosen days
+export extern "flap calendar" [
+    --help (-h) # Print help (see more with '--help')
+    --month: string # The month to draw (default: the current month)
+    --highlight: string # A day to mark, shown as [ ]; repeat for several
+    --week-start: string@"nu-complete flap calendar week-start" # The day a week starts on (default: monday)
+    --week-numbers # Show ISO week numbers
+    --theme: string@"nu-complete flap calendar theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap json theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Print JSON from stdin, highlighted
+export extern "flap json" [
+    --help (-h) # Print help (see more with '--help')
+    --pretty # Lay the JSON out with two spaces per level, one value per line
+    --theme: string@"nu-complete flap json theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap yaml theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Print YAML from stdin, highlighted
+export extern "flap yaml" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap yaml theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap markdown theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Print Markdown from stdin, highlighted
+export extern "flap markdown" [
+    --help (-h) # Print help (see more with '--help')
+    --theme: string@"nu-complete flap markdown theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap spin spinner" [] { [ "dots" "dots2" "dots3" "line" "arrow" "ascii" "simpleDots" "balloon" "bounce" "star" "grow" "toggle" "arc" "circle" "pipe" "moon" ] }
+def "nu-complete flap spin theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Run a command under a spinner; its output and exit code are flap's
+export extern "flap spin" [
+    --help (-h) # Print help (see more with '--help')
+    --title: string # The text beside the spinner (default: the command line)
+    --spinner: string@"nu-complete flap spin spinner" # The spinner's frames (ASCII ones with --ascii)
+    --show-output # Show the command's stderr above the spinner as it comes, instead of after it ends
+    --theme: string@"nu-complete flap spin theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...command: string # The command and its arguments; put -- before it when it has flags of its own
+]
+
+def "nu-complete flap docs format" [] { [ "markdown" "man" "json" ] }
+def "nu-complete flap docs theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Print the reference for flap: Markdown (default), a man page or the command tree as JSON
+export extern "flap docs" [
+    --help (-h) # Print help (see more with '--help')
+    --format: string@"nu-complete flap docs format" # markdown: one Markdown document (default); man: a man page; json: the command tree as JSON
+    --theme: string@"nu-complete flap docs theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap completions theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+def "nu-complete flap completions shell" [] { [ { value: "bash", description: "Bash 4.1 or newer" } { value: "zsh", description: "Zsh" } { value: "fish", description: "Fish" } { value: "powershell", description: "PowerShell 5.1 or newer, and pwsh" } { value: "nushell", description: "Nushell" } { value: "elvish", description: "Elvish 0.18 or newer" } ] }
+# Generate the autocompletion script for the specified shell
+export extern "flap completions" [
+    --help (-h) # Print help (see more with '--help')
+    --instructions # Print how to install the script instead of the script
+    --theme: string@"nu-complete flap completions theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    shell: string@"nu-complete flap completions shell" # The shell to generate the script for
+]
