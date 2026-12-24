@@ -1,0 +1,5 @@
+winter (dark background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}

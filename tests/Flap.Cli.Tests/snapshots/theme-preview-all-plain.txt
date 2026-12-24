@@ -1,0 +1,47 @@
+default (the terminal's own colours)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+cyberpunk (dark background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+winter (dark background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+vampire (dark background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+coffee (light background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+sand (light background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+harvest (light background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}
+
+smiley (light background)
+  Usage: flap confirm [OPTIONS] <QUESTION>
+  ✔ installed  ✘ failed  careful  info  accent
+  tip: a muted note
+  {"name": "flap", "themed": true, "count": 3, "next": null}

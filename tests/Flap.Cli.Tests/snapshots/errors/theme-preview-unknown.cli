@@ -1,0 +1,6 @@
+$ flap theme preview nope
+? 2
+--- stderr
+error: invalid value 'nope' for '<NAME>': expected one of: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley
+
+Usage: flap theme preview [OPTIONS] [<NAME>]

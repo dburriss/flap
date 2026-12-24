@@ -15,6 +15,7 @@
     <Compile Include="TestCli.fs" />
     <Compile Include="HelpTests.fs" />
     <Compile Include="EnvTests.fs" />
+    <Compile Include="ThemeTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

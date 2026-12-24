@@ -1,0 +1,8 @@
+default
+cyberpunk
+winter
+vampire
+coffee
+sand
+harvest
+smiley
