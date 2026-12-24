@@ -75,19 +75,33 @@ module Ports =
         with ex ->
             Error("could not start " + program + ": " + ex.Message)
 
-    /// The real process: its environment, terminals, stdin and console size. Keys come from stdin for now.
+    let private readLine () : string option =
+        match Console.In.ReadLine() with
+        | null -> None
+        | line -> Some line
+
+    /// Where keys come from. On Unix, the controlling terminal (`/dev/tty`, see `Tty`) whether or not stdin is
+    /// one, so `ls | flap choose` reads data from stdin and keys from the person; with no controlling terminal
+    /// (`setsid`, a daemon, most CI) `IsInputTty` is false and prompts are non-interactive. On Windows,
+    /// `TerminalInput.system ()`: `Console.ReadKey` reads the console only when stdin is not redirected, so a piped
+    /// stdin means no keys there yet (reading `CONIN$` is not implemented).
+    let private keys () : TerminalInput =
+        match Tty.open' () with
+        | Some terminal -> Tty.input (Some terminal) (env "TERM") readLine
+        | None when Runtime.InteropServices.RuntimeInformation.IsOSPlatform Runtime.InteropServices.OSPlatform.Windows ->
+            TerminalInput.system ()
+        | None -> Tty.input None (env "TERM") readLine
+
+    /// The real process: its environment, terminals, stdin and console size. Keys come from the controlling
+    /// terminal, not stdin (see `keys`).
     let system () : Ports =
         let size = Terminal.stderr ()
         { Env = env
           OutTty = Terminal.isOutputTty ()
           ErrTty = Terminal.isErrorTty ()
           StdinTty = Terminal.isInputTty ()
-          ReadLine =
-            fun () ->
-                match Console.In.ReadLine() with
-                | null -> None
-                | line -> Some line
-          Keys = TerminalInput.system ()
+          ReadLine = readLine
+          Keys = keys ()
           Width = size.Width
           Height = size.Height
           OnResize = Terminal.watchResize

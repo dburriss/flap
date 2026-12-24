@@ -34,6 +34,7 @@
   <ItemGroup>
     <Compile Include="Global.fs" />
     <Compile Include="ExitCode.fs" />
+    <Compile Include="Tty.fs" />
     <Compile Include="Ports.fs" />
     <Compile Include="Env.fs" />
     <Compile Include="Meta/Theme.fs" />
@@ -44,6 +45,7 @@
   <ItemGroup>
     <ProjectReference Include="../Flap/Flap.fsproj" />
     <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
+    <ProjectReference Include="../Flap.Tui/Flap.Tui.fsproj" />
   </ItemGroup>
 
 </Project>
