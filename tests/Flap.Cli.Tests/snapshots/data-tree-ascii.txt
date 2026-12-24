@@ -1,0 +1,7 @@
+src
+|-- Flap
+|   |-- App.fs
+|   \-- Types.fs
+\-- Flap.Cli
+tests
+\-- Flap.Tests

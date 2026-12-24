@@ -26,7 +26,7 @@ let private sequence (results: Result<'a, 'e> list) : Result<'a list, 'e> =
     go [] results
 
 /// The frame called `name` (`--border`).
-let private borderOf (name: string) : Border =
+let internal borderOf (name: string) : Border =
     match name with
     | "heavy" -> Border.heavy
     | "double" -> Border.double

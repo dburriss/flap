@@ -1,0 +1,22 @@
+Draw a month, marking today and chosen days
+
+Usage: flap calendar [OPTIONS]
+
+Options:
+      --month <YYYY-MM>         The month to draw (default: the current month)
+      --highlight <YYYY-MM-DD>  A day to mark, shown as [ ]; repeat for several
+      --week-start <DAY>        The day a week starts on (default: monday)
+                                [possible values: monday, sunday]
+      --week-numbers            Show ISO week numbers
+      --theme <NAME>            The colour theme of the output (env FLAP_THEME;
+                                an unknown name there is ignored) [possible
+                                values: default, cyberpunk, winter, vampire,
+                                coffee, sand, harvest, smiley]
+      --no-color                Print no colour (the same as NO_COLOR)
+      --ascii                   Draw with ASCII characters only, for terminals
+                                without Unicode
+      --width <N>               The width in columns (default: the terminal's)
+      --non-interactive         Never wait for input: use each prompt's
+                                --default, or exit 3 when there is none [env:
+                                FLAP_NON_INTERACTIVE]
+  -h, --help                    Print help (see a summary with '-h')

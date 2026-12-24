@@ -1,0 +1,4 @@
+exit 2
+error: invalid value 'lots' for '--max': 'lots' is not a number
+
+Usage: flap bar [OPTIONS] [<LINE>]...

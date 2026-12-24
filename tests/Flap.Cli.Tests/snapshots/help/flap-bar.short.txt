@@ -1,0 +1,24 @@
+Draw 'label value' lines as a bar chart
+
+Usage: flap bar [OPTIONS] [<LINE>]...
+
+Arguments:
+  <LINE>...  Lines of 'label value', 'label,value' or label and value split by a
+             tab (default: the lines on stdin)
+
+Options:
+      --title <TEXT>     A line above the chart
+      --max <N>          The value a full bar stands for (default: the largest
+                         value)
+      --vertical         Draw columns growing up, not bars across
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see more with '--help')

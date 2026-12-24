@@ -1,0 +1,7 @@
+\e[1;4msrc\e[0m
+\e[2m├──\e[0m Flap
+\e[2m│\e[0m   \e[2m├──\e[0m App.fs
+\e[2m│\e[0m   \e[2m└──\e[0m Types.fs
+\e[2m└──\e[0m Flap.Cli
+\e[1;4mtests\e[0m
+\e[2m└──\e[0m Flap.Tests

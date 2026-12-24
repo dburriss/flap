@@ -1,0 +1,4 @@
+exit 2
+error: invalid value '2026-13' for '--month': '2026-13' is not a month: use YYYY-MM, such as 2026-12
+
+Usage: flap calendar [OPTIONS]

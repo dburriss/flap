@@ -18,6 +18,7 @@
     <Compile Include="TtyTests.fs" />
     <Compile Include="ThemeTests.fs" />
     <Compile Include="TextTests.fs" />
+    <Compile Include="DataTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

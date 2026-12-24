@@ -1,0 +1,23 @@
+Draw rows from stdin (CSV by default) as a table
+
+Usage: flap table [OPTIONS]
+
+Options:
+      --tsv              Fields are separated by tabs, not commas
+      --sep <S>          The field separator (default: comma). A space or tab
+                         splits on runs of whitespace; one character may quote
+                         fields, as in CSV
+      --no-header        The first row is data, not column names
+      --border <NAME>    The frame (default: rounded) [possible values: rounded,
+                         heavy, double, minimal, horizontal, none]
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see a summary with '-h')

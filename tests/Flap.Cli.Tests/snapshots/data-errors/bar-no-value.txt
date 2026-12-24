@@ -1,0 +1,2 @@
+exit 1
+error: line 1: expected a label and a value, such as 'apples 3'

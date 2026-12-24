@@ -14,6 +14,8 @@ type World =
       Env: (string * string) list
       Width: int
       Height: int
+      /// The clock: what `Ports.Now` returns.
+      Now: System.DateTime
       OutTty: bool
       ErrTty: bool
       /// Whether keys can be read (a terminal to ask on).
@@ -32,6 +34,7 @@ let world : World =
     { Env = []
       Width = 80
       Height = 24
+      Now = System.DateTime(2026, 12, 24, 10, 0, 0)
       OutTty = false
       ErrTty = false
       KeysTty = false
@@ -72,6 +75,7 @@ let ports (w: World) : Ports =
       Keys = TerminalInput.scripted w.KeysTty w.Keys []
       Width = fun () -> w.Width
       Height = fun () -> w.Height
+      Now = fun () -> w.Now
       OnResize = Terminal.noResize
       IsWindows = false
       Launch = w.Launch }

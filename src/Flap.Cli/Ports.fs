@@ -31,6 +31,8 @@ type Ports =
       Width: unit -> int
       /// The terminal's height in rows.
       Height: unit -> int
+      /// The current local date and time (`calendar` marks today and defaults to this month); fixed in tests.
+      Now: unit -> DateTime
       /// Subscribe to terminal size changes (see `Terminal.OnResize`).
       OnResize: (int * int -> unit) -> (unit -> unit)
       /// Whether this is Windows (for the glyph detection).
@@ -104,6 +106,7 @@ module Ports =
           Keys = keys ()
           Width = size.Width
           Height = size.Height
+          Now = fun () -> DateTime.Now
           OnResize = Terminal.watchResize
           IsWindows = Runtime.InteropServices.RuntimeInformation.IsOSPlatform Runtime.InteropServices.OSPlatform.Windows
           Launch = launch }

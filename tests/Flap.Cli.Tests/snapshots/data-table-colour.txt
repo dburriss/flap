@@ -1,0 +1,7 @@
+\e[2m╭────────┬─────┬────────────╮\e[0m
+\e[2m│\e[0m \e[1;4mname\e[0m   \e[2m│\e[0m \e[1;4mqty\e[0m \e[2m│\e[0m \e[1;4mnote\e[0m       \e[2m│\e[0m
+\e[2m├────────┼─────┼────────────┤\e[0m
+\e[2m│\e[0m apples \e[2m│\e[0m   3 \e[2m│\e[0m red, green \e[2m│\e[0m
+\e[2m│\e[0m pears  \e[2m│\e[0m  12 \e[2m│\e[0m say "hi"   \e[2m│\e[0m
+\e[2m│\e[0m plums  \e[2m│\e[0m   7 \e[2m│\e[0m            \e[2m│\e[0m
+\e[2m╰────────┴─────┴────────────╯\e[0m

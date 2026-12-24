@@ -1,0 +1,7 @@
+    \e[1mDecember 2026\e[0m     
+ \e[2mMo\e[0m \e[2mTu\e[0m \e[2mWe\e[0m \e[2mTh\e[0m \e[2mFr\e[0m \e[2mSa\e[0m \e[2mSu\e[0m 
+     1  2  3  4  \e[36m5\e[0m  \e[36m6\e[0m 
+  7  8  9 10 11 \e[36m12\e[0m \e[36m13\e[0m 
+ 14 15 16 17 18 \e[36m19\e[0m \e[36m20\e[0m 
+ 21 22 23\e[36m(\e[0m\e[36m24\e[0m\e[36m)\e[0m\e[33m25\e[0m\e[33m]\e[0m\e[36m26\e[0m \e[36m27\e[0m 
+ 28 29 30 31          

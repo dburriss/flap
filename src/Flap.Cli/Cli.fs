@@ -17,6 +17,7 @@ let private root (ports: Ports) : Command =
     )
     |> Command.subcommand (ThemeCmd.command ports)
     |> Command.subcommands (Text.commands ports)
+    |> Command.subcommands (Data.commands ports)
 
 /// The `flap` program over these ports (`Ports.system ()` in `Program.fs`, fakes in tests): the root command,
 /// with the theme chosen by `--theme` or `FLAP_THEME`.

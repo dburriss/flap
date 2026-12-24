@@ -99,4 +99,4 @@ Edit these three lines to change which model does which rating:
 
 ## Open items to confirm during implementation
 - Whether the `/dev/tty` key source becomes public `Flap.Console` API (ask first).
-- Table input defaults (header row on/off) once `Table` construction from rows is checked in `src/Flap.Console/Table.fs`.
+- Table input defaults: decided in W10. The first row is the header by default (`--no-header` makes it data); columns are as wide as the widest row and short rows are padded (`Table` accepts ragged rows); all-numeric columns align right; a whitespace `--sep` collapses runs.
