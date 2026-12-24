@@ -22,12 +22,14 @@ type Answers =
     /// Lines on stdin, one per question, even at a terminal (`--answers-from-stdin`).
     | Lines
 
-let private failIfNoTtyArg : Arg =
+/// `--fail-if-no-tty`, for the prompts that cannot take `--answers-from-stdin` (their stdin is data).
+let failIfNoTtyAlone : Arg =
     Arg.create Option.failIfNoTty
     |> Arg.long "fail-if-no-tty"
     |> Arg.flag
-    |> Arg.conflictsWith Option.answersFromStdin
     |> Arg.help "With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default"
+
+let private failIfNoTtyArg : Arg = failIfNoTtyAlone |> Arg.conflictsWith Option.answersFromStdin
 
 let private answersFromStdinArg : Arg =
     Arg.create Option.answersFromStdin

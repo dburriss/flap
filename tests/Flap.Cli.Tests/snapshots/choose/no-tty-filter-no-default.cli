@@ -1,0 +1,4 @@
+$ flap filter a b
+? 3
+--- stderr
+error: Filter: not interactive and no default

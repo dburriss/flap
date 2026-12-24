@@ -1,0 +1,4 @@
+$ flap choose --default b a b c
+? 0
+--- stdout
+b

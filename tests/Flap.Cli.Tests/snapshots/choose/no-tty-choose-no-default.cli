@@ -1,0 +1,4 @@
+$ flap choose a b c
+? 3
+--- stderr
+error: Choose: not interactive and no default

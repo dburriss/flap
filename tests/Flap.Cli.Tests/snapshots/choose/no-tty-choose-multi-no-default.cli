@@ -1,0 +1,4 @@
+$ flap choose --multi a b
+? 3
+--- stderr
+error: Choose: not interactive and no default

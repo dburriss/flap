@@ -1,0 +1,4 @@
+$ flap choose --default z a b
+? 2
+--- stderr
+error: --default 'z' is not one of the items

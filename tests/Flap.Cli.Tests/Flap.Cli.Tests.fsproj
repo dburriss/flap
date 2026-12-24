@@ -18,6 +18,7 @@
     <Compile Include="TtyTests.fs" />
     <Compile Include="ThemeTests.fs" />
     <Compile Include="PromptTests.fs" />
+    <Compile Include="ChooseTests.fs" />
     <Compile Include="TextTests.fs" />
     <Compile Include="DataTests.fs" />
     <Compile Include="HighlightTests.fs" />

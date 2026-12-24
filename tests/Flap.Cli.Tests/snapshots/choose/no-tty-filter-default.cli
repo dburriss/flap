@@ -1,0 +1,4 @@
+$ flap filter --default a a b
+? 0
+--- stdout
+a

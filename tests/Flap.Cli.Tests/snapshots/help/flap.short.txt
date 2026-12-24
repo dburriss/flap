@@ -8,6 +8,10 @@ Commands:
   password   Ask for a secret without showing it, and print it
   confirm    Ask a yes/no question: exit 0 for yes, 1 for no
   toggle     Choose between two labels and print the chosen one
+  choose     Choose an item from a list (arguments, or lines on stdin) and print
+             it
+  filter     Type to narrow a list (arguments, or lines on stdin), then choose
+             and print an item
   panel      Draw text in a box, with an optional title and subtitle
   rule       Draw a line across the width, with an optional title
   banner     Draw text as large letters (FIGlet)

@@ -1,0 +1,29 @@
+Choose an item from a list (arguments, or lines on stdin) and print it
+
+Usage: flap choose [OPTIONS] [<ITEM>]...
+
+Arguments:
+  <ITEM>...  The items to choose from (default: the lines on stdin)
+
+Options:
+      --header <TEXT>    The question shown above the list [default: Choose]
+      --multi            Choose any number of items: Space toggles one, Enter
+                         confirms; each is printed on its own line
+      --limit <N>        With --multi, the most items that can be chosen
+      --height <N>       How many rows of the list to show at once (default: 7)
+      --default <ITEM>   The item the cursor starts on, and the answer with
+                         nobody to ask; with --multi, repeat it for each item
+                         that starts selected
+      --fail-if-no-tty   With nobody to ask (no terminal, --non-interactive,
+                         CI), exit 3 even when there is a default
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see a summary with '-h')
