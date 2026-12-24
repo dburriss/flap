@@ -19,6 +19,9 @@ Commands:
   bar        Draw 'label value' lines as a bar chart
   sparkline  Draw numbers as a one-line sparkline
   calendar   Draw a month, marking today and chosen days
+  json       Print JSON from stdin, highlighted
+  yaml       Print YAML from stdin, highlighted
+  markdown   Print Markdown from stdin, highlighted
   help       Print this message or the help of the given subcommand(s)
 
 Options:

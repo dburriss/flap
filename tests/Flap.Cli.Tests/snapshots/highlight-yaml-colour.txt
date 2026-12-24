@@ -1,0 +1,5 @@
+\e[36mname\e[0m\e[2m:\e[0m \e[32mflap\e[0m
+\e[36mcount\e[0m\e[2m:\e[0m \e[33m3\e[0m
+\e[2m# a comment\e[0m
+\e[36mtags\e[0m\e[2m:\e[0m \e[2m[\e[0m\e[32mcli\e[0m\e[2m,\e[0m \e[32m"fast"\e[0m\e[2m]\e[0m
+\e[36mok\e[0m\e[2m:\e[0m \e[36mtrue\e[0m

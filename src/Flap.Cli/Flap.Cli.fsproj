@@ -43,6 +43,7 @@
     <Compile Include="Display/Text.fs" />
     <Compile Include="Display/DataInput.fs" />
     <Compile Include="Display/Data.fs" />
+    <Compile Include="Display/Highlight.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>

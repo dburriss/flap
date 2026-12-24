@@ -1,0 +1,6 @@
+\e[2m#\e[0m \e[1;4mTitle\e[0m
+
+Some \e[36m*emphasis*\e[0m and \e[36m**strong**\e[0m text, \e[32m`code`\e[0m.
+
+\e[2m-\e[0m one
+\e[2m-\e[0m two

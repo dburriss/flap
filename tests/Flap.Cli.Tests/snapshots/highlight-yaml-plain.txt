@@ -1,0 +1,5 @@
+name: flap
+count: 3
+# a comment
+tags: [cli, "fast"]
+ok: true

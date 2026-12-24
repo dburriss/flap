@@ -20,6 +20,7 @@
     <Compile Include="PromptTests.fs" />
     <Compile Include="TextTests.fs" />
     <Compile Include="DataTests.fs" />
+    <Compile Include="HighlightTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
