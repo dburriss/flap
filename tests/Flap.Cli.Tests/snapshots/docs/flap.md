@@ -218,7 +218,7 @@ Ask a yes/no question: exit 0 for yes, 1 for no
 
 **Options:**
 
-- `--default <ANSWER>` — The answer Enter takes (no when not given), and the answer with nobody to ask. Possible values: `yes`, `no`.
+- `--default <ANSWER>` — The answer Enter takes and the answer with nobody to ask; without it Enter means no and nobody to ask exits 3. Possible values: `yes`, `no`.
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--answers-from-stdin` — Read the answer from stdin, one line per question, instead of asking
 - `-h, --help` — Print help

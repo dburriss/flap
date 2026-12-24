@@ -196,7 +196,7 @@ let private confirmDefault =
     |> Arg.long "default"
     |> Arg.valueName "ANSWER"
     |> Arg.possibleValues [ "yes"; "no" ]
-    |> Arg.help "The answer Enter takes (no when not given), and the answer with nobody to ask"
+    |> Arg.help "The answer Enter takes and the answer with nobody to ask; without it Enter means no and nobody to ask exits 3"
     |> Arg.typed (fun v -> Ok(v = "yes"))
 
 let mapConfirm (ctx: Context) : Confirm =

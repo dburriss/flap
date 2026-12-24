@@ -1128,7 +1128,7 @@
           "aliases": [],
           "index": null,
           "valueName": "ANSWER",
-          "help": "The answer Enter takes (no when not given), and the answer with nobody to ask",
+          "help": "The answer Enter takes and the answer with nobody to ask; without it Enter means no and nobody to ask exits 3",
           "longHelp": null,
           "required": false,
           "global": false,

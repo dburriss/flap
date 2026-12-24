@@ -115,7 +115,7 @@ let ``--ascii draws an ASCII bar`` () =
 [<Fact>]
 let ``progress draws nothing without a terminal that can redraw`` () =
     for setup, argv in
-        [ (fun w -> { w with ErrTty = false }), [ "progress" ]
+        [ (fun (w: World) -> { w with ErrTty = false }), [ "progress" ]
           (fun w -> w |> withEnv [ "TERM", "dumb" ]), [ "progress" ]
           (fun w -> w |> withEnv [ "CI", "true" ]), [ "progress" ]
           id, [ "--non-interactive"; "progress" ] ] do
@@ -166,7 +166,7 @@ let ``track passes every line through to stdout unchanged`` () =
 [<Fact>]
 let ``track with no terminal is a plain pass-through`` () =
     for setup, argv in
-        [ (fun w -> { w with ErrTty = false }), [ "track" ]
+        [ (fun (w: World) -> { w with ErrTty = false }), [ "track" ]
           (fun w -> w |> withEnv [ "TERM", "dumb" ]), [ "track"; "--total"; "5" ]
           (fun w -> w |> withEnv [ "CI", "true" ]), [ "track" ]
           id, [ "--non-interactive"; "track" ] ] do
