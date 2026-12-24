@@ -48,6 +48,7 @@
     <Compile Include="Display/Data.fs" />
     <Compile Include="Display/Highlight.fs" />
     <Compile Include="Activity/Spin.fs" />
+    <Compile Include="Activity/Progress.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>

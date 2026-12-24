@@ -83,7 +83,8 @@ let ports (w: World) : Ports =
       IsWindows = false
       Launch = w.Launch
       Spawn = w.Spawn
-      Ticker = fun _ -> { new System.IDisposable with member _.Dispose() = () } }
+      Ticker = fun _ -> { new System.IDisposable with member _.Dispose() = () }
+      Clock = fun () -> 0L }
 
 /// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
 let options (w: World) : CliOptions =

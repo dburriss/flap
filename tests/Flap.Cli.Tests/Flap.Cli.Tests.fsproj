@@ -25,6 +25,7 @@
     <Compile Include="HighlightTests.fs" />
     <Compile Include="GenerateTests.fs" />
     <Compile Include="SpinTests.fs" />
+    <Compile Include="ProgressTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

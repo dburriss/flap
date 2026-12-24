@@ -379,6 +379,33 @@ export extern "flap spin" [
     ...command: string # The command and its arguments; put -- before it when it has flags of its own
 ]
 
+def "nu-complete flap progress theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)
+export extern "flap progress" [
+    --help (-h) # Print help (see more with '--help')
+    --total: string # The total, for lines that are just a count (N)
+    --template: string # The line to draw, with {msg} {bar} {bar:30} {percent} {pos} {len} {eta} {elapsed} {rate} {spinner} and [dim]markup[/] (e.g. '{msg} {bar} {pos}/{len} eta {eta}')
+    --title: string # The text beside the bar
+    --theme: string@"nu-complete flap progress theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
+def "nu-complete flap track theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Pass stdin to stdout, line by line, with a progress bar or counter on stderr
+export extern "flap track" [
+    --help (-h) # Print help (see more with '--help')
+    --total: string # The number of lines expected: draws a bar with the time left (default: a counter and rate)
+    --title: string # The text beside the bar (default: lines)
+    --theme: string@"nu-complete flap track theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
 def "nu-complete flap docs format" [] { [ "markdown" "man" "json" ] }
 def "nu-complete flap docs theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # Print the reference for flap: Markdown (default), a man page or the command tree as JSON

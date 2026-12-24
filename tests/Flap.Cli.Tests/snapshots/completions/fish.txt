@@ -102,6 +102,14 @@ function __flap_flap_ctx
                 set cmd 'flap__spin'
                 set pos 0
                 continue
+            case 'flap,progress'
+                set cmd 'flap__progress'
+                set pos 0
+                continue
+            case 'flap,track'
+                set cmd 'flap__track'
+                set pos 0
+                continue
             case 'flap,docs'
                 set cmd 'flap__docs'
                 set pos 0
@@ -198,6 +206,12 @@ function __flap_flap_ctx
             case 'flap__spin,--title' 'flap__spin,--spinner' 'flap__spin,--theme' 'flap__spin,--width'
                 set skip 1
                 continue
+            case 'flap__progress,--total' 'flap__progress,--template' 'flap__progress,--title' 'flap__progress,--theme' 'flap__progress,--width'
+                set skip 1
+                continue
+            case 'flap__track,--total' 'flap__track,--title' 'flap__track,--theme' 'flap__track,--width'
+                set skip 1
+                continue
             case 'flap__docs,--format' 'flap__docs,--theme' 'flap__docs,--width'
                 set skip 1
                 continue
@@ -246,6 +260,8 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'json' -d 'Print JSON from stdi
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'yaml' -d 'Print YAML from stdin, highlighted'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'markdown' -d 'Print Markdown from stdin, highlighted'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'spin' -d 'Run a command under a spinner; its output and exit code are flap\'s'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'progress' -d 'Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'track' -d 'Pass stdin to stdout, line by line, with a progress bar or counter on stderr'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'docs' -d 'Print the reference for flap: Markdown (default), a man page or the command tree as JSON'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'completions' -d 'Generate the autocompletion script for the specified shell'
 complete -c flap -n '__flap_flap_ctx flap__theme' -s h -l help -d 'Print help (see more with \'--help\')'
@@ -468,6 +484,23 @@ complete -c flap -n '__flap_flap_ctx flap__spin' -l no-color -d 'Print no colour
 complete -c flap -n '__flap_flap_ctx flap__spin' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
 complete -c flap -n '__flap_flap_ctx flap__spin' -l width -d 'The width in columns (default: the terminal\'s)' -r
 complete -c flap -n '__flap_flap_ctx flap__spin' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__progress' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__progress' -l total -d 'The total, for lines that are just a count (N)' -r
+complete -c flap -n '__flap_flap_ctx flap__progress' -l template -d 'The line to draw, with {msg} {bar} {bar:30} {percent} {pos} {len} {eta} {elapsed} {rate} {spinner} and [dim]markup[/] (e.g. \'{msg} {bar} {pos}/{len} eta {eta}\')' -r
+complete -c flap -n '__flap_flap_ctx flap__progress' -l title -d 'The text beside the bar' -r
+complete -c flap -n '__flap_flap_ctx flap__progress' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__progress' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__progress' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__progress' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__progress' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__track' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__track' -l total -d 'The number of lines expected: draws a bar with the time left (default: a counter and rate)' -r
+complete -c flap -n '__flap_flap_ctx flap__track' -l title -d 'The text beside the bar (default: lines)' -r
+complete -c flap -n '__flap_flap_ctx flap__track' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__track' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__track' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__track' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__track' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__docs' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__docs' -l format -d 'markdown: one Markdown document (default); man: a man page; json: the command tree as JSON' -r -f -a '(printf "%s\\n" "markdown" "man" "json")'
 complete -c flap -n '__flap_flap_ctx flap__docs' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'

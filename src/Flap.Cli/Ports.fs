@@ -85,7 +85,11 @@ type Ports =
       Spawn: LaunchSpec -> Result<Spawned, LaunchFailure>
       /// Starts a repeating callback (a spinner's frames) and returns what stops it: every 80 ms in the real process,
       /// never in tests.
-      Ticker: Driver.Ticker }
+      Ticker: Driver.Ticker
+      /// Milliseconds on a monotonic clock, from any fixed start (bars throttle their redraws and work out the time
+      /// left from it): the stopwatch in the real process, always 0 in tests so a bar draws only when it starts and
+      /// when it ends.
+      Clock: Driver.Clock }
 
 module Ports =
 
@@ -292,4 +296,5 @@ module Ports =
           IsWindows = Runtime.InteropServices.RuntimeInformation.IsOSPlatform Runtime.InteropServices.OSPlatform.Windows
           Launch = launch
           Spawn = spawn
-          Ticker = Driver.every 80 }
+          Ticker = Driver.every 80
+          Clock = Driver.systemClock }

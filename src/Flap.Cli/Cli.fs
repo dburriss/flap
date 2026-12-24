@@ -25,6 +25,7 @@ let private root (ports: Ports) (app: unit -> App) : Command =
     |> Command.subcommands (Data.commands ports)
     |> Command.subcommands (Highlight.commands ports)
     |> Command.subcommand (Spin.command ports)
+    |> Command.subcommands (ProgressCmd.commands ports)
     |> Command.subcommand (DocsCmd.command ports app)
 
 /// The `flap` program over these ports (`Ports.system ()` in `Program.fs`, fakes in tests): the root command,

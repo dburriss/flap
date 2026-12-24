@@ -29,6 +29,9 @@ Commands:
   markdown     Print Markdown from stdin, highlighted
   spin         Run a command under a spinner; its output and exit code are
                flap's
+  progress     Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)
+  track        Pass stdin to stdout, line by line, with a progress bar or
+               counter on stderr
   docs         Print the reference for flap: Markdown (default), a man page or
                the command tree as JSON
   completions  Generate the autocompletion script for the specified shell

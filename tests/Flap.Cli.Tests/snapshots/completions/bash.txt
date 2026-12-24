@@ -30,6 +30,8 @@ _flap() {
         'flap,yaml') cmd='flap__yaml'; pos=0; continue ;;
         'flap,markdown') cmd='flap__markdown'; pos=0; continue ;;
         'flap,spin') cmd='flap__spin'; pos=0; continue ;;
+        'flap,progress') cmd='flap__progress'; pos=0; continue ;;
+        'flap,track') cmd='flap__track'; pos=0; continue ;;
         'flap,docs') cmd='flap__docs'; pos=0; continue ;;
         'flap,completions') cmd='flap__completions'; pos=0; continue ;;
         'flap__theme,list') cmd='flap__theme__list'; pos=0; continue ;;
@@ -125,6 +127,15 @@ _flap() {
         'flap__spin,--spinner') skip=1; lastopt="$w"; continue ;;
         'flap__spin,--theme') skip=1; lastopt="$w"; continue ;;
         'flap__spin,--width') skip=1; lastopt="$w"; continue ;;
+        'flap__progress,--total') skip=1; lastopt="$w"; continue ;;
+        'flap__progress,--template') skip=1; lastopt="$w"; continue ;;
+        'flap__progress,--title') skip=1; lastopt="$w"; continue ;;
+        'flap__progress,--theme') skip=1; lastopt="$w"; continue ;;
+        'flap__progress,--width') skip=1; lastopt="$w"; continue ;;
+        'flap__track,--total') skip=1; lastopt="$w"; continue ;;
+        'flap__track,--title') skip=1; lastopt="$w"; continue ;;
+        'flap__track,--theme') skip=1; lastopt="$w"; continue ;;
+        'flap__track,--width') skip=1; lastopt="$w"; continue ;;
         'flap__docs,--format') skip=1; lastopt="$w"; continue ;;
         'flap__docs,--theme') skip=1; lastopt="$w"; continue ;;
         'flap__docs,--width') skip=1; lastopt="$w"; continue ;;
@@ -170,6 +181,8 @@ _flap() {
         'flap__markdown,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__spin,--spinner') vals=('dots' 'dots2' 'dots3' 'line' 'arrow' 'ascii' 'simpleDots' 'balloon' 'bounce' 'star' 'grow' 'toggle' 'arc' 'circle' 'pipe' 'moon') ;;
         'flap__spin,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
+        'flap__progress,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
+        'flap__track,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__docs,--format') vals=('markdown' 'man' 'json') ;;
         'flap__docs,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__completions,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
@@ -178,7 +191,7 @@ _flap() {
         case "$cmd" in
         'flap')
             opts=('-h' '--help' '-V' '--version' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
-            subs=('theme' 'input' 'password' 'confirm' 'toggle' 'choose' 'filter' 'write' 'panel' 'rule' 'banner' 'style' 'format' 'list' 'table' 'tree' 'bar' 'sparkline' 'calendar' 'json' 'yaml' 'markdown' 'spin' 'docs' 'completions')
+            subs=('theme' 'input' 'password' 'confirm' 'toggle' 'choose' 'filter' 'write' 'panel' 'rule' 'banner' 'style' 'format' 'list' 'table' 'tree' 'bar' 'sparkline' 'calendar' 'json' 'yaml' 'markdown' 'spin' 'progress' 'track' 'docs' 'completions')
             ;;
         'flap__theme')
             opts=('-h' '--help' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
@@ -281,6 +294,14 @@ _flap() {
             ;;
         'flap__spin')
             opts=('-h' '--help' '--title' '--spinner' '--show-output' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            subs=()
+            ;;
+        'flap__progress')
+            opts=('-h' '--help' '--total' '--template' '--title' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            subs=()
+            ;;
+        'flap__track')
+            opts=('-h' '--help' '--total' '--title' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
         'flap__docs')

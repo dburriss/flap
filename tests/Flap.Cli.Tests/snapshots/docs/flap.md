@@ -34,6 +34,8 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap yaml`](#flap-yaml) | Print YAML from stdin, highlighted |
 | [`flap markdown`](#flap-markdown) | Print Markdown from stdin, highlighted |
 | [`flap spin`](#flap-spin) | Run a command under a spinner; its output and exit code are flap's |
+| [`flap progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
+| [`flap track`](#flap-track) | Pass stdin to stdout, line by line, with a progress bar or counter on stderr |
 | [`flap docs`](#flap-docs) | Print the reference for flap: Markdown (default), a man page or the command tree as JSON |
 | [`flap completions`](#flap-completions) | Generate the autocompletion script for the specified shell |
 
@@ -70,6 +72,8 @@ Prompts, tables, panels and spinners for shell scripts
 | [`yaml`](#flap-yaml) | Print YAML from stdin, highlighted |
 | [`markdown`](#flap-markdown) | Print Markdown from stdin, highlighted |
 | [`spin`](#flap-spin) | Run a command under a spinner; its output and exit code are flap's |
+| [`progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
+| [`track`](#flap-track) | Pass stdin to stdout, line by line, with a progress bar or counter on stderr |
 | [`docs`](#flap-docs) | Print the reference for flap: Markdown (default), a man page or the command tree as JSON |
 | [`completions`](#flap-completions) | Generate the autocompletion script for the specified shell |
 
@@ -665,6 +669,47 @@ Run a command under a spinner; its output and exit code are flap's
 - `--title <TEXT>` — The text beside the spinner (default: the command line)
 - `--spinner <NAME>` — The spinner's frames (ASCII ones with --ascii). Default: `dots`. Possible values: `dots`, `dots2`, `dots3`, `line`, `arrow`, `ascii`, `simpleDots`, `balloon`, `bounce`, `star`, `grow`, `toggle`, `arc`, `circle`, `pipe`, `moon`.
 - `--show-output` — Show the command's stderr above the spinner as it comes, instead of after it ends
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap progress
+
+Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)
+
+**Usage:** `flap progress [OPTIONS]`
+
+**Options:**
+
+- `--total <N>` — The total, for lines that are just a count (N)
+- `--template <TEMPLATE>` — The line to draw, with {msg} {bar} {bar:30} {percent} {pos} {len} {eta} {elapsed} {rate} {spinner} and \[dim\]markup\[/\] (e.g. '{msg} {bar} {pos}/{len} eta {eta}')
+- `--title <TEXT>` — The text beside the bar
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap track
+
+Pass stdin to stdout, line by line, with a progress bar or counter on stderr
+
+**Usage:** `flap track [OPTIONS]`
+
+**Options:**
+
+- `--total <N>` — The number of lines expected: draws a bar with the time left (default: a counter and rate)
+- `--title <TEXT>` — The text beside the bar (default: lines)
 - `-h, --help` — Print help
 
 **Inherited options:**

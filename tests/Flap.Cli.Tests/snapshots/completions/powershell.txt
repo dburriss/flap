@@ -35,6 +35,8 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap,yaml' { 'flap__yaml' }
             'flap,markdown' { 'flap__markdown' }
             'flap,spin' { 'flap__spin' }
+            'flap,progress' { 'flap__progress' }
+            'flap,track' { 'flap__track' }
             'flap,docs' { 'flap__docs' }
             'flap,completions' { 'flap__completions' }
             'flap__theme,list' { 'flap__theme__list' }
@@ -132,6 +134,15 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__spin,--spinner' { $true }
             'flap__spin,--theme' { $true }
             'flap__spin,--width' { $true }
+            'flap__progress,--total' { $true }
+            'flap__progress,--template' { $true }
+            'flap__progress,--title' { $true }
+            'flap__progress,--theme' { $true }
+            'flap__progress,--width' { $true }
+            'flap__track,--total' { $true }
+            'flap__track,--title' { $true }
+            'flap__track,--theme' { $true }
+            'flap__track,--width' { $true }
             'flap__docs,--format' { $true }
             'flap__docs,--theme' { $true }
             'flap__docs,--width' { $true }
@@ -186,6 +197,8 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__markdown,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__spin,--spinner' { $vals = @('dots', 'dots2', 'dots3', 'line', 'arrow', 'ascii', 'simpleDots', 'balloon', 'bounce', 'star', 'grow', 'toggle', 'arc', 'circle', 'pipe', 'moon') }
             'flap__spin,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
+            'flap__progress,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
+            'flap__track,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__docs,--format' { $vals = @('markdown', 'man', 'json') }
             'flap__docs,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__completions,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
@@ -195,7 +208,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
         switch -casesensitive ($cmd) {
             'flap' {
                 $opts = @('-h', '--help', '-V', '--version', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
-                $subs = @('theme', 'input', 'password', 'confirm', 'toggle', 'choose', 'filter', 'write', 'panel', 'rule', 'banner', 'style', 'format', 'list', 'table', 'tree', 'bar', 'sparkline', 'calendar', 'json', 'yaml', 'markdown', 'spin', 'docs', 'completions')
+                $subs = @('theme', 'input', 'password', 'confirm', 'toggle', 'choose', 'filter', 'write', 'panel', 'rule', 'banner', 'style', 'format', 'list', 'table', 'tree', 'bar', 'sparkline', 'calendar', 'json', 'yaml', 'markdown', 'spin', 'progress', 'track', 'docs', 'completions')
             }
             'flap__theme' {
                 $opts = @('-h', '--help', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
@@ -298,6 +311,14 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             }
             'flap__spin' {
                 $opts = @('-h', '--help', '--title', '--spinner', '--show-output', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $subs = @()
+            }
+            'flap__progress' {
+                $opts = @('-h', '--help', '--total', '--template', '--title', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $subs = @()
+            }
+            'flap__track' {
+                $opts = @('-h', '--help', '--total', '--title', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__docs' {
