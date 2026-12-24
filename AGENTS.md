@@ -17,6 +17,7 @@ Flap: a clap-style, pipe-friendly CLI parser for F#. No attributes, no reflectio
 - Test: `dotnet test tests/Flap.Tests`
 - Build and run the tests **before** starting a change (to know the baseline) and **again after** it. Report the results of both; don't claim a change works from a build alone.
 - AOT sample: `dotnet publish samples/Flap.Sample -c Release -r osx-arm64`
+- `flap` end to end, on the published binary: `scripts/pack-cli.sh osx-arm64 <dir>`, extract the archive, then `tests/Flap.Cli.Tests/e2e.sh <path/to/flap>` (every command, exit codes, prompts with nobody to ask).
 - Fable sample: `cd samples/Flap.Fable && dotnet fable --lang js`
 
 ## Rules
