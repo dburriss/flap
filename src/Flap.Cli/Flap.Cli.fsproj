@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>flap-cli</AssemblyName>
+    <RootNamespace>Flap.Cli</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1900;NU1903</NoWarn>
+    <!-- A framework-dependent .NET tool: `dotnet tool install -g Flap.Cli` gives `flap`. The Native AOT binaries are
+         built from the same project with `dotnet publish -r <rid>`. -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>flap</ToolCommandName>
+    <PackageId>Flap.Cli</PackageId>
+    <Version>0.1.0-beta1</Version>
+    <PackageReleaseNotes>First preview of `flap`, a gum-style command for shell scripts: prompts, display and activity commands on Flap.Console, with themes, strict no-colour and ASCII fallbacks, and non-interactive defaults. This release has the global options only (`--theme`, `--no-color`, `--ascii`, `--width`, `--non-interactive`).</PackageReleaseNotes>
+    <Authors>Devon Burriss</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>fsharp;cli;command-line;prompts;tui;aot;gum;shell</PackageTags>
+    <PackageProjectUrl>https://github.com/dburriss/flap</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dburriss/flap</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Description>Prompts, tables, panels and spinners for shell scripts, as one `flap` command. Themes, strict no-colour and ASCII fallbacks, and non-interactive defaults. Native AOT.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Cli.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Flap/Flap.fsproj" />
+    <ProjectReference Include="../Flap.Console/Flap.Console.fsproj" />
+  </ItemGroup>
+
+</Project>

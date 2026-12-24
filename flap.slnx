@@ -20,6 +20,7 @@
     <Project Path="samples/Flap.Demo.Plugins/tui/Tui.Domain/Tui.Domain.fsproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Flap.Cli/Flap.Cli.fsproj" />
     <Project Path="src/Flap.Console/Flap.Console.fsproj" />
     <Project Path="src/Flap/Flap.fsproj" />
     <Project Path="src/Flap.Testing/Flap.Testing.fsproj" />
@@ -31,6 +32,7 @@
     <Project Path="tools/Flap.CSharp.Gen/Flap.CSharp.Gen.fsproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Flap.Cli.Tests/Flap.Cli.Tests.fsproj" />
     <Project Path="tests/Flap.Console.Tests/Flap.Console.Tests.fsproj" />
     <Project Path="tests/Flap.CSharp.Tests/Flap.CSharp.Tests.fsproj" />
     <Project Path="tests/Flap.Demo.Ops.Tests/Flap.Demo.Ops.Tests.fsproj" />
