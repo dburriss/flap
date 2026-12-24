@@ -29,13 +29,18 @@ let failIfNoTtyAlone : Arg =
     |> Arg.flag
     |> Arg.help "With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default"
 
-let private failIfNoTtyArg : Arg = failIfNoTtyAlone |> Arg.conflictsWith Option.answersFromStdin
+/// `--fail-if-no-tty` for a prompt that also takes `--answers-from-stdin`.
+let failIfNoTtyArg : Arg = failIfNoTtyAlone |> Arg.conflictsWith Option.answersFromStdin
 
-let private answersFromStdinArg : Arg =
+/// `--answers-from-stdin` with its own help, for a prompt whose answer is not a line.
+let answersFromStdinWith (help: string) : Arg =
     Arg.create Option.answersFromStdin
     |> Arg.long "answers-from-stdin"
     |> Arg.flag
-    |> Arg.help "Read the answer from stdin, one line per question, instead of asking"
+    |> Arg.help help
+
+let private answersFromStdinArg : Arg =
+    answersFromStdinWith "Read the answer from stdin, one line per question, instead of asking"
 
 /// The options of every prompt command, in the order help lists them.
 let args : Arg list = [ failIfNoTtyArg; answersFromStdinArg ]

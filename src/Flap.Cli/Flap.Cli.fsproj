@@ -41,6 +41,7 @@
     <Compile Include="Prompts/Shared.fs" />
     <Compile Include="Prompts/Simple.fs" />
     <Compile Include="Prompts/Choose.fs" />
+    <Compile Include="Prompts/Write.fs" />
     <Compile Include="Display/Text.fs" />
     <Compile Include="Display/DataInput.fs" />
     <Compile Include="Display/Data.fs" />

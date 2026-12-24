@@ -1,0 +1,28 @@
+Ask for multi-line text in your editor and print it
+
+Usage: flap write [OPTIONS] [<QUESTION>]
+
+Arguments:
+  <QUESTION>  The question to ask [default: Text]
+
+Options:
+      --default <TEXT>      The text the editor starts with, and the answer with
+                            nobody to ask
+      --extension <EXT>     The temp file's extension (md or .md), so the editor
+                            picks the right syntax [default: .txt]
+      --fail-if-no-tty      With nobody to ask (no terminal, --non-interactive,
+                            CI), exit 3 even when there is a default
+      --answers-from-stdin  Take all of stdin, up to its end, as the answer,
+                            instead of opening the editor
+      --theme <NAME>        The colour theme of the output (env FLAP_THEME; an
+                            unknown name there is ignored) [possible values:
+                            default, cyberpunk, winter, vampire, coffee, sand,
+                            harvest, smiley]
+      --no-color            Print no colour (the same as NO_COLOR)
+      --ascii               Draw with ASCII characters only, for terminals
+                            without Unicode
+      --width <N>           The width in columns (default: the terminal's)
+      --non-interactive     Never wait for input: use each prompt's --default,
+                            or exit 3 when there is none [env:
+                            FLAP_NON_INTERACTIVE]
+  -h, --help                Print help (see a summary with '-h')
