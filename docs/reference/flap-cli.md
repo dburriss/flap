@@ -1,0 +1,95 @@
+# `flap` command reference
+
+`flap` is the command in the `Flap.Cli` package (`dotnet tool install -g Flap.Cli`, or the `flap-<os>-<arch>` archives on the GitHub release). To use it, see [How to script with the `flap` command](../how-to/script-with-flap-cli.md).
+
+## Where every option is listed
+
+Each command's options, arguments and possible values are generated from the command definition, so they cannot drift from the code:
+
+- [`flap.md`](../../tests/Flap.Cli.Tests/snapshots/docs/flap.md): the full Markdown reference, one section per command. A test pins it to the code, so it is always current. (It is a snapshot in the test project; this page does not copy it.)
+- `flap docs` prints the same reference (`--format man` for a man page, `--format json` for the command tree as data); `flap <command> --help` shows one command.
+- `flap completions <shell>` generates completions for bash, zsh, fish, PowerShell, Nushell and Elvish.
+
+This page holds what the generated text cannot: the script contract, the exit codes and how the global settings combine.
+
+## Commands
+
+| Group | Commands | Reads | Writes to stdout |
+|---|---|---|---|
+| Prompts | `input`, `password`, `confirm`, `toggle` | keys from the terminal; with `--answers-from-stdin`, one answer per stdin line | the answer (`confirm`: nothing, the exit code is the answer) |
+| List prompts | `choose`, `filter` | the items: arguments, else lines on stdin; keys from the terminal | the chosen item (`--multi`: one per line) |
+| Editor prompt | `write` | the editor; with `--answers-from-stdin`, all of stdin | the text |
+| Text | `panel`, `rule`, `banner`, `style`, `format`, `list` | arguments (one per line), else lines on stdin | the drawing |
+| Data | `table`, `tree`, `bar`, `sparkline`, `calendar` | stdin (`sparkline`: arguments or stdin; `calendar`: none) | the drawing |
+| Highlight | `json`, `yaml`, `markdown` | stdin | the text with syntax colour |
+| Activity | `spin` | a command to run | the command's own stdout |
+| | `progress` | progress lines on stdin | nothing (the bar is on stderr) |
+| | `track` | stdin | stdin, line by line (the bar is on stderr) |
+| Meta | `theme list`, `theme preview`, `docs`, `completions` | none | the list, sample, reference or script |
+
+Data and text commands given nothing to read from a terminal (no arguments and no pipe) exit 2 rather than wait.
+
+## Global options and environment
+
+The global options are accepted before or after the subcommand name.
+
+| Option | Environment | Effect |
+|---|---|---|
+| `--theme NAME` | `FLAP_THEME` | The colour theme. `flap theme list` gives the names; an unknown name in the variable is ignored, in the option it is a usage error (exit 2). |
+| `--no-color` | `NO_COLOR` | No colour at all. |
+| `--ascii` | | Plain ASCII for box-drawing and glyphs, including ASCII spinners. |
+| `--width N` | | Width in columns, a positive whole number; default the terminal's. |
+| `--non-interactive` | `FLAP_NON_INTERACTIVE` | Never wait for input. |
+| | `CI` | Also makes prompts non-interactive and turns off spinners and bars. |
+| | `FORCE_COLOR`, `CLICOLOR`, `TERM`, `COLORTERM` | Colour level, as `Flap.Console` reads them; `TERM=dumb` means no colour and no redrawing. |
+| | `VISUAL`, `EDITOR` | The editor for `write` (`VISUAL`, then `EDITOR`, then `vi`). |
+
+Colour is decided per stream: stdout is coloured only when it is a coloured terminal, so piped output is clean, and stderr (prompts, spinners, bars) is coloured on its own terminal. Piped output has no colour even with a theme set. The named themes are `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest` and `smiley`.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | It worked; `confirm`: yes. |
+| 1 | It failed (input that does not parse, no items to choose from, an editor that failed); `confirm`: no. |
+| 2 | Usage: a wrong option or argument, or nothing to read piped in from a terminal. |
+| 3 | A prompt had nobody to ask (no terminal, `--non-interactive`, `FLAP_NON_INTERACTIVE`, `CI`) and no default, or `--fail-if-no-tty` was given. |
+| 126 | `spin`: the command was found but could not be started. |
+| 127 | `spin`: the command was not found. |
+| 130 | Cancelled: Escape in a prompt, or Ctrl+C. The cursor is restored first. |
+| other | `spin` exits with the command's own code (128 plus the signal number when it was stopped by a signal `flap` passed on). |
+
+Every failure also prints one line, `error: <why>`, on stderr.
+
+## The script contract
+
+1. **stdout is for results.** A prompt's answer, a chosen item, a drawing from a display command, the command run by `spin`. Everything else (prompt text, spinners, bars, `error:` lines) goes to stderr, so `x=$(flap ...)` captures the result alone.
+2. **Colour only for a person.** No escape codes reach a pipe or a file, and `NO_COLOR` or `--no-color` removes them from a terminal too.
+3. **Never hang.** With nobody to answer, a prompt takes its default or exits 3. Stdin from a terminal with nothing to read is exit 2.
+4. **Exit codes mean the same everywhere** (table above), so scripts can branch on them: `if flap confirm ...`, `case $? in 3) ...`.
+5. **Stdin stays free for data.** Prompt keys are read from `/dev/tty`, so `ls | flap choose` works on macOS and Linux.
+
+## Non-interactive prompts
+
+A prompt is non-interactive when any of these holds: `--non-interactive`, `FLAP_NON_INTERACTIVE`, `CI`, no controlling terminal to read keys from, or no terminal on stderr to draw on (`TERM=dumb` counts as none). Data piped into stdin alone does not make it so.
+
+| Option | On | Effect |
+|---|---|---|
+| `--default` | every prompt but `password` | The answer taken when nobody can be asked. |
+| `--fail-if-no-tty` | every prompt | Exit 3 even when there is a default. |
+| `--answers-from-stdin` | `input`, `password`, `confirm`, `toggle`, `write` | Answer from stdin even at a terminal: one line per question, an empty line takes the default; `write` takes all of stdin. Not on `choose` and `filter`. |
+
+`password` never takes a default: with nobody to ask it exits 3 unless `--answers-from-stdin` is given. `confirm` without `--default` takes no when Enter is pressed, but with nobody to ask it exits 3.
+
+## Activity commands
+
+- `spin` draws on stderr only when stderr is a terminal that can redraw, not under `CI` or `--non-interactive`. Otherwise the command runs as if `flap` were not there. While the spinner runs the command's stderr is held and written after it is cleared; `--show-output` writes it above the spinner as it comes. Ctrl+C, SIGTERM and SIGHUP are passed on to the command.
+- `progress` and `track` draw on the same condition. Where they do not, `progress` is silent and `track` is a plain copy.
+
+## `table` input
+
+The first row is the header (`--no-header` when it is not). Fields are comma separated with CSV quoting; `--tsv` splits on tabs; `--sep S` sets the separator. A space or tab separator splits on runs of whitespace. Number columns align right. Input that does not parse is exit 1.
+
+## Platforms
+
+`flap` is released for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64). Prompt keys come from `/dev/tty` on macOS and Linux. On Windows they come from the console, so a prompt with data piped to stdin is non-interactive there (a known limitation): use `--default` or `--answers-from-stdin`.

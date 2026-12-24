@@ -16,6 +16,19 @@
   <a href="https://github.com/dburriss/flap/blob/main/LICENSE"><img src="https://img.shields.io/github/license/dburriss/flap" alt="License"></a>
 </p>
 
+## The `flap` command for shell scripts
+
+The `Flap.Cli` package is a ready-made command for bash and zsh scripts, built on Flap and Flap.Console: prompts, tables, panels, spinners and progress bars, themes, and defaults when nobody can answer. Results go to stdout and drawing to stderr, so `$(...)` captures just the answer. Install with `dotnet tool install -g Flap.Cli` or download a Native AOT binary from the releases.
+
+```sh
+branch=$(git branch --format='%(refname:short)' | flap choose --header "Switch to")
+flap confirm "Deploy to production?" --default no && ./deploy.sh
+flap spin --title "Building" -- dotnet build
+ls -l | flap table --sep ' ' --no-header
+```
+
+See [Script with the `flap` command](docs/how-to/script-with-flap-cli.md) and the [`flap` command reference](docs/reference/flap-cli.md).
+
 ## What it does
 
 The highlights are below; the [feature list](docs/reference/features.md) has everything Flap, Flap.Console and Flap.Testing do, and what is not built yet.
@@ -98,6 +111,7 @@ Organised by [Diataxis](https://diataxis.fr/), starting at the [docs index](docs
 | Learn Flap by doing | [Getting started](docs/tutorials/getting-started.md) |
 | Get a specific job done | [Structure an application](docs/how-to/structure-an-application.md), [Shell completions](docs/how-to/shell-completions.md), [Dynamic completions](docs/how-to/dynamic-completions.md), [Generate documentation](docs/how-to/generate-docs.md), [AOT and Fable](docs/how-to/aot-and-fable.md), [Colour output](docs/how-to/colour-output.md), [Themes](docs/how-to/themes.md), [Snapshot test a CLI](docs/how-to/snapshot-test-a-cli.md), [Localise help and errors](docs/how-to/localise-messages.md), [Write a plugin](docs/how-to/write-a-plugin.md), [Let your app run plugins](docs/how-to/run-plugins.md) |
 | See everything Flap can do | [Feature list](docs/reference/features.md) |
+| Script from the shell with the `flap` command | [Script with the `flap` command](docs/how-to/script-with-flap-cli.md), [`flap` command reference](docs/reference/flap-cli.md) |
 | Run working examples | [Samples](samples/README.md) |
 | Look up a function or type | [API reference](docs/reference/api.md), [Completions reference](docs/reference/completions.md), [Documentation generation reference](docs/reference/docs.md), [Testing reference](docs/reference/testing.md), [Messages reference](docs/reference/messages.md), [Plugins reference](docs/reference/plugins.md) |
 | Understand why it works this way | [Design](docs/explanation/design.md), [Plugins](docs/explanation/plugins.md) |
