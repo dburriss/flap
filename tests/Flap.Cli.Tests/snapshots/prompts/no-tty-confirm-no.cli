@@ -1,0 +1,2 @@
+$ flap confirm 'Deploy?' --default no
+? 1

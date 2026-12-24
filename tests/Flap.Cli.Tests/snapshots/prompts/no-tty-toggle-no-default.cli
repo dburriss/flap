@@ -1,0 +1,4 @@
+$ flap toggle 'Mode?'
+? 3
+--- stderr
+error: Mode?: not interactive and no default

@@ -1,0 +1,4 @@
+$ flap input 'Port?' --default x --pattern '[0-9]+'
+? 3
+--- stderr
+error: Port?: not interactive and the default is not valid: the answer must match [0-9]+

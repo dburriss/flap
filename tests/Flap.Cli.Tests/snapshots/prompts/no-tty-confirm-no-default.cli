@@ -1,0 +1,4 @@
+$ flap confirm 'Deploy?'
+? 3
+--- stderr
+error: Deploy?: not interactive and no default

@@ -1,0 +1,4 @@
+$ flap input 'Name?'
+? 3
+--- stderr
+error: Name?: not interactive and no default

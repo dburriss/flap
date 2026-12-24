@@ -38,6 +38,8 @@
     <Compile Include="Ports.fs" />
     <Compile Include="Env.fs" />
     <Compile Include="Meta/Theme.fs" />
+    <Compile Include="Prompts/Shared.fs" />
+    <Compile Include="Prompts/Simple.fs" />
     <Compile Include="Display/Text.fs" />
     <Compile Include="Display/DataInput.fs" />
     <Compile Include="Display/Data.fs" />

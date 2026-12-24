@@ -1,0 +1,4 @@
+$ flap input 'Name?' --default alice
+? 0
+--- stdout
+alice

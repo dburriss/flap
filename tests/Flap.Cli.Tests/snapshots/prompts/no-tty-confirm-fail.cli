@@ -1,0 +1,4 @@
+$ flap confirm 'Deploy?' --default yes --fail-if-no-tty
+? 3
+--- stderr
+error: Deploy?: not interactive

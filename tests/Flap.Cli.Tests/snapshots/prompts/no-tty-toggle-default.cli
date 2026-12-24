@@ -1,0 +1,4 @@
+$ flap toggle 'Mode?' --default No
+? 0
+--- stdout
+No

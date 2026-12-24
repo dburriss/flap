@@ -1,0 +1,4 @@
+$ flap toggle 'Mode?' --default No --fail-if-no-tty
+? 3
+--- stderr
+error: Mode?: not interactive

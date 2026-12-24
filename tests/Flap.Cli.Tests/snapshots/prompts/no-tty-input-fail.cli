@@ -1,0 +1,4 @@
+$ flap input 'Name?' --default alice --fail-if-no-tty
+? 3
+--- stderr
+error: Name?: not interactive

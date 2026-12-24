@@ -1,0 +1,30 @@
+Ask for a line of text and print it
+
+Usage: flap input [OPTIONS] [<QUESTION>]
+
+Arguments:
+  <QUESTION>  The question to ask [default: Input]
+
+Options:
+      --default <TEXT>      The answer to take on an empty answer, and with
+                            nobody to ask
+      --placeholder <TEXT>  A hint shown while nothing is typed
+      --pattern <REGEX>     Accept only an answer the regular expression matches
+                            as a whole (the default too)
+      --required            Reject an empty answer
+      --fail-if-no-tty      With nobody to ask (no terminal, --non-interactive,
+                            CI), exit 3 even when there is a default
+      --answers-from-stdin  Read the answer from stdin, one line per question,
+                            instead of asking
+      --theme <NAME>        The colour theme of the output (env FLAP_THEME; an
+                            unknown name there is ignored) [possible values:
+                            default, cyberpunk, winter, vampire, coffee, sand,
+                            harvest, smiley]
+      --no-color            Print no colour (the same as NO_COLOR)
+      --ascii               Draw with ASCII characters only, for terminals
+                            without Unicode
+      --width <N>           The width in columns (default: the terminal's)
+      --non-interactive     Never wait for input: use each prompt's --default,
+                            or exit 3 when there is none [env:
+                            FLAP_NON_INTERACTIVE]
+  -h, --help                Print help (see more with '--help')
