@@ -3,17 +3,21 @@
 # Wrapper script for the F# publish script. Each package is released independently.
 #
 # Usage:
-#   ./publish.sh [--dry-run]            # no package given: pick one from a menu
-#   ./publish.sh console [--dry-run]    # release Flap.Console (tag flap-console-vX.Y.Z)
-#   ./publish.sh flap [--dry-run]       # release Flap       (tag flap-vX.Y.Z)
-#   ./publish.sh testing [--dry-run]    # release Flap.Testing (tag flap-testing-vX.Y.Z)
-#   ./publish.sh csharp [--dry-run]     # release Flap.CSharp  (tag flap-csharp-vX.Y.Z)
-#   ./publish.sh tui [--dry-run]        # release Flap.Tui  (tag flap-tui-vX.Y.Z)
-#   ./publish.sh plugins-dotnet [--dry-run]  # release Flap.Plugins.Dotnet (tag flap-plugins-dotnet-vX.Y.Z)
-#   ./publish.sh demo [--dry-run]            # release the demo set (tag flap-demo-vX.Y.Z): the flap-demo host and
+#   ./publish.sh [--dryrun]            # no package given: pick one from a menu
+#   ./publish.sh console [--dryrun]    # release Flap.Console (tag flap-console-vX.Y.Z)
+#   ./publish.sh flap [--dryrun]       # release Flap       (tag flap-vX.Y.Z)
+#   ./publish.sh testing [--dryrun]    # release Flap.Testing (tag flap-testing-vX.Y.Z)
+#   ./publish.sh csharp [--dryrun]     # release Flap.CSharp  (tag flap-csharp-vX.Y.Z)
+#   ./publish.sh tui [--dryrun]        # release Flap.Tui  (tag flap-tui-vX.Y.Z)
+#   ./publish.sh plugins-dotnet [--dryrun]  # release Flap.Plugins.Dotnet (tag flap-plugins-dotnet-vX.Y.Z)
+#   ./publish.sh demo [--dryrun]            # release the demo set (tag flap-demo-vX.Y.Z): the flap-demo host and
 #                                            # Flap.Demo.Tui on NuGet, the prompts and ops binaries on the GitHub Release
 #
-# --dry-run simulates the process without making any changes to disk or git.
+# --dryrun simulates the process without making any changes to disk or git (--dry-run also works).
+# --force --bump major|minor|patch releases without questions: stable, commit + tag + push. When the current version
+# is a prerelease, --bump is optional (without it the release promotes it to stable). A package is required with --force.
+#   ./publish.sh flap --force --bump minor
+#   ./publish.sh flap --force --dryrun --bump patch    # see what it would do
 # Release Flap.Console first when Flap needs a newer Flap.Console than the one on NuGet, and Flap first when
 # Flap.Testing, Flap.CSharp, Flap.Tui or Flap.Plugins.Dotnet needs a newer Flap than the one on NuGet (Flap.Tui needs Flap.Console too).
 # Flap.CSharp is generated from Flap's API: run `dotnet run --project tools/Flap.CSharp.Gen` first if Flap's API changed
@@ -30,6 +34,9 @@ if [ $# -gt 0 ] && [[ "$1" != -* ]]; then
   package="$1"
   shift
 else
+  for a in "$@"; do
+    if [ "$a" = "--force" ]; then echo "--force needs a package: $0 <package> --force ..." >&2; exit 1; fi
+  done
   PS3="Package to release: "
   select choice in console flap testing csharp tui plugins-dotnet demo; do
     if [ -n "$choice" ]; then package="$choice"; break; fi
@@ -55,7 +62,7 @@ case "$package" in
            --sync-file samples/Flap.Demo.Plugins/tui/Tui.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
            --sync-file samples/Flap.Demo.Plugins/prompts/Prompts.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
            --sync-file samples/Flap.Demo.Plugins/ops/Ops.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"') ;;
-  *) echo "Usage: $0 [console|flap|testing|csharp|tui|plugins-dotnet|demo] [--dry-run]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [console|flap|testing|csharp|tui|plugins-dotnet|demo] [--dryrun] [--force --bump major|minor|patch]" >&2; exit 1 ;;
 esac
 
 dotnet fsi scripts/publish.fsx \

@@ -12,7 +12,7 @@
 //    <PackageReleaseNotes> in its first <PropertyGroup>)
 // 2. Extracts the "Unreleased" section from the package's CHANGELOG.md
 // 3. Runs a preflight release build and test pass
-// 4. Prompts the user to select the next version (Major, Minor, or Patch)
+// 4. Asks for the next version (see "Choosing the version" below), or takes it from --force/--bump
 // 5. Updates CHANGELOG.md (stable releases only — prereleases leave it untouched
 //    so entries roll forward into the eventual stable release):
 //    - Moves "Unreleased" changes to a new versioned section
@@ -23,6 +23,22 @@
 // 7. Runs a final release build before any git operations
 // 8. Stages, commits, and tags the release in Git
 // 9. Optionally pushes the changes and tag to the remote repository
+//
+// Choosing the version:
+//   Current version is stable (1.2.0):      Major / Minor / Patch, then whether it is a prerelease (a suffix).
+//   Current version is a prerelease (1.2.0-beta1):
+//     - Promote to stable (1.2.0), without bumping the version
+//     - New prerelease suffix on the same version (1.2.0-beta2; the suffix number is incremented by default)
+//     - Major / Minor / Patch, then whether it is a prerelease
+//
+// Interactive questions use the Flap.Console prompts (select, text, yes/no) and a spinner while building and
+// testing; they are drawn on stderr. Without a terminal (CI, a pipe) the script fails instead of guessing,
+// unless --force is given.
+//
+// Force mode (--force): a stable release with no questions. Needs --bump major|minor|patch when the current
+// version is stable; when it is a prerelease, --bump is optional (without it the release is the promotion to
+// stable, with it the bump is applied to the numeric part). It runs the preflight build and tests, then commits,
+// tags and pushes main and the tag. Retagging (no Unreleased changes) is refused: it needs a typed confirmation.
 //
 // Retag flow (when there are no Unreleased changes):
 // 1. Shows the latest commit hash and message
@@ -35,7 +51,9 @@
 // 7. Optionally force-pushes the tag to the remote
 //
 // Arguments:
-//   --dry-run        Simulate the process without making any changes to disk or git.
+//   --dryrun         Simulate the process without making any changes to disk or git (--dry-run also works).
+//   --force          Release without questions: stable only, commit + tag + push (see Force mode above).
+//   --bump <kind>    major, minor or patch; only with --force.
 //   --allow-dirty    Allow running with a dirty working tree.
 //   --require-clean  Fail if the working tree is dirty.
 //   --fsproj <path>  Relative path from repo root to the package's .fsproj, which holds
@@ -51,13 +69,17 @@
 //
 // Usage:
 //   ./publish.sh
-//   ./publish.sh --dry-run
+//   ./publish.sh --dryrun
+//   ./publish.sh flap --force --bump minor
 // =================================================================================
+
+#r "nuget: Flap.Console, 0.3.1"
 
 open System
 open System.IO
 open System.Diagnostics
 open System.Xml.Linq
+open Flap.Console
 
 let runProcess executable (arguments: string list) workingDirectory =
     let psi = ProcessStartInfo(executable)
@@ -78,28 +100,83 @@ let runProcess executable (arguments: string list) workingDirectory =
 
     output.Trim()
 
-let promptYesNo prompt =
-    printf "%s" prompt
-    match Console.ReadLine() with
-    | null -> false
-    | response -> response.Trim().ToLowerInvariant() = "y"
+let args = fsi.CommandLineArgs |> Array.skip 1
+let isDryRun = args |> Array.contains "--dryrun" || args |> Array.contains "--dry-run"
+let isForce = args |> Array.contains "--force"
+
+// Prompts draw on stderr. With no terminal to ask on (CI, a pipe) they fail rather than take a default,
+// so a release is never decided by a guess.
+let term = Terminal.stderr ()
+let env = Ask.system () |> Ask.withNonInteractive NonInteractive.Fail
+
+// The answer, or the reason and exit 1 when the prompt was cancelled (Escape, Ctrl+C) or could not ask.
+let answer (result: Result<'a, PromptError>) : 'a =
+    match result with
+    | Ok value -> value
+    | Error e ->
+        eprintfn "%s" (Ask.describe e)
+        exit 1
+
+let promptYesNo (message: string) : bool =
+    Ask.confirm env (Ask.Confirm.config message false) |> answer
+
+/// Yes without asking in force mode.
+let confirmOrForce (message: string) : bool = isForce || promptYesNo message
+
+/// A panel on stderr, as wide as the terminal up to 100 columns.
+let showPanel (title: string) (lines: string list) =
+    let width = min 100 (term.Width())
+    Panel.create (String.concat "\n" lines)
+    |> Panel.title title
+    |> Panel.expand
+    |> fun p -> Panel.renderThemed term.Theme term.ColourLevel p width
+    |> fun text -> term.Write(text + "\n")
+
+let withSpinner (message: string) (work: unit -> unit) = Driver.run term Spinner.dots message work
 
 let requireElement (parent: XElement) (name: XName) =
     match parent.Element(name) with
     | null -> failwithf "Missing <%s> element in %s" name.LocalName parent.Name.LocalName
     | element -> element
 
-let args = fsi.CommandLineArgs |> Array.skip 1
-let isDryRun = args |> Array.contains "--dry-run"
 let allowDirty =
     if args |> Array.contains "--require-clean" then false
     else true
 
-let getArg name =
+let tryArg name =
     args
     |> Array.tryFindIndex ((=) name)
     |> Option.bind (fun i -> args |> Array.tryItem (i + 1))
-    |> Option.defaultWith (fun () -> failwithf "Missing required argument: %s" name)
+
+let getArg name =
+    tryArg name |> Option.defaultWith (fun () -> failwithf "Missing required argument: %s" name)
+
+// A usage error: the message and exit 1, without a stack trace.
+let usageError (message: string) : 'a =
+    eprintfn "%s" message
+    exit 1
+
+type Bump =
+    | Major
+    | Minor
+    | Patch
+
+// --bump is only meaningful with --force: reject it elsewhere rather than ignore it silently.
+let forceBump =
+    match tryArg "--bump" with
+    | None when args |> Array.contains "--bump" -> usageError "--bump needs a value: major, minor or patch"
+    | None -> None
+    | Some _ when not isForce -> usageError "--bump only applies with --force (interactively you choose the bump)"
+    | Some "major" -> Some Major
+    | Some "minor" -> Some Minor
+    | Some "patch" -> Some Patch
+    | Some other -> usageError (sprintf "Invalid --bump '%s': use major, minor or patch" other)
+
+let bumped (bump: Bump) (v: Version) : Version =
+    match bump with
+    | Major -> Version(v.Major + 1, 0, 0)
+    | Minor -> Version(v.Major, v.Minor + 1, 0)
+    | Patch -> Version(v.Major, v.Minor, v.Build + 1)
 
 if isDryRun then
     printfn "=== DRY RUN MODE ==="
@@ -174,6 +251,9 @@ let numericPart, currentSuffix =
 let currentNumericVersion = Version.Parse(numericPart)
 printfn "Current Version: %s" versionString
 
+if isForce && currentSuffix.IsNone && forceBump.IsNone then
+    usageError "--force on a stable version needs --bump major|minor|patch"
+
 let changelogLines = File.ReadAllLines(changelogPath) |> Array.toList
 
 let unreleasedHeaderIdx =
@@ -197,41 +277,43 @@ let unreleasedContent =
     |> List.take (nextSectionIdx - unreleasedIdx - 1)
     |> List.filter (fun l -> not (String.IsNullOrWhiteSpace(l)))
 
-printfn "\nUnreleased Changes:"
-if unreleasedContent.IsEmpty then
-    printfn "  (None)"
-else
-    unreleasedContent |> List.iter (fun l -> printfn "  %s" l)
-
+printfn ""
+showPanel "Unreleased changes" (if unreleasedContent.IsEmpty then [ "(None)" ] else unreleasedContent)
 printfn ""
 
 let runReleaseBuild () =
-    printfn "Running release build..."
-    runProcess "dotnet" ["build"; solutionPath; "-c"; "Release"; "--nologo"; "--no-incremental"] rootPath |> ignore
+    withSpinner "Release build" (fun () ->
+        runProcess "dotnet" ["build"; solutionPath; "-c"; "Release"; "--nologo"; "--no-incremental"] rootPath |> ignore)
 
 let runReleaseTests () =
-    printfn "Running release tests..."
-    runProcess "dotnet" testArguments rootPath |> ignore
+    withSpinner "Release tests" (fun () -> runProcess "dotnet" testArguments rootPath |> ignore)
 
 // ---------------------------------------------------------------------------
 // Retag path — no unreleased changes
 // ---------------------------------------------------------------------------
 
 if unreleasedContent.IsEmpty then
+    if isForce then
+        eprintfn "Nothing to release: there are no unreleased changes. --force does not retag (that needs a typed confirmation); run without --force."
+        exit 1
+
     let headInfo = runProcess "git" ["log"; "-1"; "--pretty=format:%h %s"] rootPath
     printfn "No unreleased changes found."
     printfn "Latest commit: %s" headInfo
     printfn ""
 
-    if not (promptYesNo (sprintf "Do you want to retag this commit as %s%s? (y/n): " tagPrefix versionString)) then
+    if not (promptYesNo (sprintf "Do you want to retag this commit as %s%s?" tagPrefix versionString)) then
         printfn "Nothing to do."
         exit 0
 
-    printf "Type the current version to confirm (%s): " versionString
-    let typed = Console.ReadLine()
-    if typed <> versionString then
-        eprintfn "Version mismatch — expected '%s', got '%s'. Aborting." versionString typed
-        exit 1
+    Ask.text
+        env
+        (Ask.Text.config (sprintf "Type the current version to confirm (%s)" versionString)
+         |> Ask.Text.withParser (fun typed ->
+             if typed.Trim() = versionString then Ok typed
+             else Error (sprintf "expected '%s'" versionString)))
+    |> answer
+    |> ignore
 
     if isDryRun then
         printfn "[Dry Run] Would run: dotnet build \"%s\" -c Release --nologo --no-incremental" solutionPath
@@ -263,7 +345,7 @@ if unreleasedContent.IsEmpty then
     runProcess "git" ["tag"; tagName] rootPath |> ignore
     printfn "Tag %s created." tagName
 
-    if promptYesNo (sprintf "Push tag %s to remote (force)? (y/n): " tagName) then
+    if promptYesNo (sprintf "Push tag %s to remote (force)?" tagName) then
         printfn "Force-pushing tag %s..." tagName
         try
             runProcess "git" ["push"; "origin"; tagName; "--force"] rootPath |> printfn "%s"
@@ -286,42 +368,69 @@ else
     runReleaseBuild ()
     runReleaseTests ()
 
+// What the next version is, relative to the current one.
+type NextVersion =
+    | Promote // 1.2.0-beta1 -> 1.2.0
+    | SameVersion // 1.2.0-beta1 -> 1.2.0-beta2
+    | BumpBy of Bump
+
+/// The suffix with its trailing number incremented (beta1 -> beta2), if it ends in a number.
+let nextSuffix (suffix: string) : string option =
+    let m = Text.RegularExpressions.Regex.Match(suffix, @"^(.*?)(\d+)$")
+    if m.Success then Some (m.Groups.[1].Value + string (Int64.Parse m.Groups.[2].Value + 1L)) else None
+
+/// Ask for a prerelease suffix for `baseVersion`: no spaces or hyphens, and not the current version again.
+let askSuffix (baseVersion: Version) : string =
+    let parse (text: string) =
+        let suffix = text.Trim()
+        if suffix.Length = 0 || suffix.Contains(" ") || suffix.Contains("-") then
+            Error "must be non-empty with no spaces or hyphens"
+        elif sprintf "%O-%s" baseVersion suffix = versionString then
+            Error "that is the current version"
+        else
+            Ok suffix
+
+    let config = Ask.Text.config "Prerelease suffix (e.g. beta1, rc1)"
+    let config =
+        match currentSuffix |> Option.bind nextSuffix with
+        | Some suggestion -> config |> Ask.Text.withDefault suggestion
+        | None -> config
+
+    Ask.text env (config |> Ask.Text.withParser parse) |> answer
+
+let askNextVersion () : string =
+    let choices =
+        [ if currentSuffix.IsSome then
+              yield Promote
+              yield SameVersion
+          yield BumpBy Major
+          yield BumpBy Minor
+          yield BumpBy Patch ]
+
+    let label =
+        function
+        | Promote -> sprintf "Promote to stable (%s), no version bump" numericPart
+        | SameVersion -> sprintf "New prerelease on the same version (%O-...)" currentNumericVersion
+        | BumpBy bump ->
+            let name = match bump with Major -> "Major" | Minor -> "Minor" | Patch -> "Patch"
+            sprintf "%s (%O -> %O)" name currentNumericVersion (bumped bump currentNumericVersion)
+
+    match Ask.select env (Ask.Select.config "Next version" label choices) |> answer with
+    | Promote -> numericPart
+    | SameVersion -> sprintf "%O-%s" currentNumericVersion (askSuffix currentNumericVersion)
+    | BumpBy bump ->
+        let baseVersion = bumped bump currentNumericVersion
+        if promptYesNo "Is this a prerelease?" then sprintf "%O-%s" baseVersion (askSuffix baseVersion)
+        else sprintf "%O" baseVersion
+
 let newVersionString =
-    match currentSuffix with
-    | Some _ when promptYesNo (sprintf "Current version is %s. Promote to stable %s? (y/n): " versionString numericPart) ->
-        numericPart
-    | _ ->
-        let prereleaseSuffix =
-            if promptYesNo "Is this a prerelease? (y/n): " then
-                printf "Prerelease suffix (e.g. beta1, rc1): "
-                let suffix = (Console.ReadLine() |> Option.ofObj |> Option.defaultValue "").Trim()
-                if suffix.Length = 0 || suffix.Contains(" ") || suffix.Contains("-") then
-                    failwith "Invalid prerelease suffix: must be non-empty with no spaces or hyphens"
-                Some suffix
-            else
-                None
-
-        let nextMajor = Version(currentNumericVersion.Major + 1, 0, 0)
-        let nextMinor = Version(currentNumericVersion.Major, currentNumericVersion.Minor + 1, 0)
-        let nextPatch = Version(currentNumericVersion.Major, currentNumericVersion.Minor, currentNumericVersion.Build + 1)
-
-        printfn "Select increment type:"
-        printfn "1) Major (%O -> %O)" currentNumericVersion nextMajor
-        printfn "2) Minor (%O -> %O)" currentNumericVersion nextMinor
-        printfn "3) Patch (%O -> %O)" currentNumericVersion nextPatch
-
-        printf "Choice (1-3): "
-        let choice = Console.ReadLine()
-        let baseVersion =
-            match choice with
-            | "1" -> nextMajor
-            | "2" -> nextMinor
-            | "3" -> nextPatch
-            | _ -> failwith "Invalid selection"
-
-        match prereleaseSuffix with
-        | Some s -> sprintf "%O-%s" baseVersion s
-        | None -> sprintf "%O" baseVersion
+    if isForce then
+        // Always stable. A prerelease without --bump is promoted as it is.
+        match forceBump with
+        | Some bump -> sprintf "%O" (bumped bump currentNumericVersion)
+        | None -> numericPart
+    else
+        askNextVersion ()
 
 printfn "New Version: %s" newVersionString
 
@@ -401,26 +510,26 @@ else
 let filesToStage =
     (if isPrerelease then [fsprojPath] else [fsprojPath; changelogPath])
     @ (syncTargets |> List.map fst)
-let stagedFilesDisplay = filesToStage |> List.map (sprintf "\"%s\"") |> String.concat " "
+let stagedFilesDisplay =
+    filesToStage |> List.map (fun f -> sprintf "\"%s\"" (Path.GetRelativePath(rootPath, f))) |> String.concat " "
+
+let gitCommands =
+    [ sprintf "git add %s" stagedFilesDisplay
+      sprintf "git commit -m \"release: prepare %s%s\"" tagPrefix newVersionString
+      sprintf "git tag %s%s" tagPrefix newVersionString
+      "git push origin main"
+      sprintf "git push origin %s%s" tagPrefix newVersionString ]
+    |> List.mapi (fun i c -> sprintf "%d. %s" (i + 1) c)
 
 if isDryRun then
-    printfn "\n[Dry Run] Git operations skipped. Would execute:"
-    printfn "1. git add %s" stagedFilesDisplay
-    printfn "2. git commit -m \"release: prepare %s%s\"" tagPrefix newVersionString
-    printfn "3. git tag %s%s" tagPrefix newVersionString
-    printfn "4. git push origin main"
-    printfn "5. git push origin %s%s" tagPrefix newVersionString
+    printfn ""
+    showPanel "[Dry Run] Git operations skipped. Would execute" gitCommands
     exit 0
 
 printfn "\nFiles updated. Ready to commit."
-printfn "Commands to be executed:"
-printfn "1. git add %s" stagedFilesDisplay
-printfn "2. git commit -m \"release: prepare %s%s\"" tagPrefix newVersionString
-printfn "3. git tag %s%s" tagPrefix newVersionString
-printfn "4. git push origin main"
-printfn "5. git push origin %s%s" tagPrefix newVersionString
+showPanel "Git operations" gitCommands
 
-if promptYesNo "Proceed with git operations? (y/n): " then
+if confirmOrForce "Proceed with git operations?" then
     printfn "Executing git add..."
     runProcess "git" ("add" :: filesToStage) rootPath |> ignore
 
@@ -430,7 +539,7 @@ if promptYesNo "Proceed with git operations? (y/n): " then
     printfn "Executing git tag..."
     runProcess "git" ["tag"; sprintf "%s%s" tagPrefix newVersionString] rootPath |> ignore
 
-    if promptYesNo "Push to remote? (y/n): " then
+    if confirmOrForce "Push to remote?" then
         printfn "Pushing main..."
         try
             runProcess "git" ["push"; "origin"; "main"] rootPath |> printfn "%s"
@@ -438,7 +547,8 @@ if promptYesNo "Proceed with git operations? (y/n): " then
             runProcess "git" ["push"; "origin"; sprintf "%s%s" tagPrefix newVersionString] rootPath |> printfn "%s"
             printfn "Done!"
         with ex ->
-            printfn "Error pushing: %s" ex.Message
+            eprintfn "Error pushing: %s" ex.Message
+            exit 1
     else
         printfn "Push skipped. Don't forget to push manually!"
 else
