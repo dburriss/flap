@@ -3,6 +3,7 @@
 module Flap.Cli.Cli
 
 open Flap
+open Flap.Cli.Display
 open Flap.Cli.Meta
 
 /// The root command with its global options. Command groups are added here as they are built, each given the
@@ -15,6 +16,7 @@ let private root (ports: Ports) : Command =
         |> Command.about "Prompts, tables, panels and spinners for shell scripts"
     )
     |> Command.subcommand (ThemeCmd.command ports)
+    |> Command.subcommands (Text.commands ports)
 
 /// The `flap` program over these ports (`Ports.system ()` in `Program.fs`, fakes in tests): the root command,
 /// with the theme chosen by `--theme` or `FLAP_THEME`.

@@ -1,0 +1,4 @@
+\e[2m┌\e[0m\e[2m─\e[0m\e[2m \e[0m\e[1;4mNotes\e[0m\e[2m \e[0m\e[2m─\e[0m\e[2m┐\e[0m
+\e[2m│\e[0m hello   \e[2m│\e[0m
+\e[2m│\e[0m world   \e[2m│\e[0m
+\e[2m└\e[0m\e[2m─────────\e[0m\e[2m┘\e[0m

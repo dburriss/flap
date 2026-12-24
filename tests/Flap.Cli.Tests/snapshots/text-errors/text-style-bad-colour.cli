@@ -1,0 +1,6 @@
+$ flap style --fg nope hi
+? 2
+--- stderr
+error: invalid value 'nope' for '--fg': 'nope' is not a colour: use a name such as red, a hex such as #ff8800, or ansi256:N
+
+Usage: flap style [OPTIONS] [<TEXT>]...

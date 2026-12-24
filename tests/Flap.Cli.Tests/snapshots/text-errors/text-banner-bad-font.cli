@@ -1,0 +1,6 @@
+$ flap banner --font nope hi
+? 2
+--- stderr
+error: invalid value 'nope' for '--font': expected one of: standard, small, mini, digital, lean, big, script, slant, banner
+
+Usage: flap banner [OPTIONS] [<TEXT>]...

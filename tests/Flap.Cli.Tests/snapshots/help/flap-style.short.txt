@@ -1,0 +1,27 @@
+Draw text in a colour and with text attributes
+
+Usage: flap style [OPTIONS] [<TEXT>]...
+
+Arguments:
+  <TEXT>...  The text, one argument per line (default: the lines on stdin)
+
+Options:
+      --fg <COLOUR>      Foreground colour: a name, hex (#ff8800) or ansi256:N
+      --bg <COLOUR>      Background colour: a name, hex (#ff8800) or ansi256:N
+      --bold             Bold text
+      --dim              Dimmed text
+      --italic           Italic text
+      --underline        Underlined text
+      --inverse          Swap the foreground and background
+      --strike           Struck-through text
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see more with '--help')

@@ -1,0 +1,27 @@
+Draw text in a box, with an optional title and subtitle
+
+Usage: flap panel [OPTIONS] [<TEXT>]...
+
+Arguments:
+  <TEXT>...  The text, one argument per line (default: the lines on stdin)
+
+Options:
+      --title <TEXT>     Text set into the top edge
+      --subtitle <TEXT>  Text set into the bottom edge
+      --border <NAME>    The frame (default: rounded) [possible values: rounded,
+                         heavy, double, minimal, horizontal]
+      --padding <N>      Spaces between the text and the frame on each side
+                         (default: 1)
+      --expand           Draw the panel as wide as the terminal, not only as
+                         wide as its text
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see more with '--help')

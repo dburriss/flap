@@ -1,0 +1,4 @@
+$ flap format '[bold'
+? 1
+--- stderr
+error: unterminated tag at 0

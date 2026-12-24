@@ -1,0 +1,6 @@
+$ flap list --style nope a
+? 2
+--- stderr
+error: invalid value 'nope' for '--style': expected one of: bullet, dash, star, number, alpha, roman
+
+Usage: flap list [OPTIONS] [<TEXT>]...

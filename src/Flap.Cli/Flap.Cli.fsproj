@@ -38,6 +38,7 @@
     <Compile Include="Ports.fs" />
     <Compile Include="Env.fs" />
     <Compile Include="Meta/Theme.fs" />
+    <Compile Include="Display/Text.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
