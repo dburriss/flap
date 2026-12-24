@@ -32,6 +32,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Global.fs" />
+    <Compile Include="ExitCode.fs" />
+    <Compile Include="Ports.fs" />
+    <Compile Include="Env.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>

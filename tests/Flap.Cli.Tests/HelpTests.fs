@@ -11,4 +11,4 @@ let private snapshots = Snapshot.options (Path.Combine(__SOURCE_DIRECTORY__, "sn
 [<Fact>]
 let ``flap --help matches the snapshot`` () =
     let cli = Cli.defaults |> Cli.withWidth 80
-    Snapshot.help snapshots cli (Flap.Cli.Cli.app)
+    Snapshot.help snapshots cli (Flap.Cli.Cli.app (TestCli.ports TestCli.world))

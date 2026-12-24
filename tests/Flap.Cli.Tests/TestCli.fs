@@ -1,0 +1,114 @@
+/// One world for a `flap` test: the same environment, width and terminals for the parser (`Flap.Testing`'s
+/// `Cli.run`) and for the ports the handlers read. `Cli.run` gives a handler captured stdout and stderr and a fixed
+/// environment for parsing, but a handler cannot see that environment, whether stderr or stdin is a terminal, or
+/// stdin itself: those come from `Ports`, so a test builds both from one `World`.
+module Flap.Cli.Tests.TestCli
+
+open Flap
+open Flap.Console
+open Flap.Testing
+open Flap.Cli
+
+type World =
+    { /// Environment variables, for the parser and the ports alike.
+      Env: (string * string) list
+      Width: int
+      Height: int
+      OutTty: bool
+      ErrTty: bool
+      /// Whether keys can be read (a terminal to ask on).
+      KeysTty: bool
+      /// The keys a prompt will read.
+      Keys: Key list
+      /// Whether stdin is a terminal (no data piped in).
+      StdinTty: bool
+      /// The lines piped in on stdin.
+      Stdin: string list
+      /// What `Ports.Launch` does.
+      Launch: string -> string list -> Result<Launched, string> }
+
+/// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
+let world : World =
+    { Env = []
+      Width = 80
+      Height = 24
+      OutTty = false
+      ErrTty = false
+      KeysTty = false
+      Keys = []
+      StdinTty = false
+      Stdin = []
+      Launch = fun program _ -> Error(program + ": not available in tests") }
+
+let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
+
+/// Every stream a terminal: a person at the keyboard.
+let withTty (w: World) : World =
+    { w with
+        OutTty = true
+        ErrTty = true
+        KeysTty = true
+        StdinTty = true }
+
+let withStdin (lines: string list) (w: World) : World = { w with Stdin = lines; StdinTty = false }
+
+let withKeys (keys: Key list) (w: World) : World = { w with Keys = keys }
+
+/// The ports a handler gets in this world.
+let ports (w: World) : Ports =
+    let vars = Map.ofList w.Env
+    let lines = ref w.Stdin
+    { Env = fun name -> Map.tryFind name vars
+      OutTty = w.OutTty
+      ErrTty = w.ErrTty
+      StdinTty = w.StdinTty
+      ReadLine =
+        fun () ->
+            match lines.Value with
+            | l :: rest ->
+                lines.Value <- rest
+                Some l
+            | [] -> None
+      Keys = TerminalInput.scripted w.KeysTty w.Keys []
+      Width = fun () -> w.Width
+      Height = fun () -> w.Height
+      OnResize = Terminal.noResize
+      IsWindows = false
+      Launch = w.Launch }
+
+/// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
+let options (w: World) : CliOptions =
+    { (Cli.defaults |> Cli.withEnv w.Env |> Cli.withWidth w.Width) with
+        OutTty = w.OutTty
+        ErrTty = w.ErrTty }
+
+/// Run `flap` (or `flap` with test commands added, see `withCommand`) in this world.
+let run (w: World) (argv: string list) (app: Ports -> App) : CliResult = Cli.run (options w) argv (app (ports w))
+
+/// The `flap` app with a test-only subcommand added, built from the same ports: for exercising the handler
+/// plumbing before real commands exist, without shipping a fake command.
+let withCommand (command: Ports -> Command) (ports: Ports) : App =
+    Flap.Cli.Cli.app ports |> App.map (Command.subcommand (command ports))
+
+/// The flags with nothing given.
+let noFlags : Flags =
+    { Theme = None
+      NoColor = false
+      Ascii = false
+      Width = None
+      NonInteractive = false }
+
+let levelName (level: ColourLevel) : string =
+    match level with
+    | NoColour -> "none"
+    | Colour16 -> "16"
+    | Colour256 -> "256"
+    | TrueColour -> "true"
+
+let glyphName (g: GlyphSet) : string =
+    match g with
+    | GlyphSet.Unicode -> "unicode"
+    | GlyphSet.Ascii -> "ascii"
+
+/// Whether the text holds an escape sequence.
+let hasEscape (text: string) : bool = text.Contains "\u001b"

@@ -12,7 +12,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="TestCli.fs" />
     <Compile Include="HelpTests.fs" />
+    <Compile Include="EnvTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
