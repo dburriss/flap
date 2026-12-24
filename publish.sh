@@ -9,6 +9,8 @@
 #   ./publish.sh testing [--dryrun]    # release Flap.Testing (tag flap-testing-vX.Y.Z)
 #   ./publish.sh csharp [--dryrun]     # release Flap.CSharp  (tag flap-csharp-vX.Y.Z)
 #   ./publish.sh tui [--dryrun]        # release Flap.Tui  (tag flap-tui-vX.Y.Z)
+#   ./publish.sh cli [--dryrun]        # release Flap.Cli (the `flap` command; tag flap-cli-vX.Y.Z): the NuGet tool and
+#                                       # the Native AOT binaries (flap-<os>-<arch>) on the GitHub Release
 #   ./publish.sh plugins-dotnet [--dryrun]  # release Flap.Plugins.Dotnet (tag flap-plugins-dotnet-vX.Y.Z)
 #   ./publish.sh demo [--dryrun]            # release the demo set (tag flap-demo-vX.Y.Z): the flap-demo host and
 #                                            # Flap.Demo.Tui on NuGet, the prompts and ops binaries on the GitHub Release
@@ -19,7 +21,7 @@
 #   ./publish.sh flap --force --bump minor
 #   ./publish.sh flap --force --dryrun --bump patch    # see what it would do
 # Release Flap.Console first when Flap needs a newer Flap.Console than the one on NuGet, and Flap first when
-# Flap.Testing, Flap.CSharp, Flap.Tui or Flap.Plugins.Dotnet needs a newer Flap than the one on NuGet (Flap.Tui needs Flap.Console too).
+# Flap.Testing, Flap.CSharp, Flap.Tui, Flap.Cli or Flap.Plugins.Dotnet needs a newer Flap than the one on NuGet (Flap.Tui and Flap.Cli need Flap.Console too).
 # Flap.CSharp is generated from Flap's API: run `dotnet run --project tools/Flap.CSharp.Gen` first if Flap's API changed
 # (CI fails on stale generated code, so this is a check, not a step you can skip).
 # Release order: the libraries first, then `demo` last: the host installs its plugins from NuGet and from the
@@ -49,6 +51,7 @@ case "$package" in
   testing) name="Flap.Testing"; tag="flap-testing-v"; dir="src/Flap.Testing"; proj="src/Flap.Testing/Flap.Testing.fsproj" ;;
   csharp)  name="Flap.CSharp"; tag="flap-csharp-v"; dir="src/Flap.CSharp"; proj="src/Flap.CSharp/Flap.CSharp.csproj" ;;
   tui)     name="Flap.Tui";     tag="flap-tui-v";     dir="src/Flap.Tui";     proj="src/Flap.Tui/Flap.Tui.fsproj" ;;
+  cli)     name="Flap.Cli";     tag="flap-cli-v";     dir="src/Flap.Cli";     proj="src/Flap.Cli/Flap.Cli.fsproj" ;;
   plugins-dotnet) name="Flap.Plugins.Dotnet"; tag="flap-plugins-dotnet-v"; dir="src/Flap.Plugins.Dotnet"; proj="src/Flap.Plugins.Dotnet/Flap.Plugins.Dotnet.fsproj" ;;
   demo)
     # One version, one tag and one GitHub Release for the whole demo set: Flap.Demo and Flap.Demo.Tui (NuGet) and
@@ -59,7 +62,7 @@ case "$package" in
            --sync-file samples/Flap.Demo.Plugins/tui/Tui.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
            --sync-file samples/Flap.Demo.Plugins/prompts/Prompts.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"'
            --sync-file samples/Flap.Demo.Plugins/ops/Ops.Cli/Cli.fs --sync-pattern 'Command.version "([^"]*)"') ;;
-  *) echo "Usage: $0 [console|flap|testing|csharp|tui|plugins-dotnet|demo] [--dryrun] [--force --bump major|minor|patch]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [console|flap|testing|csharp|tui|cli|plugins-dotnet|demo] [--dryrun] [--force --bump major|minor|patch]" >&2; exit 1 ;;
 esac
 
 dotnet fsi scripts/publish.fsx \

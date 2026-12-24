@@ -8,6 +8,7 @@ on:
       - 'flap-testing-v*'  # e.g., flap-testing-v1.2.3
       - 'flap-csharp-v*'   # e.g., flap-csharp-v1.2.3
       - 'flap-tui-v*'      # e.g., flap-tui-v1.2.3
+      - 'flap-cli-v*'      # e.g., flap-cli-v0.1.0-beta1: the NuGet tool and the Native AOT binaries
       - 'flap-plugins-dotnet-v*'  # e.g., flap-plugins-dotnet-v1.2.3
       - 'flap-demo-v*'     # e.g., flap-demo-v0.1.0-beta1: the whole demo set (NuGet tools and plugin binaries)
   workflow_dispatch:
@@ -55,10 +56,45 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+  # Only for the `flap` command (tag flap-cli-vX.Y.Z): the Native AOT binary per OS and CPU, each built on its own runner.
+  # scripts/pack-cli.sh does the packing: flap-<os>-<arch>.tar.gz (.zip on Windows) holding the binary renamed to `flap`.
+  cli-binaries:
+    if: startsWith(github.ref_name, 'flap-cli-v')
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: macos-15-intel, rid: osx-x64 }
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { os: windows-latest, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish and pack flap (${{ matrix.rid }})
+        shell: bash
+        run: scripts/pack-cli.sh "${{ matrix.rid }}" release-assets
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-binaries-${{ matrix.rid }}
+          path: release-assets/*
+          if-no-files-found: error
+
   publish:
-    needs: binaries
-    # `binaries` is skipped for every other package; that must not skip the publish.
-    if: ${{ !cancelled() && (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') }}
+    needs: [binaries, cli-binaries]
+    # `binaries` and `cli-binaries` are skipped for every other package; that must not skip the publish.
+    if: ${{ !cancelled() && (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') && (needs.cli-binaries.result == 'success' || needs.cli-binaries.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write   # required to request the OIDC token for Trusted Publishing
@@ -86,9 +122,10 @@ jobs:
             flap-testing) package=Flap.Testing ;;
             flap-csharp) package=Flap.CSharp ;;
             flap-tui) package=Flap.Tui ;;
+            flap-cli) package=Flap.Cli ;;
             flap-plugins-dotnet) package=Flap.Plugins.Dotnet ;;
             flap-demo) package=Flap.Demo ;;
-            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-csharp-vX.Y.Z, flap-tui-vX.Y.Z, flap-plugins-dotnet-vX.Y.Z or flap-demo-vX.Y.Z"; exit 1 ;;
+            *) echo "::error::Tag '$tag' is not flap-vX.Y.Z, flap-console-vX.Y.Z, flap-testing-vX.Y.Z, flap-csharp-vX.Y.Z, flap-tui-vX.Y.Z, flap-cli-vX.Y.Z, flap-plugins-dotnet-vX.Y.Z or flap-demo-vX.Y.Z"; exit 1 ;;
           esac
           # Where the version lives, what is packed and where the release notes are. The demo set is one version in
           # Version.props for Flap.Demo and Flap.Demo.Tui (and the plugin binaries); every other package has its own project.
@@ -143,6 +180,15 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: demo-binaries-*
+          merge-multiple: true
+          path: release-assets
+
+      # The `flap` command only: the archives built by `cli-binaries`, attached to the same release as the tool package.
+      - name: Download the flap binaries
+        if: startsWith(github.ref_name, 'flap-cli-v')
+        uses: actions/download-artifact@v8
+        with:
+          pattern: cli-binaries-*
           merge-multiple: true
           path: release-assets
 

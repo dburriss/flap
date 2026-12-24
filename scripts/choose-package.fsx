@@ -7,7 +7,7 @@
 
 open Flap.Console
 
-let packages = [ "console"; "flap"; "testing"; "csharp"; "tui"; "plugins-dotnet"; "demo" ]
+let packages = [ "console"; "flap"; "testing"; "csharp"; "tui"; "cli"; "plugins-dotnet"; "demo" ]
 
 let env = Ask.system () |> Ask.withNonInteractive NonInteractive.Fail
 
