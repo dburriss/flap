@@ -37,10 +37,7 @@ else
   for a in "$@"; do
     if [ "$a" = "--force" ]; then echo "--force needs a package: $0 <package> --force ..." >&2; exit 1; fi
   done
-  PS3="Package to release: "
-  select choice in console flap testing csharp tui plugins-dotnet demo; do
-    if [ -n "$choice" ]; then package="$choice"; break; fi
-  done
+  package="$(dotnet fsi scripts/choose-package.fsx)" || exit 1
   [ -n "$package" ] || { echo "No package selected." >&2; exit 1; }
 fi
 
