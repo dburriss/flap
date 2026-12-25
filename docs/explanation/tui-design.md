@@ -4,7 +4,7 @@ Status: proposal, partly built. The input parser (build step 2) and the program 
 
 ## Where we start
 
-`Flap.Console` already has the drawing half of a TUI: pure widgets that take a width (`Panel`, `Table`, `Tree`, charts), `Region` for layout, `Width` for Unicode-aware measuring, themes, and `Terminal` and `TerminalInput` as records of functions that can be faked. `Prompt.fs` is a small Elm-style runtime: a `PromptMachine` has `Init`, a pure `Update: Key -> state -> PromptStep` and a pure `View`, and `Ask.run` drives it. `Viewport` holds the windowing, navigation and filter logic that list prompts use.
+`Flap.Console` already has the drawing half of a TUI: pure widgets that take a width (`Panel`, `Table`, `Tree`, charts), `Region` for layout, `Width` for Unicode-aware measuring, themes, and `Terminal` and `TerminalInput` as records of functions that can be faked. `Prompt.fs` is a small Elm-style runtime: a `PromptMachine` has `Init`, a pure `Update: width -> height -> Key -> state -> PromptStep` and a pure `View`, and `Ask.run` drives it. `Viewport` holds the windowing, navigation and filter logic that list prompts use.
 
 What is missing:
 

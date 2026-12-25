@@ -76,11 +76,15 @@ type PromptMachine<'state, 'a> =
         Title: string
         /// The state before any key.
         Init: 'state
-        /// State and key to the next step. Pure.
-        Update: Key -> 'state -> PromptStep<'state, 'a>
-        /// The lines to draw for a state, for a look and a width. Pure. The cursor ends on the last
-        /// line, so a prompt that takes typed input puts its input line last.
-        View: Look -> int -> 'state -> string list
+        /// The terminal's width and height, a key and the state to the next step. Pure. The size is there for a
+        /// key that moves by a page (PageUp and PageDown in a list move by the rows that fit).
+        Update: int -> int -> Key -> 'state -> PromptStep<'state, 'a>
+        /// The lines to draw for a state, for a look and the terminal's width and height. Pure. The cursor ends on
+        /// the last line, so a prompt that takes typed input puts its input line last. A frame taller than the
+        /// height is cut to fit (a list keeps its first rows, other prompts their last), so a prompt that pages
+        /// should show no more rows than fit. Asked on a pipe, where nothing is redrawn, the height is
+        /// `System.Int32.MaxValue`.
+        View: Look -> int -> int -> 'state -> string list
         /// The answer as shown in the collapsed line, `✔ Title › answer`.
         Answer: 'a -> string
         /// What to take when no terminal is available (`NonInteractive.UseDefault`): the default, or the
@@ -261,8 +265,8 @@ module Ask =
         let machine (cfg: Config<'T>) : PromptMachine<State, 'T * string> =
             { Title = cfg.Message
               Init = init
-              Update = update cfg
-              View = viewLook cfg
+              Update = (fun _ _ key state -> update cfg key state)
+              View = (fun look width _ state -> viewLook cfg look width state)
               Answer =
                 (fun (_, raw) ->
                     match cfg.Echo with
@@ -315,8 +319,8 @@ module Ask =
         let machine (cfg: Config) : PromptMachine<unit, bool> =
             { Title = cfg.Message
               Init = ()
-              Update = update cfg
-              View = viewLook cfg
+              Update = (fun _ _ key state -> update cfg key state)
+              View = (fun look width _ state -> viewLook cfg look width state)
               Answer = (fun yes -> if yes then "Yes" else "No")
               Fallback = (fun () -> Ok cfg.Default)
               HideCursor = false
@@ -390,8 +394,8 @@ module Ask =
         let machine (cfg: Config) : PromptMachine<bool, bool> =
             { Title = cfg.Message
               Init = cfg.Default
-              Update = update cfg
-              View = viewLook cfg
+              Update = (fun _ _ key state -> update cfg key state)
+              View = (fun look width _ state -> viewLook cfg look width state)
               Answer = (fun yes -> if yes then cfg.Yes else cfg.No)
               Fallback = (fun () -> Ok cfg.Default)
               HideCursor = true
@@ -500,8 +504,8 @@ module Ask =
         let machine (cfg: Config) : PromptMachine<State, string> =
             { Title = cfg.Message
               Init = init
-              Update = update cfg
-              View = viewLook cfg
+              Update = (fun _ _ key state -> update cfg key state)
+              View = (fun look width _ state -> viewLook cfg look width state)
               Answer = (fun _ -> "********")
               Fallback = (fun () -> Error "a secret is never taken from a default; pass it as an argument or an environment variable")
               HideCursor = false
@@ -559,6 +563,11 @@ module Ask =
 
         [ inputLine look width message hint query ] @ body @ footer
 
+    // The screen rows the question line of a list takes on a terminal `width` wide (it wraps when wider).
+    let private headerRows (look: Look) (width: int) (message: string) (hint: string) (query: string) : int =
+        let shown = "? " + message + (if hint = "" then "" else " " + hint) + " " + sym look Symbol.Prompt + " " + query
+        max 1 ((Width.display shown + width - 1) / max 1 width)
+
     /// Pick one item from a list with the arrow keys. Optionally type to filter.
     module Select =
 
@@ -603,6 +612,12 @@ module Ask =
 
         /// Show this many rows at once (at least 1).
         let withPageSize (rows: int) (cfg: Config<'a>) : Config<'a> = { cfg with PageSize = max 1 rows }
+
+        /// Show no more rows at once than fit on a terminal `height` rows tall, with the question line and the
+        /// position footer (at least 1). `machine` does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
+        /// PageDown follow the terminal's size. Pure.
+        let withinHeight (height: int) (cfg: Config<'a>) : Config<'a> =
+            { cfg with PageSize = max 1 (min cfg.PageSize (height - 2)) }
 
         /// Let typing narrow the list: case-insensitive substring match on the label, matches at the start
         /// of the label first.
@@ -649,13 +664,14 @@ module Ask =
                 | Key.Escape -> PromptStep.Abort
                 | _ -> PromptStep.Continue state
 
+        let private hint (cfg: Config<'a>) (state: State) : string =
+            if state.Query <> "" then ""
+            elif cfg.Filterable then "(type to filter)"
+            else "(use the arrow keys)"
+
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows = visible cfg state.Query |> List.map (snd >> cfg.Label)
-
-            let hint =
-                if state.Query <> "" then ""
-                elif cfg.Filterable then "(type to filter)"
-                else "(use the arrow keys)"
+            let hint = hint cfg state
 
             listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize) cfg.Wrap 0
 
@@ -663,11 +679,16 @@ module Ask =
         let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
             viewLook cfg (defaultLook level) width state
 
+        // The config with a page that fits a terminal `width` by `height`, below a question line that may wrap.
+        let private fit (look: Look) (width: int) (height: int) (cfg: Config<'a>) (state: State) : Config<'a> =
+            withinHeight (height - headerRows look width cfg.Message (hint cfg state) state.Query + 1) cfg
+
         let machine (cfg: Config<'a>) : PromptMachine<State, 'a> =
+            let fit look width height state = fit look width height cfg state
             { Title = cfg.Message
               Init = init cfg
-              Update = update cfg
-              View = viewLook cfg
+              Update = (fun width height key state -> update (fit (defaultLook NoColour) width height state) key state)
+              View = (fun look width height state -> viewLook (fit look width height state) look width state)
               Answer = cfg.Label
               Fallback =
                 (fun () ->
@@ -732,6 +753,12 @@ module Ask =
 
         /// Show this many rows at once (at least 1).
         let withPageSize (rows: int) (cfg: Config<'a>) : Config<'a> = { cfg with PageSize = max 1 rows }
+
+        /// Show no more rows at once than fit on a terminal `height` rows tall, with the question line and the
+        /// position footer (at least 1). `machine` does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
+        /// PageDown follow the terminal's size. Pure.
+        let withinHeight (height: int) (cfg: Config<'a>) : Config<'a> =
+            { cfg with PageSize = max 1 (min cfg.PageSize (height - 2)) }
 
         /// Let typing narrow the list (see `Select.withFilter`). Space always toggles, so it cannot be typed.
         let withFilter (cfg: Config<'a>) : Config<'a> = { cfg with Filterable = true }
@@ -799,15 +826,17 @@ module Ask =
                 | Key.Escape -> PromptStep.Abort
                 | _ -> PromptStep.Continue state
 
+        let private hint (cfg: Config<'a>) (state: State) : string =
+            if state.Query <> "" then ""
+            elif cfg.Filterable then "(space toggles, type to filter)"
+            else "(space toggles, enter confirms)"
+
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows =
                 visible cfg state.Query
                 |> List.map (fun (i, item) -> (if state.Chosen.Contains i then sym look Symbol.Checked else sym look Symbol.Unchecked) + " " + cfg.Label item)
 
-            let hint =
-                if state.Query <> "" then ""
-                elif cfg.Filterable then "(space toggles, type to filter)"
-                else "(space toggles, enter confirms)"
+            let hint = hint cfg state
 
             listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize) cfg.Wrap (Width.display (sym look Symbol.Unchecked) + 1)
 
@@ -815,11 +844,16 @@ module Ask =
         let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
             viewLook cfg (defaultLook level) width state
 
+        // The config with a page that fits a terminal `width` by `height`, below a question line that may wrap.
+        let private fit (look: Look) (width: int) (height: int) (cfg: Config<'a>) (state: State) : Config<'a> =
+            withinHeight (height - headerRows look width cfg.Message (hint cfg state) state.Query + 1) cfg
+
         let machine (cfg: Config<'a>) : PromptMachine<State, 'a list> =
+            let fit look width height state = fit look width height cfg state
             { Title = cfg.Message
               Init = init cfg
-              Update = update cfg
-              View = viewLook cfg
+              Update = (fun width height key state -> update (fit (defaultLook NoColour) width height state) key state)
+              View = (fun look width height state -> viewLook (fit look width height state) look width state)
               Answer =
                 (fun items ->
                     if List.isEmpty items then
@@ -905,7 +939,7 @@ module Ask =
         let draw (state: 's) =
             let columns = max 1 (e.Output.Width())
             let height = max 1 (e.Output.Height())
-            let lines = m.View look (max 20 columns) state |> fitRows columns height m.HideCursor
+            let lines = m.View look (max 20 columns) height state |> fitRows columns height m.HideCursor
             e.Output.Write(up drawn.Value + "\r\u001b[J" + String.concat "\n" lines)
             drawn.Value <- List.sumBy (rowsOf columns) lines
 
@@ -918,7 +952,7 @@ module Ask =
                 finish ""
                 Error PromptError.EndOfInput
             | Some key ->
-                match m.Update key state with
+                match m.Update (max 20 (e.Output.Width())) (max 1 (e.Output.Height())) key state with
                 | PromptStep.Continue next ->
                     draw next
                     loop next
@@ -945,7 +979,7 @@ module Ask =
         let width = max 20 (e.Output.Width())
 
         let show (state: 's) =
-            e.Output.Write(String.concat "\n" (m.View { Level = NoColour; Theme = Theme.plain; Glyphs = GlyphSet.Unicode } width state) + "\n> ")
+            e.Output.Write(String.concat "\n" (m.View { Level = NoColour; Theme = Theme.plain; Glyphs = GlyphSet.Unicode } width System.Int32.MaxValue state) + "\n> ")
 
         let feed (line: string) (state: 's) : PromptStep<'s, 'a> =
             let typed =
@@ -953,12 +987,12 @@ module Ask =
                 |> Seq.fold
                     (fun step c ->
                         match step with
-                        | PromptStep.Continue s -> m.Update (Key.Character c) s
+                        | PromptStep.Continue s -> m.Update width System.Int32.MaxValue (Key.Character c) s
                         | other -> other)
                     (PromptStep.Continue state)
 
             match typed with
-            | PromptStep.Continue s -> m.Update Key.Enter s
+            | PromptStep.Continue s -> m.Update width System.Int32.MaxValue Key.Enter s
             | other -> other
 
         let rec loop (state: 's) =
@@ -1143,13 +1177,13 @@ module Ask =
             { Title = cfg.Message
               Init = ()
               Update =
-                (fun key () ->
+                (fun _ _ key () ->
                     match key with
                     | Key.Enter -> PromptStep.Done()
                     | Key.Ctrl 'c'
                     | Key.Escape -> PromptStep.Abort
                     | _ -> PromptStep.Continue())
-              View = (fun look width () -> [ inputLine look width cfg.Message "(press Enter to open the editor)" "" ])
+              View = (fun look width _ () -> [ inputLine look width cfg.Message "(press Enter to open the editor)" "" ])
               Answer = (fun () -> "edited in your editor")
               Fallback = (fun () -> Error "an editor needs a terminal")
               HideCursor = false

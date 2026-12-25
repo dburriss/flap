@@ -442,11 +442,11 @@ let framesMachine (hideCursor: bool) (frames: string list list) : PromptMachine<
     { Title = "T"
       Init = 0
       Update =
-        fun key n ->
+        fun _ _ key n ->
             match key with
             | Key.Enter -> PromptStep.Done n
             | _ -> PromptStep.Continue(n + 1)
-      View = fun _ _ n -> frames.[min n (frames.Length - 1)]
+      View = fun _ _ _ n -> frames.[min n (frames.Length - 1)]
       Answer = string
       Fallback = fun () -> Error "none"
       HideCursor = hideCursor
@@ -520,3 +520,70 @@ let ``a select with a page taller than the terminal stays on the screen, questio
     Assert.Equal(8, first.Split('\n').Length)
     Assert.Contains("Pick", first.Split('\n').[0])
     Assert.StartsWith("\u001b[7A\r\u001b[J", (draws log).[1])
+
+// ---- lists that fit the terminal's height -------------------------------------------------------------
+
+let private forty = [ for i in 1..40 -> $"item{i}" ]
+
+[<Fact>]
+let ``withinHeight caps the page at the rows left after the question and footer`` () =
+    let cfg = Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30
+    Assert.Equal(6, (Ask.Select.withinHeight 8 cfg).PageSize)
+    Assert.Equal(30, (Ask.Select.withinHeight 100 cfg).PageSize)
+    Assert.Equal(1, (Ask.Select.withinHeight 2 cfg).PageSize)
+    let multi = Ask.MultiSelect.config "Pick" id forty |> Ask.MultiSelect.withPageSize 30
+    Assert.Equal(6, (Ask.MultiSelect.withinHeight 8 multi).PageSize)
+
+[<Fact>]
+let ``a select machine pages by the rows that fit the height it is given`` () =
+    let m = Ask.Select.machine (Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30)
+    match m.Update 40 8 Key.PageDown m.Init with
+    | PromptStep.Continue s -> Assert.Equal(6, s.Cursor)
+    | _ -> failwith "expected to continue"
+    match m.Update 40 100 Key.PageDown m.Init with
+    | PromptStep.Continue s -> Assert.Equal(30, s.Cursor)
+    | _ -> failwith "expected to continue"
+    Assert.Equal(8, (m.View (Ask.defaultLook NoColour) 40 8 m.Init).Length)
+
+[<Fact>]
+let ``a select shows only the rows that fit and keeps the cursor in view`` () =
+    let term, log = sizedTerm (ref 40) 8 ignore
+    let env = Ask.env term (TerminalInput.scripted true (List.replicate 20 Key.Down @ [ Key.Enter ]) [])
+    let cfg = Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30
+    Assert.Equal(Ok "item21", Ask.select env cfg)
+    let frames = draws log
+    let first = frames.[0].Split('\n')
+    Assert.Equal(8, first.Length)
+    Assert.Contains("(1/40)", first.[7])
+    let last = frames.[frames.Length - 2].Split('\n')
+    Assert.Equal(8, last.Length)
+    Assert.Contains(last, fun l -> l.Contains "item21")
+    Assert.Contains("(21/40)", last.[7])
+
+[<Fact>]
+let ``PageDown in a select moves by the rows that fit`` () =
+    let term, _ = sizedTerm (ref 40) 8 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.PageDown; Key.Enter ] [])
+    Assert.Equal(Ok "item7", Ask.select env (Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30))
+
+[<Fact>]
+let ``PageDown in a multi-select moves by the rows that fit`` () =
+    let term, log = sizedTerm (ref 60) 8 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.PageDown; Key.Character ' '; Key.Enter ] [])
+    Assert.Equal(Ok [ "item7" ], Ask.multiSelect env (Ask.MultiSelect.config "Pick" id forty |> Ask.MultiSelect.withPageSize 30))
+    Assert.Equal(8, (draws log).[0].Split('\n').Length)
+
+[<Fact>]
+let ``a list asked on a pipe shows its whole page`` () =
+    let m = Ask.Select.machine (Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30)
+    Assert.Equal(32, (m.View (Ask.defaultLook NoColour) 40 System.Int32.MaxValue m.Init).Length)
+
+[<Fact>]
+let ``a list whose question wraps shows a row fewer and keeps its footer`` () =
+    let term, log = sizedTerm (ref 40) 8 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.PageDown; Key.Character ' '; Key.Enter ] [])
+    // "? Pick (space toggles, enter confirms) › " is 41 columns: two rows on a terminal 40 wide.
+    Assert.Equal(Ok [ "item6" ], Ask.multiSelect env (Ask.MultiSelect.config "Pick" id forty |> Ask.MultiSelect.withPageSize 30))
+    let first = (draws log).[0].Split('\n')
+    Assert.Equal(7, first.Length)
+    Assert.Contains("(1/40)", first.[6])

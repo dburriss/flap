@@ -13,10 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fzf-style search: `Viewport.searchScore` and `Viewport.search` (space-separated terms that must all match; plain terms fuzzy, `'exact`, `^prefix`, `suffix$`, `^whole$`, `!not`; consecutive characters and word starts score higher), with `Viewport.rank` (sort items by any scorer) and `Viewport.containsScore` (the existing substring rule as a scorer).
 - `Ask.Select.withMatcher` and `Ask.MultiSelect.withMatcher` choose how the typed filter matches (`withMatcher Viewport.searchScore` for fzf-style search), and `visible` gives the items in view for a query.
 - `Ask.Select.withWrap` and `Ask.MultiSelect.withWrap`: a label too wide for the terminal continues on more lines, indented under its text, instead of being cut with `…`.
+- `Ask.Select.withinHeight rows` and `Ask.MultiSelect.withinHeight rows`: no more rows per page than fit on a terminal `rows` tall, with the question line and the position footer.
 
 ### Changed
 
 - `Ask.Select.Config` and `Ask.MultiSelect.Config` have two new fields, `Match` and `Wrap`. Code that builds the record literally (rather than with `config`) must set them: `Match = Viewport.containsScore` and `Wrap = false` keep today's behaviour.
+- **Breaking:** `PromptMachine.Update` and `PromptMachine.View` are given the terminal's width and height: `Update: int -> int -> Key -> 'state -> PromptStep` (width, height, key, state) and `View: Look -> int -> int -> 'state -> string list` (look, width, height, state). Asked on a pipe, the height is `Int32.MaxValue`. Only code that builds or wraps a `PromptMachine` by hand is affected: add the parameters (`fun _ _ key state -> ...`, `fun look width _ state -> ...`) and pass them on to a wrapped machine. The prompts' own `update` and `view` functions are unchanged.
+- `Ask.Select` and `Ask.MultiSelect` show no more rows than fit on the terminal, so the cursor row always stays on the screen (before, a page taller than the terminal was cut and the cursor could move off it), and PageUp and PageDown move by the rows shown. A question line wider than the terminal takes a row from the page. The page follows a resize at the next key press.
 
 ### Fixed
 

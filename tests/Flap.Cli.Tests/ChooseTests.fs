@@ -329,3 +329,9 @@ let ``--answers-from-stdin is not an option of the list prompts`` () =
     Assert.Equal(2, r.ExitCode)
     let r = run (piped [ "a" ] []) [ "filter"; "--answers-from-stdin" ] Cli.app
     Assert.Equal(2, r.ExitCode)
+
+[<Fact>]
+let ``choose on a short terminal shows the rows that fit and PageDown moves by them`` () =
+    let w = { world with Height = 8 } |> withTty |> withKeys [ Key.PageDown; Key.Enter ]
+    let r = run w ([ "choose"; "--height"; "30" ] @ [ for i in 1..40 -> $"item{i}" ]) Cli.app
+    Assert.Equal("item7\n", r.Stdout)

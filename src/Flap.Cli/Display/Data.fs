@@ -149,16 +149,18 @@ let selectMachine
     let indexed = rows |> List.mapi (fun i r -> i, r)
     let options = { (TableView.options table snd |> TableView.sortable) with Multi = multi }
     let lines = min height (List.length rows) + 3
+    // The table's lines on a terminal `rows` tall, under the question line: `--height` rows, fewer when they don't fit.
+    let fit (terminal: int) = max 1 (min lines (terminal - 1))
     let start = TableView.withHeight options lines { TableView.empty with Cursor = first }
     let indexOf (row: int * string list) = fst row
     { Title = title
       Init = start
       Update =
-        fun key state ->
+        fun _ terminal key state ->
             match key with
             | Key.Ctrl 'c' -> PromptStep.Abort
             | _ ->
-                let u = TableView.update options indexed "" (KeyPress.ofKey key) state
+                let u = TableView.update options indexed "" (KeyPress.ofKey key) (TableView.withHeight options (fit terminal) state)
                 match u.Outcome with
                 | KeyOutcome.Submitted ->
                     match TableView.chosen indexed u.State, TableView.current options indexed "" u.State with
@@ -168,11 +170,11 @@ let selectMachine
                 | KeyOutcome.Cancelled -> PromptStep.Abort
                 | _ -> PromptStep.Continue u.State
       View =
-        fun look width state ->
+        fun look width terminal state ->
             let mark = Style.renderAt look.Level (Style.bold (Theme.styleOf ThemeElement.Accent look.Theme)) "?"
             let hint = if multi then "(space toggles, enter confirms)" else "(arrow keys, enter picks, < > sort)"
             let head = mark + " " + Style.renderAt look.Level (Style.bold Style.empty) title + " " + Style.renderAt look.Level (Theme.styleOf ThemeElement.Muted look.Theme) hint
-            let frame = TableView.view options look true width lines indexed "" state
+            let frame = TableView.view options look true width (fit terminal) indexed "" (TableView.withHeight options (fit terminal) state)
             let body = frame.Lines |> List.rev |> List.skipWhile (fun l -> l.Trim() = "") |> List.rev
             head :: body
       Answer =

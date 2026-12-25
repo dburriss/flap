@@ -140,3 +140,15 @@ let ``table without --select still draws the table on stdout`` () =
     Assert.Equal(0, r.ExitCode)
     Assert.Contains("cache", r.Stdout)
 
+
+// ---- a terminal shorter than the table -----------------------------------------------------------------
+
+[<Fact>]
+let ``--select on a short terminal pages by the rows that fit, not by --height`` () =
+    let long = "n" :: [ for i in 1..40 -> string i ]
+    let pick (height: int) =
+        let w = { world with Height = height } |> withTty |> withKeys [ Key.PageDown; Key.Enter ] |> withStdin long
+        (run w [ "table"; "--select"; "--height"; "30" ] Cli.app).Stdout.Trim() |> int
+    let short, tall = pick 8, pick 60
+    Assert.True(short < tall, $"PageDown on 8 rows went to {short}, on 60 rows to {tall}")
+    Assert.True(short <= 8, $"PageDown on 8 rows went to {short}")

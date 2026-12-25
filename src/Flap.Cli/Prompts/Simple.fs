@@ -58,8 +58,8 @@ let answerParser (required: bool) (pattern: string option) (text: string) : Resu
 let withPlaceholder (text: string) (m: PromptMachine<Ask.Text.State, 'a>) : PromptMachine<Ask.Text.State, 'a> =
     { m with
         View =
-            fun look width state ->
-                let lines = m.View look width state
+            fun look width height state ->
+                let lines = m.View look width height state
                 match List.rev lines with
                 | last :: before when state.Buffer = "" && text <> "" ->
                     let room = width - 1 - Width.display last
@@ -221,7 +221,7 @@ let askConfirm (e: PromptEnv) (cmd: Confirm) : Result<bool, PromptError> =
     let cfg = Ask.Confirm.config cmd.Question (Option.defaultValue false cmd.Default)
     let keys = Ask.Confirm.machine cfg
     match cmd.Answers with
-    | Answers.Lines -> Ask.run e (lineChoice cmd.Question (fun look width -> keys.View look width ()) (confirmLine cfg.Default) keys.Answer)
+    | Answers.Lines -> Ask.run e (lineChoice cmd.Question (fun look width height -> keys.View look width height ()) (confirmLine cfg.Default) keys.Answer)
     | Answers.Keys
     | Answers.KeysOrFail -> Ask.run e { keys with Fallback = fun () -> orNoDefault cmd.Default }
 
@@ -316,7 +316,7 @@ let askToggle (e: PromptEnv) (cmd: Toggle) (first: bool option) : Result<bool, P
         |> Ask.Toggle.withLabels cmd.Affirmative cmd.Negative
     let keys = Ask.Toggle.machine cfg
     match cmd.Answers with
-    | Answers.Lines -> Ask.run e (lineChoice cmd.Question (fun look width -> keys.View look width cfg.Default) (toggleLine cmd cfg.Default) keys.Answer)
+    | Answers.Lines -> Ask.run e (lineChoice cmd.Question (fun look width height -> keys.View look width height cfg.Default) (toggleLine cmd cfg.Default) keys.Answer)
     | Answers.Keys
     | Answers.KeysOrFail -> Ask.run e { keys with Fallback = fun () -> orNoDefault first }
 
@@ -351,7 +351,7 @@ let optionsMachine (question: string) (options: string list) (first: int) : Prom
     { Title = question
       Init = first
       Update =
-        fun key i ->
+        fun _ _ key i ->
             match key with
             | Key.Left -> PromptStep.Continue((i - 1 + n) % n)
             | Key.Right
@@ -365,7 +365,7 @@ let optionsMachine (question: string) (options: string list) (first: int) : Prom
                 | None -> PromptStep.Continue i
             | _ -> PromptStep.Continue i
       View =
-        fun look width i ->
+        fun look width _ i ->
             let mark = Style.renderAt look.Level (Style.bold (Theme.styleOf ThemeElement.Accent look.Theme)) "?"
             let head = mark + " " + Style.renderAt look.Level (Style.bold Style.empty) question + "  "
             let room = max 2 (width - 1 - Width.display ("? " + question + "  "))
@@ -394,7 +394,7 @@ let askOptions (e: PromptEnv) (cmd: Toggle) (first: int option) : Result<string,
     let label (i: int) = List.item i cmd.Options
     match cmd.Answers with
     | Answers.Lines ->
-        Ask.run e (lineChoice cmd.Question (fun look width -> keys.View look width start) (optionLine cmd.Options start) label)
+        Ask.run e (lineChoice cmd.Question (fun look width height -> keys.View look width height start) (optionLine cmd.Options start) label)
         |> Result.map label
     | Answers.Keys
     | Answers.KeysOrFail -> Ask.run e { keys with Fallback = fun () -> orNoDefault first } |> Result.map label

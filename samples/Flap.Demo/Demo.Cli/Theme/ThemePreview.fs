@@ -57,12 +57,12 @@ module ThemePreview =
         let m = Ask.Select.machine cfg
         { m with
             View =
-                fun look width state ->
+                fun look width height state ->
                     let preview =
                         match List.tryItem state.Cursor cfg.Items with
                         | Some t -> "" :: lines t look.Level look.Glyphs
                         | None -> []
-                    m.View look width state @ preview }
+                    m.View look width height state @ preview }
 
     /// The themes to compare: `Ask.MultiSelect` with the theme under the cursor previewed below the list. The
     /// chosen theme starts selected, so without a terminal the answer is just that one.
@@ -74,9 +74,9 @@ module ThemePreview =
         let m = Ask.MultiSelect.machine cfg
         { m with
             View =
-                fun look width state ->
+                fun look width height state ->
                     let preview =
                         match List.tryItem state.Cursor cfg.Items with
                         | Some t -> "" :: lines t look.Level look.Glyphs
                         | None -> []
-                    m.View look width state @ preview }
+                    m.View look width height state @ preview }

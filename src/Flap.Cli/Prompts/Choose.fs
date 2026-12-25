@@ -138,7 +138,7 @@ let check (cmd: Choose) : Result<unit, HandlerError> =
 let withLimit (limit: int) (cfg: Ask.MultiSelect.Config<string>) (m: PromptMachine<Ask.MultiSelect.State, 'a>) : PromptMachine<Ask.MultiSelect.State, 'a> =
     { m with
         Update =
-            fun key state ->
+            fun width height key state ->
                 let full = state.Chosen.Count >= limit
                 match key with
                 | Key.Ctrl 'a' -> PromptStep.Continue state
@@ -146,21 +146,21 @@ let withLimit (limit: int) (cfg: Ask.MultiSelect.Config<string>) (m: PromptMachi
                     let under = Ask.MultiSelect.visible cfg state.Query |> List.tryItem state.Cursor
                     match under with
                     | Some(i, _) when not (state.Chosen.Contains i) -> PromptStep.Continue state
-                    | _ -> m.Update key state
-                | _ -> m.Update key state }
+                    | _ -> m.Update width height key state
+                | _ -> m.Update width height key state }
 
 /// The multi machine where Enter with nothing chosen takes the item under the cursor (as `choose` without
 /// `--multi` would); with no item in view (the filter matches nothing) Enter does nothing.
 let withCursorFallback (cfg: Ask.MultiSelect.Config<string>) (m: PromptMachine<Ask.MultiSelect.State, string list>) : PromptMachine<Ask.MultiSelect.State, string list> =
     { m with
         Update =
-            fun key state ->
+            fun width height key state ->
                 match key with
                 | Key.Enter when state.Chosen.IsEmpty ->
                     match Ask.MultiSelect.visible cfg state.Query |> List.tryItem state.Cursor with
                     | Some(_, item) -> PromptStep.Done [ item ]
                     | None -> PromptStep.Continue state
-                | _ -> m.Update key state }
+                | _ -> m.Update width height key state }
 
 /// How an item is shown in the list: on one line, each line break drawn as ` ⏎ ` (` | ` with ASCII glyphs). The
 /// item printed once chosen is the item itself, line breaks and all.

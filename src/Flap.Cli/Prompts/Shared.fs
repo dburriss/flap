@@ -111,11 +111,11 @@ let question (fallback: string) : ArgKey<string> =
 type LineState = { Typed: string; Error: string option }
 
 /// A prompt for answers read a line at a time (`--answers-from-stdin`) that takes the whole line as the answer,
-/// where `confirm` and `toggle` would act on each character (`maybe` holds a `y`). `view` draws the question,
+/// where `confirm` and `toggle` would act on each character (`maybe` holds a `y`). `view` draws the question (for a look, width and height),
 /// `parse` reads a whole line (an `Error` is shown and the next line read), `fallback` is the machine's default.
 let lineChoice
     (title: string)
-    (view: Look -> int -> string list)
+    (view: Look -> int -> int -> string list)
     (parse: string -> Result<'a, string>)
     (answer: 'a -> string)
     : PromptMachine<LineState, 'a> =
@@ -123,7 +123,7 @@ let lineChoice
     { Title = title
       Init = init
       Update =
-        fun key state ->
+        fun _ _ key state ->
             match key with
             | Key.Character c -> PromptStep.Continue { state with Typed = state.Typed + string c }
             | Key.Enter ->
@@ -134,11 +134,11 @@ let lineChoice
             | Key.Escape -> PromptStep.Abort
             | _ -> PromptStep.Continue state
       View =
-        fun look width state ->
+        fun look width height state ->
             (state.Error
              |> Option.map (fun e -> Symbols.glyph look.Glyphs Symbol.Failure + " " + e)
              |> Option.toList)
-            @ view look width
+            @ view look width height
       Answer = answer
       Fallback = fun () -> Error "no default"
       HideCursor = false

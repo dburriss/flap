@@ -89,4 +89,12 @@ public static partial class ConsoleAskSelect
     public static global::Flap.Console.Ask.Select.Config<TA> WithWrap<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg) =>
         global::Flap.Console.Ask.Select.withWrap<TA>(cfg);
 
+    /// <summary>
+    /// Show no more rows at once than fit on a terminal <c>height</c> rows tall, with the question line and the
+    /// position footer (at least 1). <c>Machine</c> does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
+    /// PageDown follow the terminal&apos;s size. Pure.
+    /// </summary>
+    public static global::Flap.Console.Ask.Select.Config<TA> WithinHeight<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg, int height) =>
+        global::Flap.Console.Ask.Select.withinHeight<TA>(height, cfg);
+
 }

@@ -486,6 +486,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Text.init` / `update cfg key state` / `view cfg level width state` | | The pure state machine: edit the buffer or parse on Enter, and the lines to draw |
 | `Ask.Select.withDefault index` / `withPageSize rows` / `withFilter` | `Config<'a>` | Start item (and the non-interactive answer); rows per page (default 7); typing filters (case-insensitive substring, start-of-label matches first) |
 | `Ask.MultiSelect.withSelected predicate` / `withPageSize` / `withFilter` | `Config<'a>` | Items selected at the start (and the non-interactive answer); as for `Select` |
+| `Ask.Select.withinHeight rows` / `Ask.MultiSelect.withinHeight rows` | `Config<'a>` | No more rows per page than fit on a terminal `rows` tall, with the question line and footer. The machines apply it on every key and redraw, so the page follows the terminal's size |
 | `Ask.Select.withMatcher score` / `Ask.MultiSelect.withMatcher score` | `Config<'a>` | Score the typed filter with `score: query -> label -> int option` (`None` hides the item, best first); default `Viewport.containsScore`, fzf-style with `Viewport.searchScore` |
 | `Ask.Select.withWrap` / `Ask.MultiSelect.withWrap` | `Config<'a>` | Wrap a label too wide for the terminal onto more lines (indented under its text) instead of cutting it with `…` |
 | `Ask.Select.visible cfg query` / `Ask.MultiSelect.visible cfg query` | `(int * 'a) list` | The items in view for a filter query, with their index in `Items`, best match first |
@@ -521,7 +522,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `NonInteractive` | `UseDefault`, `Fail`, `Ask` |
 | `PromptEnv` | `Output: Terminal`, `Input: TerminalInput`, `NonInteractive`, `IsCi` |
 | `PromptStep<'state, 'a>` | `Continue of 'state`, `Done of 'a`, `Abort` |
-| `PromptMachine<'state, 'a>` | `Title`, `Init`, `Update`, `View`, `Answer`, `Fallback`, `HideCursor`, `Reset` |
+| `PromptMachine<'state, 'a>` | `Title`, `Init`, `Update: int -> int -> Key -> 'state -> PromptStep` (width, height, key, state), `View: Look -> int -> int -> 'state -> string list` (look, width, height, state), `Answer`, `Fallback`, `HideCursor`, `Reset`. On a pipe the height is `Int32.MaxValue` |
 | `EchoMode` | `Plain`, `Masked of char`, `Silent` |
 
 ### `Width`
