@@ -16,6 +16,8 @@ Run the commands from the repository root. Everything after `--` goes to the sam
 | [tui](#flapdemopluginstui) | `flap-demo-tui` | A full-screen fleet console (Flap.Tui): tabs, table, form, document view, mouse |
 | [Flap.Fable](#flapfable) | `fable-sample` | Flap compiled to JavaScript with Fable |
 | [console-prompts.fsx](console-prompts.fsx) | `dotnet fsi samples/console-prompts.fsx` | A script, no project: every Flap.Console prompt (text, password, yes/no, Yes/No toggle, select, multi-select) and a spinner. Build `src/Flap.Console` first (see the header) |
+| [flap-prompts.sh](flap-prompts.sh) | `bash samples/flap-prompts.sh` | The `flap` command from a shell script: input, password, confirm, toggle, choose (one and many) and a spinner. Needs `flap` on the PATH |
+| [flap-prompts.ps1](flap-prompts.ps1) | `pwsh samples/flap-prompts.ps1` | The same from PowerShell |
 
 ## Flap.Sample
 
