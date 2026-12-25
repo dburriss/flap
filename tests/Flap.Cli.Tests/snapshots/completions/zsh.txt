@@ -57,6 +57,7 @@ _flap() {
         'flap__confirm,--width') skip=1; lastopt="$w"; continue ;;
         'flap__toggle,--affirmative') skip=1; lastopt="$w"; continue ;;
         'flap__toggle,--negative') skip=1; lastopt="$w"; continue ;;
+        'flap__toggle,--option') skip=1; lastopt="$w"; continue ;;
         'flap__toggle,--default') skip=1; lastopt="$w"; continue ;;
         'flap__toggle,--theme') skip=1; lastopt="$w"; continue ;;
         'flap__toggle,--width') skip=1; lastopt="$w"; continue ;;
@@ -220,7 +221,7 @@ _flap() {
             subs=()
             ;;
         'flap__toggle')
-            opts=('-h' '--help' '--affirmative' '--negative' '--default' '--fail-if-no-tty' '--answers-from-stdin' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            opts=('-h' '--help' '--affirmative' '--negative' '--option' '--default' '--fail-if-no-tty' '--answers-from-stdin' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
         'flap__choose')

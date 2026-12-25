@@ -81,6 +81,8 @@ A prompt is non-interactive when any of these holds: `--non-interactive`, `FLAP_
 
 An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Question · cancelled` when cancelled). `--clear`, on every prompt but `write`, erases that line too. Nothing is drawn, so nothing is erased, when the answer comes from stdin or the default.
 
+`toggle --option LABEL` (two or more, conflicting with `--affirmative` and `--negative`) offers any number of labels and prints the chosen one; `--default` must name one of them, and with `--answers-from-stdin` each line is a whole label in any case. `confirm` stays yes/no: its answer is the exit code.
+
 `password` never takes a default: with nobody to ask it exits 3 unless `--answers-from-stdin` is given. `confirm` without `--default` takes no when Enter is pressed, but with nobody to ask it exits 3.
 
 ## Activity commands

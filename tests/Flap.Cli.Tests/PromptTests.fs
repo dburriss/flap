@@ -176,6 +176,70 @@ let ``toggle Escape exits 130`` () =
     Assert.Equal(130, r.ExitCode)
     Assert.Equal("", r.Stdout)
 
+// ---- toggle --option ------------------------------------------------------------------------------------
+
+let private three = [ "toggle"; "Then?"; "--option"; "Retry"; "--option"; "Skip"; "--option"; "Abort" ]
+
+[<Fact>]
+let ``toggle --option offers every label and prints the chosen one`` () =
+    let r = run (keys [ Key.Right; Key.Right; Key.Enter ]) three Cli.app
+    Assert.Equal(0, r.ExitCode)
+    Assert.Equal("Abort\n", r.Stdout)
+    let drawn = Width.stripAnsi r.Stderr
+    Assert.Contains("Retry", drawn)
+    Assert.Contains("Skip", drawn)
+
+[<Fact>]
+let ``toggle --option wraps around both ends`` () =
+    let r = run (keys [ Key.Left; Key.Enter ]) three Cli.app
+    Assert.Equal("Abort\n", r.Stdout)
+    let r = run (keys [ Key.Right; Key.Right; Key.Right; Key.Enter ]) three Cli.app
+    Assert.Equal("Retry\n", r.Stdout)
+
+[<Fact>]
+let ``toggle --option takes a label at once from its first letter when only one starts with it`` () =
+    let r = run (keys [ Key.Character 's' ]) three Cli.app
+    Assert.Equal("Skip\n", r.Stdout)
+
+[<Fact>]
+let ``toggle --option ignores a letter that starts more than one label`` () =
+    let r = run (keys [ Key.Character 'a'; Key.Enter ]) [ "toggle"; "--option"; "alpha"; "--option"; "apex" ] Cli.app
+    Assert.Equal("alpha\n", r.Stdout)
+
+[<Fact>]
+let ``toggle --option --default starts on that label, any case`` () =
+    let r = run (keys [ Key.Enter ]) (three @ [ "--default"; "skip" ]) Cli.app
+    Assert.Equal("Skip\n", r.Stdout)
+
+[<Fact>]
+let ``toggle --option with a --default that is not a label is a usage error`` () =
+    let r = run (keys [ Key.Enter ]) (three @ [ "--default"; "Later" ]) Cli.app
+    Assert.Equal(2, r.ExitCode)
+    Assert.Contains("Later", r.Stderr)
+
+[<Fact>]
+let ``toggle with one --option is a usage error`` () =
+    let r = run (keys [ Key.Enter ]) [ "toggle"; "--option"; "only" ] Cli.app
+    Assert.Equal(2, r.ExitCode)
+    Assert.Contains("at least two", r.Stderr)
+
+[<Fact>]
+let ``toggle --option conflicts with --affirmative`` () =
+    let r = run (keys [ Key.Enter ]) [ "toggle"; "--option"; "a"; "--option"; "b"; "--affirmative"; "Go" ] Cli.app
+    Assert.Equal(2, r.ExitCode)
+
+[<Fact>]
+let ``toggle --option reads a whole label per line from stdin`` () =
+    let r = run (world |> withStdin [ "later"; "abort" ]) (three @ [ "--answers-from-stdin" ]) Cli.app
+    Assert.Equal(0, r.ExitCode)
+    Assert.Equal("Abort\n", r.Stdout)
+    Assert.Contains("answer one of Retry, Skip, Abort", r.Stderr)
+
+[<Fact>]
+let ``toggle --option takes the highlighted label on an empty line`` () =
+    let r = run (world |> withStdin [ "" ]) (three @ [ "--answers-from-stdin"; "--default"; "Skip" ]) Cli.app
+    Assert.Equal("Skip\n", r.Stdout)
+
 // ---- what is left on screen -------------------------------------------------------------------------------
 
 let private erased = "\u001b[1A\r\u001b[2K"
@@ -336,7 +400,9 @@ let private prompts : (string * string list * int * string) list =
       "confirm-fail", [ "confirm"; "Deploy?"; "--default"; "yes"; "--fail-if-no-tty" ], 3, ""
       "toggle-default", [ "toggle"; "Mode?"; "--default"; "No" ], 0, "No\n"
       "toggle-no-default", [ "toggle"; "Mode?" ], 3, ""
-      "toggle-fail", [ "toggle"; "Mode?"; "--default"; "No"; "--fail-if-no-tty" ], 3, "" ]
+      "toggle-fail", [ "toggle"; "Mode?"; "--default"; "No"; "--fail-if-no-tty" ], 3, ""
+      "toggle-options-default", [ "toggle"; "Env?"; "--option"; "dev"; "--option"; "prod"; "--default"; "prod" ], 0, "prod\n"
+      "toggle-options-no-default", [ "toggle"; "Env?"; "--option"; "dev"; "--option"; "prod" ], 3, "" ]
 
 let matrix : obj array seq =
     seq {

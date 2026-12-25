@@ -1,0 +1,4 @@
+$ flap toggle 'Env?' --option dev --option prod
+? 3
+--- stderr
+error: Env?: not interactive and no default

@@ -65,6 +65,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__confirm,--width' { $true }
             'flap__toggle,--affirmative' { $true }
             'flap__toggle,--negative' { $true }
+            'flap__toggle,--option' { $true }
             'flap__toggle,--default' { $true }
             'flap__toggle,--theme' { $true }
             'flap__toggle,--width' { $true }
@@ -238,7 +239,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
                 $subs = @()
             }
             'flap__toggle' {
-                $opts = @('-h', '--help', '--affirmative', '--negative', '--default', '--fail-if-no-tty', '--answers-from-stdin', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--affirmative', '--negative', '--option', '--default', '--fail-if-no-tty', '--answers-from-stdin', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__choose' {

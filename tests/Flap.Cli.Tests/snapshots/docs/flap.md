@@ -15,7 +15,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap input`](#flap-input) | Ask for a line of text and print it |
 | [`flap password`](#flap-password) | Ask for a secret without showing it, and print it |
 | [`flap confirm`](#flap-confirm) | Ask a yes/no question: exit 0 for yes, 1 for no |
-| [`flap toggle`](#flap-toggle) | Choose between two labels and print the chosen one |
+| [`flap toggle`](#flap-toggle) | Choose one of two or more labels and print it |
 | [`flap choose`](#flap-choose) | Choose an item from a list (arguments, or lines on stdin) and print it |
 | [`flap filter`](#flap-filter) | Type to narrow a list (arguments, or lines on stdin), then choose and print an item |
 | [`flap write`](#flap-write) | Ask for multi-line text in your editor and print it |
@@ -53,7 +53,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`input`](#flap-input) | Ask for a line of text and print it |
 | [`password`](#flap-password) | Ask for a secret without showing it, and print it |
 | [`confirm`](#flap-confirm) | Ask a yes/no question: exit 0 for yes, 1 for no |
-| [`toggle`](#flap-toggle) | Choose between two labels and print the chosen one |
+| [`toggle`](#flap-toggle) | Choose one of two or more labels and print it |
 | [`choose`](#flap-choose) | Choose an item from a list (arguments, or lines on stdin) and print it |
 | [`filter`](#flap-filter) | Type to narrow a list (arguments, or lines on stdin), then choose and print an item |
 | [`write`](#flap-write) | Ask for multi-line text in your editor and print it |
@@ -236,7 +236,7 @@ Ask a yes/no question: exit 0 for yes, 1 for no
 
 ## flap toggle
 
-Choose between two labels and print the chosen one
+Choose one of two or more labels and print it
 
 **Usage:** `flap toggle [OPTIONS] [<QUESTION>]`
 
@@ -248,6 +248,7 @@ Choose between two labels and print the chosen one
 
 - `--affirmative <LABEL>` — The first label. Default: `Yes`.
 - `--negative <LABEL>` — The second label. Default: `No`.
+- `--option <LABEL>` — A label to choose from; repeat it for two or more (instead of --affirmative and --negative)
 - `--default <LABEL>` — The label highlighted first, and the answer with nobody to ask
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--answers-from-stdin` — Read the answer from stdin, one line per question, instead of asking

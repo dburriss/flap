@@ -1,6 +1,6 @@
 .TH "FLAP\-TOGGLE" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
 .SH NAME
-flap\-toggle \- Choose between two labels and print the chosen one
+flap\-toggle \- Choose one of two or more labels and print it
 .SH SYNOPSIS
 \fBflap toggle\fR [\fIOPTIONS\fR] [<\fIQUESTION\fR>]
 .SH ARGUMENTS
@@ -14,6 +14,9 @@ The first label [default: Yes]
 .TP
 \fB\-\-negative\fR \fI<LABEL>\fR
 The second label [default: No]
+.TP
+\fB\-\-option\fR \fI<LABEL>\fR
+A label to choose from; repeat it for two or more (instead of --affirmative and --negative)
 .TP
 \fB\-\-default\fR \fI<LABEL>\fR
 The label highlighted first, and the answer with nobody to ask

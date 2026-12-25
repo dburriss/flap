@@ -248,6 +248,9 @@ type Toggle =
       Negative: string
       /// `--default LABEL`, as given (checked against the labels by `toggleDefault`).
       Default: string option
+      /// `--option LABEL`, repeated: two or more labels to choose from instead of the two of
+      /// `--affirmative` and `--negative`.
+      Options: string list
       Answers: Answers }
 
 let private toggleQuestion = question "Are you sure?"
@@ -269,11 +272,22 @@ let private negative =
     |> Arg.help "The second label"
     |> Arg.typed Value.string
 
+let private optionArg =
+    Arg.create "option"
+    |> Arg.long "option"
+    |> Arg.append
+    |> Arg.valueName "LABEL"
+    |> Arg.conflictsWith "affirmative"
+    |> Arg.conflictsWith "negative"
+    |> Arg.help "A label to choose from; repeat it for two or more (instead of --affirmative and --negative)"
+    |> Arg.typed Value.string
+
 let mapToggle (ctx: Context) : Toggle =
     { Question = Context.get toggleQuestion ctx
       Affirmative = Context.get affirmative ctx
       Negative = Context.get negative ctx
       Default = Context.tryGet toggleDefault ctx
+      Options = Context.getAll optionArg ctx
       Answers = answers ctx }
 
 /// Which label `text` names: the label itself (any case), `true` for the first and `false` for the second.
@@ -306,16 +320,120 @@ let askToggle (e: PromptEnv) (cmd: Toggle) (first: bool option) : Result<bool, P
     | Answers.Keys
     | Answers.KeysOrFail -> Ask.run e { keys with Fallback = fun () -> orNoDefault first }
 
+// ---- toggle with --option: any number of labels -------------------------------------------------------------
+
+let private same (a: string) (b: string) = String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+
+/// The position of the label `text` names, ignoring case.
+let optionIndex (options: string list) (text: string) : int option = options |> List.tryFindIndex (same text)
+
+/// The position of the only label that starts with `c`, ignoring case; none when no label or several do.
+let optionByLetter (options: string list) (c: char) : int option =
+    let starts =
+        options
+        |> List.indexed
+        |> List.filter (fun (_, l) -> l <> "" && Char.ToLowerInvariant l.[0] = Char.ToLowerInvariant c)
+    match starts with
+    | [ (i, _) ] -> Some i
+    | _ -> None
+
+/// Labels side by side with one highlighted (the state is its position). Left and Right (Tab too) move the
+/// highlight and wrap around; Enter takes it; a letter that starts exactly one label takes that label at
+/// once; Ctrl+C and Escape cancel. Pure.
+let optionsMachine (question: string) (options: string list) (first: int) : PromptMachine<int, int> =
+    let n = List.length options
+    let choice (look: Look) (highlighted: bool) (label: string) =
+        if highlighted then
+            if look.Level = NoColour then "[" + label + "]"
+            else Style.renderAt look.Level (Style.inverse (Theme.styleOf ThemeElement.Accent look.Theme)) (" " + label + " ")
+        elif look.Level = NoColour then " " + label + " "
+        else Style.renderAt look.Level (Theme.styleOf ThemeElement.Muted look.Theme) (" " + label + " ")
+    { Title = question
+      Init = first
+      Update =
+        fun key i ->
+            match key with
+            | Key.Left -> PromptStep.Continue((i - 1 + n) % n)
+            | Key.Right
+            | Key.Tab -> PromptStep.Continue((i + 1) % n)
+            | Key.Enter -> PromptStep.Done i
+            | Key.Ctrl 'c'
+            | Key.Escape -> PromptStep.Abort
+            | Key.Character c ->
+                match optionByLetter options c with
+                | Some j -> PromptStep.Done j
+                | None -> PromptStep.Continue i
+            | _ -> PromptStep.Continue i
+      View =
+        fun look width i ->
+            let mark = Style.renderAt look.Level (Style.bold (Theme.styleOf ThemeElement.Accent look.Theme)) "?"
+            let head = mark + " " + Style.renderAt look.Level (Style.bold Style.empty) question + "  "
+            let room = max 2 (width - 1 - Width.display ("? " + question + "  "))
+            let each = max 1 ((room - 3 * n) / n)
+            let fit label = Width.truncateWith (Symbols.glyph look.Glyphs Symbol.Ellipsis) each label
+            [ head + (options |> List.mapi (fun j l -> choice look (j = i) (fit l)) |> String.concat " ") ]
+      Answer = fun i -> List.item i options
+      Fallback = fun () -> Error "no default"
+      HideCursor = true
+      Reset = fun _ -> first }
+
+/// Reads a whole answer line for `--option` labels: a label (any case), or empty for `onEnter`.
+let optionLine (options: string list) (onEnter: int) (line: string) : Result<int, string> =
+    if line = "" then
+        Ok onEnter
+    else
+        match optionIndex options line with
+        | Some i -> Ok i
+        | None -> Error("answer one of " + String.concat ", " options)
+
+/// Ask the `--option` question for a `--default` already read (`first`: its position, if any): keys a press at
+/// a time (with nobody to ask, the default, failing without one), or whole lines from stdin.
+let askOptions (e: PromptEnv) (cmd: Toggle) (first: int option) : Result<string, PromptError> =
+    let start = Option.defaultValue 0 first
+    let keys = optionsMachine cmd.Question cmd.Options start
+    let label (i: int) = List.item i cmd.Options
+    match cmd.Answers with
+    | Answers.Lines ->
+        Ask.run e (lineChoice cmd.Question (fun look width -> keys.View look width start) (optionLine cmd.Options start) label)
+        |> Result.map label
+    | Answers.Keys
+    | Answers.KeysOrFail -> Ask.run e { keys with Fallback = fun () -> orNoDefault first } |> Result.map label
+
+let private usageError (message: string) : HandlerError =
+    HandlerError.fail message |> HandlerError.withCode ExitCode.usage
+
+let private runOptions (ports: Ports) (ctx: Context) (cmd: Toggle) : Result<int, HandlerError> =
+    let first =
+        match cmd.Options, cmd.Default with
+        | [ _ ], _ -> Error(usageError "--option needs at least two labels")
+        | _, None -> Ok None
+        | _, Some d ->
+            match optionIndex cmd.Options d with
+            | Some i -> Ok(Some i)
+            | None -> Error(usageError ("--default '" + d + "' is not one of the --option labels"))
+    match first with
+    | Error e -> Error e
+    | Ok first ->
+        let screen = Env.ofContext ports ctx
+        let e = env ports screen cmd.Answers
+        askOptions e cmd first
+        |> erase (clearing ctx) e
+        |> finish (fun label ->
+            screen.Out.Write(label + "\n")
+            ExitCode.ok)
+
 let private toggle (ports: Ports) : Command =
     Command.create "toggle"
-    |> Command.about "Choose between two labels and print the chosen one"
+    |> Command.about "Choose one of two or more labels and print it"
     |> Command.argKey toggleQuestion
     |> Command.argKey affirmative
     |> Command.argKey negative
+    |> Command.argKey optionArg
     |> Command.argKey toggleDefault
     |> withArgs
     |> Command.handlerResult (fun ctx ->
         let cmd = mapToggle ctx
+        if not cmd.Options.IsEmpty then runOptions ports ctx cmd else
         let first =
             match cmd.Default with
             | None -> Ok None

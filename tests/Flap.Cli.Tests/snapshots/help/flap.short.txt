@@ -7,7 +7,7 @@ Commands:
   input        Ask for a line of text and print it
   password     Ask for a secret without showing it, and print it
   confirm      Ask a yes/no question: exit 0 for yes, 1 for no
-  toggle       Choose between two labels and print the chosen one
+  toggle       Choose one of two or more labels and print it
   choose       Choose an item from a list (arguments, or lines on stdin) and
                print it
   filter       Type to narrow a list (arguments, or lines on stdin), then choose

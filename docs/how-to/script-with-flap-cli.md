@@ -47,6 +47,20 @@ fi
 
 With nobody to answer (see [CI usage](#use-it-in-ci)) it takes `--default`, which here is no.
 
+## Ask a question with more than two answers
+
+`confirm` is yes or no because its answer is the exit code, and codes 2, 3 and 130 already mean usage error, nobody to ask and cancelled. For more answers, give `toggle` an `--option` per label; it prints the chosen one:
+
+```sh
+case "$(flap toggle "The tests failed. Now what?" --option Retry --option Skip --option Abort --default Abort)" in
+  Retry) make test ;;
+  Skip)  echo "skipping tests" >&2 ;;
+  Abort) exit 1 ;;
+esac
+```
+
+Left and Right move the highlight (it wraps around), Enter takes it, and a letter that starts only one label takes that label at once (`s` for Skip). For a long list, use `choose`.
+
 Once answered, a prompt leaves one line in the scrollback, `✔ Deploy to production? › Yes`, so the log of a run shows what was chosen. Add `--clear` to any prompt to erase it instead and leave nothing behind.
 
 ## Put a spinner around a build

@@ -1,4 +1,4 @@
-Choose between two labels and print the chosen one
+Choose one of two or more labels and print it
 
 Usage: flap toggle [OPTIONS] [<QUESTION>]
 
@@ -8,6 +8,8 @@ Arguments:
 Options:
       --affirmative <LABEL>  The first label [default: Yes]
       --negative <LABEL>     The second label [default: No]
+      --option <LABEL>       A label to choose from; repeat it for two or more
+                             (instead of --affirmative and --negative)
       --default <LABEL>      The label highlighted first, and the answer with
                              nobody to ask
       --fail-if-no-tty       With nobody to ask (no terminal, --non-interactive,

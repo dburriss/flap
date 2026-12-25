@@ -1,0 +1,4 @@
+$ flap toggle 'Env?' --option dev --option prod --default prod
+? 0
+--- stdout
+prod

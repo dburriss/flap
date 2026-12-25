@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `flap toggle --option LABEL`, repeated, offers two or more labels side by side and prints the chosen one, for questions with more than two answers (`confirm` stays yes/no, its answer being the exit code). Left and Right move and wrap, Enter takes the highlighted label, and a letter that starts only one label takes it at once. `--default` names one of the labels; one `--option` alone, or a `--default` that is not a label, is exit 2.
 - `--clear` on `input`, `password`, `confirm`, `toggle`, `choose` and `filter` erases the prompt once it is answered (or cancelled), leaving nothing on screen. Without it the prompt still leaves `✔ Question › answer` in the scrollback.
 - New package `Flap.Cli`: the `flap` command for shell scripts, built on `Flap` and `Flap.Console`. This first version has the root command, its global options and the `theme` command: `--theme NAME` (env `FLAP_THEME`), `--no-color`, `--ascii`, `--width N`, and `--non-interactive` (env `FLAP_NON_INTERACTIVE`).
 - Exit codes for scripts: 0 ok, 1 failure, 2 usage, 3 a prompt with no terminal and no default, 130 cancelled. Ctrl+C puts the cursor back and exits 130.

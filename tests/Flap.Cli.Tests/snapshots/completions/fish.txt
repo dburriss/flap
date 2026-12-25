@@ -149,7 +149,7 @@ function __flap_flap_ctx
             case 'flap__confirm,--default' 'flap__confirm,--theme' 'flap__confirm,--width'
                 set skip 1
                 continue
-            case 'flap__toggle,--affirmative' 'flap__toggle,--negative' 'flap__toggle,--default' 'flap__toggle,--theme' 'flap__toggle,--width'
+            case 'flap__toggle,--affirmative' 'flap__toggle,--negative' 'flap__toggle,--option' 'flap__toggle,--default' 'flap__toggle,--theme' 'flap__toggle,--width'
                 set skip 1
                 continue
             case 'flap__choose,--header' 'flap__choose,--limit' 'flap__choose,--height' 'flap__choose,--default' 'flap__choose,--theme' 'flap__choose,--width'
@@ -241,7 +241,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'theme' -d 'List the colour the
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'input' -d 'Ask for a line of text and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'password' -d 'Ask for a secret without showing it, and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'confirm' -d 'Ask a yes/no question: exit 0 for yes, 1 for no'
-complete -c flap -n '__flap_flap_ctx flap' -f -a 'toggle' -d 'Choose between two labels and print the chosen one'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'toggle' -d 'Choose one of two or more labels and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'choose' -d 'Choose an item from a list (arguments, or lines on stdin) and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'filter' -d 'Type to narrow a list (arguments, or lines on stdin), then choose and print an item'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'write' -d 'Ask for multi-line text in your editor and print it'
@@ -322,6 +322,7 @@ complete -c flap -n '__flap_flap_ctx flap__confirm' -l non-interactive -d 'Never
 complete -c flap -n '__flap_flap_ctx flap__toggle' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l affirmative -d 'The first label' -r
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l negative -d 'The second label' -r
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l option -d 'A label to choose from; repeat it for two or more (instead of --affirmative and --negative)' -r
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l default -d 'The label highlighted first, and the answer with nobody to ask' -r
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
