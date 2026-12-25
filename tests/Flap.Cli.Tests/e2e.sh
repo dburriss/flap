@@ -97,6 +97,39 @@ out=$(flap docs --format man); check "docs --format man" 0 $? "$out" "\.TH"
 flap nope >/dev/null 2>&1; check "unknown command -> 2" 2 $?
 flap table --border nope </dev/null >/dev/null 2>&1; check "bad option value -> 2" 2 $?
 
+# ---------------------------------------------------------------- spin --tail, table --select, log, config, toggle --option
+out=$(flap spin --tail 2 -- sh -c 'echo one; echo two' 2>&1 >/dev/null); check "spin --tail, success: nothing left" 0 $? "$out"
+[[ "$out" != *one* ]] && ok "spin --tail, success: output dropped" || bad "spin --tail, success: output dropped" "$out"
+out=$(flap spin --tail 1 -- sh -c 'echo one >&2; echo two >&2; exit 4' 2>&1 >/dev/null); check "spin --tail, failure: exit 4 and all output" 4 $? "$out" "one"
+
+csv=$'name,cpu\nweb,40\n"db, primary",75'
+out=$(printf '%s\n' "$csv" | notty "$FLAP" table --select --default 2 2>/dev/null); check "table --select --default 2, no tty" 0 $? "$out" '^"db, primary",75$'
+printf '%s\n' "$csv" | notty "$FLAP" table --select >/dev/null 2>&1; check "table --select no default -> 3" 3 $?
+out=$(printf '%s\n' "$csv" | notty "$FLAP" table --select --multi --default 1 --default 2 2>/dev/null | wc -l | tr -d ' '); check "table --select --multi defaults" 0 $? "$out" "^2$"
+flap table --multi </dev/null >/dev/null 2>&1; check "table --multi without --select -> 2" 2 $?
+
+out=$(flap log -l warn --prefix e2e -f k=v "hello world" 2>&1 >/dev/null); check "log text on stderr" 0 $? "$out" "^WARN  e2e: hello world k=v$"
+noesc "log piped: no escapes" "$out"
+out=$(flap log --format json --time "x" 2>&1); check "log --format json" 0 $? "$out" '^\{"time":"[0-9-]+T[0-9:]+","level":"info","msg":"x"\}$'
+out=$(printf 'a\nb\n' | flap log -l debug 2>&1 | wc -l | tr -d ' '); check "log stdin lines" 0 $? "$out" "^2$"
+out=$(FLAP_LOG_LEVEL=error flap log -l warn x 2>&1); check "FLAP_LOG_LEVEL drops lower levels" 0 $? "$out" "^$"
+flap log -l fatal bye 2>/dev/null; check "log fatal -> 1" 1 $?
+
+mkdir -p cfg && printf 'theme: winter\nwidth: 24\nlog:\n  warn: bold yellow\n' > cfg/.flap.yaml
+out=$(cd cfg && flap config); check "config shows a project file's theme and where" 0 $? "$out" "theme +winter +\.flap\.yaml:1:8"
+out=$(cd cfg && flap rule); check "config width applies" 0 $? "$out"
+[[ ${#out} -eq 24 || $(printf '%s' "$out" | wc -m | tr -d ' ') -eq 24 ]] && ok "config width is 24 columns" || bad "config width is 24 columns" "$out"
+out=$(cd cfg && FLAP_THEME=sand flap config); check "FLAP_THEME wins over the file" 0 $? "$out" "theme +sand +FLAP_THEME"
+mkdir -p badcfg && printf 'width: [\n' > badcfg/.flap.yaml
+out=$(cd badcfg && flap rule 2>&1); check "broken config file -> 2" 2 $? "$out" "\.flap\.yaml:1:8"
+out=$(cd badcfg && flap --help 2>&1); check "help works with a broken config file" 0 $?
+out=$(FLAP_CONFIG=/no/such.yaml flap rule 2>&1); check "missing FLAP_CONFIG -> 2" 2 $? "$out" "FLAP_CONFIG"
+
+out=$(notty "$FLAP" toggle --option Retry --option Skip --option Abort --default Skip 2>/dev/null </dev/null); check "toggle --option --default, no tty" 0 $? "$out" "^Skip$"
+notty "$FLAP" toggle --option a --option b </dev/null >/dev/null 2>&1; check "toggle --option no default -> 3" 3 $?
+out=$(echo abort | flap toggle --option Retry --option Abort --answers-from-stdin 2>/dev/null); check "toggle --option from stdin" 0 $? "$out" "^Abort$"
+out=$(notty "$FLAP" filter --fuzzy --default main main dev 2>/dev/null </dev/null); check "filter --fuzzy --default, no tty" 0 $? "$out" "^main$"
+
 # ---------------------------------------------------------------- prompts with nobody to ask
 # Each mode: stdin /dev/null; no controlling terminal; CI=1; --non-interactive. With a default: printed, exit 0
 # (confirm: its answer's code). Without one: exit 3. --fail-if-no-tty: exit 3 even with a default.
