@@ -226,27 +226,27 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
                 }
             }
             'flap__input' {
-                $opts = @('-h', '--help', '--default', '--placeholder', '--pattern', '--required', '--fail-if-no-tty', '--answers-from-stdin', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--default', '--placeholder', '--pattern', '--required', '--fail-if-no-tty', '--answers-from-stdin', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__password' {
-                $opts = @('-h', '--help', '--confirm', '--required', '--fail-if-no-tty', '--answers-from-stdin', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--confirm', '--required', '--fail-if-no-tty', '--answers-from-stdin', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__confirm' {
-                $opts = @('-h', '--help', '--default', '--fail-if-no-tty', '--answers-from-stdin', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--default', '--fail-if-no-tty', '--answers-from-stdin', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__toggle' {
-                $opts = @('-h', '--help', '--affirmative', '--negative', '--default', '--fail-if-no-tty', '--answers-from-stdin', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--affirmative', '--negative', '--default', '--fail-if-no-tty', '--answers-from-stdin', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__choose' {
-                $opts = @('-h', '--help', '--header', '--multi', '--limit', '--height', '--default', '--fail-if-no-tty', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--header', '--multi', '--limit', '--height', '--default', '--fail-if-no-tty', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__filter' {
-                $opts = @('-h', '--help', '--header', '--multi', '--limit', '--height', '--default', '--fail-if-no-tty', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--header', '--multi', '--limit', '--height', '--default', '--fail-if-no-tty', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__write' {

@@ -895,16 +895,21 @@ module Ask =
 
         loop m.Init
 
+    /// Whether `run` asks with key presses in `e`: there is a terminal to read keys from and one to draw on, and
+    /// the run is not CI (or the policy is `NonInteractive.Ask`, which reads keys even under CI when it can). A
+    /// prompt asked this way leaves exactly one line behind, `✔ Question › answer` or `✘ Question · cancelled`,
+    /// which a caller can erase. Pure.
+    let usesKeys (e: PromptEnv) : bool =
+        let canKeys = e.Input.IsInputTty && e.Output.IsTty
+        canKeys && (not e.IsCi || e.NonInteractive = NonInteractive.Ask)
+
     /// Run a prompt. On a terminal (stdin and the output are terminals, and it is not CI) it draws the
     /// prompt and reads keys. Otherwise it follows `NonInteractive`: `UseDefault` takes the default or fails
     /// with `PromptError.NotInteractive`, `Fail` always fails, `Ask` reads a line from stdin per question.
     /// Cancelling returns `Error PromptError.Cancelled`; nothing throws.
     let run (e: PromptEnv) (m: PromptMachine<'s, 'a>) : Result<'a, PromptError> =
-        let canKeys = e.Input.IsInputTty && e.Output.IsTty
-
         match e.NonInteractive with
-        | _ when canKeys && not e.IsCi -> runKeys e m
-        | NonInteractive.Ask when canKeys -> runKeys e m
+        | _ when usesKeys e -> runKeys e m
         | NonInteractive.Ask -> runLines e m
         | NonInteractive.UseDefault ->
             match m.Fallback() with

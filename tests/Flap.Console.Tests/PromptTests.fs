@@ -412,6 +412,15 @@ let ``isCi reads the CI variable`` () =
     Assert.False(Ask.isCi (look None))
 
 [<Fact>]
+let ``usesKeys needs a terminal for keys and one to draw on, and no CI unless the policy is Ask`` () =
+    let tty, _ = envWith true [] []
+    let pipe, _ = envWith false [] []
+    Assert.True(Ask.usesKeys tty)
+    Assert.False(Ask.usesKeys pipe)
+    Assert.False(Ask.usesKeys (tty |> Ask.withCi true))
+    Assert.True(Ask.usesKeys (tty |> Ask.withCi true |> Ask.withNonInteractive NonInteractive.Ask))
+
+[<Fact>]
 let ``describe gives a sentence for each error`` () =
     Assert.Equal("cancelled", Ask.describe PromptError.Cancelled)
     Assert.Equal("no more input", Ask.describe PromptError.EndOfInput)

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Ask.usesKeys env`: whether `Ask.run` asks with key presses in this environment (terminals to read and draw on, not CI unless the policy is `NonInteractive.Ask`). A prompt asked that way leaves exactly one line behind, which a caller can erase.
+
 ## [0.3.1] - 2026-12-17
 
 ### Changed

@@ -128,6 +128,15 @@ public static partial class ConsoleAsk
     }
 
     /// <summary>
+    /// Whether <c>Run</c> asks with key presses in <c>e</c>: there is a terminal to read keys from and one to draw on, and
+    /// the run is not CI (or the policy is <c>NonInteractive.Ask</c>, which reads keys even under CI when it can). A
+    /// prompt asked this way leaves exactly one line behind, <c>✔ Question › answer</c> or <c>✘ Question · cancelled</c>,
+    /// which a caller can erase. Pure.
+    /// </summary>
+    public static bool UsesKeys(this global::Flap.Console.PromptEnv e) =>
+        global::Flap.Console.Ask.usesKeys(e);
+
+    /// <summary>
     /// Treat the run as CI (or not).
     /// </summary>
     public static global::Flap.Console.PromptEnv WithCi(this global::Flap.Console.PromptEnv e, bool isCi) =>

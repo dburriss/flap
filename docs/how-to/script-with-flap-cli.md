@@ -47,6 +47,8 @@ fi
 
 With nobody to answer (see [CI usage](#use-it-in-ci)) it takes `--default`, which here is no.
 
+Once answered, a prompt leaves one line in the scrollback, `✔ Deploy to production? › Yes`, so the log of a run shows what was chosen. Add `--clear` to any prompt to erase it instead and leave nothing behind.
+
 ## Put a spinner around a build
 
 ```sh

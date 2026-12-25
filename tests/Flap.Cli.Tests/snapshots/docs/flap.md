@@ -170,6 +170,7 @@ Ask for a line of text and print it
 - `--required` — Reject an empty answer
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--answers-from-stdin` — Read the answer from stdin, one line per question, instead of asking
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**
@@ -196,6 +197,7 @@ Ask for a secret without showing it, and print it
 - `--required` — Reject an empty answer
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--answers-from-stdin` — Read the answer from stdin, one line per question, instead of asking
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**
@@ -221,6 +223,7 @@ Ask a yes/no question: exit 0 for yes, 1 for no
 - `--default <ANSWER>` — The answer Enter takes and the answer with nobody to ask; without it Enter means no and nobody to ask exits 3. Possible values: `yes`, `no`.
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--answers-from-stdin` — Read the answer from stdin, one line per question, instead of asking
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**
@@ -248,6 +251,7 @@ Choose between two labels and print the chosen one
 - `--default <LABEL>` — The label highlighted first, and the answer with nobody to ask
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--answers-from-stdin` — Read the answer from stdin, one line per question, instead of asking
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**
@@ -276,6 +280,7 @@ Choose an item from a list (arguments, or lines on stdin) and print it
 - `--height <N>` — How many rows of the list to show at once (default: 7)
 - `--default <ITEM>` — The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**
@@ -304,6 +309,7 @@ Type to narrow a list (arguments, or lines on stdin), then choose and print an i
 - `--height <N>` — How many rows of the list to show at once (default: 7)
 - `--default <ITEM>` — The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**

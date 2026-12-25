@@ -192,10 +192,11 @@ let private run (filter: bool) (ports: Ports) (ctx: Context) : Result<int, Handl
                 for l in lines do
                     screen.Out.Write(l + "\n")
                 ExitCode.ok
+            let clear = clearing ctx
             if cmd.Multi then
-                askMany e cmd |> finish print
+                askMany e cmd |> erase clear e |> finish print
             else
-                askOne e cmd |> finish (fun item -> print [ item ])
+                askOne e cmd |> erase clear e |> finish (fun item -> print [ item ])
 
 let private command (filter: bool) (name: string) (about: string) (ports: Ports) : Command =
     Command.create name
@@ -207,6 +208,7 @@ let private command (filter: bool) (name: string) (about: string) (ports: Ports)
     |> Command.argKey heightArg
     |> Command.argKey defaultArg
     |> Command.arg failIfNoTtyAlone
+    |> Command.arg clearArg
     |> Command.handlerResult (run filter ports)
 
 /// `choose` and `filter`, in the order help lists them.

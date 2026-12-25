@@ -176,6 +176,48 @@ let ``toggle Escape exits 130`` () =
     Assert.Equal(130, r.ExitCode)
     Assert.Equal("", r.Stdout)
 
+// ---- what is left on screen -------------------------------------------------------------------------------
+
+let private erased = "\u001b[1A\r\u001b[2K"
+
+[<Fact>]
+let ``an answered prompt leaves the question and answer on screen`` () =
+    let r = run (keys (typed "bob" @ [ Key.Enter ])) [ "input"; "Name?" ] Cli.app
+    Assert.EndsWith("Name? › bob\n", Width.stripAnsi r.Stderr)
+    Assert.DoesNotContain(erased, r.Stderr)
+
+[<Fact>]
+let ``--clear erases the answered line`` () =
+    let r = run (keys (typed "bob" @ [ Key.Enter ])) [ "input"; "Name?"; "--clear" ] Cli.app
+    Assert.Equal("bob\n", r.Stdout)
+    Assert.EndsWith(erased, r.Stderr)
+    Assert.EndsWith("Name? › bob\n", Width.stripAnsi (r.Stderr.Substring(0, r.Stderr.Length - erased.Length)))
+
+[<Fact>]
+let ``--clear erases a cancelled prompt too`` () =
+    let r = run (keys [ Key.Escape ]) [ "confirm"; "Sure?"; "--clear" ] Cli.app
+    Assert.Equal(130, r.ExitCode)
+    Assert.EndsWith(erased, r.Stderr)
+
+[<Theory>]
+[<InlineData("password")>]
+[<InlineData("toggle")>]
+let ``--clear works on every simple prompt`` (command: string) =
+    let r = run (keys [ Key.Character 'y'; Key.Enter ]) [ command; "Q?"; "--clear" ] Cli.app
+    Assert.EndsWith(erased, r.Stderr)
+
+[<Fact>]
+let ``--clear erases nothing when the answer came from stdin`` () =
+    let r = run (world |> withStdin [ "bob" ]) [ "input"; "Name?"; "--answers-from-stdin"; "--clear" ] Cli.app
+    Assert.Equal("bob\n", r.Stdout)
+    Assert.DoesNotContain(erased, r.Stderr)
+
+[<Fact>]
+let ``--clear erases nothing with nobody to ask`` () =
+    let r = run world [ "input"; "Name?"; "--default"; "x"; "--clear" ] Cli.app
+    Assert.Equal("x\n", r.Stdout)
+    Assert.Equal("", r.Stderr)
+
 // ---- --answers-from-stdin --------------------------------------------------------------------------------
 
 let private piped (lines: string list) = world |> withStdin lines

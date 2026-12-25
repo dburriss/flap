@@ -16,6 +16,8 @@ Options:
                          that starts selected
       --fail-if-no-tty   With nobody to ask (no terminal, --non-interactive,
                          CI), exit 3 even when there is a default
+      --clear            Erase the prompt once it is answered, instead of
+                         leaving the question and answer on screen
       --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
                          unknown name there is ignored) [possible values:
                          default, cyberpunk, winter, vampire, coffee, sand,

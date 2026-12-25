@@ -764,6 +764,7 @@ Ask.select : PromptEnv -> Config<'a> -> FSharpResult<'a, PromptError>  [ConsoleA
 Ask.system : unit -> PromptEnv  [ConsoleAsk.System]
 Ask.text : PromptEnv -> Config<'T> -> FSharpResult<'T, PromptError>  [ConsoleAsk.Text]
 Ask.toggle : PromptEnv -> Config -> FSharpResult<bool, PromptError>  [ConsoleAsk.Toggle]
+Ask.usesKeys : PromptEnv -> bool  [ConsoleAsk.UsesKeys]
 Ask.withCi : bool -> PromptEnv -> PromptEnv  [ConsoleAsk.WithCi]
 Ask.withNonInteractive : NonInteractive -> PromptEnv -> PromptEnv  [ConsoleAsk.WithNonInteractive]
 

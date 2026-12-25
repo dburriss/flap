@@ -16,6 +16,8 @@ Options:
                             CI), exit 3 even when there is a default
       --answers-from-stdin  Read the answer from stdin, one line per question,
                             instead of asking
+      --clear               Erase the prompt once it is answered, instead of
+                            leaving the question and answer on screen
       --theme <NAME>        The colour theme of the output (env FLAP_THEME; an
                             unknown name there is ignored) [possible values:
                             default, cyberpunk, winter, vampire, coffee, sand,

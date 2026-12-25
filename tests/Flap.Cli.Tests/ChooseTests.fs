@@ -57,6 +57,12 @@ let ``choose --header is the question`` () =
     Assert.Contains("Branch?", r.Stderr)
 
 [<Fact>]
+let ``choose --clear erases the answered line`` () =
+    let r = run (keys [ Key.Enter ]) [ "choose"; "a"; "b"; "--clear" ] Cli.app
+    Assert.Equal("a\n", r.Stdout)
+    Assert.EndsWith("\u001b[1A\r\u001b[2K", r.Stderr)
+
+[<Fact>]
 let ``choose --default starts the cursor on that item`` () =
     let r = run (keys [ Key.Enter ]) [ "choose"; "--default"; "c"; "a"; "b"; "c" ] Cli.app
     Assert.Equal("c\n", r.Stdout)

@@ -292,6 +292,7 @@ complete -c flap -n '__flap_flap_ctx flap__input' -l pattern -d 'Accept only an 
 complete -c flap -n '__flap_flap_ctx flap__input' -l required -d 'Reject an empty answer'
 complete -c flap -n '__flap_flap_ctx flap__input' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__input' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__input' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__input' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__input' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__input' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
@@ -302,6 +303,7 @@ complete -c flap -n '__flap_flap_ctx flap__password' -l confirm -d 'Ask a second
 complete -c flap -n '__flap_flap_ctx flap__password' -l required -d 'Reject an empty answer'
 complete -c flap -n '__flap_flap_ctx flap__password' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__password' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__password' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__password' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__password' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__password' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
@@ -311,6 +313,7 @@ complete -c flap -n '__flap_flap_ctx flap__confirm' -s h -l help -d 'Print help 
 complete -c flap -n '__flap_flap_ctx flap__confirm' -l default -d 'The answer Enter takes and the answer with nobody to ask; without it Enter means no and nobody to ask exits 3' -r -f -a '(printf "%s\\n" "yes" "no")'
 complete -c flap -n '__flap_flap_ctx flap__confirm' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__confirm' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__confirm' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__confirm' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__confirm' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__confirm' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
@@ -322,6 +325,7 @@ complete -c flap -n '__flap_flap_ctx flap__toggle' -l negative -d 'The second la
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l default -d 'The label highlighted first, and the answer with nobody to ask' -r
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l answers-from-stdin -d 'Read the answer from stdin, one line per question, instead of asking'
+complete -c flap -n '__flap_flap_ctx flap__toggle' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
@@ -334,6 +338,7 @@ complete -c flap -n '__flap_flap_ctx flap__choose' -l limit -d 'With --multi, th
 complete -c flap -n '__flap_flap_ctx flap__choose' -l height -d 'How many rows of the list to show at once (default: 7)' -r
 complete -c flap -n '__flap_flap_ctx flap__choose' -l default -d 'The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected' -r
 complete -c flap -n '__flap_flap_ctx flap__choose' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
@@ -346,6 +351,7 @@ complete -c flap -n '__flap_flap_ctx flap__filter' -l limit -d 'With --multi, th
 complete -c flap -n '__flap_flap_ctx flap__filter' -l height -d 'How many rows of the list to show at once (default: 7)' -r
 complete -c flap -n '__flap_flap_ctx flap__filter' -l default -d 'The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected' -r
 complete -c flap -n '__flap_flap_ctx flap__filter' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'

@@ -11,6 +11,7 @@ open Flap.Cli
 module Option =
     let failIfNoTty = "fail-if-no-tty"
     let answersFromStdin = "answers-from-stdin"
+    let clear = "clear"
 
 /// Where a prompt's answer comes from.
 [<RequireQualifiedAccess>]
@@ -42,8 +43,25 @@ let answersFromStdinWith (help: string) : Arg =
 let private answersFromStdinArg : Arg =
     answersFromStdinWith "Read the answer from stdin, one line per question, instead of asking"
 
+/// `--clear`: erase the prompt once it is answered, leaving nothing on the screen.
+let clearArg : Arg =
+    Arg.create Option.clear
+    |> Arg.long "clear"
+    |> Arg.flag
+    |> Arg.help "Erase the prompt once it is answered, instead of leaving the question and answer on screen"
+
+/// Whether `--clear` was given.
+let clearing (ctx: Context) : bool = Context.flag Option.clear ctx
+
+/// After a prompt asked with keys, erase the one line it left behind (`✔ Question › answer`, or the cancelled
+/// line) when `clear` is set. A prompt answered from stdin or by its default drew nothing, so nothing is erased.
+let erase (clear: bool) (e: PromptEnv) (result: Result<'a, PromptError>) : Result<'a, PromptError> =
+    if clear && Ask.usesKeys e then
+        e.Output.Write "\u001b[1A\r\u001b[2K"
+    result
+
 /// The options of every prompt command, in the order help lists them.
-let args : Arg list = [ failIfNoTtyArg; answersFromStdinArg ]
+let args : Arg list = [ failIfNoTtyArg; answersFromStdinArg; clearArg ]
 
 /// Add the shared options to a prompt command.
 let withArgs (cmd: Command) : Command = args |> List.fold (fun c a -> c |> Command.arg a) cmd

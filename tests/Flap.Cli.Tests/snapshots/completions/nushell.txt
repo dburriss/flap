@@ -55,6 +55,7 @@ export extern "flap input" [
     --required # Reject an empty answer
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
     --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap input theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode
@@ -71,6 +72,7 @@ export extern "flap password" [
     --required # Reject an empty answer
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
     --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap password theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode
@@ -87,6 +89,7 @@ export extern "flap confirm" [
     --default: string@"nu-complete flap confirm default" # The answer Enter takes and the answer with nobody to ask; without it Enter means no and nobody to ask exits 3
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
     --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap confirm theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode
@@ -104,6 +107,7 @@ export extern "flap toggle" [
     --default: string # The label highlighted first, and the answer with nobody to ask
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
     --answers-from-stdin # Read the answer from stdin, one line per question, instead of asking
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap toggle theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode
@@ -122,6 +126,7 @@ export extern "flap choose" [
     --height: string # How many rows of the list to show at once (default: 7)
     --default: string # The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap choose theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode
@@ -140,6 +145,7 @@ export extern "flap filter" [
     --height: string # How many rows of the list to show at once (default: 7)
     --default: string # The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap filter theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode
