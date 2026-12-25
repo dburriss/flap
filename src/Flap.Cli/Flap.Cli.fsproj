@@ -35,10 +35,12 @@
     <Compile Include="Global.fs" />
     <Compile Include="ExitCode.fs" />
     <Compile Include="Tty.fs" />
+    <Compile Include="Settings.fs" />
     <Compile Include="Ports.fs" />
     <Compile Include="Env.fs" />
     <Compile Include="Meta/Theme.fs" />
     <Compile Include="Meta/Docs.fs" />
+    <Compile Include="Meta/Config.fs" />
     <Compile Include="Prompts/Shared.fs" />
     <Compile Include="Prompts/Simple.fs" />
     <Compile Include="Prompts/Choose.fs" />
@@ -51,6 +53,17 @@
     <Compile Include="Activity/Progress.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The config files (Settings.fs). Fnode is pinned to 0.2.1, the first build compiled with reflectionfree:
+         Foncig 0.1.1 asks only for 0.2.0, whose generated ToString pulls reflective printf into the AOT binary. -->
+    <PackageReference Include="Foncig.Core" Version="0.1.1" />
+    <PackageReference Include="Foncig.Json" Version="0.1.1" />
+    <PackageReference Include="Foncig.Yaml" Version="0.1.1" />
+    <PackageReference Include="Fnode.Core" Version="0.2.1" />
+    <PackageReference Include="Fnode.Json" Version="0.2.1" />
+    <PackageReference Include="Fnode.Yaml" Version="0.2.1" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,19 @@
+Show the settings in effect and where each came from (flags, variables, config
+files)
+
+Usage: flap config [OPTIONS]
+
+Options:
+      --files            List the config files looked for, in the order they are
+                         read, and which exist
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see more with '--help')

@@ -37,6 +37,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
 | [`flap track`](#flap-track) | Pass stdin to stdout, line by line, with a progress bar or counter on stderr |
 | [`flap docs`](#flap-docs) | Print the reference for flap: Markdown (default), a man page or the command tree as JSON |
+| [`flap config`](#flap-config) | Show the settings in effect and where each came from (flags, variables, config files) |
 | [`flap completions`](#flap-completions) | Generate the autocompletion script for the specified shell |
 
 ## flap
@@ -75,6 +76,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
 | [`track`](#flap-track) | Pass stdin to stdout, line by line, with a progress bar or counter on stderr |
 | [`docs`](#flap-docs) | Print the reference for flap: Markdown (default), a man page or the command tree as JSON |
+| [`config`](#flap-config) | Show the settings in effect and where each came from (flags, variables, config files) |
 | [`completions`](#flap-completions) | Generate the autocompletion script for the specified shell |
 
 **Options:**
@@ -740,6 +742,25 @@ Print the reference for flap: Markdown (default), a man page or the command tree
 **Options:**
 
 - `--format <FORMAT>` — markdown: one Markdown document (default); man: a man page; json: the command tree as JSON. Possible values: `markdown`, `man`, `json`.
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap config
+
+Show the settings in effect and where each came from (flags, variables, config files)
+
+**Usage:** `flap config [OPTIONS]`
+
+**Options:**
+
+- `--files` — List the config files looked for, in the order they are read, and which exist
 - `-h, --help` — Print help
 
 **Inherited options:**

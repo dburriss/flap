@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Config files: `~/.config/flap/config.yaml` (or `$XDG_CONFIG_HOME/flap`, `%APPDATA%\flap`), then `.flap.yaml` in the current directory, then the file named by `FLAP_CONFIG` (YAML or JSON), read with Foncig. They set `theme`, `width`, `ascii`, `color`, `clear`, `non-interactive` and `log.<level>` styles; flags and variables win over them. A file that cannot be read ends every command with exit 2 and every problem with its file, line and column. `flap config` shows each setting with its value and where it came from; `flap config --files` lists the files looked for. New dependencies: `Foncig.Core`, `Foncig.Json`, `Foncig.Yaml` 0.1.1 (and `Fnode` 0.2.1, pinned for its reflection-free build).
 - `flap spin --tail N` shows the last N lines of the command's output under the spinner (stderr, and stdout when it is the terminal; captured stdout is left alone). They are cleared with the spinner when the command succeeds, and all of the output is printed when it fails.
 - `choose --multi` and `filter --multi`: Enter with nothing selected prints the item under the cursor.
 - `flap filter --fuzzy` matches as fzf's extended search does: space-separated terms that must all match, plain ones fuzzily, `'term` exactly, `^term` and `term$` anchored, `!term` excluded; best matches first.

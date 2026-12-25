@@ -31,7 +31,9 @@ type World =
       /// What `Ports.Spawn` does.
       Spawn: LaunchSpec -> Result<Spawned, LaunchFailure>
       /// Whether a Ctrl+C arrived as stdin ended: what `Ports.Interrupted` returns.
-      Interrupted: bool }
+      Interrupted: bool
+      /// The files there are, by path, with their text: what the config search finds (Linux paths).
+      Files: (string * string) list }
 
 /// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
 let world : World =
@@ -47,7 +49,8 @@ let world : World =
       Stdin = []
       Launch = fun program _ -> Error(program + ": not available in tests")
       Spawn = fun spec -> Error(LaunchFailure.CannotRun(spec.Program, "not available in tests"))
-      Interrupted = false }
+      Interrupted = false
+      Files = [] }
 
 let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
 
@@ -62,6 +65,9 @@ let withTty (w: World) : World =
 let withStdin (lines: string list) (w: World) : World = { w with Stdin = lines; StdinTty = false }
 
 let withKeys (keys: Key list) (w: World) : World = { w with Keys = keys }
+
+/// A file at `path` with this text (a config file for the search to find).
+let withFile (path: string) (text: string) (w: World) : World = { w with Files = w.Files @ [ path, text ] }
 
 /// The ports a handler gets in this world.
 let ports (w: World) : Ports =
@@ -88,7 +94,10 @@ let ports (w: World) : Ports =
       Spawn = w.Spawn
       Ticker = fun _ -> { new System.IDisposable with member _.Dispose() = () }
       Clock = fun () -> 0L
-      Interrupted = fun () -> w.Interrupted }
+      Interrupted = fun () -> w.Interrupted
+      Config =
+        let files = Map.ofList w.Files
+        fun () -> Settings.load (fun path -> Map.tryFind path files) (fun name -> Map.tryFind name vars) Os.Linux }
 
 /// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
 let options (w: World) : CliOptions =
@@ -110,7 +119,8 @@ let noFlags : Flags =
       NoColor = false
       Ascii = false
       Width = None
-      NonInteractive = false }
+      NonInteractive = false
+      Settings = Settings.empty }
 
 let levelName (level: ColourLevel) : string =
     match level with

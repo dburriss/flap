@@ -167,6 +167,33 @@ flap panel --title Done "All good" --theme sand
 
 Colour is drawn only on a terminal. Piped output has none, and `NO_COLOR=1` or `--no-color` turns it off everywhere (a `cat -v` of the output shows no escapes). `--ascii` swaps box-drawing characters and glyphs for plain ASCII, and `--width 100` fixes the width, which makes a script's output the same everywhere.
 
+## Keep your settings in a config file
+
+Put the settings you always want in `~/.config/flap/config.yaml`, and the ones a project wants in `.flap.yaml` next to its scripts:
+
+```yaml
+theme: winter
+width: 100
+ascii: false
+color: true            # false is the same as --no-color
+clear: true            # every prompt erases itself once answered
+non-interactive: false
+log:
+  warn: bold yellow
+  error: bold white on red
+```
+
+The project file wins over yours, key by key, and `FLAP_CONFIG=path/to/file.yaml` names one more file read last (CI can point it at its own). JSON (`config.json`, `.flap.json`) works too. Flags and variables still win over every file, so `--theme sand` or `FLAP_THEME=sand` overrides `theme: winter`.
+
+When a setting is not what you expect, ask where it came from:
+
+```sh
+flap config            # each setting, its value and its source (a flag, a variable, a file:line:col, the default)
+flap config --files    # the files looked for, in order, and which were read
+```
+
+A file that cannot be read stops every command with exit 2 and says what is wrong and where (`.flap.yaml:2:8`). Unknown keys are ignored.
+
 ## Know the limits
 
 - Prompts read their keys from `/dev/tty`. On Windows keys come from the console, so with data piped to stdin the prompt counts as non-interactive: use `--default` or `--answers-from-stdin` there.

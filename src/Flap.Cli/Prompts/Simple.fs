@@ -132,7 +132,7 @@ let private input (ports: Ports) : Command =
             | _ -> Ask.Text.machine cfg
         let e = env ports screen cmd.Answers
         Ask.run e machine
-        |> erase (clearing ctx) e
+        |> erase (clearing ports ctx) e
         |> finish (fun (value, _) ->
             screen.Out.Write(value + "\n")
             ExitCode.ok))
@@ -179,7 +179,7 @@ let private password (ports: Ports) : Command =
                 Fallback = fun () -> Error "a password never has a default (pipe it in with --answers-from-stdin)" }
         let e = env ports screen cmd.Answers
         Ask.run e machine
-        |> erase (clearing ctx) e
+        |> erase (clearing ports ctx) e
         |> finish (fun secret ->
             screen.Out.Write(secret + "\n")
             ExitCode.ok))
@@ -236,7 +236,7 @@ let private confirm (ports: Ports) : Command =
         let screen = Env.ofContext ports ctx
         let e = env ports screen cmd.Answers
         askConfirm e cmd
-        |> erase (clearing ctx) e
+        |> erase (clearing ports ctx) e
         |> finish (fun yes -> if yes then ExitCode.ok else ExitCode.failure))
 
 // ---- toggle -----------------------------------------------------------------------------------------------
@@ -417,7 +417,7 @@ let private runOptions (ports: Ports) (ctx: Context) (cmd: Toggle) : Result<int,
         let screen = Env.ofContext ports ctx
         let e = env ports screen cmd.Answers
         askOptions e cmd first
-        |> erase (clearing ctx) e
+        |> erase (clearing ports ctx) e
         |> finish (fun label ->
             screen.Out.Write(label + "\n")
             ExitCode.ok)
@@ -451,7 +451,7 @@ let private toggle (ports: Ports) : Command =
             let screen = Env.ofContext ports ctx
             let e = env ports screen cmd.Answers
             askToggle e cmd first
-            |> erase (clearing ctx) e
+            |> erase (clearing ports ctx) e
             |> finish (fun yes ->
                 screen.Out.Write((if yes then cmd.Affirmative else cmd.Negative) + "\n")
                 ExitCode.ok))

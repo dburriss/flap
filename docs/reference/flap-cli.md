@@ -43,6 +43,23 @@ The global options are accepted before or after the subcommand name.
 | | `CI` | Also makes prompts non-interactive and turns off spinners and bars. |
 | | `FORCE_COLOR`, `CLICOLOR`, `TERM`, `COLORTERM` | Colour level, as `Flap.Console` reads them; `TERM=dumb` means no colour and no redrawing. |
 | | `VISUAL`, `EDITOR` | The editor for `write` (`VISUAL`, then `EDITOR`, then `vi`). |
+| | `FLAP_CONFIG` | A config file to read after the others (see [Config files](#config-files)). |
+
+## Config files
+
+Read in this order, later ones winning key by key: `<config dir>/flap/config.yaml` (`~/.config/flap`, or `$XDG_CONFIG_HOME/flap`; `%APPDATA%\flap` on Windows), then `.flap.yaml` in the current directory, each also as `.yml` and `.json` (the first that exists in each place is read), then the file named by `FLAP_CONFIG`, which must exist. Keys are case-insensitive and unknown keys are ignored.
+
+| Key | Value | Same as |
+|---|---|---|
+| `theme` | a theme name | `--theme` |
+| `width` | a whole number of at least 1 | `--width` |
+| `ascii` | `true` or `false` | `--ascii` |
+| `color` | `false` turns colour off | `--no-color` |
+| `clear` | `true` or `false` | `--clear` on every prompt |
+| `non-interactive` | `true` or `false` | `--non-interactive` |
+| `log.<level>` | a style for `flap log` (`debug`, `info`, `warn`, `error`, `fatal`) | |
+
+Precedence: the command line, then the environment (`FLAP_THEME`, `NO_COLOR`, `FORCE_COLOR`, `FLAP_NON_INTERACTIVE`), then the files, then the defaults. A file that cannot be parsed, a value of the wrong type, an unknown theme or a missing `FLAP_CONFIG` file ends every command with exit 2 and an `error:` line for each problem (with file, line and column); `--help` and `--version` still work. `flap config` prints each setting with its value and source; `flap config --files` lists the files looked for and marks those read.
 
 Colour is decided per stream: stdout is coloured only when it is a coloured terminal, so piped output is clean, and stderr (prompts, spinners, bars) is coloured on its own terminal. Piped output has no colour even with a theme set. The named themes are `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest` and `smiley`.
 

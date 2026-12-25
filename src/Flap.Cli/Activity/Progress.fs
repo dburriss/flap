@@ -89,7 +89,7 @@ let private noGuard: Driver.Guard = fun _ -> { new IDisposable with member _.Dis
 
 /// Whether to draw: stderr is a terminal that can redraw, and nobody asked for no animation.
 let private animates (ports: Ports) (ctx: Context) (s: Screen) : bool =
-    s.Err.IsTty && not ((Env.flags ctx).NonInteractive || Ask.isCi ports.Env)
+    s.Err.IsTty && not ((Env.flags ports ctx).NonInteractive || Ask.isCi ports.Env)
 
 /// The exit code once stdin has ended: 130 when it ended because of a Ctrl+C (the writer of the pipe died of the
 /// same one, see `Ports.Interrupted`), else 0.

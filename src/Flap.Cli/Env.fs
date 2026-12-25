@@ -13,8 +13,11 @@ type Flags =
       Ascii: bool
       /// `--width N`.
       Width: int option
-      /// `--non-interactive` or `FLAP_NON_INTERACTIVE` (the parser reads the variable).
-      NonInteractive: bool }
+      /// `--non-interactive` or `FLAP_NON_INTERACTIVE` (the parser reads the variable), or `non-interactive: true`
+      /// in a config file.
+      NonInteractive: bool
+      /// What the config files set (`Settings.empty` without any). The command line and the environment win.
+      Settings: Settings }
 
 /// What a handler draws with, built once per run by `Env.ofContext`.
 type Screen =
@@ -35,31 +38,45 @@ type Screen =
 /// `ofContext` takes the `Flags` and `Ports` as values and is pure, so each rule is tested directly.
 module Env =
 
-    /// The global options of this run.
-    let flags (ctx: Context) : Flags =
+    /// The settings of the config files: none when there are none, or when they could not be read (that is
+    /// reported, and the run ended, before any handler: see `Cli`).
+    let settings (ports: Ports) : Settings =
+        match ports.Config() with
+        | Ok loaded -> loaded.Settings
+        | Error _ -> Settings.empty
+
+    /// The global options of this run: the command line (and the variables the parser reads), then the config
+    /// files for what the command line leaves out.
+    let flags (ports: Ports) (ctx: Context) : Flags =
+        let file = settings ports
         { Theme = Context.tryString Global.Option.theme ctx
           NoColor = Context.flag Global.Option.noColor ctx
-          Ascii = Context.flag Global.Option.ascii ctx
+          Ascii = Context.flag Global.Option.ascii ctx || file.Ascii = Some true
           Width =
             Context.tryString Global.Option.width ctx
             |> Option.bind (fun w ->
                 match System.Int32.TryParse w with
                 | true, n when n > 0 -> Some n
                 | _ -> None)
-          NonInteractive = Context.flag Global.Option.nonInteractive ctx }
+            |> Option.orElse file.Width
+          NonInteractive = Context.flag Global.Option.nonInteractive ctx || file.NonInteractive = Some true
+          Settings = file }
 
-    /// The theme: `--theme`, else `FLAP_THEME` (an unknown name is ignored), else `Theme.defaultTheme`. Not yet
-    /// downgraded to a colour level.
+    /// The theme: `--theme`, else `FLAP_THEME` (an unknown name is ignored), else a config file's `theme`, else
+    /// `Theme.defaultTheme`. Not yet downgraded to a colour level.
     let theme (ports: Ports) (flags: Flags) : Theme =
         flags.Theme
         |> Option.bind Theme.tryFind
         |> Option.orElseWith (fun () -> ports.Env Global.Variable.theme |> Option.bind Theme.tryFind)
+        |> Option.orElseWith (fun () -> flags.Settings.Theme |> Option.bind Theme.tryFind)
         |> Option.defaultValue Theme.defaultTheme
 
     /// The colour level of a stream: `NoColour` with `--no-color`, otherwise `Capability.colourLevel` (`NO_COLOR`,
     /// `FORCE_COLOR`, `CLICOLOR`, `TERM=dumb`, whether the stream is a terminal, and the level it advertises).
+    /// A config file's `color: false` counts like `NO_COLOR`, below the variables: `FORCE_COLOR` still wins over it.
     let colourLevel (ports: Ports) (flags: Flags) (isTty: bool) : ColourLevel =
-        if flags.NoColor then NoColour else Capability.colourLevel ports.Env isTty
+        let fileOff = flags.Settings.Color = Some false && (ports.Env "FORCE_COLOR").IsNone
+        if flags.NoColor || fileOff then NoColour else Capability.colourLevel ports.Env isTty
 
     /// The glyphs: ASCII with `--ascii`, otherwise `Capability.glyphSet` (`TERM`, the locale, Windows).
     let glyphs (ports: Ports) (flags: Flags) : GlyphSet =
@@ -114,4 +131,4 @@ module Env =
           NonInteractive = nonInteractive ports flags }
 
     /// The screen a handler draws with: its global options, and `ctx.Out` / `ctx.Err` for the streams.
-    let ofContext (ports: Ports) (ctx: Context) : Screen = screen ports (flags ctx) ctx.Out ctx.Err
+    let ofContext (ports: Ports) (ctx: Context) : Screen = screen ports (flags ports ctx) ctx.Out ctx.Err

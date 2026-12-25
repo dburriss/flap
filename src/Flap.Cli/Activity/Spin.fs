@@ -197,7 +197,7 @@ let command (ports: Ports) : Command =
         let s = Env.ofContext ports ctx
         let words = Context.getMany "command" ctx
         let program, args = List.head words, List.tail words
-        let flags = Env.flags ctx
+        let flags = Env.flags ports ctx
         let animate = s.Err.IsTty && not (flags.NonInteractive || Ask.isCi ports.Env)
 
         let spinner =

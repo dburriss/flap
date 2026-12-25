@@ -114,6 +114,10 @@ function __flap_flap_ctx
                 set cmd 'flap__docs'
                 set pos 0
                 continue
+            case 'flap,config'
+                set cmd 'flap__config'
+                set pos 0
+                continue
             case 'flap,completions'
                 set cmd 'flap__completions'
                 set pos 0
@@ -215,6 +219,9 @@ function __flap_flap_ctx
             case 'flap__docs,--format' 'flap__docs,--theme' 'flap__docs,--width'
                 set skip 1
                 continue
+            case 'flap__config,--theme' 'flap__config,--width'
+                set skip 1
+                continue
             case 'flap__completions,--theme' 'flap__completions,--width'
                 set skip 1
                 continue
@@ -263,6 +270,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'spin' -d 'Run a command under 
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'progress' -d 'Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'track' -d 'Pass stdin to stdout, line by line, with a progress bar or counter on stderr'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'docs' -d 'Print the reference for flap: Markdown (default), a man page or the command tree as JSON'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'config' -d 'Show the settings in effect and where each came from (flags, variables, config files)'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'completions' -d 'Generate the autocompletion script for the specified shell'
 complete -c flap -n '__flap_flap_ctx flap__theme' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__theme' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
@@ -519,6 +527,13 @@ complete -c flap -n '__flap_flap_ctx flap__docs' -l no-color -d 'Print no colour
 complete -c flap -n '__flap_flap_ctx flap__docs' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
 complete -c flap -n '__flap_flap_ctx flap__docs' -l width -d 'The width in columns (default: the terminal\'s)' -r
 complete -c flap -n '__flap_flap_ctx flap__docs' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__config' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__config' -l files -d 'List the config files looked for, in the order they are read, and which exist'
+complete -c flap -n '__flap_flap_ctx flap__config' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__config' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__config' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__config' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__config' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__completions' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__completions' -l instructions -d 'Print how to install the script instead of the script'
 complete -c flap -n '__flap_flap_ctx flap__completions' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'

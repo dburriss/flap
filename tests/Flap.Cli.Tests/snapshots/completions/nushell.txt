@@ -430,6 +430,18 @@ export extern "flap docs" [
     --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
 ]
 
+def "nu-complete flap config theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Show the settings in effect and where each came from (flags, variables, config files)
+export extern "flap config" [
+    --help (-h) # Print help (see more with '--help')
+    --files # List the config files looked for, in the order they are read, and which exist
+    --theme: string@"nu-complete flap config theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+]
+
 def "nu-complete flap completions theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 def "nu-complete flap completions shell" [] { [ { value: "bash", description: "Bash 4.1 or newer" } { value: "zsh", description: "Zsh" } { value: "fish", description: "Fish" } { value: "powershell", description: "PowerShell 5.1 or newer, and pwsh" } { value: "nushell", description: "Nushell" } { value: "elvish", description: "Elvish 0.18 or newer" } ] }
 # Generate the autocompletion script for the specified shell

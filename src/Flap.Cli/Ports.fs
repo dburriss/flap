@@ -94,7 +94,10 @@ type Ports =
       /// both, the producer dies and stdin ends, and the read loop can finish before `Program.fs`'s Ctrl+C handler
       /// has run, which would exit 0. The real one waits up to 100 ms for that handler, and only when there is a
       /// terminal to press Ctrl+C at; `false` in tests unless the world says otherwise.
-      Interrupted: unit -> bool }
+      Interrupted: unit -> bool
+      /// The config files (see `Settings`): read once, the first time they are asked for. The real one reads the
+      /// files from disk; tests give their text.
+      Config: unit -> Result<Loaded, string list> }
 
 module Ports =
 
@@ -278,6 +281,13 @@ module Ports =
         with ex ->
             Error("could not start " + program + ": " + ex.Message)
 
+    // A config file's text, or None when there is no such file (or it cannot be read).
+    let private readFile (path: string) : string option =
+        try
+            if IO.File.Exists path then Some(IO.File.ReadAllText path) else None
+        with _ ->
+            None
+
     let private readLine () : string option =
         match Console.In.ReadLine() with
         | null -> None
@@ -315,4 +325,7 @@ module Ports =
           Spawn = spawn
           Ticker = Driver.every 80
           Clock = Driver.systemClock
-          Interrupted = fun () -> keys.IsInputTty && Interrupt.within 100 }
+          Interrupted = fun () -> keys.IsInputTty && Interrupt.within 100
+          Config =
+            let loaded = lazy (Settings.load readFile env (Flap.Dirs.currentOs ()))
+            fun () -> loaded.Force() }

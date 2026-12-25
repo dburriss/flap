@@ -233,7 +233,7 @@ let private run (filter: bool) (ports: Ports) (ctx: Context) : Result<int, Handl
                 for l in lines do
                     screen.Out.Write(l + "\n")
                 ExitCode.ok
-            let clear = clearing ctx
+            let clear = clearing ports ctx
             if cmd.Multi then
                 askMany e cmd |> erase clear e |> finish print
             else

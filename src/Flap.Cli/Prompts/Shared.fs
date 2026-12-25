@@ -50,8 +50,9 @@ let clearArg : Arg =
     |> Arg.flag
     |> Arg.help "Erase the prompt once it is answered, instead of leaving the question and answer on screen"
 
-/// Whether `--clear` was given.
-let clearing (ctx: Context) : bool = Context.flag Option.clear ctx
+/// Whether `--clear` was given, or a config file says `clear: true`.
+let clearing (ports: Ports) (ctx: Context) : bool =
+    Context.flag Option.clear ctx || (Env.settings ports).Clear = Some true
 
 /// After a prompt asked with keys, erase the one line it left behind (`✔ Question › answer`, or the cancelled
 /// line) when `clear` is set. A prompt answered from stdin or by its default drew nothing, so nothing is erased.
