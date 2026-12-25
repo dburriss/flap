@@ -117,6 +117,8 @@ An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Qu
 
 The first row is the header (`--no-header` when it is not). Fields are comma separated with CSV quoting; `--tsv` splits on tabs; `--sep S` sets the separator. A space or tab separator splits on runs of whitespace. Number columns align right. Input that does not parse is exit 1.
 
+`--select` makes it a prompt: the table is drawn on stderr (keys from the terminal), and the picked row is printed on stdout in the input's format (CSV re-quoted where needed, tabs for `--tsv`, the `--sep` separator), never the header. Up and Down move, `>` and `<` sort by the next or previous column and `r` reverses, Enter picks; `--multi` lets Space toggle rows and prints each on its own line (Enter with none chosen picks the row under the cursor). `--title TEXT`, `--height N` (rows shown, default 10), `--default ROW` (1 is the first row after the header; repeat with `--multi`), `--fail-if-no-tty` and `--clear` work as on the other prompts, and need `--select`. With nobody to ask the `--default` rows are printed, or the run exits 3.
+
 ## Platforms
 
 `flap` is released for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64). Prompt keys come from `/dev/tty` on macOS and Linux. On Windows they come from the console, so a prompt with data piped to stdin is non-interactive there (a known limitation): use `--default` or `--answers-from-stdin`.

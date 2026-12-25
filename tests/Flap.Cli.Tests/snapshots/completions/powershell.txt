@@ -110,6 +110,9 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__list,--width' { $true }
             'flap__table,--sep' { $true }
             'flap__table,--border' { $true }
+            'flap__table,--title' { $true }
+            'flap__table,--height' { $true }
+            'flap__table,--default' { $true }
             'flap__table,--theme' { $true }
             'flap__table,--width' { $true }
             'flap__tree,--guide' { $true }
@@ -284,7 +287,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
                 $subs = @()
             }
             'flap__table' {
-                $opts = @('-h', '--help', '--tsv', '--sep', '--no-header', '--border', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--tsv', '--sep', '--no-header', '--border', '--select', '--multi', '--title', '--height', '--default', '--fail-if-no-tty', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__tree' {

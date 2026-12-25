@@ -183,7 +183,7 @@ function __flap_flap_ctx
             case 'flap__list,--style' 'flap__list,--theme' 'flap__list,--width'
                 set skip 1
                 continue
-            case 'flap__table,--sep' 'flap__table,--border' 'flap__table,--theme' 'flap__table,--width'
+            case 'flap__table,--sep' 'flap__table,--border' 'flap__table,--title' 'flap__table,--height' 'flap__table,--default' 'flap__table,--theme' 'flap__table,--width'
                 set skip 1
                 continue
             case 'flap__tree,--guide' 'flap__tree,--theme' 'flap__tree,--width'
@@ -258,7 +258,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'banner' -d 'Draw text as large
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'style' -d 'Draw text in a colour and with text attributes'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'format' -d 'Print text with Flap.Console markup, such as [bold red]alert[/]'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'list' -d 'Draw one item per line as a list'
-complete -c flap -n '__flap_flap_ctx flap' -f -a 'table' -d 'Draw rows from stdin (CSV by default) as a table'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'table' -d 'Draw CSV from stdin as a table, or pick rows with --select'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'tree' -d 'Draw indented lines (spaces or tabs) as a tree'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'bar' -d 'Draw \'label value\' lines as a bar chart'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'sparkline' -d 'Draw numbers as a one-line sparkline'
@@ -437,6 +437,13 @@ complete -c flap -n '__flap_flap_ctx flap__table' -l tsv -d 'Fields are separate
 complete -c flap -n '__flap_flap_ctx flap__table' -l sep -d 'The field separator (default: comma). A space or tab splits on runs of whitespace; one character may quote fields, as in CSV' -r
 complete -c flap -n '__flap_flap_ctx flap__table' -l no-header -d 'The first row is data, not column names'
 complete -c flap -n '__flap_flap_ctx flap__table' -l border -d 'The frame (default: rounded)' -r -f -a '(printf "%s\\n" "rounded" "heavy" "double" "minimal" "horizontal" "none")'
+complete -c flap -n '__flap_flap_ctx flap__table' -l select -d 'Pick a row (drawn on stderr, keys from the terminal) and print it on stdout in the input\'s format'
+complete -c flap -n '__flap_flap_ctx flap__table' -l multi -d 'With --select, pick any number of rows: Space toggles one, Enter prints them, one per line'
+complete -c flap -n '__flap_flap_ctx flap__table' -l title -d 'With --select, the question shown above the table' -r
+complete -c flap -n '__flap_flap_ctx flap__table' -l height -d 'With --select, how many rows to show at once (default: 10)' -r
+complete -c flap -n '__flap_flap_ctx flap__table' -l default -d 'With --select, the row (1 is the first after the header) the cursor starts on, and the answer with nobody to ask; repeat it with --multi' -r
+complete -c flap -n '__flap_flap_ctx flap__table' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__table' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__table' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__table' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__table' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'

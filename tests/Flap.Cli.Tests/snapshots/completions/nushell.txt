@@ -268,13 +268,20 @@ export extern "flap list" [
 
 def "nu-complete flap table border" [] { [ "rounded" "heavy" "double" "minimal" "horizontal" "none" ] }
 def "nu-complete flap table theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
-# Draw rows from stdin (CSV by default) as a table
+# Draw CSV from stdin as a table, or pick rows with --select
 export extern "flap table" [
     --help (-h) # Print help (see more with '--help')
     --tsv # Fields are separated by tabs, not commas
     --sep: string # The field separator (default: comma). A space or tab splits on runs of whitespace; one character may quote fields, as in CSV
     --no-header # The first row is data, not column names
     --border: string@"nu-complete flap table border" # The frame (default: rounded)
+    --select # Pick a row (drawn on stderr, keys from the terminal) and print it on stdout in the input's format
+    --multi # With --select, pick any number of rows: Space toggles one, Enter prints them, one per line
+    --title: string # With --select, the question shown above the table
+    --height: string # With --select, how many rows to show at once (default: 10)
+    --default: string # With --select, the row (1 is the first after the header) the cursor starts on, and the answer with nobody to ask; repeat it with --multi
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap table theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode

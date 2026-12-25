@@ -23,6 +23,7 @@
     <Compile Include="ChooseTests.fs" />
     <Compile Include="TextTests.fs" />
     <Compile Include="DataTests.fs" />
+    <Compile Include="TableSelectTests.fs" />
     <Compile Include="HighlightTests.fs" />
     <Compile Include="GenerateTests.fs" />
     <Compile Include="SpinTests.fs" />

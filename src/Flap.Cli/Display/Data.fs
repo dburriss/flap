@@ -9,6 +9,7 @@ open Flap
 open Flap.Console
 open Flap.Cli
 open Flap.Cli.Display.DataInput
+open Flap.Tui
 
 // ---- input ------------------------------------------------------------------------------------------------
 
@@ -84,13 +85,166 @@ let private tableOf (header: bool) (rows: string list list) : Table =
     |> Table.rows body
     |> (fun t -> if header then t else Table.noHeader t)
 
+// ---- table --select ---------------------------------------------------------------------------------------
+
+let private tableSelect : Arg =
+    Arg.create "select"
+    |> Arg.long "select"
+    |> Arg.flag
+    |> Arg.help "Pick a row (drawn on stderr, keys from the terminal) and print it on stdout in the input's format"
+
+let private tableMulti : Arg =
+    Arg.create "multi"
+    |> Arg.long "multi"
+    |> Arg.flag
+    |> Arg.requires "select"
+    |> Arg.help "With --select, pick any number of rows: Space toggles one, Enter prints them, one per line"
+
+let private tableHeight : ArgKey<int> =
+    Arg.create "height"
+    |> Arg.long "height"
+    |> Arg.valueName "N"
+    |> Arg.requires "select"
+    |> Arg.validate (fun v ->
+        match System.Int32.TryParse v with
+        | true, n when n >= 1 -> Ok()
+        | _ -> Error "must be a whole number of at least 1")
+    |> Arg.help "With --select, how many rows to show at once (default: 10)"
+    |> Arg.typed Value.int
+
+let private tableTitle : ArgKey<string> =
+    Arg.create "title"
+    |> Arg.long "title"
+    |> Arg.valueName "TEXT"
+    |> Arg.requires "select"
+    |> Arg.defaultValue "Choose a row"
+    |> Arg.help "With --select, the question shown above the table"
+    |> Arg.typed Value.string
+
+let private tableDefault : ArgKey<int> =
+    Arg.create "default"
+    |> Arg.long "default"
+    |> Arg.valueName "ROW"
+    |> Arg.append
+    |> Arg.requires "select"
+    |> Arg.validate (fun v ->
+        match System.Int32.TryParse v with
+        | true, n when n >= 1 -> Ok()
+        | _ -> Error "must be a row number, 1 for the first row after the header")
+    |> Arg.help "With --select, the row (1 is the first after the header) the cursor starts on, and the answer with nobody to ask; repeat it with --multi"
+    |> Arg.typed Value.int
+
+/// The pick-a-row prompt over `rows` (the body, without the header): the table drawn by `TableView` under the
+/// question, `<` `>` and `r` to sort. Enter takes the chosen rows, or the row under the cursor when none is chosen;
+/// Escape (with `--multi`, once nothing is chosen) and Ctrl+C cancel. The answer is the rows' indices, in list
+/// order.
+let selectMachine
+    (title: string)
+    (table: Table)
+    (rows: string list list)
+    (multi: bool)
+    (height: int)
+    (first: int)
+    : PromptMachine<TableState, int list> =
+    let indexed = rows |> List.mapi (fun i r -> i, r)
+    let options = { (TableView.options table snd |> TableView.sortable) with Multi = multi }
+    let lines = min height (List.length rows) + 3
+    let start = TableView.withHeight options lines { TableView.empty with Cursor = first }
+    let indexOf (row: int * string list) = fst row
+    { Title = title
+      Init = start
+      Update =
+        fun key state ->
+            match key with
+            | Key.Ctrl 'c' -> PromptStep.Abort
+            | _ ->
+                let u = TableView.update options indexed "" (KeyPress.ofKey key) state
+                match u.Outcome with
+                | KeyOutcome.Submitted ->
+                    match TableView.chosen indexed u.State, TableView.current options indexed "" u.State with
+                    | [], Some(_, row) -> PromptStep.Done [ indexOf row ]
+                    | [], None -> PromptStep.Continue u.State
+                    | chosen, _ -> PromptStep.Done(chosen |> List.map indexOf)
+                | KeyOutcome.Cancelled -> PromptStep.Abort
+                | _ -> PromptStep.Continue u.State
+      View =
+        fun look width state ->
+            let mark = Style.renderAt look.Level (Style.bold (Theme.styleOf ThemeElement.Accent look.Theme)) "?"
+            let hint = if multi then "(space toggles, enter confirms)" else "(arrow keys, enter picks, < > sort)"
+            let head = mark + " " + Style.renderAt look.Level (Style.bold Style.empty) title + " " + Style.renderAt look.Level (Theme.styleOf ThemeElement.Muted look.Theme) hint
+            let frame = TableView.view options look true width lines indexed "" state
+            let body = frame.Lines |> List.rev |> List.skipWhile (fun l -> l.Trim() = "") |> List.rev
+            head :: body
+      Answer =
+        fun picked ->
+            picked
+            |> List.map (fun i -> List.item i rows |> List.tryHead |> Option.defaultValue "")
+            |> String.concat ", "
+      Fallback = fun () -> Error "no default"
+      HideCursor = true
+      Reset = fun _ -> start }
+
+let private runSelect (ports: Ports) (ctx: Context) (delimiter: Delimiter) (header: bool) (all: string list list) : Result<int, HandlerError> =
+    let width = all |> List.map List.length |> List.max
+    let pad (r: string list) = r @ List.replicate (width - r.Length) ""
+    let body = (if header then List.tail all else all) |> List.map pad
+    let multi = Context.flag "multi" ctx
+    let defaults = Context.getAll tableDefault ctx
+    match defaults |> List.tryFind (fun d -> d > List.length body) with
+    | _ when body.IsEmpty -> Error(failure "no rows to choose from")
+    | Some d -> Error(usage ("--default " + string d + " is past the last row (" + string (List.length body) + ")"))
+    | None when not multi && List.length defaults > 1 -> Error(usage "more than one --default needs --multi")
+    | None ->
+        let s = Env.ofContext ports ctx
+        let border =
+            match Context.tryGet tableBorder ctx with
+            | Some "none" -> NoBorder
+            | Some name -> Flap.Cli.Display.Text.borderOf name
+            | None -> Border.minimal
+        let table =
+            tableOf header (if header then List.head all :: body else body)
+            |> Table.border border
+            |> Table.forGlyphs s.Err.Glyphs
+        let height = Context.tryGet tableHeight ctx |> Option.defaultValue 10
+        let first = defaults |> List.tryHead |> Option.map (fun d -> d - 1) |> Option.defaultValue 0
+        let machine =
+            let m = selectMachine (Context.get tableTitle ctx) table body multi height first
+            let start =
+                if multi then { m.Init with Chosen = defaults |> List.map (fun d -> d - 1) |> Set.ofList } else m.Init
+            { m with
+                Init = start
+                Reset = fun _ -> start
+                Fallback =
+                    fun () ->
+                        match defaults with
+                        | [] -> Error "no default"
+                        | ds -> Ok(ds |> List.map (fun d -> d - 1) |> List.distinct |> List.sort) }
+        let e =
+            if Context.flag Flap.Cli.Prompts.Shared.Option.failIfNoTty ctx then
+                s.Prompt |> Ask.withNonInteractive NonInteractive.Fail
+            else
+                s.Prompt
+        Ask.run e machine
+        |> Flap.Cli.Prompts.Shared.erase (Flap.Cli.Prompts.Shared.clearing ports ctx) e
+        |> Flap.Cli.Prompts.Shared.finish (fun picked ->
+            for i in picked do
+                s.Out.Write(formatRow delimiter (List.item i body) + "\n")
+            ExitCode.ok)
+
 let private table (ports: Ports) : Command =
     Command.create "table"
-    |> Command.about "Draw rows from stdin (CSV by default) as a table"
+    |> Command.about "Draw CSV from stdin as a table, or pick rows with --select"
     |> Command.arg tableTsv
     |> Command.argKey tableSep
     |> Command.arg tableNoHeader
     |> Command.argKey tableBorder
+    |> Command.arg tableSelect
+    |> Command.arg tableMulti
+    |> Command.argKey tableTitle
+    |> Command.argKey tableHeight
+    |> Command.argKey tableDefault
+    |> Command.arg (Flap.Cli.Prompts.Shared.failIfNoTtyAlone |> Arg.requires "select")
+    |> Command.arg (Flap.Cli.Prompts.Shared.clearArg |> Arg.requires "select")
     |> Command.handlerResult (fun ctx ->
         let delimiter =
             match Context.tryGet tableSep ctx with
@@ -102,7 +256,10 @@ let private table (ports: Ports) : Command =
         | Ok lines ->
             match parseRows delimiter lines |> asHandlerError with
             | Error e -> Error e
+            | Ok [] when Context.flag "select" ctx -> Error(failure "no rows to choose from")
             | Ok [] -> Ok ExitCode.ok
+            | Ok rows when Context.flag "select" ctx ->
+                runSelect ports ctx delimiter (not (Context.flag "no-header" ctx)) rows
             | Ok rows ->
                 let s = Env.ofContext ports ctx
 

@@ -102,6 +102,9 @@ _flap() {
         'flap__list,--width') skip=1; lastopt="$w"; continue ;;
         'flap__table,--sep') skip=1; lastopt="$w"; continue ;;
         'flap__table,--border') skip=1; lastopt="$w"; continue ;;
+        'flap__table,--title') skip=1; lastopt="$w"; continue ;;
+        'flap__table,--height') skip=1; lastopt="$w"; continue ;;
+        'flap__table,--default') skip=1; lastopt="$w"; continue ;;
         'flap__table,--theme') skip=1; lastopt="$w"; continue ;;
         'flap__table,--width') skip=1; lastopt="$w"; continue ;;
         'flap__tree,--guide') skip=1; lastopt="$w"; continue ;;
@@ -266,7 +269,7 @@ _flap() {
             subs=()
             ;;
         'flap__table')
-            opts=('-h' '--help' '--tsv' '--sep' '--no-header' '--border' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            opts=('-h' '--help' '--tsv' '--sep' '--no-header' '--border' '--select' '--multi' '--title' '--height' '--default' '--fail-if-no-tty' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
         'flap__tree')

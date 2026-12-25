@@ -1,6 +1,6 @@
 .TH "FLAP\-TABLE" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
 .SH NAME
-flap\-table \- Draw rows from stdin (CSV by default) as a table
+flap\-table \- Draw CSV from stdin as a table, or pick rows with --select
 .SH SYNOPSIS
 \fBflap table\fR [\fIOPTIONS\fR]
 .SH OPTIONS
@@ -16,6 +16,27 @@ The first row is data, not column names
 .TP
 \fB\-\-border\fR \fI<NAME>\fR
 The frame (default: rounded) [possible values: rounded, heavy, double, minimal, horizontal, none]
+.TP
+\fB\-\-select\fR
+Pick a row (drawn on stderr, keys from the terminal) and print it on stdout in the input's format
+.TP
+\fB\-\-multi\fR
+With --select, pick any number of rows: Space toggles one, Enter prints them, one per line
+.TP
+\fB\-\-title\fR \fI<TEXT>\fR
+With --select, the question shown above the table [default: Choose a row]
+.TP
+\fB\-\-height\fR \fI<N>\fR
+With --select, how many rows to show at once (default: 10)
+.TP
+\fB\-\-default\fR \fI<ROW>\fR
+With --select, the row (1 is the first after the header) the cursor starts on, and the answer with nobody to ask; repeat it with --multi
+.TP
+\fB\-\-fail\-if\-no\-tty\fR
+With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+.TP
+\fB\-\-clear\fR
+Erase the prompt once it is answered, instead of leaving the question and answer on screen
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help

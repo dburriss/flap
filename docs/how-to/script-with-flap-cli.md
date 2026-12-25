@@ -105,6 +105,18 @@ ls -l | tail -n +2 | flap table --sep ' ' --no-header
 
 `--tsv` splits on tabs; `--border none|minimal|heavy|...` changes the frame.
 
+### Pick a row
+
+`--select` turns the table into a prompt and prints the row you pick, in the same format it came in, so the fields are easy to split:
+
+```sh
+row=$(kubectl get pods --no-headers -o custom-columns=NAME:.metadata.name,STATUS:.status.phase \
+  | flap table --sep ' ' --no-header --select --title "Which pod?")
+pod=${row%% *}
+```
+
+`--multi` picks several (one per line). With nobody to ask it takes `--default ROW`, or exits 3.
+
 ## Show progress for a loop
 
 `track` copies stdin to stdout and counts the lines on stderr, like `pv` for lines:

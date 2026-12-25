@@ -19,7 +19,7 @@ Commands:
   style        Draw text in a colour and with text attributes
   format       Print text with Flap.Console markup, such as [bold red]alert[/]
   list         Draw one item per line as a list
-  table        Draw rows from stdin (CSV by default) as a table
+  table        Draw CSV from stdin as a table, or pick rows with --select
   tree         Draw indented lines (spaces or tabs) as a tree
   bar          Draw 'label value' lines as a bar chart
   sparkline    Draw numbers as a one-line sparkline

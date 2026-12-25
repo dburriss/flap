@@ -25,7 +25,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap style`](#flap-style) | Draw text in a colour and with text attributes |
 | [`flap format`](#flap-format) | Print text with Flap.Console markup, such as \[bold red\]alert\[/\] |
 | [`flap list`](#flap-list) | Draw one item per line as a list |
-| [`flap table`](#flap-table) | Draw rows from stdin (CSV by default) as a table |
+| [`flap table`](#flap-table) | Draw CSV from stdin as a table, or pick rows with --select |
 | [`flap tree`](#flap-tree) | Draw indented lines (spaces or tabs) as a tree |
 | [`flap bar`](#flap-bar) | Draw 'label value' lines as a bar chart |
 | [`flap sparkline`](#flap-sparkline) | Draw numbers as a one-line sparkline |
@@ -64,7 +64,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`style`](#flap-style) | Draw text in a colour and with text attributes |
 | [`format`](#flap-format) | Print text with Flap.Console markup, such as \[bold red\]alert\[/\] |
 | [`list`](#flap-list) | Draw one item per line as a list |
-| [`table`](#flap-table) | Draw rows from stdin (CSV by default) as a table |
+| [`table`](#flap-table) | Draw CSV from stdin as a table, or pick rows with --select |
 | [`tree`](#flap-tree) | Draw indented lines (spaces or tabs) as a tree |
 | [`bar`](#flap-bar) | Draw 'label value' lines as a bar chart |
 | [`sparkline`](#flap-sparkline) | Draw numbers as a one-line sparkline |
@@ -499,7 +499,7 @@ Draw one item per line as a list
 
 ## flap table
 
-Draw rows from stdin (CSV by default) as a table
+Draw CSV from stdin as a table, or pick rows with --select
 
 **Usage:** `flap table [OPTIONS]`
 
@@ -509,6 +509,13 @@ Draw rows from stdin (CSV by default) as a table
 - `--sep <S>` — The field separator (default: comma). A space or tab splits on runs of whitespace; one character may quote fields, as in CSV
 - `--no-header` — The first row is data, not column names
 - `--border <NAME>` — The frame (default: rounded). Possible values: `rounded`, `heavy`, `double`, `minimal`, `horizontal`, `none`.
+- `--select` — Pick a row (drawn on stderr, keys from the terminal) and print it on stdout in the input's format
+- `--multi` — With --select, pick any number of rows: Space toggles one, Enter prints them, one per line
+- `--title <TEXT>` — With --select, the question shown above the table. Default: `Choose a row`.
+- `--height <N>` — With --select, how many rows to show at once (default: 10)
+- `--default <ROW>` — With --select, the row (1 is the first after the header) the cursor starts on, and the answer with nobody to ask; repeat it with --multi
+- `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
 
 **Inherited options:**

@@ -1,4 +1,4 @@
-Draw rows from stdin (CSV by default) as a table
+Draw CSV from stdin as a table, or pick rows with --select
 
 Usage: flap table [OPTIONS]
 
@@ -10,6 +10,21 @@ Options:
       --no-header        The first row is data, not column names
       --border <NAME>    The frame (default: rounded) [possible values: rounded,
                          heavy, double, minimal, horizontal, none]
+      --select           Pick a row (drawn on stderr, keys from the terminal)
+                         and print it on stdout in the input's format
+      --multi            With --select, pick any number of rows: Space toggles
+                         one, Enter prints them, one per line
+      --title <TEXT>     With --select, the question shown above the table
+                         [default: Choose a row]
+      --height <N>       With --select, how many rows to show at once (default:
+                         10)
+      --default <ROW>    With --select, the row (1 is the first after the
+                         header) the cursor starts on, and the answer with
+                         nobody to ask; repeat it with --multi
+      --fail-if-no-tty   With nobody to ask (no terminal, --non-interactive,
+                         CI), exit 3 even when there is a default
+      --clear            Erase the prompt once it is answered, instead of
+                         leaving the question and answer on screen
       --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
                          unknown name there is ignored) [possible values:
                          default, cyberpunk, winter, vampire, coffee, sand,

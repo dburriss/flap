@@ -135,6 +135,24 @@ let parseRows (delimiter: Delimiter) (lines: string list) : Result<string list l
     | Delimiter.Whitespace -> plain splitWords
     | Delimiter.Text s -> plain (splitOn s)
 
+/// A row written back in the format `delimiter` reads, so `formatRow d >> parseRows d` gives the row again. CSV and
+/// a one-character separator quote a field that holds the separator, a quote or a line break
+/// (a quote doubled inside); the plain separators join the fields as they are; whitespace joins with one space.
+let formatRow (delimiter: Delimiter) (cells: string list) : string =
+    let quoted (sep: char) (cell: string) =
+        let needs =
+            cell.IndexOf sep >= 0
+            || cell.IndexOf '"' >= 0
+            || cell.IndexOf '\n' >= 0
+            || cell.IndexOf '\r' >= 0
+        if needs then "\"" + cell.Replace("\"", "\"\"") + "\"" else cell
+    match delimiter with
+    | Delimiter.Csv -> cells |> List.map (quoted ',') |> String.concat ","
+    | Delimiter.Char c -> cells |> List.map (quoted c) |> String.concat (string c)
+    | Delimiter.Tsv -> String.concat "\t" cells
+    | Delimiter.Whitespace -> String.concat " " cells
+    | Delimiter.Text sep -> String.concat sep cells
+
 // ---- tree -------------------------------------------------------------------------------------------------
 
 /// A forest from indented lines. Each deeper indent (spaces or tabs, any width, as long as it is the same
