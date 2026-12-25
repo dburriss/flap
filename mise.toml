@@ -4,3 +4,7 @@
 nushell = "latest"
 powershell = "latest"
 "aqua:fish-shell/fish-shell" = "latest"
+
+# `flap` (the Debug build of src/Flap.Cli, through scripts/dev/flap) on PATH inside the repository.
+[env]
+_.path = ["{{config_root}}/scripts/dev"]

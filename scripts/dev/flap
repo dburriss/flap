@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# `flap` from this repository's Debug build (src/Flap.Cli builds as flap-cli). mise puts this folder on PATH
+# inside the repository (see mise.toml). Builds the CLI first when there is no build yet; after changing the
+# code, run `dotnet build src/Flap.Cli` to pick it up.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+exe="$root/src/Flap.Cli/bin/Debug/net10.0/flap-cli"
+if [[ ! -x "$exe" ]]; then
+  echo "flap: building src/Flap.Cli..." >&2
+  dotnet build "$root/src/Flap.Cli" -c Debug -v q -nologo >&2
+fi
+exec "$exe" "$@"
