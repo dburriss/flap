@@ -31,7 +31,7 @@ let private multiArg : Arg =
     Arg.create "multi"
     |> Arg.long "multi"
     |> Arg.flag
-    |> Arg.help "Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line"
+    |> Arg.help "Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line"
 
 let private limitArg : ArgKey<int> =
     Arg.create "limit"
@@ -55,6 +55,18 @@ let private heightArg : ArgKey<int> =
     |> Arg.help "How many rows of the list to show at once (default: 7)"
     |> Arg.typed Value.int
 
+let private wrapArg : Arg =
+    Arg.create "wrap"
+    |> Arg.long "wrap"
+    |> Arg.flag
+    |> Arg.help "Show an item too wide for the terminal on several lines instead of cutting it short"
+
+let private fuzzyArg : Arg =
+    Arg.create "fuzzy"
+    |> Arg.long "fuzzy"
+    |> Arg.flag
+    |> Arg.help "Match as fzf does: space-separated terms that must all match, fuzzily, or 'exact, ^prefix, suffix$ and !not; best match first"
+
 let private defaultArg : ArgKey<string> =
     Arg.create "default"
     |> Arg.long "default"
@@ -74,6 +86,10 @@ type Choose =
       Height: int option
       Defaults: string list
       Filter: bool
+      /// `--wrap`: a long item continues on more lines.
+      Wrap: bool
+      /// `--fuzzy` (`filter` only): fzf-style matching instead of a plain substring.
+      Fuzzy: bool
       Answers: Answers }
 
 let private usage (message: string) : HandlerError = HandlerError.fail message |> HandlerError.withCode ExitCode.usage
@@ -98,6 +114,8 @@ let private map (filter: bool) (ctx: Context) (items: string list) : Choose =
       Height = Context.tryGet heightArg ctx
       Defaults = Context.getAll defaultArg ctx
       Filter = filter
+      Wrap = Context.flag "wrap" ctx
+      Fuzzy = filter && Context.flag "fuzzy" ctx
       Answers = answers ctx }
 
 /// The usage errors of what was asked: a `--limit` without `--multi`, a `--default` that is not an item (or more
@@ -125,11 +143,30 @@ let withLimit (limit: int) (cfg: Ask.MultiSelect.Config<string>) (m: PromptMachi
                 match key with
                 | Key.Ctrl 'a' -> PromptStep.Continue state
                 | Key.Character ' ' when full ->
-                    let under = Viewport.filter cfg.Label cfg.Items state.Query |> List.tryItem state.Cursor
+                    let under = Ask.MultiSelect.visible cfg state.Query |> List.tryItem state.Cursor
                     match under with
                     | Some(i, _) when not (state.Chosen.Contains i) -> PromptStep.Continue state
                     | _ -> m.Update key state
                 | _ -> m.Update key state }
+
+/// The multi machine where Enter with nothing chosen takes the item under the cursor (as `choose` without
+/// `--multi` would); with no item in view (the filter matches nothing) Enter does nothing.
+let withCursorFallback (cfg: Ask.MultiSelect.Config<string>) (m: PromptMachine<Ask.MultiSelect.State, string list>) : PromptMachine<Ask.MultiSelect.State, string list> =
+    { m with
+        Update =
+            fun key state ->
+                match key with
+                | Key.Enter when state.Chosen.IsEmpty ->
+                    match Ask.MultiSelect.visible cfg state.Query |> List.tryItem state.Cursor with
+                    | Some(_, item) -> PromptStep.Done [ item ]
+                    | None -> PromptStep.Continue state
+                | _ -> m.Update key state }
+
+/// How an item is shown in the list: on one line, each line break drawn as ` ⏎ ` (` | ` with ASCII glyphs). The
+/// item printed once chosen is the item itself, line breaks and all.
+let label (glyphs: GlyphSet) (item: string) : string =
+    let mark = if glyphs = GlyphSet.Ascii then " | " else " ⏎ "
+    item.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", mark)
 
 let private noDefault<'a> () : Result<'a, string> = Error "no default"
 
@@ -137,7 +174,7 @@ let private noDefault<'a> () : Result<'a, string> = Error "no default"
 let askOne (e: PromptEnv) (cmd: Choose) : Result<string, PromptError> =
     let first = cmd.Defaults |> List.tryHead |> Option.bind (fun d -> List.tryFindIndex ((=) d) cmd.Items)
     let cfg =
-        Ask.Select.config cmd.Header id cmd.Items
+        Ask.Select.config cmd.Header (label e.Output.Glyphs) cmd.Items
         |> (match first with
             | Some i -> Ask.Select.withDefault i
             | None -> id)
@@ -145,6 +182,8 @@ let askOne (e: PromptEnv) (cmd: Choose) : Result<string, PromptError> =
             | Some n -> Ask.Select.withPageSize n
             | None -> id)
         |> (if cmd.Filter then Ask.Select.withFilter else id)
+        |> (if cmd.Fuzzy then Ask.Select.withMatcher Viewport.searchScore else id)
+        |> (if cmd.Wrap then Ask.Select.withWrap else id)
     let machine =
         { Ask.Select.machine cfg with
             Fallback =
@@ -157,13 +196,15 @@ let askOne (e: PromptEnv) (cmd: Choose) : Result<string, PromptError> =
 /// Ask for any number of items: the keys, or with nobody to ask the `--default` items (exit 3 when there are none).
 let askMany (e: PromptEnv) (cmd: Choose) : Result<string list, PromptError> =
     let cfg =
-        Ask.MultiSelect.config cmd.Header id cmd.Items
+        Ask.MultiSelect.config cmd.Header (label e.Output.Glyphs) cmd.Items
         |> Ask.MultiSelect.withSelected (fun item -> List.contains item cmd.Defaults)
         |> (match cmd.Height with
             | Some n -> Ask.MultiSelect.withPageSize n
             | None -> id)
         |> (if cmd.Filter then Ask.MultiSelect.withFilter else id)
-    let machine = Ask.MultiSelect.machine cfg
+        |> (if cmd.Fuzzy then Ask.MultiSelect.withMatcher Viewport.searchScore else id)
+        |> (if cmd.Wrap then Ask.MultiSelect.withWrap else id)
+    let machine = Ask.MultiSelect.machine cfg |> withCursorFallback cfg
     let machine =
         match cmd.Limit with
         | Some n -> withLimit n cfg machine
@@ -207,6 +248,8 @@ let private command (filter: bool) (name: string) (about: string) (ports: Ports)
     |> Command.argKey limitArg
     |> Command.argKey heightArg
     |> Command.argKey defaultArg
+    |> Command.arg wrapArg
+    |> (if filter then Command.arg fuzzyArg else id)
     |> Command.arg failIfNoTtyAlone
     |> Command.arg clearArg
     |> Command.handlerResult (run filter ports)

@@ -31,7 +31,7 @@ branch=$(git branch --format='%(refname:short)' | flap choose --header "Switch t
 git switch "$branch"
 ```
 
-`flap filter` is the same with typing to narrow the list, handy for long lists. `--multi` lets Space select several items; each is printed on its own line.
+`flap filter` is the same with typing to narrow the list, handy for long lists; add `--fuzzy` to type as in fzf (`feat !wip` finds branches like `feature/login` without `wip`). `--multi` lets Space select several items; each is printed on its own line, and Enter with none selected takes the item under the cursor. Long items are cut to fit; `--wrap` shows them in full.
 
 ## Confirm a deploy
 

@@ -334,10 +334,11 @@ complete -c flap -n '__flap_flap_ctx flap__toggle' -l width -d 'The width in col
 complete -c flap -n '__flap_flap_ctx flap__toggle' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__choose' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l header -d 'The question shown above the list' -r
-complete -c flap -n '__flap_flap_ctx flap__choose' -l multi -d 'Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line'
+complete -c flap -n '__flap_flap_ctx flap__choose' -l multi -d 'Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l limit -d 'With --multi, the most items that can be chosen' -r
 complete -c flap -n '__flap_flap_ctx flap__choose' -l height -d 'How many rows of the list to show at once (default: 7)' -r
 complete -c flap -n '__flap_flap_ctx flap__choose' -l default -d 'The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected' -r
+complete -c flap -n '__flap_flap_ctx flap__choose' -l wrap -d 'Show an item too wide for the terminal on several lines instead of cutting it short'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__choose' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
@@ -347,10 +348,12 @@ complete -c flap -n '__flap_flap_ctx flap__choose' -l width -d 'The width in col
 complete -c flap -n '__flap_flap_ctx flap__choose' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__filter' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l header -d 'The question shown above the list' -r
-complete -c flap -n '__flap_flap_ctx flap__filter' -l multi -d 'Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l multi -d 'Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l limit -d 'With --multi, the most items that can be chosen' -r
 complete -c flap -n '__flap_flap_ctx flap__filter' -l height -d 'How many rows of the list to show at once (default: 7)' -r
 complete -c flap -n '__flap_flap_ctx flap__filter' -l default -d 'The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected' -r
+complete -c flap -n '__flap_flap_ctx flap__filter' -l wrap -d 'Show an item too wide for the terminal on several lines instead of cutting it short'
+complete -c flap -n '__flap_flap_ctx flap__filter' -l fuzzy -d 'Match as fzf does: space-separated terms that must all match, fuzzily, or \'exact, ^prefix, suffix$ and !not; best match first'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'

@@ -124,10 +124,22 @@ let ``choose --multi prints each chosen item on its own line, in list order`` ()
     Assert.Equal("a\nc\n", r.Stdout)
 
 [<Fact>]
-let ``choose --multi with nothing chosen prints nothing and exits 0`` () =
-    let r = run (keys [ Key.Enter ]) [ "choose"; "--multi"; "a"; "b" ] Cli.app
+let ``choose --multi with nothing chosen takes the item under the cursor`` () =
+    let r = run (keys [ Key.Down; Key.Enter ]) [ "choose"; "--multi"; "a"; "b" ] Cli.app
     Assert.Equal(0, r.ExitCode)
-    Assert.Equal("", r.Stdout)
+    Assert.Equal("b\n", r.Stdout)
+
+[<Fact>]
+let ``choose --multi with items chosen takes only those, not the item under the cursor`` () =
+    let r = run (keys [ Key.Character ' '; Key.Down; Key.Enter ]) [ "choose"; "--multi"; "a"; "b" ] Cli.app
+    Assert.Equal("a\n", r.Stdout)
+
+[<Fact>]
+let ``filter --multi with nothing chosen takes the item under the cursor, and nothing when no item matches`` () =
+    let r = run (keys (typed "bb" @ [ Key.Enter ])) [ "filter"; "--multi"; "ab"; "bb" ] Cli.app
+    Assert.Equal("bb\n", r.Stdout)
+    let r = run (keys (typed "zz" @ [ Key.Enter; Key.Ctrl 'u'; Key.Enter ])) [ "filter"; "--multi"; "ab"; "bb" ] Cli.app
+    Assert.Equal("ab\n", r.Stdout)
 
 [<Fact>]
 let ``choose --multi reads its items from stdin`` () =
@@ -195,6 +207,52 @@ let ``filter --multi keeps the selection across filters`` () =
     let ks = typed "a" @ [ Key.Character ' ' ] @ [ Key.Ctrl 'u' ] @ typed "c" @ [ Key.Character ' '; Key.Enter ]
     let r = run (keys ks) [ "filter"; "--multi"; "ab"; "bb"; "cc" ] Cli.app
     Assert.Equal("ab\ncc\n", r.Stdout)
+
+[<Fact>]
+let ``an item with line breaks is shown on one line and printed as it is`` () =
+    let r = run (keys [ Key.Enter ]) [ "choose"; "first\nsecond"; "b" ] Cli.app
+    Assert.Equal("first\nsecond\n", r.Stdout)
+    Assert.Contains("first ⏎ second", Width.stripAnsi r.Stderr)
+
+[<Fact>]
+let ``with ASCII glyphs a line break is shown as a bar`` () =
+    let r = run (keys [ Key.Enter ]) [ "choose"; "--ascii"; "first\nsecond" ] Cli.app
+    Assert.Contains("first | second", Width.stripAnsi r.Stderr)
+
+[<Fact>]
+let ``a long item is cut short, or wrapped with --wrap`` () =
+    let item = "alpha beta gamma delta epsilon zeta eta theta iota kappa"
+    let narrow = keys [ Key.Enter ] |> fun w -> { w with Width = 30 }
+    let cut = run narrow [ "choose"; item ] Cli.app
+    Assert.Contains("…", Width.stripAnsi cut.Stderr)
+    let wrapped = run narrow [ "choose"; "--wrap"; item ] Cli.app
+    // the list wraps; the answered line is cut, as it is one line
+    let drawn = Width.stripAnsi wrapped.Stderr
+    let list = drawn.Substring(0, drawn.LastIndexOf "✔")
+    Assert.DoesNotContain("…", list)
+    Assert.Contains("\n  kappa", list)
+    Assert.Equal(item + "\n", wrapped.Stdout)
+
+[<Fact>]
+let ``filter --fuzzy matches as fzf does`` () =
+    let r = run (keys (typed "flog !fix" @ [ Key.Enter ])) [ "filter"; "--fuzzy"; "feature/login"; "fix/logging"; "main" ] Cli.app
+    Assert.Equal("feature/login\n", r.Stdout)
+
+[<Fact>]
+let ``filter without --fuzzy matches a plain substring`` () =
+    let r = run (keys (typed "flog" @ [ Key.Enter; Key.Escape ])) [ "filter"; "feature/login"; "fix/logging" ] Cli.app
+    Assert.Equal(130, r.ExitCode)
+    Assert.Contains("no matches", Width.stripAnsi r.Stderr)
+
+[<Fact>]
+let ``filter --fuzzy --multi takes the best match under the cursor`` () =
+    let r = run (keys (typed "^ma" @ [ Key.Enter ])) [ "filter"; "--fuzzy"; "--multi"; "lima"; "main" ] Cli.app
+    Assert.Equal("main\n", r.Stdout)
+
+[<Fact>]
+let ``choose has no --fuzzy`` () =
+    let r = run (keys [ Key.Enter ]) [ "choose"; "--fuzzy"; "a" ] Cli.app
+    Assert.Equal(2, r.ExitCode)
 
 // ---- nobody to ask ---------------------------------------------------------------------------------------
 

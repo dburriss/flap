@@ -85,6 +85,12 @@ An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Qu
 
 `password` never takes a default: with nobody to ask it exits 3 unless `--answers-from-stdin` is given. `confirm` without `--default` takes no when Enter is pressed, but with nobody to ask it exits 3.
 
+## `choose` and `filter`
+
+- An item too wide for the terminal is cut with `…`; `--wrap` continues it on more lines. A line break inside an item (possible with ITEM arguments) is shown as ` ⏎ ` (` | ` with `--ascii`); the item is printed as it is.
+- `--multi`: Space toggles an item and Enter prints the chosen ones. With none chosen, Enter prints the item under the cursor, as `choose` without `--multi` would.
+- `filter --fuzzy` matches as fzf's extended search does: space-separated terms that must all match; a plain term matches fuzzily, `'term` exactly, `^term` as a prefix, `term$` as a suffix, `!term` must not match. Best matches come first. Without it the filter is a plain case-insensitive substring.
+
 ## Activity commands
 
 - `spin` draws on stderr only when stderr is a terminal that can redraw, not under `CI` or `--non-interactive`. Otherwise the command runs as if `flap` were not there. While the spinner runs the command's stderr is held and written after it is cleared; `--show-output` writes it above the spinner as it comes. Ctrl+C, SIGTERM and SIGHUP are passed on to the command.

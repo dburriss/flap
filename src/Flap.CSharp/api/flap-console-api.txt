@@ -678,8 +678,12 @@ Ansi.withTitle : string -> AnsiHtmlOptions -> AnsiHtmlOptions  [ConsoleAnsi.With
 
 # Viewport
 Viewport.clamp : int -> int -> int -> int  [ConsoleViewport.Clamp]
+Viewport.containsScore : string -> string -> int option  [ConsoleViewport.ContainsScore]
 Viewport.filter : ('a -> string) -> 'a list -> string -> (int * 'a) list  [ConsoleViewport.Filter]
 Viewport.navigate : int -> int -> int -> Key -> int option  [ConsoleViewport.Navigate]
+Viewport.rank : (string -> string -> int option) -> ('a -> string) -> 'a list -> string -> (int * 'a) list  [ConsoleViewport.Rank]
+Viewport.search : ('a -> string) -> 'a list -> string -> (int * 'a) list  [ConsoleViewport.Search]
+Viewport.searchScore : string -> string -> int option  [ConsoleViewport.SearchScore]
 Viewport.windowStart : int -> int -> int -> int  [ConsoleViewport.WindowStart]
 
 # EditBuffer
@@ -816,9 +820,12 @@ Ask.Select.machine : Config<'a> -> PromptMachine<State, 'a>  [ConsoleAskSelect.M
 Ask.Select.update : Config<'a> -> Key -> State -> PromptStep<State, 'a>  [ConsoleAskSelect.Update]
 Ask.Select.view : Config<'a> -> ColourLevel -> int -> State -> string list  [ConsoleAskSelect.View]
 Ask.Select.viewLook : Config<'a> -> Look -> int -> State -> string list  [ConsoleAskSelect.ViewLook]
+Ask.Select.visible : Config<'a> -> string -> (int * 'a) list  [ConsoleAskSelect.Visible]
 Ask.Select.withDefault : int -> Config<'a> -> Config<'a>  [ConsoleAskSelect.WithDefault]
 Ask.Select.withFilter : Config<'a> -> Config<'a>  [ConsoleAskSelect.WithFilter]
+Ask.Select.withMatcher : (string -> string -> int option) -> Config<'a> -> Config<'a>  [ConsoleAskSelect.WithMatcher]
 Ask.Select.withPageSize : int -> Config<'a> -> Config<'a>  [ConsoleAskSelect.WithPageSize]
+Ask.Select.withWrap : Config<'a> -> Config<'a>  [ConsoleAskSelect.WithWrap]
 
 # Ask.MultiSelect
 Ask.MultiSelect.config : string -> ('a -> string) -> 'a list -> Config<'a>  [ConsoleAskMultiSelect.Config]
@@ -827,9 +834,12 @@ Ask.MultiSelect.machine : Config<'a> -> PromptMachine<State, 'a list>  [no C# tw
 Ask.MultiSelect.update : Config<'a> -> Key -> State -> PromptStep<State, 'a list>  [no C# twin: an F# type in the signature]
 Ask.MultiSelect.view : Config<'a> -> ColourLevel -> int -> State -> string list  [ConsoleAskMultiSelect.View]
 Ask.MultiSelect.viewLook : Config<'a> -> Look -> int -> State -> string list  [ConsoleAskMultiSelect.ViewLook]
+Ask.MultiSelect.visible : Config<'a> -> string -> (int * 'a) list  [ConsoleAskMultiSelect.Visible]
 Ask.MultiSelect.withFilter : Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithFilter]
+Ask.MultiSelect.withMatcher : (string -> string -> int option) -> Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithMatcher]
 Ask.MultiSelect.withPageSize : int -> Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithPageSize]
 Ask.MultiSelect.withSelected : ('a -> bool) -> Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithSelected]
+Ask.MultiSelect.withWrap : Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithWrap]
 
 # Ask.Editor
 Ask.Editor.askWith : (string -> string list -> int) -> string -> PromptEnv -> Config -> FSharpResult<string, PromptError>  [ConsoleAskEditor.AskWith]

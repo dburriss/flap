@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Ask.usesKeys env`: whether `Ask.run` asks with key presses in this environment (terminals to read and draw on, not CI unless the policy is `NonInteractive.Ask`). A prompt asked that way leaves exactly one line behind, which a caller can erase.
+- fzf-style search: `Viewport.searchScore` and `Viewport.search` (space-separated terms that must all match; plain terms fuzzy, `'exact`, `^prefix`, `suffix$`, `^whole$`, `!not`; consecutive characters and word starts score higher), with `Viewport.rank` (sort items by any scorer) and `Viewport.containsScore` (the existing substring rule as a scorer).
+- `Ask.Select.withMatcher` and `Ask.MultiSelect.withMatcher` choose how the typed filter matches (`withMatcher Viewport.searchScore` for fzf-style search), and `visible` gives the items in view for a query.
+- `Ask.Select.withWrap` and `Ask.MultiSelect.withWrap`: a label too wide for the terminal continues on more lines, indented under its text, instead of being cut with `…`.
+
+### Changed
+
+- `Ask.Select.Config` and `Ask.MultiSelect.Config` have two new fields, `Match` and `Wrap`. Code that builds the record literally (rather than with `config`) must set them: `Match = Viewport.containsScore` and `Wrap = false` keep today's behaviour.
 
 ## [0.3.1] - 2026-12-17
 

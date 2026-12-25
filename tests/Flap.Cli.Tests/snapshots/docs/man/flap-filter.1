@@ -13,7 +13,7 @@ The items to choose from (default: the lines on stdin)
 The question shown above the list [default: Filter]
 .TP
 \fB\-\-multi\fR
-Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line
 .TP
 \fB\-\-limit\fR \fI<N>\fR
 With --multi, the most items that can be chosen
@@ -23,6 +23,12 @@ How many rows of the list to show at once (default: 7)
 .TP
 \fB\-\-default\fR \fI<ITEM>\fR
 The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+.TP
+\fB\-\-wrap\fR
+Show an item too wide for the terminal on several lines instead of cutting it short
+.TP
+\fB\-\-fuzzy\fR
+Match as fzf does: space-separated terms that must all match, fuzzily, or 'exact, ^prefix, suffix$ and !not; best match first
 .TP
 \fB\-\-fail\-if\-no\-tty\fR
 With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default

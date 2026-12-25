@@ -226,11 +226,11 @@ _flap() {
             subs=()
             ;;
         'flap__choose')
-            opts=('-h' '--help' '--header' '--multi' '--limit' '--height' '--default' '--fail-if-no-tty' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            opts=('-h' '--help' '--header' '--multi' '--limit' '--height' '--default' '--wrap' '--fail-if-no-tty' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
         'flap__filter')
-            opts=('-h' '--help' '--header' '--multi' '--limit' '--height' '--default' '--fail-if-no-tty' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            opts=('-h' '--help' '--header' '--multi' '--limit' '--height' '--default' '--wrap' '--fuzzy' '--fail-if-no-tty' '--clear' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
         'flap__write')

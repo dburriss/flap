@@ -37,10 +37,25 @@ public static partial class ConsoleAskMultiSelect
     }
 
     /// <summary>
+    /// The items in view for <c>query</c>, with their position in <c>Items</c>, best match first.
+    /// </summary>
+    public static global::System.Collections.Generic.IReadOnlyList<(int, TA)> Visible<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg, string query)
+    {
+        var result = global::Flap.Console.Ask.MultiSelect.visible<TA>(cfg, query);
+        return global::Flap.CSharp.Fs.ListTo<global::System.Tuple<int, TA>, (int, TA)>(result, v1 => (v1.Item1, v1.Item2));
+    }
+
+    /// <summary>
     /// Let typing narrow the list (see <c>Select.withFilter</c>). Space always toggles, so it cannot be typed.
     /// </summary>
     public static global::Flap.Console.Ask.MultiSelect.Config<TA> WithFilter<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg) =>
         global::Flap.Console.Ask.MultiSelect.withFilter<TA>(cfg);
+
+    /// <summary>
+    /// Score the typed filter with <c>score</c> (see <c>Select.withMatcher</c>).
+    /// </summary>
+    public static global::Flap.Console.Ask.MultiSelect.Config<TA> WithMatcher<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg, global::System.Func<string, string, int?> score) =>
+        global::Flap.Console.Ask.MultiSelect.withMatcher<TA>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, string, global::Microsoft.FSharp.Core.FSharpOption<int>>((v1, v2) => global::Flap.CSharp.Fs.OptionFromVal<int, int>(score(v1, v2), v3 => v3)), cfg);
 
     /// <summary>
     /// Show this many rows at once (at least 1).
@@ -53,5 +68,11 @@ public static partial class ConsoleAskMultiSelect
     /// </summary>
     public static global::Flap.Console.Ask.MultiSelect.Config<TA> WithSelected<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg, global::System.Func<TA, bool> predicate) =>
         global::Flap.Console.Ask.MultiSelect.withSelected<TA>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<TA, bool>((v1) => predicate(v1)), cfg);
+
+    /// <summary>
+    /// Wrap a label too wide for the terminal onto more lines instead of cutting it with <c>…</c>.
+    /// </summary>
+    public static global::Flap.Console.Ask.MultiSelect.Config<TA> WithWrap<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg) =>
+        global::Flap.Console.Ask.MultiSelect.withWrap<TA>(cfg);
 
 }

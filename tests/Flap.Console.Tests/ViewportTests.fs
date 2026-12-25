@@ -109,3 +109,69 @@ let ``filter drops items that do not contain the query`` () =
 let ``filter uses the label function`` () =
     let items = [ 1; 22; 3 ]
     Assert.Equal<(int * int) list>([ 1, 22 ], Viewport.filter string items "2")
+
+// ---- rank and fzf-style search ---------------------------------------------------------------------------
+
+let private names (r: (int * string) list) = r |> List.map snd
+
+[<Fact>]
+let ``rank keeps the items a scorer accepts, best first, ties in list order`` () =
+    let score (_: string) (text: string) = if text.Length > 3 then Some text.Length else None
+    Assert.Equal<string list>([ "banana"; "apple"; "pear" ], names (Viewport.rank score id [ "fig"; "pear"; "banana"; "apple" ] "x"))
+
+[<Fact>]
+let ``rank keeps everything in order for a blank query`` () =
+    Assert.Equal<string list>([ "b"; "a" ], names (Viewport.rank (fun _ _ -> None) id [ "b"; "a" ] "  "))
+
+[<Fact>]
+let ``a plain term matches fuzzily, characters in order with gaps`` () =
+    Assert.True((Viewport.searchScore "fbr" "feature/bar").IsSome)
+    Assert.True((Viewport.searchScore "rbf" "feature/bar").IsNone)
+
+[<Fact>]
+let ``consecutive characters and word starts score higher`` () =
+    let items = [ "fxoxo"; "foo"; "x-foo" ]
+    Assert.Equal<string list>([ "foo"; "x-foo"; "fxoxo" ], names (Viewport.search id items "foo"))
+
+[<Fact>]
+let ``every term must match`` () =
+    let items = [ "src/app.fs"; "src/lib.fs"; "test/app.fs" ]
+    Assert.Equal<string list>([ "src/app.fs" ], names (Viewport.search id items "src app"))
+
+[<Fact>]
+let ``a quoted term is an exact substring`` () =
+    Assert.True((Viewport.searchScore "fbr" "foobar").IsSome)
+    Assert.True((Viewport.searchScore "'fbr" "foobar").IsNone)
+    Assert.True((Viewport.searchScore "'oba" "foobar").IsSome)
+
+[<Fact>]
+let ``caret, dollar and both anchor the term`` () =
+    Assert.True((Viewport.searchScore "^foo" "foobar").IsSome)
+    Assert.True((Viewport.searchScore "^bar" "foobar").IsNone)
+    Assert.True((Viewport.searchScore "bar$" "foobar").IsSome)
+    Assert.True((Viewport.searchScore "foo$" "foobar").IsNone)
+    Assert.True((Viewport.searchScore "^foobar$" "FooBar").IsSome)
+    Assert.True((Viewport.searchScore "^foo$" "foobar").IsNone)
+
+[<Fact>]
+let ``a bang excludes, exactly and with anchors`` () =
+    let items = [ "main"; "feature/x"; "feature/test"; "test-main" ]
+    Assert.Equal<string list>([ "feature/x" ], names (Viewport.search id items "fea !test"))
+    Assert.Equal<string list>([ "main"; "feature/x"; "feature/test" ], names (Viewport.search id items "!^test"))
+    Assert.Equal<string list>([ "feature/x"; "feature/test" ], names (Viewport.search id items "!main$"))
+
+[<Fact>]
+let ``search ignores case`` () =
+    Assert.True((Viewport.searchScore "README" "readme.md").IsSome)
+    Assert.True((Viewport.searchScore "!README" "readme.md").IsNone)
+
+[<Fact>]
+let ``a lone operator is taken literally`` () =
+    Assert.True((Viewport.searchScore "!" "a!b").IsSome)
+    Assert.True((Viewport.searchScore "^" "a^b").IsSome)
+
+[<Fact>]
+let ``containsScore puts a prefix ahead of a match inside`` () =
+    Assert.Equal(Some 1, Viewport.containsScore "ap" "Apple")
+    Assert.Equal(Some 0, Viewport.containsScore "ap" "grape")
+    Assert.Equal(None, Viewport.containsScore "zz" "grape")

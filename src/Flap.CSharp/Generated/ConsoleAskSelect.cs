@@ -49,6 +49,15 @@ public static partial class ConsoleAskSelect
     }
 
     /// <summary>
+    /// The items in view for <c>query</c>, with their position in <c>Items</c>, best match first.
+    /// </summary>
+    public static global::System.Collections.Generic.IReadOnlyList<(int, TA)> Visible<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg, string query)
+    {
+        var result = global::Flap.Console.Ask.Select.visible<TA>(cfg, query);
+        return global::Flap.CSharp.Fs.ListTo<global::System.Tuple<int, TA>, (int, TA)>(result, v1 => (v1.Item1, v1.Item2));
+    }
+
+    /// <summary>
     /// Start on (and, without a terminal, take) the item at this position.
     /// </summary>
     public static global::Flap.Console.Ask.Select.Config<TA> WithDefault<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg, int index) =>
@@ -62,9 +71,22 @@ public static partial class ConsoleAskSelect
         global::Flap.Console.Ask.Select.withFilter<TA>(cfg);
 
     /// <summary>
+    /// Score the typed filter with <c>score</c> (<c>query -&gt; label -&gt; score</c>, <c>None</c> to hide the item; best first):
+    /// <c>withMatcher Viewport.searchScore</c> gives fzf-style search. Needs <c>WithFilter</c> to have any effect.
+    /// </summary>
+    public static global::Flap.Console.Ask.Select.Config<TA> WithMatcher<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg, global::System.Func<string, string, int?> score) =>
+        global::Flap.Console.Ask.Select.withMatcher<TA>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, string, global::Microsoft.FSharp.Core.FSharpOption<int>>((v1, v2) => global::Flap.CSharp.Fs.OptionFromVal<int, int>(score(v1, v2), v3 => v3)), cfg);
+
+    /// <summary>
     /// Show this many rows at once (at least 1).
     /// </summary>
     public static global::Flap.Console.Ask.Select.Config<TA> WithPageSize<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg, int rows) =>
         global::Flap.Console.Ask.Select.withPageSize<TA>(rows, cfg);
+
+    /// <summary>
+    /// Wrap a label too wide for the terminal onto more lines instead of cutting it with <c>…</c>.
+    /// </summary>
+    public static global::Flap.Console.Ask.Select.Config<TA> WithWrap<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg) =>
+        global::Flap.Console.Ask.Select.withWrap<TA>(cfg);
 
 }

@@ -98,10 +98,14 @@ Ask.select env (Ask.Select.config "Deploy to" (fun (e: Env) -> e.Name) environme
 | `Ask.Select.withDefault index` | Start on that item; it is also the answer when there is no terminal (otherwise the first item) |
 | `Ask.Select.withPageSize n` | Show `n` rows at once (default 7); a longer list scrolls and shows `(3/20)` |
 | `Ask.Select.withFilter` | Typing narrows the list |
+| `Ask.Select.withMatcher score` | How the typed filter matches: `Viewport.searchScore` for fzf-style search |
+| `Ask.Select.withWrap` | A label too wide for the terminal continues on more lines instead of being cut with `…` |
 
 ### Filter as you type
 
-The filter is a case-insensitive substring match on the label; labels that start with what you typed come first. Backspace widens it again, Ctrl+U clears it, and when nothing matches Enter does nothing until you change the filter. Substring is simple to predict (fuzzy matching surprises people on short lists); it can be added behind the same option later.
+The filter is a case-insensitive substring match on the label; labels that start with what you typed come first. Backspace widens it again, Ctrl+U clears it, and when nothing matches Enter does nothing until you change the filter. Substring is simple to predict (fuzzy matching surprises people on short lists), so it is the default.
+
+For long lists, fzf-style search is one option away: `Ask.Select.withMatcher Viewport.searchScore` (also on `MultiSelect`). The query is split on spaces and every term must match: a plain term matches fuzzily (its characters in order, gaps allowed), `'term` is an exact substring, `^term` a prefix, `term$` a suffix, and `!term` must not match. The best matches come first. Any `query -> label -> score option` function works as a matcher.
 
 ```
 ? Region › west

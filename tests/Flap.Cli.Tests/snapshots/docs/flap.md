@@ -276,10 +276,11 @@ Choose an item from a list (arguments, or lines on stdin) and print it
 **Options:**
 
 - `--header <TEXT>` — The question shown above the list. Default: `Choose`.
-- `--multi` — Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+- `--multi` — Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line
 - `--limit <N>` — With --multi, the most items that can be chosen
 - `--height <N>` — How many rows of the list to show at once (default: 7)
 - `--default <ITEM>` — The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+- `--wrap` — Show an item too wide for the terminal on several lines instead of cutting it short
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help
@@ -305,10 +306,12 @@ Type to narrow a list (arguments, or lines on stdin), then choose and print an i
 **Options:**
 
 - `--header <TEXT>` — The question shown above the list. Default: `Filter`.
-- `--multi` — Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+- `--multi` — Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line
 - `--limit <N>` — With --multi, the most items that can be chosen
 - `--height <N>` — How many rows of the list to show at once (default: 7)
 - `--default <ITEM>` — The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+- `--wrap` — Show an item too wide for the terminal on several lines instead of cutting it short
+- `--fuzzy` — Match as fzf does: space-separated terms that must all match, fuzzily, or 'exact, ^prefix, suffix$ and !not; best match first
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help

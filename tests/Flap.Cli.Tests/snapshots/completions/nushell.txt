@@ -122,10 +122,11 @@ def "nu-complete flap choose theme" [] { [ "default" "cyberpunk" "winter" "vampi
 export extern "flap choose" [
     --help (-h) # Print help (see more with '--help')
     --header: string # The question shown above the list
-    --multi # Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+    --multi # Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line
     --limit: string # With --multi, the most items that can be chosen
     --height: string # How many rows of the list to show at once (default: 7)
     --default: string # The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+    --wrap # Show an item too wide for the terminal on several lines instead of cutting it short
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
     --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap choose theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
@@ -141,10 +142,12 @@ def "nu-complete flap filter theme" [] { [ "default" "cyberpunk" "winter" "vampi
 export extern "flap filter" [
     --help (-h) # Print help (see more with '--help')
     --header: string # The question shown above the list
-    --multi # Choose any number of items: Space toggles one, Enter confirms; each is printed on its own line
+    --multi # Choose any number of items: Space toggles one, Enter confirms (with none chosen, the item under the cursor); each is printed on its own line
     --limit: string # With --multi, the most items that can be chosen
     --height: string # How many rows of the list to show at once (default: 7)
     --default: string # The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
+    --wrap # Show an item too wide for the terminal on several lines instead of cutting it short
+    --fuzzy # Match as fzf does: space-separated terms that must all match, fuzzily, or 'exact, ^prefix, suffix$ and !not; best match first
     --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
     --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
     --theme: string@"nu-complete flap filter theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)

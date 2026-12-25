@@ -93,6 +93,43 @@ let ``the filter is case-insensitive`` () =
     Assert.Equal(Ok "us-west-2", Ask.select env (region |> Ask.Select.withFilter))
 
 [<Fact>]
+let ``withMatcher Viewport.searchScore filters fuzzily, best match first`` () =
+    let cfg =
+        Ask.Select.config "X" id [ "feature/login"; "fix/logging"; "main" ]
+        |> Ask.Select.withFilter
+        |> Ask.Select.withMatcher Viewport.searchScore
+    let env, _ = keysEnv (typed "flog !fix" @ [ Key.Enter ])
+    Assert.Equal(Ok "feature/login", Ask.select env cfg)
+
+[<Fact>]
+let ``MultiSelect.withMatcher filters with the scorer too`` () =
+    let cfg =
+        Ask.MultiSelect.config "X" id [ "alpha"; "beta"; "gamma" ]
+        |> Ask.MultiSelect.withFilter
+        |> Ask.MultiSelect.withMatcher Viewport.searchScore
+    let env, _ = keysEnv (typed "^g" @ [ Key.Character ' '; Key.Enter ])
+    Assert.Equal(Ok [ "gamma" ], Ask.multiSelect env cfg)
+
+[<Fact>]
+let ``a label too wide is cut with an ellipsis`` () =
+    let cfg = Ask.Select.config "X" id [ "one two three four five six"; "b" ]
+    let lines = Ask.Select.view cfg NoColour 20 (Ask.Select.init cfg)
+    Assert.Equal(3, lines.Length)
+    Assert.EndsWith("…", lines.[1])
+
+[<Fact>]
+let ``withWrap continues a wide label on more lines, under its text`` () =
+    let cfg = Ask.Select.config "X" id [ "one two three four five six"; "b" ] |> Ask.Select.withWrap
+    let lines = Ask.Select.view cfg NoColour 20 (Ask.Select.init cfg)
+    Assert.Equal<string list>([ "❯ one two three"; "  four five six"; "  b" ], lines.Tail)
+
+[<Fact>]
+let ``MultiSelect.withWrap hangs the continuation under the label, past the box`` () =
+    let cfg = Ask.MultiSelect.config "X" id [ "one two three four five six" ] |> Ask.MultiSelect.withWrap
+    let lines = Ask.MultiSelect.view cfg NoColour 20 (Ask.MultiSelect.init cfg)
+    Assert.Equal<string list>([ "❯ ◯ one two three"; "    four five six" ], lines.Tail)
+
+[<Fact>]
 let ``matches at the start of a label come first`` () =
     let cfg = Ask.Select.config "X" id [ "a-west"; "west-b"; "b-west" ] |> Ask.Select.withFilter
     let env, _ = keysEnv (typed "west" @ [ Key.Enter ])

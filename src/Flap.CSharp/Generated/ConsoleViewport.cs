@@ -17,6 +17,16 @@ public static partial class ConsoleViewport
         global::Flap.Console.Viewport.clamp(lo, hi, v);
 
     /// <summary>
+    /// The score of <c>Filter</c>: the text contains the query, case-insensitively (lower-cased with the invariant
+    /// culture); 1 when it starts with it, 0 otherwise.
+    /// </summary>
+    public static int? ContainsScore(string query, string text)
+    {
+        var result = global::Flap.Console.Viewport.containsScore(query, text);
+        return global::Flap.CSharp.Fs.OptionToVal<int, int>(result, v1 => v1);
+    }
+
+    /// <summary>
     /// The items (with their position in the full list) whose label contains <c>query</c>, case-insensitively
     /// (the text is lower-cased with the invariant culture). Labels that start with the query come first;
     /// otherwise the order is kept. An empty query keeps all.
@@ -35,6 +45,40 @@ public static partial class ConsoleViewport
     public static int? Navigate(int page, int count, int cursor, global::Flap.Console.Key key)
     {
         var result = global::Flap.Console.Viewport.navigate(page, count, cursor, key);
+        return global::Flap.CSharp.Fs.OptionToVal<int, int>(result, v1 => v1);
+    }
+
+    /// <summary>
+    /// The items (with their position in the full list) that <c>score query label</c> accepts, best score first; items
+    /// with the same score keep their order. A query that is empty or only spaces keeps all, in order. <c>score</c>
+    /// gets the query as typed and the label, and returns <c>None</c> to leave the item out.
+    /// </summary>
+    public static global::System.Collections.Generic.IReadOnlyList<(int, TA)> Rank<TA>(global::System.Func<string, string, int?> score, global::System.Func<TA, string> label, global::System.Collections.Generic.IEnumerable<TA> items, string query)
+    {
+        var result = global::Flap.Console.Viewport.rank<TA>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<string, string, global::Microsoft.FSharp.Core.FSharpOption<int>>((v1, v2) => global::Flap.CSharp.Fs.OptionFromVal<int, int>(score(v1, v2), v3 => v3)), global::Microsoft.FSharp.Core.FuncConvert.FromFunc<TA, string>((v4) => label(v4)), global::Flap.CSharp.Fs.ListFrom<TA, TA>(items, v5 => v5), query);
+        return global::Flap.CSharp.Fs.ListTo<global::System.Tuple<int, TA>, (int, TA)>(result, v6 => (v6.Item1, v6.Item2));
+    }
+
+    /// <summary>
+    /// The items (with their position in the full list) that match an fzf-style <c>query</c> (see <c>SearchScore</c>),
+    /// best match first; equal scores keep their order. An empty query keeps all.
+    /// </summary>
+    public static global::System.Collections.Generic.IReadOnlyList<(int, TA)> Search<TA>(global::System.Func<TA, string> label, global::System.Collections.Generic.IEnumerable<TA> items, string query)
+    {
+        var result = global::Flap.Console.Viewport.search<TA>(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<TA, string>((v1) => label(v1)), global::Flap.CSharp.Fs.ListFrom<TA, TA>(items, v2 => v2), query);
+        return global::Flap.CSharp.Fs.ListTo<global::System.Tuple<int, TA>, (int, TA)>(result, v3 => (v3.Item1, v3.Item2));
+    }
+
+    /// <summary>
+    /// The score of an fzf-style query (the &quot;extended search&quot; syntax): the query is split on spaces into terms and
+    /// every term must match. A plain term matches fuzzily (its characters in order, gaps allowed); <c>&apos;term</c> is an
+    /// exact substring, <c>^term</c> a prefix, <c>term$</c> a suffix, <c>^term$</c> the whole text; <c>!term</c> (also <c>!^term</c>,
+    /// <c>!term$</c>) must not match. Case-insensitive. Higher is better: consecutive characters and matches at the
+    /// start of a word score more, gaps less. <c>None</c> when a term fails. Pure.
+    /// </summary>
+    public static int? SearchScore(string query, string text)
+    {
+        var result = global::Flap.Console.Viewport.searchScore(query, text);
         return global::Flap.CSharp.Fs.OptionToVal<int, int>(result, v1 => v1);
     }
 

@@ -486,6 +486,10 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Text.init` / `update cfg key state` / `view cfg level width state` | | The pure state machine: edit the buffer or parse on Enter, and the lines to draw |
 | `Ask.Select.withDefault index` / `withPageSize rows` / `withFilter` | `Config<'a>` | Start item (and the non-interactive answer); rows per page (default 7); typing filters (case-insensitive substring, start-of-label matches first) |
 | `Ask.MultiSelect.withSelected predicate` / `withPageSize` / `withFilter` | `Config<'a>` | Items selected at the start (and the non-interactive answer); as for `Select` |
+| `Ask.Select.withMatcher score` / `Ask.MultiSelect.withMatcher score` | `Config<'a>` | Score the typed filter with `score: query -> label -> int option` (`None` hides the item, best first); default `Viewport.containsScore`, fzf-style with `Viewport.searchScore` |
+| `Ask.Select.withWrap` / `Ask.MultiSelect.withWrap` | `Config<'a>` | Wrap a label too wide for the terminal onto more lines (indented under its text) instead of cutting it with `…` |
+| `Ask.Select.visible cfg query` / `Ask.MultiSelect.visible cfg query` | `(int * 'a) list` | The items in view for a filter query, with their index in `Items`, best match first |
+| `Ask.usesKeys env` | `bool` | Whether `Ask.run` asks with key presses in `env` (terminals to read and draw on, not CI unless the policy is `NonInteractive.Ask`); such a prompt leaves one line behind |
 | `Ask.Select` / `Ask.MultiSelect` `init`, `update`, `view`, `machine` | | The pure state machines. Keys: arrows, PageUp/PageDown, Home/End, Enter; Space and Ctrl+A in multi-select |
 | `Ask.Password.withMask char` / `silent` / `withConfirm` / `withConfirmMessage text` / `withValidation f` | `Config` | Mask character, no echo, ask twice (and how), reject weak answers |
 | `Ask.Editor.withInitial text` / `withExtension ext` | `Config` | .NET only. Starting text; temp file extension (with the dot) |
@@ -496,6 +500,9 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Viewport.windowStart count page cursor` | `int` | The first row of the `page`-row window that keeps `cursor` in view, roughly centred; 0 when everything fits. Pure, shared by the select prompts and reusable by other list widgets |
 | `Viewport.navigate page count cursor key` | `int option` | The new cursor for Up/Down (wrapping), PageUp/PageDown (clamped), Home or End; `None` for any other key or an empty list |
 | `Viewport.filter label items query` | `(int * 'a) list` | Items (with their index in the full list) whose label contains `query`, case-insensitively, prefix matches first; empty query keeps all |
+| `Viewport.rank score label items query` | `(int * 'a) list` | Items `score query label` accepts, best score first, ties in list order; a blank query keeps all |
+| `Viewport.containsScore query text` | `int option` | The score of `filter`: 1 for a prefix, 0 for a match inside, `None` otherwise (case-insensitive) |
+| `Viewport.searchScore query text` / `Viewport.search label items query` | `int option` / `(int * 'a) list` | fzf-style search: space-separated terms that must all match; plain terms fuzzy, `'exact`, `^prefix`, `suffix$`, `^whole$`, `!not`; consecutive characters and word starts score higher |
 | `Viewport.clamp lo hi v` | `int` | `v` limited to `lo`..`hi` |
 | `EditBuffer` (`{ Text; Cursor }`) | record | One line of text being edited. `Cursor` is a grapheme index (`0`..number of graphemes), so it is never inside an emoji sequence or a letter with its combining marks, and does not depend on UTF-16 length or column width. Every function clamps an out-of-range cursor |
 | `EditBuffer.empty` / `ofText text` / `clear` / `length` / `clamp` | | A new buffer (`ofText` puts the cursor at the end), its number of graphemes, and the cursor limited to range |

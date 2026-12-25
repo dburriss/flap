@@ -510,7 +510,9 @@ module Ask =
     // ---- lists -------------------------------------------------------------------------------------------
 
     /// The header line (`? message hint › query`), the visible window of rows (the cursor row marked with
-    /// `❯`), and a position footer when the list is longer than a page.
+    /// `❯`), and a position footer when the list is longer than a page. A row too wide is cut with `…`, or with
+    /// `wrap` continued on more lines, indented by `hang` columns more than the row's text (a page is still
+    /// `page` rows, however many lines they take).
     let private listView
         (look: Look)
         (width: int)
@@ -520,6 +522,8 @@ module Ask =
         (rows: string list)
         (cursor: int)
         (page: int)
+        (wrap: bool)
+        (hang: int)
         : string list =
         let count = List.length rows
         let start = Viewport.windowStart count page cursor
@@ -533,12 +537,19 @@ module Ask =
                 |> List.skip start
                 |> List.truncate page
                 |> List.mapi (fun i row ->
-                    let row = Width.truncateWith (sym look Symbol.Ellipsis) room row
+                    let current = start + i = cursor
+                    let mark (first: bool) (text: string) =
+                        let lead = if first && current then sym look Symbol.Pointer + " " else "  "
+                        if current then accent look (lead + text) else lead + text
 
-                    if start + i = cursor then
-                        accent look (sym look Symbol.Pointer + " " + row)
+                    if wrap && Width.display row > room then
+                        let indent = String.replicate (max 0 (min hang (room - 1))) " "
+                        match Width.wrapIndented "" indent room row with
+                        | first :: rest -> mark true first :: List.map (mark false) rest
+                        | [] -> [ mark true "" ]
                     else
-                        "  " + row)
+                        [ mark true (Width.truncateWith (sym look Symbol.Ellipsis) room row) ])
+                |> List.concat
 
         let footer =
             if count > page then
@@ -566,6 +577,11 @@ module Ask =
                 PageSize: int
                 /// Whether typing filters the list.
                 Filterable: bool
+                /// Whether a label too wide for the terminal continues on more lines instead of being cut with `…`.
+                Wrap: bool
+                /// How the typed filter scores a label (`query -> label -> score`, `None` to hide the item; best
+                /// first): `Viewport.containsScore` by default, `Viewport.searchScore` for fzf-style search.
+                Match: string -> string -> int option
             }
 
         /// The filter text typed so far and the cursor position within the visible rows.
@@ -578,7 +594,9 @@ module Ask =
               Label = label
               Default = None
               PageSize = 7
-              Filterable = false }
+              Filterable = false
+              Wrap = false
+              Match = Viewport.containsScore }
 
         /// Start on (and, without a terminal, take) the item at this position.
         let withDefault (index: int) (cfg: Config<'a>) : Config<'a> = { cfg with Default = Some index }
@@ -590,6 +608,18 @@ module Ask =
         /// of the label first.
         let withFilter (cfg: Config<'a>) : Config<'a> = { cfg with Filterable = true }
 
+        /// Wrap a label too wide for the terminal onto more lines instead of cutting it with `…`.
+        let withWrap (cfg: Config<'a>) : Config<'a> = { cfg with Wrap = true }
+
+        /// Score the typed filter with `score` (`query -> label -> score`, `None` to hide the item; best first):
+        /// `withMatcher Viewport.searchScore` gives fzf-style search. Needs `withFilter` to have any effect.
+        let withMatcher (score: string -> string -> int option) (cfg: Config<'a>) : Config<'a> = { cfg with Match = score }
+
+        /// The items in view for `query`, with their position in `Items`, best match first.
+        let visible (cfg: Config<'a>) (query: string) : (int * 'a) list =
+            if query = "" then cfg.Items |> List.mapi (fun i item -> i, item)
+            else Viewport.rank cfg.Match cfg.Label cfg.Items query
+
         let init (cfg: Config<'a>) : State =
             { Query = ""
               Cursor = Viewport.clamp 0 (max 0 (List.length cfg.Items - 1)) (defaultArg cfg.Default 0) }
@@ -598,7 +628,7 @@ module Ask =
         /// matches the filter); with a filter, typing, Backspace and Ctrl+U edit it; Ctrl+C and Escape
         /// cancel. Pure.
         let update (cfg: Config<'a>) (key: Key) (state: State) : PromptStep<State, 'a> =
-            let rows = Viewport.filter cfg.Label cfg.Items state.Query
+            let rows = visible cfg state.Query
             let page = max 1 cfg.PageSize
 
             match Viewport.navigate page (List.length rows) state.Cursor key with
@@ -620,14 +650,14 @@ module Ask =
                 | _ -> PromptStep.Continue state
 
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
-            let rows = Viewport.filter cfg.Label cfg.Items state.Query |> List.map (snd >> cfg.Label)
+            let rows = visible cfg state.Query |> List.map (snd >> cfg.Label)
 
             let hint =
                 if state.Query <> "" then ""
                 elif cfg.Filterable then "(type to filter)"
                 else "(use the arrow keys)"
 
-            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize) cfg.Wrap 0
 
         /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
@@ -665,6 +695,11 @@ module Ask =
                 PageSize: int
                 /// Whether typing filters the list.
                 Filterable: bool
+                /// Whether a label too wide for the terminal continues on more lines instead of being cut with `…`.
+                Wrap: bool
+                /// How the typed filter scores a label (`query -> label -> score`, `None` to hide the item; best
+                /// first): `Viewport.containsScore` by default, `Viewport.searchScore` for fzf-style search.
+                Match: string -> string -> int option
             }
 
         /// The filter text, the cursor position within the visible rows and the chosen positions (in the
@@ -681,7 +716,9 @@ module Ask =
               Label = label
               Selected = Set.empty
               PageSize = 7
-              Filterable = false }
+              Filterable = false
+              Wrap = false
+              Match = Viewport.containsScore }
 
         /// Start with the items that satisfy `predicate` selected.
         let withSelected (predicate: 'a -> bool) (cfg: Config<'a>) : Config<'a> =
@@ -699,6 +736,17 @@ module Ask =
         /// Let typing narrow the list (see `Select.withFilter`). Space always toggles, so it cannot be typed.
         let withFilter (cfg: Config<'a>) : Config<'a> = { cfg with Filterable = true }
 
+        /// Wrap a label too wide for the terminal onto more lines instead of cutting it with `…`.
+        let withWrap (cfg: Config<'a>) : Config<'a> = { cfg with Wrap = true }
+
+        /// Score the typed filter with `score` (see `Select.withMatcher`).
+        let withMatcher (score: string -> string -> int option) (cfg: Config<'a>) : Config<'a> = { cfg with Match = score }
+
+        /// The items in view for `query`, with their position in `Items`, best match first.
+        let visible (cfg: Config<'a>) (query: string) : (int * 'a) list =
+            if query = "" then cfg.Items |> List.mapi (fun i item -> i, item)
+            else Viewport.rank cfg.Match cfg.Label cfg.Items query
+
         let init (cfg: Config<'a>) : State =
             { Query = ""
               Cursor = 0
@@ -711,7 +759,7 @@ module Ask =
         /// item (or clears them when all are selected), Enter finishes with the selection in list order.
         /// Pure.
         let update (cfg: Config<'a>) (key: Key) (state: State) : PromptStep<State, 'a list> =
-            let rows = Viewport.filter cfg.Label cfg.Items state.Query
+            let rows = visible cfg state.Query
             let page = max 1 cfg.PageSize
 
             match Viewport.navigate page (List.length rows) state.Cursor key with
@@ -753,7 +801,7 @@ module Ask =
 
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
             let rows =
-                Viewport.filter cfg.Label cfg.Items state.Query
+                visible cfg state.Query
                 |> List.map (fun (i, item) -> (if state.Chosen.Contains i then sym look Symbol.Checked else sym look Symbol.Unchecked) + " " + cfg.Label item)
 
             let hint =
@@ -761,7 +809,7 @@ module Ask =
                 elif cfg.Filterable then "(space toggles, type to filter)"
                 else "(space toggles, enter confirms)"
 
-            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize)
+            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize) cfg.Wrap (Width.display (sym look Symbol.Unchecked) + 1)
 
         /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
