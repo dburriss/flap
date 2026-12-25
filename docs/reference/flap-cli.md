@@ -20,12 +20,13 @@ This page holds what the generated text cannot: the script contract, the exit co
 | List prompts | `choose`, `filter` | the items: arguments, else lines on stdin; keys from the terminal | the chosen item (`--multi`: one per line) |
 | Editor prompt | `write` | the editor; with `--answers-from-stdin`, all of stdin | the text |
 | Text | `panel`, `rule`, `banner`, `style`, `format`, `list` | arguments (one per line), else lines on stdin | the drawing |
-| Data | `table`, `tree`, `bar`, `sparkline`, `calendar` | stdin (`sparkline`: arguments or stdin; `calendar`: none) | the drawing |
+| Data | `table`, `tree`, `bar`, `sparkline`, `calendar` | stdin (`sparkline`: arguments or stdin; `calendar`: none) | the drawing (`table --select`: the picked rows) |
 | Highlight | `json`, `yaml`, `markdown` | stdin | the text with syntax colour |
+| Log | `log` | arguments, else each line on stdin | nothing (the line is on stderr; `--stdout` moves it) |
 | Activity | `spin` | a command to run | the command's own stdout |
 | | `progress` | progress lines on stdin | nothing (the bar is on stderr) |
 | | `track` | stdin | stdin, line by line (the bar is on stderr) |
-| Meta | `theme list`, `theme preview`, `docs`, `completions` | none | the list, sample, reference or script |
+| Meta | `theme list`, `theme preview`, `config`, `docs`, `completions` | none | the list, sample, settings, reference or script |
 
 Data and text commands given nothing to read from a terminal (no arguments and no pipe) exit 2 rather than wait.
 
@@ -107,6 +108,18 @@ An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Qu
 - An item too wide for the terminal is cut with `…`; `--wrap` continues it on more lines. A line break inside an item (possible with ITEM arguments) is shown as ` ⏎ ` (` | ` with `--ascii`); the item is printed as it is.
 - `--multi`: Space toggles an item and Enter prints the chosen ones. With none chosen, Enter prints the item under the cursor, as `choose` without `--multi` would.
 - `filter --fuzzy` matches as fzf's extended search does: space-separated terms that must all match; a plain term matches fuzzily, `'term` exactly, `^term` as a prefix, `term$` as a suffix, `!term` must not match. Best matches come first. Without it the filter is a plain case-insensitive substring.
+
+## `log`
+
+`flap log [MESSAGE...]` writes one line per message to stderr (`--stdout` for stdout); with no MESSAGE each line on stdin is a message. `--level` (`-l`) is `debug`, `info` (the default), `warn`, `error` or `fatal`; `fatal` exits 1 after logging, the others 0. `--min-level LEVEL` (env `FLAP_LOG_LEVEL`) prints nothing for lower levels.
+
+| `--format` | Line |
+|---|---|
+| `text` (default) | `[time] LEVEL [prefix:] message [key=value...]`; the level label is five columns wide and coloured by the theme (debug muted, info info, warn warning, error and fatal bold failure), or by the config file's `log.<level>` style (Flap.Console markup such as `bold white on red`). Plain when the stream is not a coloured terminal. |
+| `logfmt` | `time=... level=info prefix=... msg=... key=value`, values quoted when they hold a space, `=` or `"`. Never coloured. |
+| `json` | `{"time":"...","level":"info","prefix":"...","msg":"...","key":"value"}`, every value a string. Never coloured. |
+
+`--prefix TEXT`, `--field KEY=VALUE` (`-f`, repeated), `--time` (local ISO 8601) and `--time-format FORMAT` (`iso`, `datetime`, `time`, `kitchen` or a .NET custom format; implies `--time`).
 
 ## Activity commands
 

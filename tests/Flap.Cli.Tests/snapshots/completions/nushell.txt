@@ -380,6 +380,29 @@ export extern "flap markdown" [
     --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
 ]
 
+def "nu-complete flap log level" [] { [ "debug" "info" "warn" "error" "fatal" ] }
+def "nu-complete flap log format" [] { [ "text" "logfmt" "json" ] }
+def "nu-complete flap log min-level" [] { [ "debug" "info" "warn" "error" "fatal" ] }
+def "nu-complete flap log theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Print a log line at a level, coloured, or as logfmt or JSON
+export extern "flap log" [
+    --help (-h) # Print help (see more with '--help')
+    --level (-l): string@"nu-complete flap log level" # The level of the line; fatal exits 1 after logging
+    --prefix: string # A prefix before the message, such as the script's name
+    --field (-f): string # A field after the message; repeat it for more
+    --time # Start the line with the local time (ISO 8601; see --time-format)
+    --time-format: string # The time's format, giving --time: iso, datetime, time, kitchen, or a .NET format such as 'HH:mm:ss.fff'
+    --format: string@"nu-complete flap log format" # text for people (coloured on a terminal), logfmt or json for machines
+    --min-level: string@"nu-complete flap log min-level" # Print nothing for a line below this level (still exit 0)
+    --stdout # Write to stdout instead of stderr
+    --theme: string@"nu-complete flap log theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...message: string # The message, its words joined with spaces (default: every line on stdin is a message)
+]
+
 def "nu-complete flap spin spinner" [] { [ "dots" "dots2" "dots3" "line" "arrow" "ascii" "simpleDots" "balloon" "bounce" "star" "grow" "toggle" "arc" "circle" "pipe" "moon" ] }
 def "nu-complete flap spin theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # Run a command under a spinner; its output and exit code are flap's

@@ -98,6 +98,10 @@ function __flap_flap_ctx
                 set cmd 'flap__markdown'
                 set pos 0
                 continue
+            case 'flap,log'
+                set cmd 'flap__log'
+                set pos 0
+                continue
             case 'flap,spin'
                 set cmd 'flap__spin'
                 set pos 0
@@ -207,6 +211,9 @@ function __flap_flap_ctx
             case 'flap__markdown,--theme' 'flap__markdown,--width'
                 set skip 1
                 continue
+            case 'flap__log,-l' 'flap__log,--level' 'flap__log,--prefix' 'flap__log,-f' 'flap__log,--field' 'flap__log,--time-format' 'flap__log,--format' 'flap__log,--min-level' 'flap__log,--theme' 'flap__log,--width'
+                set skip 1
+                continue
             case 'flap__spin,--title' 'flap__spin,--spinner' 'flap__spin,--tail' 'flap__spin,--theme' 'flap__spin,--width'
                 set skip 1
                 continue
@@ -266,6 +273,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'calendar' -d 'Draw a month, ma
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'json' -d 'Print JSON from stdin, highlighted'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'yaml' -d 'Print YAML from stdin, highlighted'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'markdown' -d 'Print Markdown from stdin, highlighted'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'log' -d 'Print a log line at a level, coloured, or as logfmt or JSON'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'spin' -d 'Run a command under a spinner; its output and exit code are flap\'s'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'progress' -d 'Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'track' -d 'Pass stdin to stdout, line by line, with a progress bar or counter on stderr'
@@ -500,6 +508,20 @@ complete -c flap -n '__flap_flap_ctx flap__markdown' -l no-color -d 'Print no co
 complete -c flap -n '__flap_flap_ctx flap__markdown' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
 complete -c flap -n '__flap_flap_ctx flap__markdown' -l width -d 'The width in columns (default: the terminal\'s)' -r
 complete -c flap -n '__flap_flap_ctx flap__markdown' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__log' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__log' -s l -l level -d 'The level of the line; fatal exits 1 after logging' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error" "fatal")'
+complete -c flap -n '__flap_flap_ctx flap__log' -l prefix -d 'A prefix before the message, such as the script\'s name' -r
+complete -c flap -n '__flap_flap_ctx flap__log' -s f -l field -d 'A field after the message; repeat it for more' -r
+complete -c flap -n '__flap_flap_ctx flap__log' -l time -d 'Start the line with the local time (ISO 8601; see --time-format)'
+complete -c flap -n '__flap_flap_ctx flap__log' -l time-format -d 'The time\'s format, giving --time: iso, datetime, time, kitchen, or a .NET format such as \'HH:mm:ss.fff\'' -r
+complete -c flap -n '__flap_flap_ctx flap__log' -l format -d 'text for people (coloured on a terminal), logfmt or json for machines' -r -f -a '(printf "%s\\n" "text" "logfmt" "json")'
+complete -c flap -n '__flap_flap_ctx flap__log' -l min-level -d 'Print nothing for a line below this level (still exit 0)' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error" "fatal")'
+complete -c flap -n '__flap_flap_ctx flap__log' -l stdout -d 'Write to stdout instead of stderr'
+complete -c flap -n '__flap_flap_ctx flap__log' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__log' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__log' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__log' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__log' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__spin' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__spin' -l title -d 'The text beside the spinner (default: the command line)' -r
 complete -c flap -n '__flap_flap_ctx flap__spin' -l spinner -d 'The spinner\'s frames (ASCII ones with --ascii)' -r -f -a '(printf "%s\\n" "dots" "dots2" "dots3" "line" "arrow" "ascii" "simpleDots" "balloon" "bounce" "star" "grow" "toggle" "arc" "circle" "pipe" "moon")'

@@ -137,6 +137,18 @@ done | flap progress --title converting
 
 Both draw only when stderr is a terminal that can redraw. In a log (or under `CI`) `progress` shows nothing and `track` is a plain copy, so the same script is clean there.
 
+## Log what a script is doing
+
+`flap log` writes levelled lines to stderr, coloured on a terminal and plain in a log file:
+
+```sh
+flap log --prefix deploy "starting"
+flap log -l warn --prefix deploy -f disk=/var -f used=91% "disk is filling up"
+flap log -l fatal "cannot reach the cluster"     # exits 1, so `|| exit` is not needed with set -e
+```
+
+Pipe a command's output through it to give every line a level: `make 2>&1 | flap log -l debug`. Set `FLAP_LOG_LEVEL=warn` to hide the chatter, `--format logfmt` or `--format json` when a machine reads the log, and `log.warn: bold yellow` (any level) in a [config file](#keep-your-settings-in-a-config-file) for your own colours.
+
 ## Use it in CI
 
 With no terminal, under `CI`, with `--non-interactive` or with `FLAP_NON_INTERACTIVE=1`, a prompt never waits:

@@ -33,6 +33,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap json`](#flap-json) | Print JSON from stdin, highlighted |
 | [`flap yaml`](#flap-yaml) | Print YAML from stdin, highlighted |
 | [`flap markdown`](#flap-markdown) | Print Markdown from stdin, highlighted |
+| [`flap log`](#flap-log) | Print a log line at a level, coloured, or as logfmt or JSON |
 | [`flap spin`](#flap-spin) | Run a command under a spinner; its output and exit code are flap's |
 | [`flap progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
 | [`flap track`](#flap-track) | Pass stdin to stdout, line by line, with a progress bar or counter on stderr |
@@ -72,6 +73,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`json`](#flap-json) | Print JSON from stdin, highlighted |
 | [`yaml`](#flap-yaml) | Print YAML from stdin, highlighted |
 | [`markdown`](#flap-markdown) | Print Markdown from stdin, highlighted |
+| [`log`](#flap-log) | Print a log line at a level, coloured, or as logfmt or JSON |
 | [`spin`](#flap-spin) | Run a command under a spinner; its output and exit code are flap's |
 | [`progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
 | [`track`](#flap-track) | Pass stdin to stdout, line by line, with a progress bar or counter on stderr |
@@ -663,6 +665,36 @@ Print Markdown from stdin, highlighted
 
 **Options:**
 
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap log
+
+Print a log line at a level, coloured, or as logfmt or JSON
+
+**Usage:** `flap log [OPTIONS] [<MESSAGE>]...`
+
+**Arguments:**
+
+- `<MESSAGE>...` — The message, its words joined with spaces (default: every line on stdin is a message)
+
+**Options:**
+
+- `-l, --level <LEVEL>` — The level of the line; fatal exits 1 after logging. Default: `info`. Possible values: `debug`, `info`, `warn`, `error`, `fatal`.
+- `--prefix <TEXT>` — A prefix before the message, such as the script's name
+- `-f, --field <KEY=VALUE>` — A field after the message; repeat it for more
+- `--time` — Start the line with the local time (ISO 8601; see --time-format)
+- `--time-format <FORMAT>` — The time's format, giving --time: iso, datetime, time, kitchen, or a .NET format such as 'HH:mm:ss.fff'
+- `--format <FORMAT>` — text for people (coloured on a terminal), logfmt or json for machines. Default: `text`. Possible values: `text`, `logfmt`, `json`.
+- `--min-level <LEVEL>` — Print nothing for a line below this level (still exit 0). Env: `FLAP_LOG_LEVEL`. Possible values: `debug`, `info`, `warn`, `error`, `fatal`.
+- `--stdout` — Write to stdout instead of stderr
 - `-h, --help` — Print help
 
 **Inherited options:**

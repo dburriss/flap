@@ -1,0 +1,71 @@
+.TH "FLAP\-LOG" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-log \- Print a log line at a level, coloured, or as logfmt or JSON
+.SH SYNOPSIS
+\fBflap log\fR [\fIOPTIONS\fR] [<\fIMESSAGE\fR>]...
+.SH ARGUMENTS
+.TP
+\fI<MESSAGE>...\fR
+The message, its words joined with spaces (default: every line on stdin is a message)
+.SH OPTIONS
+.TP
+\fB\-l\fR, \fB\-\-level\fR \fI<LEVEL>\fR
+The level of the line; fatal exits 1 after logging [default: info] [possible values: debug, info, warn, error, fatal]
+.TP
+\fB\-\-prefix\fR \fI<TEXT>\fR
+A prefix before the message, such as the script's name
+.TP
+\fB\-f\fR, \fB\-\-field\fR \fI<KEY=VALUE>\fR
+A field after the message; repeat it for more
+.TP
+\fB\-\-time\fR
+Start the line with the local time (ISO 8601; see --time-format)
+.TP
+\fB\-\-time\-format\fR \fI<FORMAT>\fR
+The time's format, giving --time: iso, datetime, time, kitchen, or a .NET format such as 'HH:mm:ss.fff'
+.TP
+\fB\-\-format\fR \fI<FORMAT>\fR
+text for people (coloured on a terminal), logfmt or json for machines [default: text] [possible values: text, logfmt, json]
+.TP
+\fB\-\-min\-level\fR \fI<LEVEL>\fR
+Print nothing for a line below this level (still exit 0) [env: FLAP_LOG_LEVEL] [possible values: debug, info, warn, error, fatal]
+.TP
+\fB\-\-stdout\fR
+Write to stdout instead of stderr
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_LOG_LEVEL\fR
+Used for \fB\-\-min\-level\fR when it is not given.
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)
