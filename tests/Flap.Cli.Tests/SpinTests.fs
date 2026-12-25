@@ -227,3 +227,74 @@ let ``with stdout at the terminal the program's output is written above the spin
     Assert.Equal("line 1\npartial\n", r.Stdout)
 
 // The help of `spin` is pinned with every other command's in snapshots/help/flap-spin.*.txt (HelpTests).
+
+// ---- --tail ----------------------------------------------------------------------------------------------------
+
+/// A plain terminal on every stream (no colour), so the drawing reads as text.
+let private plainTty = world |> withTty |> withEnv [ "NO_COLOR", "1"; "TERM", "xterm" ]
+
+/// What was drawn after the last write that starts with `marker` (the frame and its tail at that moment).
+let private lastDrawWith (marker: string) (stderr: string) =
+    stderr.Substring(stderr.LastIndexOf marker)
+
+[<Fact>]
+let ``--tail shows the last N lines of the output under the spinner`` () =
+    let w, _ = launching { fake with Stderr = [ "one\n"; "two\n"; "three\n" ] } plainTty
+    let r = run w [ "spin"; "--tail"; "2"; "--title"; "Build"; "--"; "make" ] Cli.app
+    Assert.Equal(0, r.ExitCode)
+    let last = lastDrawWith "Build" r.Stderr
+    Assert.Contains("Build\n  two\n  three", last)
+    Assert.DoesNotContain("one", last)
+
+[<Fact>]
+let ``--tail clears the tail with the spinner and prints nothing when the command succeeds`` () =
+    let w, _ = launching { fake with Stderr = [ "one\n"; "two\n" ] } plainTty
+    let r = run w [ "spin"; "--tail"; "2"; "--"; "make" ] Cli.app
+    Assert.Equal(0, r.ExitCode)
+    // up two lines to the spinner, erase to the end of the screen, show the cursor
+    Assert.EndsWith("\u001b[2A\r\u001b[J\u001b[?25h", r.Stderr)
+
+[<Fact>]
+let ``--tail prints all of the output when the command fails`` () =
+    let w, _ = launching { fake with Stderr = [ "one\n"; "two\n"; "three" ]; Code = 2 } plainTty
+    let r = run w [ "spin"; "--tail"; "1"; "--"; "make" ] Cli.app
+    Assert.Equal(2, r.ExitCode)
+    Assert.EndsWith("\u001b[?25hone\ntwo\nthree\n", r.Stderr)
+
+[<Fact>]
+let ``--tail shows stdout too when it is the terminal, and leaves captured stdout alone`` () =
+    let w, calls = launching { fake with Stdout = [ "built\n" ] } plainTty
+    let r = run w [ "spin"; "--tail"; "3"; "--"; "make" ] Cli.app
+    Assert.True((Assert.Single calls).Out.IsPiped)
+    Assert.Equal("", r.Stdout)
+    Assert.Contains("\n  built", r.Stderr)
+    let w, calls = launching { fake with Stdout = [ "data\n" ] } { plainTty with OutTty = false }
+    let r = run w [ "spin"; "--tail"; "3"; "--"; "make" ] Cli.app
+    Assert.True((Assert.Single calls).Out.IsShared)
+    Assert.Equal("data\n", r.Stdout)
+
+[<Fact>]
+let ``--tail shows a line still being written, and only what follows its last carriage return`` () =
+    let w, _ = launching { fake with Stderr = [ "10%\r50%\r"; "90%" ] } plainTty
+    let r = run w [ "spin"; "--tail"; "2"; "--title"; "T"; "--"; "make" ] Cli.app
+    let last = lastDrawWith "T" r.Stderr
+    Assert.Contains("T\n  90%", last)
+    Assert.DoesNotContain("10%", last)
+
+[<Fact>]
+let ``tailLine drops escape codes and cuts the line to fit`` () =
+    Assert.Equal("ok", Flap.Cli.Activity.Spin.tailLine Flap.Console.GlyphSet.Unicode 10 "\u001b[32mok\u001b[0m")
+    Assert.Equal("abcd…", Flap.Cli.Activity.Spin.tailLine Flap.Console.GlyphSet.Unicode 5 "abcdefgh")
+
+[<Fact>]
+let ``--tail with nothing to animate runs the command as if flap were not there`` () =
+    let w, calls = launching { fake with Stderr = [ "warn\n" ] } world
+    let r = run w [ "spin"; "--tail"; "2"; "--"; "make" ] Cli.app
+    Assert.Equal("warn\n", r.Stderr)
+    Assert.True((Assert.Single calls).Err.IsShared)
+
+[<Fact>]
+let ``--tail conflicts with --show-output and must be at least 1`` () =
+    let w, _ = launching fake plainTty
+    Assert.Equal(2, (run w [ "spin"; "--tail"; "2"; "--show-output"; "--"; "make" ] Cli.app).ExitCode)
+    Assert.Equal(2, (run w [ "spin"; "--tail"; "0"; "--"; "make" ] Cli.app).ExitCode)

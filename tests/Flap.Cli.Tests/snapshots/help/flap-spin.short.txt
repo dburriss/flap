@@ -14,6 +14,9 @@ Options:
                          grow, toggle, arc, circle, pipe, moon]
       --show-output      Show the command's stderr above the spinner as it
                          comes, instead of after it ends
+      --tail <N>         Show the last N lines of the command's output under the
+                         spinner; cleared when it succeeds, all of it printed
+                         when it fails
       --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
                          unknown name there is ignored) [possible values:
                          default, cyberpunk, winter, vampire, coffee, sand,

@@ -72,6 +72,14 @@ echo "build exited with $?"
 
 `spin` exits with the command's exit code. Put `--` before the command when it has flags of its own. The command's stdout is `flap`'s stdout, byte for byte, so `version=$(flap spin -- ./get-version.sh)` works. Its stderr is held until the spinner is cleared, so error messages are not garbled; add `--show-output` to see it as it comes. A command that is not found exits 127, one that cannot be started 126.
 
+To see that a long command is alive without filling the screen, `--tail N` shows its last N lines under the spinner:
+
+```sh
+flap spin --tail 5 --title "Installing" -- npm ci
+```
+
+When the command succeeds the tail is cleared with the spinner and nothing is left behind. When it fails, all of its output is printed, so the error is there to read. Captured stdout (`x=$(flap spin --tail 3 -- cmd)`) is not tailed: it stays the data.
+
 ## Draw a table from CSV or command output
 
 CSV is the default; the first row is the header:

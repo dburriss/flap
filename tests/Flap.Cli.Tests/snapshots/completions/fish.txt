@@ -203,7 +203,7 @@ function __flap_flap_ctx
             case 'flap__markdown,--theme' 'flap__markdown,--width'
                 set skip 1
                 continue
-            case 'flap__spin,--title' 'flap__spin,--spinner' 'flap__spin,--theme' 'flap__spin,--width'
+            case 'flap__spin,--title' 'flap__spin,--spinner' 'flap__spin,--tail' 'flap__spin,--theme' 'flap__spin,--width'
                 set skip 1
                 continue
             case 'flap__progress,--total' 'flap__progress,--template' 'flap__progress,--title' 'flap__progress,--theme' 'flap__progress,--width'
@@ -489,6 +489,7 @@ complete -c flap -n '__flap_flap_ctx flap__spin' -s h -l help -d 'Print help (se
 complete -c flap -n '__flap_flap_ctx flap__spin' -l title -d 'The text beside the spinner (default: the command line)' -r
 complete -c flap -n '__flap_flap_ctx flap__spin' -l spinner -d 'The spinner\'s frames (ASCII ones with --ascii)' -r -f -a '(printf "%s\\n" "dots" "dots2" "dots3" "line" "arrow" "ascii" "simpleDots" "balloon" "bounce" "star" "grow" "toggle" "arc" "circle" "pipe" "moon")'
 complete -c flap -n '__flap_flap_ctx flap__spin' -l show-output -d 'Show the command\'s stderr above the spinner as it comes, instead of after it ends'
+complete -c flap -n '__flap_flap_ctx flap__spin' -l tail -d 'Show the last N lines of the command\'s output under the spinner; cleared when it succeeds, all of it printed when it fails' -r
 complete -c flap -n '__flap_flap_ctx flap__spin' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
 complete -c flap -n '__flap_flap_ctx flap__spin' -l no-color -d 'Print no colour (the same as NO_COLOR)'
 complete -c flap -n '__flap_flap_ctx flap__spin' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'

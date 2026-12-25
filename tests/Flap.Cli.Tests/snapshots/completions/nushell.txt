@@ -381,6 +381,7 @@ export extern "flap spin" [
     --title: string # The text beside the spinner (default: the command line)
     --spinner: string@"nu-complete flap spin spinner" # The spinner's frames (ASCII ones with --ascii)
     --show-output # Show the command's stderr above the spinner as it comes, instead of after it ends
+    --tail: string # Show the last N lines of the command's output under the spinner; cleared when it succeeds, all of it printed when it fails
     --theme: string@"nu-complete flap spin theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
     --no-color # Print no colour (the same as NO_COLOR)
     --ascii # Draw with ASCII characters only, for terminals without Unicode

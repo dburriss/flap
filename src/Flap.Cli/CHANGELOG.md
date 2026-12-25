@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `flap spin --tail N` shows the last N lines of the command's output under the spinner (stderr, and stdout when it is the terminal; captured stdout is left alone). They are cleared with the spinner when the command succeeds, and all of the output is printed when it fails.
 - `choose --multi` and `filter --multi`: Enter with nothing selected prints the item under the cursor.
 - `flap filter --fuzzy` matches as fzf's extended search does: space-separated terms that must all match, plain ones fuzzily, `'term` exactly, `^term` and `term$` anchored, `!term` excluded; best matches first.
 - `--wrap` on `choose` and `filter` shows an item too wide for the terminal on several lines instead of cutting it with `…`. A line break inside an item is shown as ` ⏎ ` (` | ` with `--ascii`) instead of breaking the list; the item is printed unchanged.

@@ -1,4 +1,4 @@
-/// `flap spin [--title TEXT] [--spinner NAME] [--show-output] -- CMD ARGS...`: runs a program under a spinner drawn
+/// `flap spin [--title TEXT] [--spinner NAME] [--show-output | --tail N] -- CMD ARGS...`: runs a program under a spinner drawn
 /// on stderr, and exits with its exit code.
 ///
 /// - stdout is the program's. When stdout is not a terminal (`x=$(flap spin -- cmd)`, `> file`) the program writes
@@ -6,6 +6,9 @@
 ///   the spinner line, so the two never garble each other.
 /// - stderr: with a spinner, the program's stderr is held and written once the spinner is cleared (as gum does), or
 ///   with `--show-output` written above the spinner as it comes. With no spinner it is the program's directly.
+/// - `--tail N`: the program's stderr (and its stdout when that is the terminal) is kept, and its last N lines are
+///   shown under the spinner. They are cleared with it; when the program fails, all of the output is written to
+///   stderr after.
 /// - No spinner, and nothing from `flap` on stderr, when stderr is not a terminal that can redraw a line (`TERM=dumb`
 ///   counts as none), under CI, or with `--non-interactive`: the program then runs as if `flap` were not there.
 /// - No program by that name: `error:` and exit 127; one that cannot be started: 126 (the shell's codes).
@@ -49,6 +52,17 @@ let private showOutput : Arg =
     |> Arg.flag
     |> Arg.help "Show the command's stderr above the spinner as it comes, instead of after it ends"
 
+let private tailArg : Arg =
+    Arg.create "tail"
+    |> Arg.long "tail"
+    |> Arg.valueName "N"
+    |> Arg.validate (fun v ->
+        match Int32.TryParse v with
+        | true, n when n >= 1 -> Ok()
+        | _ -> Error "must be a whole number of at least 1")
+    |> Arg.conflictsWith "show-output"
+    |> Arg.help "Show the last N lines of the command's output under the spinner; cleared when it succeeds, all of it printed when it fails"
+
 let private commandLine : Arg =
     Arg.create "command"
     |> Arg.positional 1
@@ -57,26 +71,62 @@ let private commandLine : Arg =
     |> Arg.trailingVarArg
     |> Arg.help "The command and its arguments; put -- before it when it has flags of its own"
 
-/// A spinner on `err`, redrawn by `ticker`, with a way to write the program's output above it. Every write and
-/// frame takes one lock, so the spinner line is always cleared before output and drawn again after a whole line
-/// (not after a partial one: it would land in the middle of it).
-type private Spinning(err: Terminal, ticker: Driver.Ticker, spinner: Spinner, title: string) =
+/// One line of a program's output as the tail shows it: what follows its last carriage return (a progress line
+/// redraws itself with `\r`), without escape codes or tabs, cut to `room` columns.
+let tailLine (glyphs: GlyphSet) (room: int) (line: string) : string =
+    let line = line.TrimEnd('\r')
+    let shown =
+        match line.LastIndexOf '\r' with
+        | -1 -> line
+        | i -> line.Substring(i + 1)
+    let plain = (Width.stripAnsi shown).Replace("\t", "    ")
+    if room < 1 then "" else Width.truncateWith (Symbols.glyph glyphs Symbol.Ellipsis) room plain
+
+/// A spinner on `err`, redrawn by `ticker`, with a way to write the program's output above it, or with `tail` above
+/// zero to keep the output and show its last `tail` lines under the spinner instead. Every write and frame takes
+/// one lock, so the spinner is always cleared before output and drawn again after a whole line (not after a
+/// partial one: it would land in the middle of it).
+type private Spinning(err: Terminal, ticker: Driver.Ticker, spinner: Spinner, title: string, tail: int) =
     let sync = obj ()
     let mutable state = Spinner.start (Spinner.forGlyphs err.Glyphs spinner)
     let mutable started = false
     let mutable finished = false
-    let mutable drawn = false
+    // how many lines the spinner (and its tail) takes on screen now; 0 when nothing is drawn
+    let mutable drawn = 0
     let mutable midLine = false
     let mutable timer: IDisposable = null
+    // --tail: all of the output, the last complete lines and the line still being written
+    let kept = Text.StringBuilder()
+    let lines = Collections.Generic.Queue<string>()
+    let mutable partial = ""
+
+    // Back to the start of the spinner line, with it (and the tail under it) erased.
+    let erase () =
+        if drawn > 1 then "\u001b[" + string (drawn - 1) + "A\r\u001b[J" else clearLine
+
+    let clear () =
+        if drawn > 0 then
+            err.Write(erase ())
+            drawn <- 0
 
     let draw () =
         if started && not finished && not midLine then
             let next, frame = Spinner.tick state
             state <- next
-            let room = err.Width() - 1 - Width.display frame - 1
+            let width = err.Width()
+            let room = width - 1 - Width.display frame - 1
             let text = if room > 0 then Width.truncateWith (Symbols.glyph err.Glyphs Symbol.Ellipsis) room title else ""
-            err.Write(clearLine + Style.renderAt err.ColourLevel err.Theme.Accent frame + " " + text)
-            drawn <- true
+            let shown =
+                if tail <= 0 then
+                    []
+                else
+                    let all = List.ofSeq lines @ (if partial = "" then [] else [ partial ])
+                    all
+                    |> List.skip (max 0 (List.length all - tail))
+                    |> List.map (fun l ->
+                        "\n  " + Style.renderAt err.ColourLevel err.Theme.Muted (tailLine err.Glyphs (width - 3) l))
+            err.Write(erase () + Style.renderAt err.ColourLevel err.Theme.Accent frame + " " + text + String.concat "" shown)
+            drawn <- 1 + List.length shown
 
     /// Hide the cursor, draw the first frame and start the ticker.
     member _.Start() =
@@ -90,15 +140,26 @@ type private Spinning(err: Terminal, ticker: Driver.Ticker, spinner: Spinner, ti
     /// Write the program's `text` with `write`, above the spinner.
     member _.Above (write: string -> unit) (text: string) =
         lock sync (fun () ->
-            if drawn then
-                err.Write clearLine
-                drawn <- false
-
+            clear ()
             write text
             midLine <- not (text.EndsWith "\n")
             draw ())
 
-    /// Stop the ticker, clear the spinner line and show the cursor. Safe to call twice.
+    /// Keep the program's `text` and show its last lines under the spinner (`--tail`).
+    member _.Tail(text: string) =
+        lock sync (fun () ->
+            kept.Append text |> ignore
+            let parts = (partial + text).Split('\n')
+            for i in 0 .. parts.Length - 2 do
+                lines.Enqueue parts.[i]
+                if lines.Count > tail then lines.Dequeue() |> ignore
+            partial <- parts.[parts.Length - 1]
+            draw ())
+
+    /// All the output kept by `Tail`.
+    member _.Kept = lock sync (fun () -> kept.ToString())
+
+    /// Stop the ticker, clear the spinner (and its tail) and show the cursor. Safe to call twice.
     member _.Finish() =
         lock sync (fun () ->
             if started && not finished then
@@ -107,7 +168,8 @@ type private Spinning(err: Terminal, ticker: Driver.Ticker, spinner: Spinner, ti
                 if not (isNull timer) then
                     timer.Dispose()
 
-                err.Write((if drawn then clearLine else "") + showCursor))
+                err.Write((if drawn > 0 then erase () else "") + showCursor)
+                drawn <- 0)
 
 /// The exit code for how the program ended: its own, or 128 plus the signal `flap` passed on when the program
 /// ended cleanly anyway (it ignored or handled the signal).
@@ -129,6 +191,7 @@ let command (ports: Ports) : Command =
     |> Command.arg title
     |> Command.arg spinnerName
     |> Command.arg showOutput
+    |> Command.arg tailArg
     |> Command.arg commandLine
     |> Command.handlerResult (fun ctx ->
         let s = Env.ofContext ports ctx
@@ -143,7 +206,11 @@ let command (ports: Ports) : Command =
             |> Option.defaultValue Spinner.dots
 
         let label = Context.tryString "title" ctx |> Option.defaultValue (String.Join(" ", words))
-        let spinning = Spinning(s.Err, ports.Ticker, spinner, label)
+        let tail =
+            match Context.tryString "tail" ctx |> Option.map Int32.TryParse with
+            | Some(true, n) when animate -> n
+            | _ -> 0
+        let spinning = Spinning(s.Err, ports.Ticker, spinner, label, tail)
         let held = System.Text.StringBuilder()
 
         let spec =
@@ -152,6 +219,12 @@ let command (ports: Ports) : Command =
                   Args = args
                   Out = Shared ctx.Out
                   Err = Shared ctx.Err }
+            elif tail > 0 then
+                // the tail shows stderr, and stdout when it is the terminal too; captured stdout stays the data
+                { Program = program
+                  Args = args
+                  Out = (if ports.OutTty then Piped spinning.Tail else Shared ctx.Out)
+                  Err = Piped spinning.Tail }
             else
                 { Program = program
                   Args = args
@@ -175,4 +248,9 @@ let command (ports: Ports) : Command =
 
             let rest = lock held (fun () -> held.ToString())
             if rest <> "" then ctx.Err rest
-            Ok(exitCode ended))
+            let code = exitCode ended
+            // --tail: on success the output is gone with the spinner; on a failure all of it is printed
+            if tail > 0 && code <> 0 then
+                let kept = spinning.Kept
+                if kept <> "" then ctx.Err(if kept.EndsWith "\n" then kept else kept + "\n")
+            Ok code)

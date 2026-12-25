@@ -93,7 +93,7 @@ An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Qu
 
 ## Activity commands
 
-- `spin` draws on stderr only when stderr is a terminal that can redraw, not under `CI` or `--non-interactive`. Otherwise the command runs as if `flap` were not there. While the spinner runs the command's stderr is held and written after it is cleared; `--show-output` writes it above the spinner as it comes. Ctrl+C, SIGTERM and SIGHUP are passed on to the command.
+- `spin` draws on stderr only when stderr is a terminal that can redraw, not under `CI` or `--non-interactive`. Otherwise the command runs as if `flap` were not there. While the spinner runs the command's stderr is held and written after it is cleared; `--show-output` writes it above the spinner as it comes. `--tail N` (not with `--show-output`) keeps the output instead, stderr and stdout when stdout is the terminal, and shows its last N lines under the spinner (escape codes removed, only what follows a line's last carriage return, cut to the width). On exit 0 nothing is left behind; on a failure all of the output is written to stderr after the spinner is cleared. Ctrl+C, SIGTERM and SIGHUP are passed on to the command.
 - `progress` and `track` draw on the same condition. Where they do not, `progress` is silent and `track` is a plain copy.
 
 ## `table` input

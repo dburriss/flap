@@ -133,6 +133,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__markdown,--width' { $true }
             'flap__spin,--title' { $true }
             'flap__spin,--spinner' { $true }
+            'flap__spin,--tail' { $true }
             'flap__spin,--theme' { $true }
             'flap__spin,--width' { $true }
             'flap__progress,--total' { $true }
@@ -311,7 +312,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
                 $subs = @()
             }
             'flap__spin' {
-                $opts = @('-h', '--help', '--title', '--spinner', '--show-output', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $opts = @('-h', '--help', '--title', '--spinner', '--show-output', '--tail', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__progress' {

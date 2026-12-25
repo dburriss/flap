@@ -679,6 +679,7 @@ Run a command under a spinner; its output and exit code are flap's
 - `--title <TEXT>` — The text beside the spinner (default: the command line)
 - `--spinner <NAME>` — The spinner's frames (ASCII ones with --ascii). Default: `dots`. Possible values: `dots`, `dots2`, `dots3`, `line`, `arrow`, `ascii`, `simpleDots`, `balloon`, `bounce`, `star`, `grow`, `toggle`, `arc`, `circle`, `pipe`, `moon`.
 - `--show-output` — Show the command's stderr above the spinner as it comes, instead of after it ends
+- `--tail <N>` — Show the last N lines of the command's output under the spinner; cleared when it succeeds, all of it printed when it fails
 - `-h, --help` — Print help
 
 **Inherited options:**
