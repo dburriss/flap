@@ -91,6 +91,11 @@ let private noGuard: Driver.Guard = fun _ -> { new IDisposable with member _.Dis
 let private animates (ports: Ports) (ctx: Context) (s: Screen) : bool =
     s.Err.IsTty && not ((Env.flags ctx).NonInteractive || Ask.isCi ports.Env)
 
+/// The exit code once stdin has ended: 130 when it ended because of a Ctrl+C (the writer of the pipe died of the
+/// same one, see `Ports.Interrupted`), else 0.
+let private endCode (ports: Ports) : int =
+    if ports.Interrupted() then ExitCode.cancelled else ExitCode.ok
+
 let private newGroup (ports: Ports) (s: Screen) : Driver.Group =
     Driver.groupWith ports.Clock ports.Ticker noGuard 50 s.Err
 
@@ -166,7 +171,7 @@ let private progress (ports: Ports) : Command =
                     for _ in lines do
                         ()
 
-                Ok ExitCode.ok)
+                Ok(endCode ports))
 
 let private track (ports: Ports) : Command =
     Command.create "track"
@@ -199,20 +204,25 @@ let private track (ports: Ports) : Command =
                             Driver.incBy h 1L
                             emit line
 
-                        // The count stays on screen when the bar is done.
-                        let shown =
-                            match total with
-                            | Some n -> string count + "/" + string n
-                            | None -> string count
+                        let code = endCode ports
 
-                        Driver.finish h (message + " (" + shown + ")")
+                        // The count stays on screen when the bar is done (not when Ctrl+C cut it short).
+                        if code = ExitCode.ok then
+                            let shown =
+                                match total with
+                                | Some n -> string count + "/" + string n
+                                | None -> string count
+
+                            Driver.finish h (message + " (" + shown + ")")
+
+                        Ok code
                     finally
                         Driver.dispose g
                 else
                     for line in lines do
                         write line
 
-                Ok ExitCode.ok)
+                    Ok(endCode ports))
 
 /// The `progress` and `track` commands.
 let commands (ports: Ports) : Command list = [ progress ports; track ports ]

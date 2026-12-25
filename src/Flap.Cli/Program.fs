@@ -13,6 +13,8 @@ let main argv =
         e.Cancel <- true
 
         if not (Ports.Child.isRunning ()) then
+            // A command whose stdin ended on the same Ctrl+C may be finishing right now: tell it (it exits 130 too).
+            Ports.Interrupt.signal ()
             // A key read holds the terminal in raw mode (where Ctrl+C is a key, not a signal); a SIGINT sent from
             // elsewhere can still land then.
             Tty.restore ()

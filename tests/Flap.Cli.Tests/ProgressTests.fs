@@ -216,4 +216,25 @@ let ``track --total must be a positive whole number`` () =
     Assert.Equal(ExitCode.usage, r.ExitCode)
     Assert.Equal("", r.Stdout)
 
+// ---- Ctrl+C that ends the pipe -------------------------------------------------------------------------------
+// In `producer | flap track`, Ctrl+C reaches both: the producer dies, stdin ends, and the loop can finish before
+// flap's own Ctrl+C handler has run. `Ports.Interrupted` says whether one arrived, so the result is still 130.
+
+let private interrupted (w: World) = { w with Interrupted = true }
+
+[<Theory>]
+[<InlineData("track")>]
+[<InlineData("progress")>]
+let ``stdin ended by a Ctrl+C is exit 130`` (command: string) =
+    let r = run (piped [ "1/2" ] |> interrupted) [ command ] Cli.app
+    Assert.Equal(ExitCode.cancelled, r.ExitCode)
+    Assert.EndsWith(show, r.Stderr)
+
+[<Theory>]
+[<InlineData("track")>]
+[<InlineData("progress")>]
+let ``stdin ended by a Ctrl+C is exit 130 with nothing drawn`` (command: string) =
+    let r = run ({ world with Interrupted = true } |> withStdin [ "1/2" ]) [ command ] Cli.app
+    Assert.Equal(ExitCode.cancelled, r.ExitCode)
+
 // The help of `progress` and `track` is pinned with every other command's in snapshots/help (HelpTests).

@@ -29,7 +29,9 @@ type World =
       /// What `Ports.Launch` does.
       Launch: string -> string list -> Result<Launched, string>
       /// What `Ports.Spawn` does.
-      Spawn: LaunchSpec -> Result<Spawned, LaunchFailure> }
+      Spawn: LaunchSpec -> Result<Spawned, LaunchFailure>
+      /// Whether a Ctrl+C arrived as stdin ended: what `Ports.Interrupted` returns.
+      Interrupted: bool }
 
 /// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
 let world : World =
@@ -44,7 +46,8 @@ let world : World =
       StdinTty = false
       Stdin = []
       Launch = fun program _ -> Error(program + ": not available in tests")
-      Spawn = fun spec -> Error(LaunchFailure.CannotRun(spec.Program, "not available in tests")) }
+      Spawn = fun spec -> Error(LaunchFailure.CannotRun(spec.Program, "not available in tests"))
+      Interrupted = false }
 
 let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
 
@@ -84,7 +87,8 @@ let ports (w: World) : Ports =
       Launch = w.Launch
       Spawn = w.Spawn
       Ticker = fun _ -> { new System.IDisposable with member _.Dispose() = () }
-      Clock = fun () -> 0L }
+      Clock = fun () -> 0L
+      Interrupted = fun () -> w.Interrupted }
 
 /// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
 let options (w: World) : CliOptions =

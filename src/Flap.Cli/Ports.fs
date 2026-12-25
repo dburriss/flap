@@ -89,7 +89,12 @@ type Ports =
       /// Milliseconds on a monotonic clock, from any fixed start (bars throttle their redraws and work out the time
       /// left from it): the stopwatch in the real process, always 0 in tests so a bar draws only when it starts and
       /// when it ends.
-      Clock: Driver.Clock }
+      Clock: Driver.Clock
+      /// Called when stdin has ended: whether a Ctrl+C arrived just then. In `producer | flap track`, Ctrl+C reaches
+      /// both, the producer dies and stdin ends, and the read loop can finish before `Program.fs`'s Ctrl+C handler
+      /// has run, which would exit 0. The real one waits up to 100 ms for that handler, and only when there is a
+      /// terminal to press Ctrl+C at; `false` in tests unless the world says otherwise.
+      Interrupted: unit -> bool }
 
 module Ports =
 
@@ -116,6 +121,17 @@ module Ports =
 
         /// Whether a launched program is running.
         let isRunning () : bool = Threading.Volatile.Read(&running.contents) > 0
+
+    /// Ctrl+C as `Program.fs`'s handler sees it, so a command that ends at the same moment can tell (see
+    /// `Ports.Interrupted`).
+    module Interrupt =
+        let private arrived = new Threading.ManualResetEventSlim(false)
+
+        /// Record that a Ctrl+C (SIGINT) arrived. Called by `Program.fs`'s handler before it exits.
+        let signal () = arrived.Set()
+
+        /// Whether a Ctrl+C has arrived, waiting up to `ms` milliseconds for one.
+        let within (ms: int) : bool = arrived.Wait ms
 
     module private Native =
         [<Runtime.InteropServices.DllImport("libc", EntryPoint = "kill", SetLastError = true)>]
@@ -283,12 +299,13 @@ module Ports =
     /// terminal, not stdin (see `keys`).
     let system () : Ports =
         let size = Terminal.stderr ()
+        let keys = keys ()
         { Env = env
           OutTty = Terminal.isOutputTty ()
           ErrTty = Terminal.isErrorTty ()
           StdinTty = Terminal.isInputTty ()
           ReadLine = readLine
-          Keys = keys ()
+          Keys = keys
           Width = size.Width
           Height = size.Height
           Now = fun () -> DateTime.Now
@@ -297,4 +314,5 @@ module Ports =
           Launch = launch
           Spawn = spawn
           Ticker = Driver.every 80
-          Clock = Driver.systemClock }
+          Clock = Driver.systemClock
+          Interrupted = fun () -> keys.IsInputTty && Interrupt.within 100 }
