@@ -863,21 +863,54 @@ module Ask =
     let private hideCursor = "\u001b[?25l"
     let private showCursor = "\u001b[?25h"
 
-    let private up (lines: int) : string =
-        if lines > 1 then "\u001b[" + string (lines - 1) + "A" else ""
+    // From the last of `rows` screen rows back up to the first.
+    let private up (rows: int) : string =
+        if rows > 1 then "\u001b[" + string (rows - 1) + "A" else ""
 
-    /// Ask with single key presses, redrawing in place, then collapse to one line.
+    // The screen rows a line takes on a terminal `columns` wide: a line wider than that wraps onto more rows. A
+    // line exactly as wide leaves the cursor on its own row (the terminal wraps only when the next character comes).
+    let private rowsOf (columns: int) (line: string) : int =
+        line.Split('\n') |> Array.sumBy (fun part -> max 1 ((Width.display part + columns - 1) / columns))
+
+    // The lines of a frame cut to `height` screen rows on a terminal `columns` wide, so the whole frame stays on the
+    // screen and the next redraw can go back up to its first row (one scrolled off the top is out of reach). With
+    // `fromTop` the first rows are kept (a list, whose question comes first); otherwise the last (a prompt that
+    // takes typed input ends on its input line, where the cursor is). A line that does not fit whole is cut to the
+    // rows left.
+    let private fitRows (columns: int) (height: int) (fromTop: bool) (lines: string list) : string list =
+        let rec keep (room: int) (acc: string list) (rest: string list) =
+            match rest with
+            | [] -> acc
+            | _ when room <= 0 -> acc
+            | line :: rest ->
+                let line = line.Replace("\n", " ")
+                let rows = rowsOf columns line
+                if rows <= room then
+                    keep (room - rows) (line :: acc) rest
+                else
+                    let part = if fromTop then Width.takeColumns (room * columns) line else Width.takeEndColumns (room * columns) line
+                    part :: acc
+
+        if List.sumBy (rowsOf columns) lines <= height then lines
+        elif fromTop then keep height [] lines |> List.rev
+        else keep height [] (List.rev lines)
+
+    /// Ask with single key presses, redrawing in place, then collapse to one line. Each redraw reads the terminal's
+    /// size again, counts the screen rows the frame takes (a line wider than the terminal wraps) and keeps the frame
+    /// within the terminal's height, so going back up always reaches its first row.
     let private runKeys (e: PromptEnv) (m: PromptMachine<'s, 'a>) : Result<'a, PromptError> =
         let look = look e.Output
-        let width = max 20 (e.Output.Width())
         let drawn = ref 0
 
         let draw (state: 's) =
-            let lines = m.View look width state
+            let columns = max 1 (e.Output.Width())
+            let height = max 1 (e.Output.Height())
+            let lines = m.View look (max 20 columns) state |> fitRows columns height m.HideCursor
             e.Output.Write(up drawn.Value + "\r\u001b[J" + String.concat "\n" lines)
-            drawn.Value <- List.length lines
+            drawn.Value <- List.sumBy (rowsOf columns) lines
 
-        let finish (line: string) = e.Output.Write(up drawn.Value + "\r\u001b[J" + line + "\n")
+        let finish (line: string) =
+            e.Output.Write(up drawn.Value + "\r\u001b[J" + line + "\n")
 
         let rec loop (state: 's) =
             match e.Input.ReadKey() with
@@ -890,7 +923,7 @@ module Ask =
                     draw next
                     loop next
                 | PromptStep.Done a ->
-                    finish (answeredLine look width m.Title (m.Answer a))
+                    finish (answeredLine look (max 20 (e.Output.Width())) m.Title (m.Answer a))
                     Ok a
                 | PromptStep.Abort ->
                     finish (cancelledLine look m.Title)

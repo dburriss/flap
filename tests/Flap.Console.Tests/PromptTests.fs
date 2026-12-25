@@ -425,3 +425,98 @@ let ``describe gives a sentence for each error`` () =
     Assert.Equal("cancelled", Ask.describe PromptError.Cancelled)
     Assert.Equal("no more input", Ask.describe PromptError.EndOfInput)
     Assert.Equal("x", Ask.describe (PromptError.NotInteractive "x"))
+
+// ---- redrawing in place --------------------------------------------------------------------------------
+
+/// A terminal `width` by `height` that records each write; `onWrite` sees the writes so far (to resize mid-prompt).
+let sizedTerm (width: int ref) (height: int) (onWrite: ResizeArray<string> -> unit) =
+    let log = ResizeArray<string>()
+    let term =
+        { TestTerminal.make (fun s -> log.Add s; onWrite log) 40 true NoColour with
+            Width = (fun () -> width.Value)
+            Height = (fun () -> height) }
+    term, log
+
+/// A machine that shows `frames.[n]` after `n` keys (the last frame from then on); Enter answers.
+let framesMachine (hideCursor: bool) (frames: string list list) : PromptMachine<int, int> =
+    { Title = "T"
+      Init = 0
+      Update =
+        fun key n ->
+            match key with
+            | Key.Enter -> PromptStep.Done n
+            | _ -> PromptStep.Continue(n + 1)
+      View = fun _ _ n -> frames.[min n (frames.Length - 1)]
+      Answer = string
+      Fallback = fun () -> Error "none"
+      HideCursor = hideCursor
+      Reset = id }
+
+/// The frames drawn (the writes without the cursor hide and show).
+let draws (log: ResizeArray<string>) =
+    log |> Seq.filter (fun s -> s <> "\u001b[?25l" && s <> "\u001b[?25h") |> List.ofSeq
+
+let lines (n: int) = [ for i in 0 .. n - 1 -> $"l{i}" ]
+
+[<Fact>]
+let ``a line wider than the terminal counts as the rows it wraps onto when going back up`` () =
+    let term, log = sizedTerm (ref 40) 24 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'a'; Key.Enter ] [])
+    Ask.run env (framesMachine false [ [ String.replicate 50 "x" ]; [ "short" ] ]) |> ignore
+    let d = draws log
+    Assert.Equal("\u001b[1A\r\u001b[Jshort", d.[1])
+    Assert.StartsWith("\r\u001b[J", d.[2])
+
+[<Fact>]
+let ``a line exactly as wide as the terminal takes one row`` () =
+    let term, log = sizedTerm (ref 40) 24 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'a'; Key.Enter ] [])
+    Ask.run env (framesMachine false [ [ "top"; String.replicate 40 "x" ]; [ "short" ] ]) |> ignore
+    Assert.Equal("\u001b[1A\r\u001b[Jshort", (draws log).[1])
+
+[<Fact>]
+let ``a list taller than the terminal keeps its first rows, and going back up reaches the first`` () =
+    let term, log = sizedTerm (ref 40) 4 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'a'; Key.Enter ] [])
+    Ask.run env (framesMachine true [ lines 10 ]) |> ignore
+    let d = draws log
+    Assert.Equal("\r\u001b[Jl0\nl1\nl2\nl3", d.[0])
+    Assert.Equal("\u001b[3A\r\u001b[Jl0\nl1\nl2\nl3", d.[1])
+
+[<Fact>]
+let ``a typed-input prompt taller than the terminal keeps its last rows, where the cursor is`` () =
+    let term, log = sizedTerm (ref 40) 4 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Enter ] [])
+    Ask.run env (framesMachine false [ lines 10 ]) |> ignore
+    Assert.Equal("\r\u001b[Jl6\nl7\nl8\nl9", (draws log).[0])
+
+[<Fact>]
+let ``a line that does not fit whole in the rows left is cut to them`` () =
+    let term, log = sizedTerm (ref 10) 3 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'a'; Key.Enter ] [])
+    Ask.run env (framesMachine true [ [ "head"; String.replicate 30 "x" ] ]) |> ignore
+    let d = draws log
+    Assert.Equal("\r\u001b[Jhead\n" + String.replicate 20 "x", d.[0])
+    Assert.StartsWith("\u001b[2A\r\u001b[J", d.[1])
+
+[<Fact>]
+let ``each redraw reads the terminal's width again`` () =
+    let width = ref 40
+    let term, log = sizedTerm width 24 (fun log -> if log.Count = 1 then width.Value <- 20)
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'a'; Key.Character 'a'; Key.Enter ] [])
+    Ask.run env (framesMachine false [ [ String.replicate 30 "x" ] ]) |> ignore
+    let d = draws log
+    // drawn at 40 columns: one row; then at 20: two rows
+    Assert.StartsWith("\r\u001b[J", d.[1])
+    Assert.StartsWith("\u001b[1A\r\u001b[J", d.[2])
+
+[<Fact>]
+let ``a select with a page taller than the terminal stays on the screen, question first`` () =
+    let term, log = sizedTerm (ref 40) 8 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Down; Key.Enter ] [])
+    let cfg = Ask.Select.config "Pick" id [ for i in 1..40 -> $"item{i}" ] |> Ask.Select.withPageSize 30
+    Assert.Equal(Ok "item2", Ask.select env cfg)
+    let first = (draws log).[0]
+    Assert.Equal(8, first.Split('\n').Length)
+    Assert.Contains("Pick", first.Split('\n').[0])
+    Assert.StartsWith("\u001b[7A\r\u001b[J", (draws log).[1])
