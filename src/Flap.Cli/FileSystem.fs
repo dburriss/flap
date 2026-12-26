@@ -42,7 +42,7 @@ type FileSystem =
 module FileSystem =
 
     // The reason alone: .NET's messages repeat the path, which is on screen already.
-    let private reason (ex: exn) : string =
+    let internal reason (ex: exn) : string =
         match ex with
         | :? UnauthorizedAccessException -> "permission denied"
         | :? FileNotFoundException

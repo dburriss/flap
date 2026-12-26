@@ -86,7 +86,76 @@ module Tty =
               ReadKey = fun () -> None
               ReadLine = readLine }
 
+    /// Ask the terminal something: send `query` with `write` and return what comes back (a character a byte), up to
+    /// where `isComplete` says the answer ends, or as much as came within `timeoutMs`. Raw mode is held meanwhile,
+    /// so the answer is neither shown nor held back until Enter, and always put back. A key pressed at that moment
+    /// arrives in the answer and is lost. Not for use while a key is awaited: both read the same terminal.
+    let ask
+        (raw: unit -> (unit -> unit))
+        (source: InputSource)
+        (write: string -> unit)
+        (timeoutMs: int)
+        (query: string)
+        (isComplete: string -> bool)
+        : string =
+        let answer = Text.StringBuilder()
+        let clock = Diagnostics.Stopwatch.StartNew()
+        let restore = raw ()
+
+        let rec read () =
+            let left = timeoutMs - int clock.ElapsedMilliseconds
+
+            if left > 0 then
+                match source.Read left with
+                | ReadResult.Data bytes ->
+                    answer.Append(Text.Encoding.Latin1.GetString bytes) |> ignore
+                    if not (isComplete (answer.ToString())) then read ()
+                | ReadResult.TimedOut
+                | ReadResult.EndOfInput -> ()
+
+        try
+            write query
+            read ()
+        finally
+            restore ()
+
+        answer.ToString()
+
     // ---- the real terminal (Unix) ------------------------------------------------------------------------
+
+    module private Native =
+        [<DllImport("libc", EntryPoint = "tcgetpgrp")>]
+        extern int tcgetpgrp(int fd)
+
+        [<DllImport("libc", EntryPoint = "getpgrp")>]
+        extern int getpgrp()
+
+    /// Whether this process is in the foreground of the terminal on stdout. The system stops a background job
+    /// (`flap ... &`) that reads from its terminal or changes its mode.
+    let private isForeground () : bool = Native.tcgetpgrp 1 = Native.getpgrp ()
+
+    /// `ask` on the controlling terminal, waiting up to a second (an answer over a slow connection takes a while,
+    /// and nearly every terminal gives one). `None` when it cannot be asked: a background job, or it cannot be
+    /// written to.
+    let askTerminal
+        (source: InputSource, raw: unit -> (unit -> unit))
+        (query: string)
+        (isComplete: string -> bool)
+        : string option =
+        try
+            if not (isForeground ()) then
+                None
+            else
+                use out = new IO.FileStream("/dev/tty", IO.FileMode.Open, IO.FileAccess.Write, IO.FileShare.ReadWrite, 1, false)
+
+                let write (text: string) =
+                    out.Write(ReadOnlySpan(Text.Encoding.ASCII.GetBytes text))
+                    out.Flush()
+
+                Some(ask raw source write 1000 query isComplete)
+        with
+        | :? IO.IOException
+        | :? UnauthorizedAccessException -> None
 
     let private gate = obj ()
 

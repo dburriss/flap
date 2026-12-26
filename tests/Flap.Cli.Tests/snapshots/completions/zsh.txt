@@ -21,6 +21,7 @@ _flap() {
         'flap,style') cmd='flap__style'; pos=0; continue ;;
         'flap,format') cmd='flap__format'; pos=0; continue ;;
         'flap,list') cmd='flap__list'; pos=0; continue ;;
+        'flap,image') cmd='flap__image'; pos=0; continue ;;
         'flap,table') cmd='flap__table'; pos=0; continue ;;
         'flap,tree') cmd='flap__tree'; pos=0; continue ;;
         'flap,bar') cmd='flap__bar'; pos=0; continue ;;
@@ -109,6 +110,12 @@ _flap() {
         'flap__list,--style') skip=1; lastopt="$w"; continue ;;
         'flap__list,--theme') skip=1; lastopt="$w"; continue ;;
         'flap__list,--width') skip=1; lastopt="$w"; continue ;;
+        'flap__image,--height') skip=1; lastopt="$w"; continue ;;
+        'flap__image,--border') skip=1; lastopt="$w"; continue ;;
+        'flap__image,--padding') skip=1; lastopt="$w"; continue ;;
+        'flap__image,--protocol') skip=1; lastopt="$w"; continue ;;
+        'flap__image,--theme') skip=1; lastopt="$w"; continue ;;
+        'flap__image,--width') skip=1; lastopt="$w"; continue ;;
         'flap__table,--sep') skip=1; lastopt="$w"; continue ;;
         'flap__table,--border') skip=1; lastopt="$w"; continue ;;
         'flap__table,--title') skip=1; lastopt="$w"; continue ;;
@@ -197,6 +204,9 @@ _flap() {
         'flap__format,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__list,--style') vals=('bullet' 'dash' 'star' 'number' 'alpha' 'roman') ;;
         'flap__list,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
+        'flap__image,--border') vals=('rounded' 'heavy' 'double' 'minimal' 'horizontal') ;;
+        'flap__image,--protocol') vals=('auto' 'kitty' 'blocks') ;;
+        'flap__image,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__table,--border') vals=('rounded' 'heavy' 'double' 'minimal' 'horizontal' 'none') ;;
         'flap__table,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__tree,--guide') vals=('unicode' 'rounded' 'heavy' 'double' 'compact' 'ascii') ;;
@@ -226,7 +236,7 @@ _flap() {
         case "$cmd" in
         'flap')
             opts=('-h' '--help' '-V' '--version' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
-            subs=('theme' 'input' 'password' 'confirm' 'toggle' 'choose' 'filter' 'file' 'write' 'panel' 'rule' 'banner' 'style' 'format' 'list' 'table' 'tree' 'bar' 'sparkline' 'calendar' 'json' 'yaml' 'markdown' 'pager' 'log' 'spin' 'progress' 'track' 'docs' 'config' 'completions')
+            subs=('theme' 'input' 'password' 'confirm' 'toggle' 'choose' 'filter' 'file' 'write' 'panel' 'rule' 'banner' 'style' 'format' 'list' 'image' 'table' 'tree' 'bar' 'sparkline' 'calendar' 'json' 'yaml' 'markdown' 'pager' 'log' 'spin' 'progress' 'track' 'docs' 'config' 'completions')
             ;;
         'flap__theme')
             opts=('-h' '--help' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
@@ -300,6 +310,10 @@ _flap() {
             ;;
         'flap__list')
             opts=('-h' '--help' '--style' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            subs=()
+            ;;
+        'flap__image')
+            opts=('-h' '--help' '--height' '--border' '--padding' '--protocol' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
         'flap__table')
@@ -399,6 +413,9 @@ _flap() {
             'flap__format,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
             'flap__list,--style') vals=('bullet' 'dash' 'star' 'number' 'alpha' 'roman') ;;
             'flap__list,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
+            'flap__image,--border') vals=('rounded' 'heavy' 'double' 'minimal' 'horizontal') ;;
+            'flap__image,--protocol') vals=('auto' 'kitty' 'blocks') ;;
+            'flap__image,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
             'flap__table,--border') vals=('rounded' 'heavy' 'double' 'minimal' 'horizontal' 'none') ;;
             'flap__table,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
             'flap__tree,--guide') vals=('unicode' 'rounded' 'heavy' 'double' 'compact' 'ascii') ;;

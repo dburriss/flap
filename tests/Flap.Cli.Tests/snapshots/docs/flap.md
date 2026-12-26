@@ -26,6 +26,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap style`](#flap-style) | Draw text in a colour and with text attributes |
 | [`flap format`](#flap-format) | Print text with Flap.Console markup, such as \[bold red\]alert\[/\] |
 | [`flap list`](#flap-list) | Draw one item per line as a list |
+| [`flap image`](#flap-image) | Draw a PNG image, with Kitty graphics where the terminal has them |
 | [`flap table`](#flap-table) | Draw CSV from stdin as a table, or pick rows with --select |
 | [`flap tree`](#flap-tree) | Draw indented lines (spaces or tabs) as a tree |
 | [`flap bar`](#flap-bar) | Draw 'label value' lines as a bar chart |
@@ -68,6 +69,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`style`](#flap-style) | Draw text in a colour and with text attributes |
 | [`format`](#flap-format) | Print text with Flap.Console markup, such as \[bold red\]alert\[/\] |
 | [`list`](#flap-list) | Draw one item per line as a list |
+| [`image`](#flap-image) | Draw a PNG image, with Kitty graphics where the terminal has them |
 | [`table`](#flap-table) | Draw CSV from stdin as a table, or pick rows with --select |
 | [`tree`](#flap-tree) | Draw indented lines (spaces or tabs) as a tree |
 | [`bar`](#flap-bar) | Draw 'label value' lines as a bar chart |
@@ -528,6 +530,32 @@ Draw one item per line as a list
 **Options:**
 
 - `--style <STYLE>` — The marker: bullet (default), dash, star, number, alpha or roman. Possible values: `bullet`, `dash`, `star`, `number`, `alpha`, `roman`.
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap image
+
+Draw a PNG image, with Kitty graphics where the terminal has them
+
+**Usage:** `flap image [OPTIONS] [<FILE>]`
+
+**Arguments:**
+
+- `<FILE>` — The PNG image (default: read it from stdin)
+
+**Options:**
+
+- `--height <N>` — The most rows the image takes, without the frame (default: what fits the screen)
+- `--border <NAME>` — Draw a frame around the image (default: none). Possible values: `rounded`, `heavy`, `double`, `minimal`, `horizontal`.
+- `--padding <N>` — Spaces on each side of the image, inside the frame (default: 0)
+- `--protocol <NAME>` — How to draw: auto (default) asks the terminal, kitty is for Kitty graphics even when they are not detected or stdout is a pipe, blocks is for half-block characters. Possible values: `auto`, `kitty`, `blocks`.
 - `-h, --help` — Print help
 
 **Inherited options:**

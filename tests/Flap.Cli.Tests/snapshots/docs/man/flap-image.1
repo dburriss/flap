@@ -1,0 +1,56 @@
+.TH "FLAP\-IMAGE" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-image \- Draw a PNG image, with Kitty graphics where the terminal has them
+.SH SYNOPSIS
+\fBflap image\fR [\fIOPTIONS\fR] [<\fIFILE\fR>]
+.SH ARGUMENTS
+.TP
+\fI<FILE>\fR
+The PNG image (default: read it from stdin)
+.SH OPTIONS
+.TP
+\fB\-\-height\fR \fI<N>\fR
+The most rows the image takes, without the frame (default: what fits the screen)
+.TP
+\fB\-\-border\fR \fI<NAME>\fR
+Draw a frame around the image (default: none) [possible values: rounded, heavy, double, minimal, horizontal]
+.TP
+\fB\-\-padding\fR \fI<N>\fR
+Spaces on each side of the image, inside the frame (default: 0)
+.TP
+\fB\-\-protocol\fR \fI<NAME>\fR
+How to draw: auto (default) asks the terminal, kitty is for Kitty graphics even when they are not detected or stdout is a pipe, blocks is for half-block characters [possible values: auto, kitty, blocks]
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

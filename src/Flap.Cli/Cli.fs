@@ -23,6 +23,7 @@ let private root (ports: Ports) (app: unit -> App) : Command =
     |> Command.subcommand (FileCmd.command ports)
     |> Command.subcommands (Write.commands ports)
     |> Command.subcommands (Text.commands ports)
+    |> Command.subcommand (ImageCmd.command ports)
     |> Command.subcommands (Data.commands ports)
     |> Command.subcommands (Highlight.commands ports)
     |> Command.subcommand (Pager.command ports)

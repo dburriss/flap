@@ -70,6 +70,10 @@ function __flap_flap_ctx
                 set cmd 'flap__list'
                 set pos 0
                 continue
+            case 'flap,image'
+                set cmd 'flap__image'
+                set pos 0
+                continue
             case 'flap,table'
                 set cmd 'flap__table'
                 set pos 0
@@ -198,6 +202,9 @@ function __flap_flap_ctx
             case 'flap__list,--style' 'flap__list,--theme' 'flap__list,--width'
                 set skip 1
                 continue
+            case 'flap__image,--height' 'flap__image,--border' 'flap__image,--padding' 'flap__image,--protocol' 'flap__image,--theme' 'flap__image,--width'
+                set skip 1
+                continue
             case 'flap__table,--sep' 'flap__table,--border' 'flap__table,--title' 'flap__table,--height' 'flap__table,--default' 'flap__table,--theme' 'flap__table,--width'
                 set skip 1
                 continue
@@ -280,6 +287,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'banner' -d 'Draw text as large
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'style' -d 'Draw text in a colour and with text attributes'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'format' -d 'Print text with Flap.Console markup, such as [bold red]alert[/]'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'list' -d 'Draw one item per line as a list'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'image' -d 'Draw a PNG image, with Kitty graphics where the terminal has them'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'table' -d 'Draw CSV from stdin as a table, or pick rows with --select'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'tree' -d 'Draw indented lines (spaces or tabs) as a tree'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'bar' -d 'Draw \'label value\' lines as a bar chart'
@@ -476,6 +484,16 @@ complete -c flap -n '__flap_flap_ctx flap__list' -l no-color -d 'Print no colour
 complete -c flap -n '__flap_flap_ctx flap__list' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
 complete -c flap -n '__flap_flap_ctx flap__list' -l width -d 'The width in columns (default: the terminal\'s)' -r
 complete -c flap -n '__flap_flap_ctx flap__list' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__image' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__image' -l height -d 'The most rows the image takes, without the frame (default: what fits the screen)' -r
+complete -c flap -n '__flap_flap_ctx flap__image' -l border -d 'Draw a frame around the image (default: none)' -r -f -a '(printf "%s\\n" "rounded" "heavy" "double" "minimal" "horizontal")'
+complete -c flap -n '__flap_flap_ctx flap__image' -l padding -d 'Spaces on each side of the image, inside the frame (default: 0)' -r
+complete -c flap -n '__flap_flap_ctx flap__image' -l protocol -d 'How to draw: auto (default) asks the terminal, kitty is for Kitty graphics even when they are not detected or stdout is a pipe, blocks is for half-block characters' -r -f -a '(printf "%s\\n" "auto" "kitty" "blocks")'
+complete -c flap -n '__flap_flap_ctx flap__image' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__image' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__image' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__image' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__image' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__table' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__table' -l tsv -d 'Fields are separated by tabs, not commas'
 complete -c flap -n '__flap_flap_ctx flap__table' -l sep -d 'The field separator (default: comma). A space or tab splits on runs of whitespace; one character may quote fields, as in CSV' -r

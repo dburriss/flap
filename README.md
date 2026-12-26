@@ -26,6 +26,7 @@ config=$(flap file /etc --glob '*.conf')
 flap confirm "Deploy to production?" --default no && ./deploy.sh
 flap spin --title "Building" -- dotnet build
 ls -l | flap table --sep ' ' --no-header
+flap image logo.png --border rounded
 ```
 
 See [Script with the `flap` command](docs/how-to/script-with-flap-cli.md) and the [`flap` command reference](docs/reference/flap-cli.md).

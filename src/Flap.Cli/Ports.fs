@@ -104,7 +104,13 @@ type Ports =
       /// files from disk; tests give their text.
       Config: unit -> Result<Loaded, string list>
       /// The directories `flap file` browses; a fixed tree in tests.
-      Files: FileSystem }
+      Files: FileSystem
+      /// All the bytes of the file at a path, or of stdin for `None` (`flap image`); `Error` with the reason when it
+      /// cannot be read.
+      ReadBytes: string option -> Result<byte[], string>
+      /// Send the terminal a query and return its answer, up to where the function says it is complete or as much as
+      /// came in time (see `Tty.ask`). `None` when there is no controlling terminal to ask.
+      AskTerminal: string -> (string -> bool) -> string option }
 
 module Ports =
 
@@ -296,6 +302,19 @@ module Ports =
         with _ ->
             None
 
+    let private readBytes (path: string option) : Result<byte[], string> =
+        try
+            match path with
+            | Some p when IO.Directory.Exists p -> Error "is a directory"
+            | Some p -> Ok(IO.File.ReadAllBytes p)
+            | None ->
+                use stdin = Console.OpenStandardInput()
+                use bytes = new IO.MemoryStream()
+                stdin.CopyTo bytes
+                Ok(bytes.ToArray())
+        with ex ->
+            Error(FileSystem.reason ex)
+
     let private readLine () : string option =
         match Console.In.ReadLine() with
         | null -> None
@@ -306,8 +325,8 @@ module Ports =
     /// (`setsid`, a daemon, most CI) `IsInputTty` is false and prompts are non-interactive. On Windows,
     /// `TerminalInput.system ()`: `Console.ReadKey` reads the console only when stdin is not redirected, so a piped
     /// stdin means no keys there yet (reading `CONIN$` is not implemented).
-    let private keys () : TerminalInput =
-        match Tty.open' () with
+    let private keys (terminal: (InputSource * (unit -> (unit -> unit))) option) : TerminalInput =
+        match terminal with
         | Some terminal -> Tty.input (Some terminal) (env "TERM") readLine
         | None when Runtime.InteropServices.RuntimeInformation.IsOSPlatform Runtime.InteropServices.OSPlatform.Windows ->
             TerminalInput.system ()
@@ -317,7 +336,8 @@ module Ports =
     /// terminal, not stdin (see `keys`).
     let system () : Ports =
         let size = Terminal.stderr ()
-        let keys = keys ()
+        let terminal = Tty.open' ()
+        let keys = keys terminal
         { Env = env
           OutTty = Terminal.isOutputTty ()
           ErrTty = Terminal.isErrorTty ()
@@ -338,4 +358,8 @@ module Ports =
           Config =
             let loaded = lazy (Settings.load readFile env (Flap.Dirs.currentOs ()))
             fun () -> loaded.Force()
-          Files = FileSystem.system (isWindows ()) }
+          Files = FileSystem.system (isWindows ())
+          ReadBytes = readBytes
+          AskTerminal =
+            fun query isComplete ->
+                terminal |> Option.bind (fun t -> Tty.askTerminal t query isComplete) }

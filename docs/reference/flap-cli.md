@@ -21,6 +21,7 @@ This page holds what the generated text cannot: the script contract, the exit co
 | File prompt | `file` | the directories; keys from the terminal (stdin is not read) | the path picked (`--multi`: one per line) |
 | Editor prompt | `write` | the editor; with `--answers-from-stdin`, all of stdin | the text |
 | Text | `panel`, `rule`, `banner`, `style`, `format`, `list` | arguments (one per line), else lines on stdin | the drawing |
+| Image | `image` | a PNG: the file named, else stdin | the drawing |
 | Data | `table`, `tree`, `bar`, `sparkline`, `calendar` | stdin (`sparkline`: arguments or stdin; `calendar`: none) | the drawing (`table --select`: the picked rows) |
 | Highlight | `json`, `yaml`, `markdown` | stdin | the text with syntax colour |
 | Log | `log` | arguments, else each line on stdin | nothing (the line is on stderr; `--stdout` moves it) |
@@ -131,6 +132,23 @@ An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Qu
 - A symlink to a directory is entered like a directory, and its paths keep the link's name. An entry that cannot be read (a broken link) is listed with the reason but cannot be picked.
 - `--default PATH` is where the cursor starts and the answer with nobody to ask. A PATH or `--default` that does not exist, or a `--default` of a kind that cannot be picked, is exit 2.
 - Control characters in a name are not drawn, but the path is printed as it is, one per line: a name with a line break takes two lines.
+
+## `image`
+
+`flap image [FILE]` draws a PNG. `--protocol` says how:
+
+| `--protocol` | Draws |
+|---|---|
+| `auto` (default) | Kitty graphics when the terminal says it has them, else half-blocks. |
+| `kitty` | [Kitty graphics](https://sw.kovidgoyal.net/kitty/graphics-protocol/), whatever was detected, also into a pipe and with `--no-color`. The terminal scales the image, at full resolution. |
+| `blocks` | Half-block characters (`▀`), two pixels in a cell, in the colours the terminal has. |
+
+- Without colour (a pipe, `NO_COLOR`, `--no-color`, `TERM=dumb`), or with `--ascii`, `auto` and `blocks` print one line, `[image: logo.png 640x480]`, without a frame.
+- `auto` asks the terminal on stdout, and waits at most a second for the answer. If none comes it goes by `KITTY_WINDOW_ID`, `TERM` (`xterm-kitty`, `xterm-ghostty`) and `TERM_PROGRAM` (`ghostty`, `WezTerm`). A key pressed at that moment is lost.
+- The terminal is not asked under `CI` or from a background job, where the variables decide, nor inside tmux, screen or Zellij, where `auto` is half-blocks. On Windows `auto` is half-blocks too.
+- The image keeps its proportions and is never drawn larger than it is. It is made smaller to fit the width (`--width`), `--height N` rows, and the screen. The answer includes the size of a cell in pixels; without it a cell counts as 8 by 16.
+- `--border NAME` draws a frame (the names of `panel`) and `--padding N` leaves N columns on each side.
+- A file that is not a PNG, is damaged or cannot be read is exit 1. With Kitty graphics only the start of the file is checked: the terminal reads the rest, and shows nothing when it is damaged.
 
 ## `log`
 

@@ -20,6 +20,7 @@ Commands:
   style        Draw text in a colour and with text attributes
   format       Print text with Flap.Console markup, such as [bold red]alert[/]
   list         Draw one item per line as a list
+  image        Draw a PNG image, with Kitty graphics where the terminal has them
   table        Draw CSV from stdin as a table, or pick rows with --select
   tree         Draw indented lines (spaces or tabs) as a tree
   bar          Draw 'label value' lines as a bar chart

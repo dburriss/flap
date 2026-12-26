@@ -148,3 +148,36 @@ let ``without a terminal there are no keys`` () =
 let ``TERM=dumb is not a terminal to ask on`` () =
     let input = Tty.input (Some(InputSource.scripted [], noRaw)) (Some "dumb") (fun () -> None)
     Assert.False input.IsInputTty
+
+// ---- asking the terminal ------------------------------------------------------------------------------------
+
+/// `Tty.ask` with these steps as the terminal: the answer, and what happened in order.
+let private asked (timeoutMs: int) (steps: ScriptStep list) : string * string list =
+    let log = Collections.Generic.List<string>()
+    let raw () =
+        log.Add "raw"
+        fun () -> log.Add "restored"
+    let answer =
+        Tty.ask raw (InputSource.scripted steps) (fun q -> log.Add("sent " + q)) timeoutMs "who?" (fun a -> a.EndsWith '!')
+    answer, List.ofSeq log
+
+[<Fact>]
+let ``an answer split over reads is read up to its end, in raw mode`` () =
+    let answer, log = asked 10000 [ bytes "it's "; bytes "me"; bytes "!"; bytes "x" ]
+    Assert.Equal("it's me!", answer)
+    Assert.Equal<string list>([ "raw"; "sent who?"; "restored" ], log)
+
+[<Fact>]
+let ``a terminal that stops answering gives what came`` () =
+    Assert.Equal(("it's", [ "raw"; "sent who?"; "restored" ]), asked 10000 [ bytes "it's"; ScriptStep.Pause; bytes " late!" ])
+    Assert.Equal("", fst (asked 10000 [ ScriptStep.Pause ]))
+    Assert.Equal("it's", fst (asked 10000 [ bytes "it's" ]))
+
+[<Fact>]
+let ``raw mode ends when asking fails`` () =
+    let mutable restored = false
+    Assert.Throws<IO.IOException>(fun () ->
+        Tty.ask (fun () -> fun () -> restored <- true) (InputSource.scripted []) (fun _ -> raise (IO.IOException())) 1000 "" (fun _ -> true)
+        |> ignore)
+    |> ignore
+    Assert.True restored

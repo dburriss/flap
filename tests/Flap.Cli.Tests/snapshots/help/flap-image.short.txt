@@ -1,0 +1,29 @@
+Draw a PNG image, with Kitty graphics where the terminal has them
+
+Usage: flap image [OPTIONS] [<FILE>]
+
+Arguments:
+  <FILE>  The PNG image (default: read it from stdin)
+
+Options:
+      --height <N>       The most rows the image takes, without the frame
+                         (default: what fits the screen)
+      --border <NAME>    Draw a frame around the image (default: none) [possible
+                         values: rounded, heavy, double, minimal, horizontal]
+      --padding <N>      Spaces on each side of the image, inside the frame
+                         (default: 0)
+      --protocol <NAME>  How to draw: auto (default) asks the terminal, kitty is
+                         for Kitty graphics even when they are not detected or
+                         stdout is a pipe, blocks is for half-block characters
+                         [possible values: auto, kitty, blocks]
+      --theme <NAME>     The colour theme of the output (env FLAP_THEME; an
+                         unknown name there is ignored) [possible values:
+                         default, cyberpunk, winter, vampire, coffee, sand,
+                         harvest, smiley]
+      --no-color         Print no colour (the same as NO_COLOR)
+      --ascii            Draw with ASCII characters only, for terminals without
+                         Unicode
+      --width <N>        The width in columns (default: the terminal's)
+      --non-interactive  Never wait for input: use each prompt's --default, or
+                         exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help             Print help (see more with '--help')

@@ -40,7 +40,13 @@ type World =
       /// The working directory `flap file` starts in.
       Cwd: string
       /// The directories `flap file` can browse, by absolute path: their entries, or why they cannot be read.
-      Tree: Map<string, Result<Entry list, string>> }
+      Tree: Map<string, Result<Entry list, string>>
+      /// The files `Ports.ReadBytes` finds, by path.
+      Binary: Map<string, byte[]>
+      /// What `Ports.ReadBytes` reads from stdin.
+      StdinBytes: byte[]
+      /// The terminal's answer to `Ports.AskTerminal`, given the query; `None` when it cannot be asked.
+      Answer: string -> string option }
 
 /// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
 let world : World =
@@ -60,7 +66,10 @@ let world : World =
       Files = []
       Screen = None
       Cwd = "/work"
-      Tree = Map.empty }
+      Tree = Map.empty
+      Binary = Map.empty
+      StdinBytes = [||]
+      Answer = fun _ -> None }
 
 let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
 
@@ -156,7 +165,16 @@ let ports (w: World) : Ports =
       Config =
         let files = Map.ofList w.Files
         fun () -> Settings.load (fun path -> Map.tryFind path files) (fun name -> Map.tryFind name vars) Os.Linux
-      Files = fileSystem w }
+      Files = fileSystem w
+      ReadBytes =
+        fun path ->
+            match path with
+            | None -> Ok w.StdinBytes
+            | Some p ->
+                match Map.tryFind p w.Binary with
+                | Some b -> Ok b
+                | None -> Error "not found"
+      AskTerminal = fun query _ -> w.Answer query }
 
 /// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
 let options (w: World) : CliOptions =

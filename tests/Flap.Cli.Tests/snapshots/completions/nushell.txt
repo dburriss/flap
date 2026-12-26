@@ -291,6 +291,24 @@ export extern "flap list" [
     ...text: string # The text, one argument per line (default: the lines on stdin)
 ]
 
+def "nu-complete flap image border" [] { [ "rounded" "heavy" "double" "minimal" "horizontal" ] }
+def "nu-complete flap image protocol" [] { [ "auto" "kitty" "blocks" ] }
+def "nu-complete flap image theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Draw a PNG image, with Kitty graphics where the terminal has them
+export extern "flap image" [
+    --help (-h) # Print help (see more with '--help')
+    --height: string # The most rows the image takes, without the frame (default: what fits the screen)
+    --border: string@"nu-complete flap image border" # Draw a frame around the image (default: none)
+    --padding: string # Spaces on each side of the image, inside the frame (default: 0)
+    --protocol: string@"nu-complete flap image protocol" # How to draw: auto (default) asks the terminal, kitty is for Kitty graphics even when they are not detected or stdout is a pipe, blocks is for half-block characters
+    --theme: string@"nu-complete flap image theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    file?: string # The PNG image (default: read it from stdin)
+]
+
 def "nu-complete flap table border" [] { [ "rounded" "heavy" "double" "minimal" "horizontal" "none" ] }
 def "nu-complete flap table theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # Draw CSV from stdin as a table, or pick rows with --select

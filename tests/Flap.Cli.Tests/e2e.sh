@@ -176,6 +176,21 @@ for mode in devnull setsid ci nonint; do
   run_mode $mode file --default tree/a.txt --fail-if-no-tty </dev/null >/dev/null 2>&1; check "[$mode] file --fail-if-no-tty -> 3" 3 $?
 done
 
+# ---------------------------------------------------------------- image
+python3 - <<'PY'
+import struct, zlib
+def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+rows = b''.join(b'\0' + bytes([200, y * 8, 0]) * 32 for y in range(32))
+open('pic.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 32, 32, 8, 2, 0, 0, 0))
+                            + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+PY
+out=$("$FLAP" image pic.png </dev/null); check "image into a pipe" 0 $? "$out" "^\[image: pic\.png 32x32\]$"
+out=$("$FLAP" image <pic.png); check "image from stdin" 0 $? "$out" "^\[image: 32x32\]$"
+out=$(FORCE_COLOR=3 "$FLAP" image pic.png --border rounded </dev/null); check "image in half-blocks" 0 $? "$out" "38;2;200;.*▀"
+out=$("$FLAP" image pic.png --protocol kitty </dev/null); check "image --protocol kitty" 0 $? "$out" "_Ga=T,f=100,t=d,C=1,c=4,r=2,q=2,m=0;iVBOR"
+out=$("$FLAP" image no.png 2>&1 </dev/null); check "image: missing file -> 1" 1 $? "$out" "^error: no\.png: not found$"
+out=$(echo hello | "$FLAP" image 2>&1); check "image: not a PNG -> 1" 1 $? "$out" "not a PNG image"
+
 echo
 echo "passed $pass, failed $fail"
 [[ $fail -eq 0 ]]

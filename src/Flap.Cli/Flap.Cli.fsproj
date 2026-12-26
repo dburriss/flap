@@ -58,6 +58,11 @@ Activity commands: `flap progress` draws a bar on stderr from the lines on stdin
     <Compile Include="FileSystem.fs" />
     <Compile Include="Ports.fs" />
     <Compile Include="Env.fs" />
+    <Compile Include="Image/Bitmap.fs" />
+    <Compile Include="Image/Png.fs" />
+    <Compile Include="Image/Graphics.fs" />
+    <Compile Include="Image/Kitty.fs" />
+    <Compile Include="Image/Blocks.fs" />
     <Compile Include="Meta/Theme.fs" />
     <Compile Include="Meta/Docs.fs" />
     <Compile Include="Meta/Config.fs" />
@@ -67,6 +72,7 @@ Activity commands: `flap progress` draws a bar on stderr from the lines on stdin
     <Compile Include="Prompts/File.fs" />
     <Compile Include="Prompts/Write.fs" />
     <Compile Include="Display/Text.fs" />
+    <Compile Include="Display/Image.fs" />
     <Compile Include="Display/DataInput.fs" />
     <Compile Include="Display/Data.fs" />
     <Compile Include="Display/Highlight.fs" />

@@ -147,6 +147,18 @@ done | flap progress --title converting
 
 Both draw only when stderr is a terminal that can redraw. In a log (or under `CI`) `progress` shows nothing and `track` is a plain copy, so the same script is clean there.
 
+## Show an image
+
+`flap image` draws a PNG: with Kitty graphics in terminals that have them (Kitty, Ghostty, WezTerm), and in coloured half-block characters elsewhere.
+
+```sh
+flap image logo.png
+flap image logo.png --height 10 --border rounded --padding 2
+curl -s https://example.com/chart.png | flap image
+```
+
+In a log or a pipe it prints `[image: logo.png 640x480]` instead. If the terminal is not recognised, add `--protocol kitty`. For other formats convert first: `magick photo.jpg png:- | flap image`.
+
 ## Log what a script is doing
 
 `flap log` writes levelled lines to stderr, coloured on a terminal and plain in a log file:
