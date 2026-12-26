@@ -430,6 +430,64 @@ module Width =
 
         String.concat "" parts
 
+    /// The part of the text in the columns from `start` (zero-based) for `width` columns: for scrolling a long
+    /// line sideways. Cut between grapheme clusters; a wide cluster (CJK, an emoji) that only half fits at either
+    /// edge becomes a space, so the result is never wider than `width`. Colour and hyperlink escapes are all kept,
+    /// also those before `start` and after the end, so a style or link opened before the cut still applies and
+    /// one closed after it is still closed. An image (DCS, APC, SOS, PM) is kept only when it starts inside the
+    /// columns. A negative `start` counts as 0; a `width` under 1, or a `start` past the end, gives "". Tabs are
+    /// zero width here: expand them first (`expandTabs`).
+    let sliceColumns (start: int) (width: int) (s: string) : string =
+        let start = max 0 start
+        let stop = start + width
+
+        if width < 1 || display s <= start then
+            ""
+        else
+            let sb = System.Text.StringBuilder()
+            let mutable col = 0
+
+            for t in tokenise s do
+                match t with
+                | Escape e ->
+                    let image = e.Length >= 2 && isStringIntroducer e.[1]
+
+                    if not image || (col >= start && col < stop) then
+                        sb.Append e |> ignore
+                | Glyph(text, w) ->
+                    if col >= start && col + w <= stop && (w > 0 || col < stop) then
+                        sb.Append text |> ignore
+                    elif col < stop && col + w > start then
+                        sb.Append(String.replicate (min (col + w) stop - max col start) " ") |> ignore
+
+                    col <- col + w
+
+            sb.ToString()
+
+    /// Tabs replaced by spaces up to the next tab stop, every `tabWidth` columns (a `tabWidth` under 1 counts as
+    /// 1). Columns are display columns, so wide characters count two and escapes nothing; a line break starts the
+    /// count again. Text with no tab is returned as it is.
+    let expandTabs (tabWidth: int) (s: string) : string =
+        if s.IndexOf '\t' < 0 then
+            s
+        else
+            let tabWidth = max 1 tabWidth
+            let sb = System.Text.StringBuilder()
+            let mutable col = 0
+
+            for t in tokenise s do
+                match t with
+                | Escape e -> sb.Append e |> ignore
+                | Glyph("\t", _) ->
+                    let n = tabWidth - col % tabWidth
+                    sb.Append(String.replicate n " ") |> ignore
+                    col <- col + n
+                | Glyph(text, w) ->
+                    sb.Append text |> ignore
+                    col <- if text.IndexOf '\n' >= 0 then 0 else col + w
+
+            sb.ToString()
+
     /// The text without its last grapheme cluster (a whole emoji sequence, a letter and its marks): what
     /// Backspace should delete. The empty string for the empty string.
     let dropLastGrapheme (s: string) : string =

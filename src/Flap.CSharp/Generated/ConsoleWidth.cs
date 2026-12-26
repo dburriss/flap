@@ -44,6 +44,14 @@ public static partial class ConsoleWidth
         global::Flap.Console.Width.dropLastGrapheme(s);
 
     /// <summary>
+    /// Tabs replaced by spaces up to the next tab stop, every <c>tabWidth</c> columns (a <c>tabWidth</c> under 1 counts as
+    /// 1). Columns are display columns, so wide characters count two and escapes nothing; a line break starts the
+    /// count again. Text with no tab is returned as it is.
+    /// </summary>
+    public static string ExpandTabs(int tabWidth, string s) =>
+        global::Flap.Console.Width.expandTabs(tabWidth, s);
+
+    /// <summary>
     /// Split text into extended grapheme clusters (UAX #29), as strings. An ANSI escape sequence is returned
     /// whole, as an element of its own, and is never split. <c>String.concat &quot;&quot; (Width.graphemes s) = s</c>.
     /// </summary>
@@ -59,6 +67,18 @@ public static partial class ConsoleWidth
     /// </summary>
     public static string Pad(global::Flap.Console.Align align, int width, string s) =>
         global::Flap.Console.Width.pad(align, width, s);
+
+    /// <summary>
+    /// The part of the text in the columns from <c>start</c> (zero-based) for <c>width</c> columns: for scrolling a long
+    /// line sideways. Cut between grapheme clusters; a wide cluster (CJK, an emoji) that only half fits at either
+    /// edge becomes a space, so the result is never wider than <c>width</c>. Colour and hyperlink escapes are all kept,
+    /// also those before <c>start</c> and after the end, so a style or link opened before the cut still applies and
+    /// one closed after it is still closed. An image (DCS, APC, SOS, PM) is kept only when it starts inside the
+    /// columns. A negative <c>start</c> counts as 0; a <c>width</c> under 1, or a <c>start</c> past the end, gives &quot;&quot;. Tabs are
+    /// zero width here: expand them first (<c>ExpandTabs</c>).
+    /// </summary>
+    public static string SliceColumns(int start, int width, string s) =>
+        global::Flap.Console.Width.sliceColumns(start, width, s);
 
     /// <summary>
     /// Remove ANSI escape sequences, leaving only the visible text.

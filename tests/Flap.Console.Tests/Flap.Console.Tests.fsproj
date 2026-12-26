@@ -22,6 +22,7 @@
     <Compile Include="WidthTests.fs" />
     <Compile Include="WidthClusterTests.fs" />
     <Compile Include="WidthCallersTests.fs" />
+    <Compile Include="WidthSliceTests.fs" />
     <Compile Include="TableTests.fs" />
     <Compile Include="TableBorderTests.fs" />
     <Compile Include="TableStyleTests.fs" />

@@ -535,6 +535,8 @@ ANSI-aware display widths. Escape sequences and combining marks count as 0 colum
 | `Width.graphemes s` | `string list` | The grapheme clusters of the text; escape sequences come back whole |
 | `Width.displayAmbiguous wide s` / `Width.ambiguousWide` | `int` / `bool` | Measure with East Asian Ambiguous characters one or two columns wide; the setting (also `FLAP_AMBIGUOUS_WIDE=1`) for `display` |
 | `Width.takeColumns n s` / `Width.takeEndColumns n s` | `string` | The start / end of the text that fits in `n` columns, cut between clusters |
+| `Width.sliceColumns start n s` | `string` | The `n` columns from `start` (scrolling sideways): colour and link escapes kept, half a wide character at either edge becomes a space |
+| `Width.expandTabs tabWidth s` | `string` | Tabs to spaces up to the next tab stop, counting display columns |
 | `Width.dropLastGrapheme s` | `string` | The text without its last cluster (what Backspace deletes) |
 | `Width.stripAnsi s` | `string` | Removes escape sequences |
 | `Width.truncate max s` | `string` | At most `max` columns, ending in `…` if cut; keeps escapes and trailing resets |
