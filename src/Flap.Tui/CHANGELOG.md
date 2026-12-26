@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The sideways mouse wheel is decoded: `MouseAction.WheelLeft` and `WheelRight` (SGR buttons 66 and 67), with `Testing.wheelLeft` and `wheelRight`. A `match` on `MouseAction` with no wildcard needs the two new cases.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

@@ -29,6 +29,14 @@ module Testing =
     let wheelUp (column: int) (row: int) : Input<'msg> =
         Input.Event(Event.Mouse(MouseEvent.wheel MouseAction.WheelUp column row))
 
+    /// An input for the wheel tilted left at `column` and `row`.
+    let wheelLeft (column: int) (row: int) : Input<'msg> =
+        Input.Event(Event.Mouse(MouseEvent.wheel MouseAction.WheelLeft column row))
+
+    /// An input for the wheel tilted right at `column` and `row`.
+    let wheelRight (column: int) (row: int) : Input<'msg> =
+        Input.Event(Event.Mouse(MouseEvent.wheel MouseAction.WheelRight column row))
+
     /// The lines of a frame as the screen shows them: escape sequences (styles) removed.
     let lines (frame: Frame) : string list = frame.Lines |> List.map Width.stripAnsi
 

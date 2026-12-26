@@ -50,6 +50,8 @@ let showMouse (m: MouseEvent) : string =
         | MouseAction.Release b -> "release-" + button b
         | MouseAction.WheelUp -> "wheel-up"
         | MouseAction.WheelDown -> "wheel-down"
+        | MouseAction.WheelLeft -> "wheel-left"
+        | MouseAction.WheelRight -> "wheel-right"
 
     (if m.Ctrl then "Ctrl+" else "")
     + (if m.Alt then "Alt+" else "")

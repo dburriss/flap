@@ -17,6 +17,9 @@ let private sgr (b: int) (x: int) (y: int) (final: char) = sprintf "\u001b[<%d;%
 [<InlineData(2, 'm', "release-right@0,0")>]
 [<InlineData(64, 'M', "wheel-up@0,0")>]
 [<InlineData(65, 'M', "wheel-down@0,0")>]
+[<InlineData(66, 'M', "wheel-left@0,0")>]
+[<InlineData(67, 'M', "wheel-right@0,0")>]
+[<InlineData(70, 'M', "Shift+wheel-left@0,0")>]
 [<InlineData(4, 'M', "Shift+press-left@0,0")>]
 [<InlineData(8, 'M', "Alt+press-left@0,0")>]
 [<InlineData(16, 'M', "Ctrl+press-left@0,0")>]
@@ -38,15 +41,14 @@ let ``positions are zero-based, and large ones are kept`` () =
 [<InlineData(32)>] // motion with the left button down
 [<InlineData(35)>] // motion, no button
 [<InlineData(3)>] // no button
-[<InlineData(66)>] // sideways wheel
-[<InlineData(67)>]
 [<InlineData(128)>] // an unknown bit
-let ``motion, the sideways wheel and unknown codes are dropped whole`` (code: int) =
+let ``motion and unknown codes are dropped whole`` (code: int) =
     Assert.Equal("j", decodeText (sgr code 5 5 'M' + "j"))
 
 [<Fact>]
 let ``a wheel release is dropped`` () =
     Assert.Equal("j", decodeText (sgr 64 5 5 'm' + "j"))
+    Assert.Equal("j", decodeText (sgr 66 5 5 'm' + "j"))
 
 [<Theory>]
 [<InlineData("\u001b[<0;10Mj")>] // two numbers

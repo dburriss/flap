@@ -79,9 +79,9 @@ A terminal cannot report every combination. The decoder produces Ctrl with a let
 
 ### Mouse
 
-Mouse reports are off by default (`Options.Mouse = MouseMode.Off`), so the terminal keeps its own wheel and text selection. `MouseMode.Buttons` asks for press, release and wheel in the SGR form. It works only in the alternate screen; inline it is ignored. Motion and drag reports and the sideways wheel are not decoded.
+Mouse reports are off by default (`Options.Mouse = MouseMode.Off`), so the terminal keeps its own wheel and text selection. `MouseMode.Buttons` asks for press, release and wheel in the SGR form. It works only in the alternate screen; inline it is ignored. Motion and drag reports are not decoded.
 
-`MouseEvent` is `{ Action; Column; Row; Shift; Alt; Ctrl }`, with zero-based cells from the top-left of the screen. `MouseAction` is `Press of MouseButton`, `Release of MouseButton`, `WheelUp` and `WheelDown`; `MouseButton` is `Left`, `Middle` or `Right`.
+`MouseEvent` is `{ Action; Column; Row; Shift; Alt; Ctrl }`, with zero-based cells from the top-left of the screen. `MouseAction` is `Press of MouseButton`, `Release of MouseButton`, `WheelUp`, `WheelDown`, `WheelLeft` and `WheelRight` (the sideways wheel, SGR buttons 66 and 67; many mice send none, so a sideways scroller also takes Shift with the wheel up and down); `MouseButton` is `Left`, `Middle` or `Right`.
 
 | Function | Result |
 |---|---|
@@ -531,7 +531,7 @@ A program is pure, so it is tested without a terminal.
 |---|---|
 | `Testing.press code` / `key c` | An input for a key with no modifiers / for one character |
 | `Testing.typed text` | An input for each character, as if typed |
-| `Testing.click column row` / `wheelDown` / `wheelUp` | A left click, or a wheel turn, at that cell |
+| `Testing.click column row` / `wheelDown` / `wheelUp` / `wheelLeft` / `wheelRight` | A left click, or a wheel turn, at that cell |
 | `Testing.lines frame` / `text frame` | The frame as the screen shows it (styles removed), as lines or as one string |
 | `Testing.frameText frame` | The frame for a snapshot: each line between `|` bars so trailing spaces show (escape sequences kept), then `cursor row,column` or `no cursor` |
 | `Testing.find needle frame` | The `(column, row)` of the first appearance of `needle` (wide characters count 2, escape sequences 0), or `None` |

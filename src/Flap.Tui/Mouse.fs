@@ -10,7 +10,7 @@ type MouseButton =
     | Right
 
 /// What happened to the mouse. Only what a program that asked for `MouseMode.Buttons` is told: motion and drag
-/// reports (which need `?1002` or `?1003`) and the sideways wheel are not decoded.
+/// reports (which need `?1002` or `?1003`) are not decoded.
 [<RequireQualifiedAccess>]
 type MouseAction =
     /// A button went down.
@@ -21,6 +21,11 @@ type MouseAction =
     | WheelUp
     /// The wheel turned toward the user (scroll down).
     | WheelDown
+    /// The wheel tilted or swiped left (scroll left; SGR button 66). Many mice and terminals send none: a parent
+    /// that scrolls sideways can also take Shift with `WheelUp` and `WheelDown`.
+    | WheelLeft
+    /// The wheel tilted or swiped right (scroll right; SGR button 67).
+    | WheelRight
 
 /// Whether a program asks the terminal for mouse reports.
 [<RequireQualifiedAccess>]

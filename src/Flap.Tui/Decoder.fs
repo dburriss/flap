@@ -32,7 +32,7 @@ type Decoder =
 /// - A sequence that is well formed but not known is dropped whole. A malformed one is dropped up to the byte that
 ///   broke it, which is then read as the next key. Invalid UTF-8 bytes are dropped (a `U+FFFD` in a paste).
 /// - SGR mouse reports (`ESC [ < b ; x ; y M` or `m`) are `Event.Mouse`: press and release of the left, middle and
-///   right buttons, wheel up and down, with Shift, Alt and Ctrl, at zero-based cells. Motion, the sideways wheel and
+///   right buttons, the wheel up, down, left and right, with Shift, Alt and Ctrl, at zero-based cells. Motion and
 ///   malformed reports are dropped whole. The terminal sends them only when asked (`Options.Mouse`).
 /// - Not decoded, and dropped: the legacy X10 mouse form, focus events, device replies and the Kitty keyboard protocol.
 [<RequireQualifiedAccess>]
@@ -237,7 +237,7 @@ module Decoder =
         | _ -> None
 
     /// The mouse event of an SGR report's three numbers (`b ; x ; y`) and its final byte (`M` press or motion, `m`
-    /// release), or `None` for what is not reported: motion, the sideways wheel, "no button", a wheel release, an
+    /// release), or `None` for what is not reported: motion, "no button", a wheel release, an
     /// unknown bit, and a position that is not a positive number below the clamp of `numbers`.
     let private sgrMouse (final: char) (ps: int list) : Event option =
         match ps with
@@ -252,6 +252,8 @@ module Decoder =
                     match low, final with
                     | 0, 'M' -> Some MouseAction.WheelUp
                     | 1, 'M' -> Some MouseAction.WheelDown
+                    | 2, 'M' -> Some MouseAction.WheelLeft
+                    | 3, 'M' -> Some MouseAction.WheelRight
                     | _ -> None
                 else
                     let button =
