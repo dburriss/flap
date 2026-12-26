@@ -2,6 +2,7 @@ namespace Flap.Cli
 
 open System
 open Flap.Console
+open Flap.Tui
 
 /// Where a launched program's stdout or stderr goes.
 type Sink =
@@ -66,6 +67,10 @@ type Ports =
       ReadLine: unit -> string option
       /// Where prompt keys come from. Its `IsInputTty` says whether there is a terminal to read keys from.
       Keys: TerminalInput
+      /// A host for a full-screen view (`flap pager`) that draws on the terminal given and reads keys from the
+      /// controlling terminal, so stdin can carry the data; `None` when there is no controlling terminal. The real
+      /// one is `Host.controlling`; tests script the keys.
+      FullScreen: Terminal -> Host option
       /// The terminal's width in columns, when `--width` does not say.
       Width: unit -> int
       /// The terminal's height in rows.
@@ -114,8 +119,9 @@ module Ports =
         | null -> None
         | v -> Some v
 
-    /// Whether a program started by `Ports.Spawn` is running: `Program.fs`'s Ctrl+C handler then leaves the
-    /// interrupt to the launcher (which passes it on and lets the command finish) instead of exiting.
+    /// Whether a program started by `Ports.Spawn` is running, or a full-screen view: `Program.fs`'s Ctrl+C handler
+    /// then leaves the interrupt to the launcher (which passes it on and lets the command finish), or to the view's
+    /// loop (which hands the screen back), instead of exiting.
     module Child =
         let private running = ref 0
 
@@ -316,6 +322,7 @@ module Ports =
           StdinTty = Terminal.isInputTty ()
           ReadLine = readLine
           Keys = keys
+          FullScreen = Host.controlling
           Width = size.Width
           Height = size.Height
           Now = fun () -> DateTime.Now

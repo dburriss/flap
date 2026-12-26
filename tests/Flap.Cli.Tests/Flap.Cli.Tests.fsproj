@@ -26,6 +26,7 @@
     <Compile Include="TableSelectTests.fs" />
     <Compile Include="LogTests.fs" />
     <Compile Include="HighlightTests.fs" />
+    <Compile Include="PagerTests.fs" />
     <Compile Include="GenerateTests.fs" />
     <Compile Include="SpinTests.fs" />
     <Compile Include="ProgressTests.fs" />

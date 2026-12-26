@@ -68,6 +68,7 @@ Activity commands: `flap progress` draws a bar on stderr from the lines on stdin
     <Compile Include="Display/DataInput.fs" />
     <Compile Include="Display/Data.fs" />
     <Compile Include="Display/Highlight.fs" />
+    <Compile Include="Display/Pager.fs" />
     <Compile Include="Display/Log.fs" />
     <Compile Include="Activity/Spin.fs" />
     <Compile Include="Activity/Progress.fs" />

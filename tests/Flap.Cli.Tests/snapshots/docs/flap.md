@@ -33,6 +33,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap json`](#flap-json) | Print JSON from stdin, highlighted |
 | [`flap yaml`](#flap-yaml) | Print YAML from stdin, highlighted |
 | [`flap markdown`](#flap-markdown) | Print Markdown from stdin, highlighted |
+| [`flap pager`](#flap-pager) | Page through text: scroll, scroll sideways and search |
 | [`flap log`](#flap-log) | Print a log line at a level, coloured, or as logfmt or JSON |
 | [`flap spin`](#flap-spin) | Run a command under a spinner; its output and exit code are flap's |
 | [`flap progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
@@ -73,6 +74,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`json`](#flap-json) | Print JSON from stdin, highlighted |
 | [`yaml`](#flap-yaml) | Print YAML from stdin, highlighted |
 | [`markdown`](#flap-markdown) | Print Markdown from stdin, highlighted |
+| [`pager`](#flap-pager) | Page through text: scroll, scroll sideways and search |
 | [`log`](#flap-log) | Print a log line at a level, coloured, or as logfmt or JSON |
 | [`spin`](#flap-spin) | Run a command under a spinner; its output and exit code are flap's |
 | [`progress`](#flap-progress) | Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%) |
@@ -665,6 +667,33 @@ Print Markdown from stdin, highlighted
 
 **Options:**
 
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap pager
+
+Page through text: scroll, scroll sideways and search
+
+Shows the text full screen, reading keys from the terminal, so it can be piped in. Arrows, PgUp/PgDn, Home/End and h/j/k/l scroll; / searches, n and N go to the next and previous match; q quits. Long lines scroll sideways unless --wrap is given. When stdout is not a terminal, the text is printed as it is.
+
+**Usage:** `flap pager [OPTIONS] [<TEXT>]...`
+
+**Arguments:**
+
+- `<TEXT>...` — The text, one argument per line (default: the lines on stdin)
+
+**Options:**
+
+- `--wrap` — Wrap long lines instead of scrolling sideways
+- `-n, --line-numbers` — Number the lines
+- `--search <PATTERN>` — Start at the first match of PATTERN (case is ignored unless it has a capital letter)
 - `-h, --help` — Print help
 
 **Inherited options:**

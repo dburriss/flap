@@ -380,6 +380,21 @@ export extern "flap markdown" [
     --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
 ]
 
+def "nu-complete flap pager theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Page through text: scroll, scroll sideways and search
+export extern "flap pager" [
+    --help (-h) # Print help (see more with '--help')
+    --wrap # Wrap long lines instead of scrolling sideways
+    --line-numbers (-n) # Number the lines
+    --search: string # Start at the first match of PATTERN (case is ignored unless it has a capital letter)
+    --theme: string@"nu-complete flap pager theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    ...text: string # The text, one argument per line (default: the lines on stdin)
+]
+
 def "nu-complete flap log level" [] { [ "debug" "info" "warn" "error" "fatal" ] }
 def "nu-complete flap log format" [] { [ "text" "logfmt" "json" ] }
 def "nu-complete flap log min-level" [] { [ "debug" "info" "warn" "error" "fatal" ] }

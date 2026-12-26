@@ -98,6 +98,10 @@ function __flap_flap_ctx
                 set cmd 'flap__markdown'
                 set pos 0
                 continue
+            case 'flap,pager'
+                set cmd 'flap__pager'
+                set pos 0
+                continue
             case 'flap,log'
                 set cmd 'flap__log'
                 set pos 0
@@ -211,6 +215,9 @@ function __flap_flap_ctx
             case 'flap__markdown,--theme' 'flap__markdown,--width'
                 set skip 1
                 continue
+            case 'flap__pager,--search' 'flap__pager,--theme' 'flap__pager,--width'
+                set skip 1
+                continue
             case 'flap__log,-l' 'flap__log,--level' 'flap__log,--prefix' 'flap__log,-f' 'flap__log,--field' 'flap__log,--time-format' 'flap__log,--format' 'flap__log,--min-level' 'flap__log,--theme' 'flap__log,--width'
                 set skip 1
                 continue
@@ -273,6 +280,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'calendar' -d 'Draw a month, ma
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'json' -d 'Print JSON from stdin, highlighted'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'yaml' -d 'Print YAML from stdin, highlighted'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'markdown' -d 'Print Markdown from stdin, highlighted'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'pager' -d 'Page through text: scroll, scroll sideways and search'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'log' -d 'Print a log line at a level, coloured, or as logfmt or JSON'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'spin' -d 'Run a command under a spinner; its output and exit code are flap\'s'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'progress' -d 'Draw a progress bar from the lines on stdin (N/TOTAL, N, or 42%)'
@@ -508,6 +516,15 @@ complete -c flap -n '__flap_flap_ctx flap__markdown' -l no-color -d 'Print no co
 complete -c flap -n '__flap_flap_ctx flap__markdown' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
 complete -c flap -n '__flap_flap_ctx flap__markdown' -l width -d 'The width in columns (default: the terminal\'s)' -r
 complete -c flap -n '__flap_flap_ctx flap__markdown' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__pager' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__pager' -l wrap -d 'Wrap long lines instead of scrolling sideways'
+complete -c flap -n '__flap_flap_ctx flap__pager' -s n -l line-numbers -d 'Number the lines'
+complete -c flap -n '__flap_flap_ctx flap__pager' -l search -d 'Start at the first match of PATTERN (case is ignored unless it has a capital letter)' -r
+complete -c flap -n '__flap_flap_ctx flap__pager' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__pager' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__pager' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__pager' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__pager' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
 complete -c flap -n '__flap_flap_ctx flap__log' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__log' -s l -l level -d 'The level of the line; fatal exits 1 after logging' -r -f -a '(printf "%s\\n" "debug" "info" "warn" "error" "fatal")'
 complete -c flap -n '__flap_flap_ctx flap__log' -l prefix -d 'A prefix before the message, such as the script\'s name' -r

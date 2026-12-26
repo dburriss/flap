@@ -28,6 +28,7 @@ _flap() {
         'flap,json') cmd='flap__json'; pos=0; continue ;;
         'flap,yaml') cmd='flap__yaml'; pos=0; continue ;;
         'flap,markdown') cmd='flap__markdown'; pos=0; continue ;;
+        'flap,pager') cmd='flap__pager'; pos=0; continue ;;
         'flap,log') cmd='flap__log'; pos=0; continue ;;
         'flap,spin') cmd='flap__spin'; pos=0; continue ;;
         'flap,progress') cmd='flap__progress'; pos=0; continue ;;
@@ -128,6 +129,9 @@ _flap() {
         'flap__yaml,--width') skip=1; lastopt="$w"; continue ;;
         'flap__markdown,--theme') skip=1; lastopt="$w"; continue ;;
         'flap__markdown,--width') skip=1; lastopt="$w"; continue ;;
+        'flap__pager,--search') skip=1; lastopt="$w"; continue ;;
+        'flap__pager,--theme') skip=1; lastopt="$w"; continue ;;
+        'flap__pager,--width') skip=1; lastopt="$w"; continue ;;
         'flap__log,-l'|'flap__log,--level') skip=1; lastopt="$w"; continue ;;
         'flap__log,--prefix') skip=1; lastopt="$w"; continue ;;
         'flap__log,-f'|'flap__log,--field') skip=1; lastopt="$w"; continue ;;
@@ -195,6 +199,7 @@ _flap() {
         'flap__json,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__yaml,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__markdown,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
+        'flap__pager,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
         'flap__log,-l'|'flap__log,--level') vals=('debug' 'info' 'warn' 'error' 'fatal') ;;
         'flap__log,--format') vals=('text' 'logfmt' 'json') ;;
         'flap__log,--min-level') vals=('debug' 'info' 'warn' 'error' 'fatal') ;;
@@ -212,7 +217,7 @@ _flap() {
         case "$cmd" in
         'flap')
             opts=('-h' '--help' '-V' '--version' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
-            subs=('theme' 'input' 'password' 'confirm' 'toggle' 'choose' 'filter' 'write' 'panel' 'rule' 'banner' 'style' 'format' 'list' 'table' 'tree' 'bar' 'sparkline' 'calendar' 'json' 'yaml' 'markdown' 'log' 'spin' 'progress' 'track' 'docs' 'config' 'completions')
+            subs=('theme' 'input' 'password' 'confirm' 'toggle' 'choose' 'filter' 'write' 'panel' 'rule' 'banner' 'style' 'format' 'list' 'table' 'tree' 'bar' 'sparkline' 'calendar' 'json' 'yaml' 'markdown' 'pager' 'log' 'spin' 'progress' 'track' 'docs' 'config' 'completions')
             ;;
         'flap__theme')
             opts=('-h' '--help' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
@@ -313,6 +318,10 @@ _flap() {
             opts=('-h' '--help' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
             ;;
+        'flap__pager')
+            opts=('-h' '--help' '--wrap' '-n' '--line-numbers' '--search' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
+            subs=()
+            ;;
         'flap__log')
             opts=('-h' '--help' '-l' '--level' '--prefix' '-f' '--field' '--time' '--time-format' '--format' '--min-level' '--stdout' '--theme' '--no-color' '--ascii' '--width' '--non-interactive')
             subs=()
@@ -383,6 +392,7 @@ _flap() {
             'flap__json,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
             'flap__yaml,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
             'flap__markdown,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
+            'flap__pager,--theme') vals=('default' 'cyberpunk' 'winter' 'vampire' 'coffee' 'sand' 'harvest' 'smiley') ;;
             'flap__log,-l'|'flap__log,--level') vals=('debug' 'info' 'warn' 'error' 'fatal') ;;
             'flap__log,--format') vals=('text' 'logfmt' 'json') ;;
             'flap__log,--min-level') vals=('debug' 'info' 'warn' 'error' 'fatal') ;;

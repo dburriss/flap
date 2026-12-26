@@ -1,0 +1,26 @@
+Shows the text full screen, reading keys from the terminal, so it can be piped
+in. Arrows, PgUp/PgDn, Home/End and h/j/k/l scroll; / searches, n and N go to
+the next and previous match; q quits. Long lines scroll sideways unless --wrap
+is given. When stdout is not a terminal, the text is printed as it is.
+
+Usage: flap pager [OPTIONS] [<TEXT>]...
+
+Arguments:
+  <TEXT>...  The text, one argument per line (default: the lines on stdin)
+
+Options:
+      --wrap              Wrap long lines instead of scrolling sideways
+  -n, --line-numbers      Number the lines
+      --search <PATTERN>  Start at the first match of PATTERN (case is ignored
+                          unless it has a capital letter)
+      --theme <NAME>      The colour theme of the output (env FLAP_THEME; an
+                          unknown name there is ignored) [possible values:
+                          default, cyberpunk, winter, vampire, coffee, sand,
+                          harvest, smiley]
+      --no-color          Print no colour (the same as NO_COLOR)
+      --ascii             Draw with ASCII characters only, for terminals without
+                          Unicode
+      --width <N>         The width in columns (default: the terminal's)
+      --non-interactive   Never wait for input: use each prompt's --default, or
+                          exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+  -h, --help              Print help (see a summary with '-h')

@@ -33,7 +33,10 @@ type World =
       /// Whether a Ctrl+C arrived as stdin ended: what `Ports.Interrupted` returns.
       Interrupted: bool
       /// The files there are, by path, with their text: what the config search finds (Linux paths).
-      Files: (string * string) list }
+      Files: (string * string) list
+      /// The keys a full-screen view reads, as the bytes a terminal sends; `None` when there is no controlling
+      /// terminal.
+      Screen: string option }
 
 /// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
 let world : World =
@@ -50,7 +53,8 @@ let world : World =
       Launch = fun program _ -> Error(program + ": not available in tests")
       Spawn = fun spec -> Error(LaunchFailure.CannotRun(spec.Program, "not available in tests"))
       Interrupted = false
-      Files = [] }
+      Files = []
+      Screen = None }
 
 let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
 
@@ -65,6 +69,23 @@ let withTty (w: World) : World =
 let withStdin (lines: string list) (w: World) : World = { w with Stdin = lines; StdinTty = false }
 
 let withKeys (keys: Key list) (w: World) : World = { w with Keys = keys }
+
+/// A controlling terminal for full-screen views, on which these bytes are typed (then it ends).
+let withScreenKeys (typed: string) (w: World) : World = { w with Screen = Some typed }
+
+/// The host of a full-screen view in this world: the real loop on the terminal given, keys scripted, raw mode a
+/// no-op, and the facts of the test process (CI, redirected streams) left out.
+let private fullScreen (w: World) (term: Terminal) : Flap.Tui.Host option =
+    w.Screen
+    |> Option.map (fun typed ->
+        let keys () = Flap.Tui.InputSource.scripted [ Flap.Tui.ScriptStep.Bytes(System.Text.Encoding.UTF8.GetBytes typed) ]
+        let host = Flap.Tui.Host.ofTerminalWith term keys (fun () -> Ok ignore)
+        { host with
+            Environment =
+                { StdinIsTerminal = true
+                  OutputIsTerminal = term.IsTty
+                  Ci = false
+                  Term = Some "xterm-256color" } })
 
 /// A file at `path` with this text (a config file for the search to find).
 let withFile (path: string) (text: string) (w: World) : World = { w with Files = w.Files @ [ path, text ] }
@@ -85,6 +106,7 @@ let ports (w: World) : Ports =
                 Some l
             | [] -> None
       Keys = TerminalInput.scripted w.KeysTty w.Keys []
+      FullScreen = fullScreen w
       Width = fun () -> w.Width
       Height = fun () -> w.Height
       Now = fun () -> w.Now

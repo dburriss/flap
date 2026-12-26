@@ -1,0 +1,55 @@
+.TH "FLAP\-PAGER" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-pager \- Page through text: scroll, scroll sideways and search
+.SH SYNOPSIS
+\fBflap pager\fR [\fIOPTIONS\fR] [<\fITEXT\fR>]...
+.SH DESCRIPTION
+Shows the text full screen, reading keys from the terminal, so it can be piped in. Arrows, PgUp/PgDn, Home/End and h/j/k/l scroll; / searches, n and N go to the next and previous match; q quits. Long lines scroll sideways unless --wrap is given. When stdout is not a terminal, the text is printed as it is.
+.SH ARGUMENTS
+.TP
+\fI<TEXT>...\fR
+The text, one argument per line (default: the lines on stdin)
+.SH OPTIONS
+.TP
+\fB\-\-wrap\fR
+Wrap long lines instead of scrolling sideways
+.TP
+\fB\-n\fR, \fB\-\-line\-numbers\fR
+Number the lines
+.TP
+\fB\-\-search\fR \fI<PATTERN>\fR
+Start at the first match of PATTERN (case is ignored unless it has a capital letter)
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

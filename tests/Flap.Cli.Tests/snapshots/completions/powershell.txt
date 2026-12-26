@@ -34,6 +34,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap,json' { 'flap__json' }
             'flap,yaml' { 'flap__yaml' }
             'flap,markdown' { 'flap__markdown' }
+            'flap,pager' { 'flap__pager' }
             'flap,log' { 'flap__log' }
             'flap,spin' { 'flap__spin' }
             'flap,progress' { 'flap__progress' }
@@ -136,6 +137,9 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__yaml,--width' { $true }
             'flap__markdown,--theme' { $true }
             'flap__markdown,--width' { $true }
+            'flap__pager,--search' { $true }
+            'flap__pager,--theme' { $true }
+            'flap__pager,--width' { $true }
             'flap__log,-l' { $true }
             'flap__log,--level' { $true }
             'flap__log,--prefix' { $true }
@@ -214,6 +218,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__json,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__yaml,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__markdown,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
+            'flap__pager,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__log,-l' { $vals = @('debug', 'info', 'warn', 'error', 'fatal') }
             'flap__log,--level' { $vals = @('debug', 'info', 'warn', 'error', 'fatal') }
             'flap__log,--format' { $vals = @('text', 'logfmt', 'json') }
@@ -233,7 +238,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
         switch -casesensitive ($cmd) {
             'flap' {
                 $opts = @('-h', '--help', '-V', '--version', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
-                $subs = @('theme', 'input', 'password', 'confirm', 'toggle', 'choose', 'filter', 'write', 'panel', 'rule', 'banner', 'style', 'format', 'list', 'table', 'tree', 'bar', 'sparkline', 'calendar', 'json', 'yaml', 'markdown', 'log', 'spin', 'progress', 'track', 'docs', 'config', 'completions')
+                $subs = @('theme', 'input', 'password', 'confirm', 'toggle', 'choose', 'filter', 'write', 'panel', 'rule', 'banner', 'style', 'format', 'list', 'table', 'tree', 'bar', 'sparkline', 'calendar', 'json', 'yaml', 'markdown', 'pager', 'log', 'spin', 'progress', 'track', 'docs', 'config', 'completions')
             }
             'flap__theme' {
                 $opts = @('-h', '--help', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
@@ -332,6 +337,10 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             }
             'flap__markdown' {
                 $opts = @('-h', '--help', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $subs = @()
+            }
+            'flap__pager' {
+                $opts = @('-h', '--help', '--wrap', '-n', '--line-numbers', '--search', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
             }
             'flap__log' {

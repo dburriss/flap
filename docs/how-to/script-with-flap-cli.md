@@ -149,6 +149,18 @@ flap log -l fatal "cannot reach the cluster"     # exits 1, so `|| exit` is not 
 
 Pipe a command's output through it to give every line a level: `make 2>&1 | flap log -l debug`. Set `FLAP_LOG_LEVEL=warn` to hide the chatter, `--format logfmt` or `--format json` when a machine reads the log, and `log.warn: bold yellow` (any level) in a [config file](#keep-your-settings-in-a-config-file) for your own colours.
 
+## Page through long output
+
+`flap pager` shows text full screen: the arrows, PgUp/PgDn, Home/End and `h` `j` `k` `l` scroll, `/` searches (case is ignored unless the pattern has a capital), `n` and `N` go to the next and previous match, and `q` quits. Long lines scroll sideways, so logs and tables keep their shape; `--wrap` wraps them instead.
+
+```sh
+git log --stat | flap pager
+flap pager --line-numbers --search ERROR < build.log
+kubectl get pods -A -o wide | flap pager       # wide output: Left/Right, or the sideways wheel
+```
+
+The keys come from the terminal, so the text can be piped in. When stdout is not a terminal (`flap pager < file > copy`), or there is no terminal to read keys from, the text is printed as it is.
+
 ## Use it in CI
 
 With no terminal, under `CI`, with `--non-interactive` or with `FLAP_NON_INTERACTIVE=1`, a prompt never waits:
@@ -221,4 +233,5 @@ A file that cannot be read stops every command with exit 2 and says what is wron
 ## Know the limits
 
 - Prompts read their keys from `/dev/tty`. On Windows keys come from the console, so with data piped to stdin the prompt counts as non-interactive: use `--default` or `--answers-from-stdin` there.
-- With no controlling terminal at all (`setsid`, most CI) prompts are non-interactive.
+- With no controlling terminal at all (`setsid`, most CI) prompts are non-interactive, and `flap pager` prints its text.
+- `flap pager` needs a Unix terminal: on Windows it prints its text.

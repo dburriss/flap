@@ -1,0 +1,60 @@
+frame 0
+|line  1 is a line of text long enough …█|
+|line  2 is a line of text long enough …│|
+|line  3 is a line of text long enough …│|
+|line  4 is a line of text long enough …│|
+|line  5 has a needle near the start, t…│|
+|line  6 is a line of text long enough …│|
+|line  7 is a line of text long enough …│|
+| 1-7/30 0%  / search  q quit  ↑↓ scroll |
+no cursor
+frame 1
+|line  2 is a line of text long enough …█|
+|line  3 is a line of text long enough …│|
+|line  4 is a line of text long enough …│|
+|line  5 has a needle near the start, t…│|
+|line  6 is a line of text long enough …│|
+|line  7 is a line of text long enough …│|
+|line  8 is a line of text long enough …│|
+| 2-8/30 4%  / search  q quit  ↑↓ scroll |
+no cursor
+frame 2
+|… text long enough to scroll sideways …█|
+|… text long enough to scroll sideways …│|
+|… text long enough to scroll sideways …│|
+|… near the start, then a long tail of …│|
+|… text long enough to scroll sideways …│|
+|… text long enough to scroll sideways …│|
+|… text long enough to scroll sideways …│|
+| 2-8/30 4%  col 20     / search  q quit |
+no cursor
+frame 3
+|…ugh to scroll sideways at forty       █|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…t, then a long tail of words to scroll│|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+| 2-8/30 4%  col 34     / search  q quit |
+no cursor
+frame 4
+|…ugh to scroll sideways at forty       │|
+|…nly at the very end is the needle     │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       █|
+| 24-30/30 100%  col 34         / search |
+no cursor
+frame 5
+|…ugh to scroll sideways at forty       │|
+|…nly at the very end is the needle     │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       █|
+| 24-30/30 100%  col 34         / search |
+no cursor

@@ -27,6 +27,7 @@ Commands:
   json         Print JSON from stdin, highlighted
   yaml         Print YAML from stdin, highlighted
   markdown     Print Markdown from stdin, highlighted
+  pager        Page through text: scroll, scroll sideways and search
   log          Print a log line at a level, coloured, or as logfmt or JSON
   spin         Run a command under a spinner; its output and exit code are
                flap's

@@ -360,7 +360,10 @@ module DocView =
 
     // A style the text leaves open would run into what follows it.
     let private closed (text: string) : string =
-        if text.Contains "\u001b[" && not (text.EndsWith "\u001b[0m") then text + "\u001b[0m" else text
+        if text.Contains "\u001b[" && not (text.EndsWith("\u001b[0m", System.StringComparison.Ordinal)) then
+            text + "\u001b[0m"
+        else
+            text
 
     /// The rows in view, `width` columns and `height` rows at most, starting at the state's row. Wrapped lines take
     /// several rows. With `Wrap` off each line is shown from the state's column, and an ellipsis (the glyph set's,

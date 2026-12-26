@@ -1,0 +1,30 @@
+frame 0
+|line  5 has a needle near the start, t…│|
+|line  6 is a line of text long enough …█|
+|line  7 is a line of text long enough …│|
+|line  8 is a line of text long enough …│|
+|line  9 is a line of text long enough …│|
+|line 10 is a line of text long enough …│|
+|line 11 is a line of text long enough …│|
+| 5-11/30 17%  needle 1/3       / search |
+no cursor
+frame 1
+|line 15 is long and the Needle is in t…│|
+|line 16 is a line of text long enough …│|
+|line 17 is a line of text long enough …│|
+|line 18 is a line of text long enough …│|
+|line 19 is a line of text long enough …█|
+|line 20 is a line of text long enough …│|
+|line 21 is a line of text long enough …│|
+| 15-21/30 60%  needle 2/3      / search |
+no cursor
+frame 2
+|…ugh to scroll sideways at forty       │|
+|…nly at the very end is the needle     │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       │|
+|…ugh to scroll sideways at forty       █|
+| 24-30/30 100%  col 34  needle 3/3      |
+no cursor
