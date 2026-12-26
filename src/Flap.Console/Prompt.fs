@@ -968,7 +968,9 @@ module Ask =
     /// within the terminal's height, so going back up always reaches its first row. A resize (`Terminal.OnResize`)
     /// redraws the current state at once, without waiting for a key. Going back up counts the last frame's rows again
     /// at the terminal's width now, as most terminals rewrap their lines when resized (one that cuts them instead
-    /// may keep a stray line after a resize).
+    /// may keep a stray line after a resize). A resize draws while the key read may hold the terminal in raw
+    /// mode, where `\n` does not go back to the first column, so its lines end with `\r\n`; the other draws come
+    /// between keys, with the terminal's normal output.
     let private runKeys (e: PromptEnv) (m: PromptMachine<'s, 'a>) : Result<'a, PromptError> =
         let look = look e.Output
         // The key loop and a resize (on another thread) both draw: one at a time, and none after the answer.
@@ -980,17 +982,17 @@ module Ask =
         let back () =
             up (List.sumBy (rowsOf (max 1 (e.Output.Width()))) shown.Value) + "\r\u001b[J"
 
-        let draw (state: 's) =
+        let draw (lineBreak: string) (state: 's) =
             let columns = max 1 (e.Output.Width())
             let height = max 1 (e.Output.Height())
             let lines = m.View look (max 20 columns) height state |> fitRows columns height m.HideCursor
-            e.Output.Write(back () + String.concat "\n" lines)
+            e.Output.Write(back () + String.concat lineBreak lines)
             shown.Value <- lines
 
         let step (state: 's) =
             lock sync (fun () ->
                 current.Value <- state
-                draw state)
+                draw "\n" state)
 
         let finish (line: string) =
             lock sync (fun () ->
@@ -998,7 +1000,7 @@ module Ask =
                 e.Output.Write(back () + line + "\n"))
 
         let resized (_: int * int) =
-            lock sync (fun () -> if not finished.Value then draw current.Value)
+            lock sync (fun () -> if not finished.Value then draw "\r\n" current.Value)
 
         let rec loop (state: 's) =
             match e.Input.ReadKey() with

@@ -678,3 +678,14 @@ let ``a cursor label taller than the terminal is cut to fit, ending with an elli
     Assert.True(frameRows first <= 6, $"the frame took {frameRows first} rows:\n{first}")
     Assert.Contains("…", first)
     Assert.Contains("(1/2)", first)
+
+[<Fact>]
+let ``a redraw goes back to the first column itself, for a resize while a key read holds raw mode`` () =
+    // raw mode turns off the terminal's own \n to \r\n, so every line break must carry its \r
+    let env, log, _ = resizing 40 24 [ Key.Enter ] (fun resize n -> if n = 0 then resize 40 8)
+    let cfg = Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30
+    Ask.select env cfg |> ignore
+    // the first frame (drawn between keys), the redraw on the resize, the answered line
+    let resized = (draws log).[1]
+    Assert.Equal(8, resized.Split("\r\n").Length)
+    Assert.DoesNotMatch("[^\r]\n", resized)
