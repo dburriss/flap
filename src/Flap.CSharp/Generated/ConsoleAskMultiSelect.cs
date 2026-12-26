@@ -75,12 +75,4 @@ public static partial class ConsoleAskMultiSelect
     public static global::Flap.Console.Ask.MultiSelect.Config<TA> WithWrap<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg) =>
         global::Flap.Console.Ask.MultiSelect.withWrap<TA>(cfg);
 
-    /// <summary>
-    /// Show no more rows at once than fit on a terminal <c>height</c> rows tall, with the question line and the
-    /// position footer (at least 1). <c>Machine</c> does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
-    /// PageDown follow the terminal&apos;s size. Pure.
-    /// </summary>
-    public static global::Flap.Console.Ask.MultiSelect.Config<TA> WithinHeight<TA>(this global::Flap.Console.Ask.MultiSelect.Config<TA> cfg, int height) =>
-        global::Flap.Console.Ask.MultiSelect.withinHeight<TA>(height, cfg);
-
 }

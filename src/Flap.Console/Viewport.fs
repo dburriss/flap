@@ -13,6 +13,37 @@ module Viewport =
     let windowStart (count: int) (page: int) (cursor: int) : int =
         if count <= page then 0 else clamp 0 (count - page) (cursor - page / 2)
 
+    /// The window of rows to show when rows take different numbers of lines (a label that wraps): its first row
+    /// and how many rows it holds, for `count` rows where row `i` takes `linesOf i` lines, with at most `page`
+    /// rows and `budget` lines, and the `cursor` row in it. Rows join above and below the cursor in turn (above
+    /// first), so the cursor sits near the middle as with `windowStart`; a side stops at its end or at a row
+    /// that does not fit, and the other side goes on. The cursor row is always in, even when taller than
+    /// `budget`. With every row one line and `budget` at least `page`, the window is `windowStart`'s. `(0, 0)`
+    /// when there are no rows. Pure.
+    let windowLines (linesOf: int -> int) (budget: int) (page: int) (count: int) (cursor: int) : int * int =
+        if count <= 0 then
+            0, 0
+        else
+            let cursor = clamp 0 (count - 1) cursor
+
+            let rec grow (first: int) (last: int) (used: int) (aboveOpen: bool) (belowOpen: bool) (aboveNext: bool) =
+                let n = last - first + 1
+
+                if n >= page || (not aboveOpen && not belowOpen) then
+                    first, n
+                elif (aboveNext && aboveOpen) || not belowOpen then
+                    let lines = if first > 0 then linesOf (first - 1) else 0
+
+                    if first > 0 && lines <= budget - used then grow (first - 1) last (used + lines) true belowOpen false
+                    else grow first last used false belowOpen false
+                else
+                    let lines = if last < count - 1 then linesOf (last + 1) else 0
+
+                    if last < count - 1 && lines <= budget - used then grow first (last + 1) (used + lines) aboveOpen true true
+                    else grow first last used aboveOpen false true
+
+            grow cursor cursor (linesOf cursor) true true true
+
     /// Move the cursor for a navigation key over `count` rows, or `None` when the key is not navigation (or
     /// there are no rows). Up and Down wrap around the ends; PageUp and PageDown move by `page` rows and stop
     /// at the ends; Home and End go to the first and last row.

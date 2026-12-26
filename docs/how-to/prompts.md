@@ -96,7 +96,7 @@ Ask.select env (Ask.Select.config "Deploy to" (fun (e: Env) -> e.Name) environme
 | Option | Effect |
 |---|---|
 | `Ask.Select.withDefault index` | Start on that item; it is also the answer when there is no terminal (otherwise the first item) |
-| `Ask.Select.withPageSize n` | Show `n` rows at once (default 7); a longer list scrolls and shows `(3/20)`. On a terminal too short for `n` rows the page shrinks to what fits, and PageUp and PageDown move by that |
+| `Ask.Select.withPageSize n` | Show `n` rows at once (default 7); a longer list scrolls and shows `(3/20)`. On a terminal too short for `n` rows the page shrinks to what fits (with `withWrap`, a label takes as many rows as it wraps onto), and PageUp and PageDown move by the rows shown |
 | `Ask.Select.withFilter` | Typing narrows the list |
 | `Ask.Select.withMatcher score` | How the typed filter matches: `Viewport.searchScore` for fzf-style search |
 | `Ask.Select.withWrap` | A label too wide for the terminal continues on more lines instead of being cut with `…` |
@@ -228,7 +228,7 @@ let env = Ask.env term input
 Ask.text env (Ask.Text.config "Name")   // Ok "Devon"
 ```
 
-`Ask.Text.update`, `Ask.Text.view` and the other prompts' `update` and `view` (`Ask.Select`, `Ask.MultiSelect`, `Ask.Confirm`, `Ask.Toggle`) are pure and can be called directly. `Ask.run env machine` runs any `PromptMachine` you build yourself. Its `Update` and `View` are given the terminal's width and height on every key and redraw (on a pipe, where nothing is redrawn, the height is `Int32.MaxValue`): a prompt that pages should show no more rows than fit, since a taller frame is cut. `Ask.Select.withinHeight` does that for a list.
+`Ask.Text.update`, `Ask.Text.view` and the other prompts' `update` and `view` (`Ask.Select`, `Ask.MultiSelect`, `Ask.Confirm`, `Ask.Toggle`) are pure and can be called directly. `Ask.run env machine` runs any `PromptMachine` you build yourself. Its `Update` and `View` are given the terminal's width and height on every key and redraw (on a pipe, where nothing is redrawn, the height is `Int32.MaxValue`): a prompt that pages should show no more rows than fit, since a taller frame is cut. `Viewport.windowLines` picks which rows fit when they take different numbers of lines.
 
 ## Fable
 

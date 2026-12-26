@@ -83,6 +83,21 @@ public static partial class ConsoleViewport
     }
 
     /// <summary>
+    /// The window of rows to show when rows take different numbers of lines (a label that wraps): its first row
+    /// and how many rows it holds, for <c>count</c> rows where row <c>i</c> takes <c>linesOf i</c> lines, with at most <c>page</c>
+    /// rows and <c>budget</c> lines, and the <c>cursor</c> row in it. Rows join above and below the cursor in turn (above
+    /// first), so the cursor sits near the middle as with <c>WindowStart</c>; a side stops at its end or at a row
+    /// that does not fit, and the other side goes on. The cursor row is always in, even when taller than
+    /// <c>budget</c>. With every row one line and <c>budget</c> at least <c>page</c>, the window is <c>WindowStart</c>&apos;s. <c>(0, 0)</c>
+    /// when there are no rows. Pure.
+    /// </summary>
+    public static (int, int) WindowLines(global::System.Func<int, int> linesOf, int budget, int page, int count, int cursor)
+    {
+        var result = global::Flap.Console.Viewport.windowLines(global::Microsoft.FSharp.Core.FuncConvert.FromFunc<int, int>((v1) => linesOf(v1)), budget, page, count, cursor);
+        return (result.Item1, result.Item2);
+    }
+
+    /// <summary>
     /// The first row of the window of <c>page</c> rows that keeps <c>cursor</c> in view, roughly centred. The window
     /// never runs past the last of <c>count</c> rows, and is 0 when everything fits (<c>count &lt;= page</c>).
     /// </summary>

@@ -513,10 +513,25 @@ module Ask =
 
     // ---- lists -------------------------------------------------------------------------------------------
 
+    // The lines a list row takes in a field `room` columns wide: one, or with `wrap` as many as it wraps onto,
+    // continuation lines indented by `hang` columns.
+    let private rowLines (wrap: bool) (room: int) (hang: int) (row: string) : int =
+        if wrap && Width.display row > room then
+            max 1 (List.length (Width.wrapIndented "" (String.replicate (max 0 (min hang (room - 1))) " ") room row))
+        else
+            1
+
+    // The first row in view and how many rows, on a terminal `width` wide: at most `page` rows and `budget` lines
+    // (see `Viewport.windowLines`). `listView` draws this window and the list prompts page by it, so the two agree.
+    let private listWindow (width: int) (budget: int) (page: int) (wrap: bool) (hang: int) (rows: string list) (cursor: int) : int * int =
+        let rows = Array.ofList rows
+        Viewport.windowLines (fun i -> rowLines wrap (max 1 (width - 3)) hang rows.[i]) budget page rows.Length cursor
+
     /// The header line (`? message hint › query`), the visible window of rows (the cursor row marked with
-    /// `❯`), and a position footer when the list is longer than a page. A row too wide is cut with `…`, or with
-    /// `wrap` continued on more lines, indented by `hang` columns more than the row's text (a page is still
-    /// `page` rows, however many lines they take).
+    /// `❯`), and a position footer when not every row is in view. A row too wide is cut with `…`, or with
+    /// `wrap` continued on more lines, indented by `hang` columns more than the row's text. The window holds at
+    /// most `page` rows and `budget` lines, with the cursor row near the middle; a cursor row taller than `budget`
+    /// on its own is cut to it, ending with `…`.
     let private listView
         (look: Look)
         (width: int)
@@ -526,37 +541,49 @@ module Ask =
         (rows: string list)
         (cursor: int)
         (page: int)
+        (budget: int)
         (wrap: bool)
         (hang: int)
         : string list =
         let count = List.length rows
-        let start = Viewport.windowStart count page cursor
+        let start, shown = listWindow width budget page wrap hang rows cursor
         let room = max 1 (width - 3)
+        let ellipsis = sym look Symbol.Ellipsis
 
         let body =
             if count = 0 then
                 [ "  " + dim look "no matches" ]
             else
-                rows
-                |> List.skip start
-                |> List.truncate page
-                |> List.mapi (fun i row ->
-                    let current = start + i = cursor
-                    let mark (first: bool) (text: string) =
-                        let lead = if first && current then sym look Symbol.Pointer + " " else "  "
-                        if current then accent look (lead + text) else lead + text
+                let lines =
+                    rows
+                    |> List.skip start
+                    |> List.truncate shown
+                    |> List.mapi (fun i row ->
+                        let current = start + i = cursor
+                        let mark (first: bool) (text: string) =
+                            let lead = if first && current then sym look Symbol.Pointer + " " else "  "
+                            if current then accent look (lead + text) else lead + text
 
-                    if wrap && Width.display row > room then
-                        let indent = String.replicate (max 0 (min hang (room - 1))) " "
-                        match Width.wrapIndented "" indent room row with
-                        | first :: rest -> mark true first :: List.map (mark false) rest
-                        | [] -> [ mark true "" ]
-                    else
-                        [ mark true (Width.truncateWith (sym look Symbol.Ellipsis) room row) ])
-                |> List.concat
+                        if wrap && Width.display row > room then
+                            let indent = String.replicate (max 0 (min hang (room - 1))) " "
+                            match Width.wrapIndented "" indent room row with
+                            | first :: rest -> mark true first :: List.map (mark false) rest
+                            | [] -> [ mark true "" ]
+                        else
+                            [ mark true (Width.truncateWith ellipsis room row) ])
+                    |> List.concat
+
+                let keep = max 1 budget
+
+                if List.length lines <= keep then
+                    lines
+                else
+                    let kept = List.truncate keep lines
+                    let last = List.last kept
+                    List.truncate (keep - 1) kept @ [ Width.truncateWith ellipsis (max 1 (width - 1)) (last + ellipsis) ]
 
         let footer =
-            if count > page then
+            if shown < count then
                 [ "  " + dim look ("(" + string (cursor + 1) + "/" + string count + ")") ]
             else
                 []
@@ -567,6 +594,11 @@ module Ask =
     let private headerRows (look: Look) (width: int) (message: string) (hint: string) (query: string) : int =
         let shown = "? " + message + (if hint = "" then "" else " " + hint) + " " + sym look Symbol.Prompt + " " + query
         max 1 ((Width.display shown + width - 1) / max 1 width)
+
+    // The lines left for a list's rows on a terminal `width` by `height`: below the question line (which may wrap)
+    // and above the position footer.
+    let private listBudget (look: Look) (width: int) (height: int) (message: string) (hint: string) (query: string) : int =
+        height - headerRows look width message hint query - 1
 
     /// Pick one item from a list with the arrow keys. Optionally type to filter.
     module Select =
@@ -612,12 +644,6 @@ module Ask =
 
         /// Show this many rows at once (at least 1).
         let withPageSize (rows: int) (cfg: Config<'a>) : Config<'a> = { cfg with PageSize = max 1 rows }
-
-        /// Show no more rows at once than fit on a terminal `height` rows tall, with the question line and the
-        /// position footer (at least 1). `machine` does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
-        /// PageDown follow the terminal's size. Pure.
-        let withinHeight (height: int) (cfg: Config<'a>) : Config<'a> =
-            { cfg with PageSize = max 1 (min cfg.PageSize (height - 2)) }
 
         /// Let typing narrow the list: case-insensitive substring match on the label, matches at the start
         /// of the label first.
@@ -669,26 +695,33 @@ module Ask =
             elif cfg.Filterable then "(type to filter)"
             else "(use the arrow keys)"
 
-        let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
-            let rows = visible cfg state.Query |> List.map (snd >> cfg.Label)
-            let hint = hint cfg state
+        let private rows (cfg: Config<'a>) (state: State) : string list =
+            visible cfg state.Query |> List.map (snd >> cfg.Label)
 
-            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize) cfg.Wrap 0
+        // As `viewLook`, with no more than `budget` lines of rows.
+        let private viewIn (cfg: Config<'a>) (look: Look) (width: int) (budget: int) (state: State) : string list =
+            listView look width cfg.Message (hint cfg state) state.Query (rows cfg state) state.Cursor (max 1 cfg.PageSize) budget cfg.Wrap 0
+
+        let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
+            viewIn cfg look width System.Int32.MaxValue state
 
         /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
             viewLook cfg (defaultLook level) width state
 
-        // The config with a page that fits a terminal `width` by `height`, below a question line that may wrap.
-        let private fit (look: Look) (width: int) (height: int) (cfg: Config<'a>) (state: State) : Config<'a> =
-            withinHeight (height - headerRows look width cfg.Message (hint cfg state) state.Query + 1) cfg
-
+        /// The prompt as a `PromptMachine`. It shows no more rows than fit on the terminal (a label that wraps takes
+        /// its lines), with the cursor row always in view, and PageUp and PageDown move by the rows shown.
         let machine (cfg: Config<'a>) : PromptMachine<State, 'a> =
-            let fit look width height state = fit look width height cfg state
+            let budget look width height state = listBudget look width height cfg.Message (hint cfg state) state.Query
             { Title = cfg.Message
               Init = init cfg
-              Update = (fun width height key state -> update (fit (defaultLook NoColour) width height state) key state)
-              View = (fun look width height state -> viewLook (fit look width height state) look width state)
+              Update =
+                (fun width height key state ->
+                    let look = defaultLook NoColour
+                    let page = max 1 cfg.PageSize
+                    let _, shown = listWindow width (budget look width height state) page cfg.Wrap 0 (rows cfg state) state.Cursor
+                    update { cfg with PageSize = max 1 shown } key state)
+              View = (fun look width height state -> viewIn cfg look width (budget look width height state) state)
               Answer = cfg.Label
               Fallback =
                 (fun () ->
@@ -753,12 +786,6 @@ module Ask =
 
         /// Show this many rows at once (at least 1).
         let withPageSize (rows: int) (cfg: Config<'a>) : Config<'a> = { cfg with PageSize = max 1 rows }
-
-        /// Show no more rows at once than fit on a terminal `height` rows tall, with the question line and the
-        /// position footer (at least 1). `machine` does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
-        /// PageDown follow the terminal's size. Pure.
-        let withinHeight (height: int) (cfg: Config<'a>) : Config<'a> =
-            { cfg with PageSize = max 1 (min cfg.PageSize (height - 2)) }
 
         /// Let typing narrow the list (see `Select.withFilter`). Space always toggles, so it cannot be typed.
         let withFilter (cfg: Config<'a>) : Config<'a> = { cfg with Filterable = true }
@@ -831,29 +858,36 @@ module Ask =
             elif cfg.Filterable then "(space toggles, type to filter)"
             else "(space toggles, enter confirms)"
 
+        let private rows (cfg: Config<'a>) (look: Look) (state: State) : string list =
+            visible cfg state.Query
+            |> List.map (fun (i, item) -> (if state.Chosen.Contains i then sym look Symbol.Checked else sym look Symbol.Unchecked) + " " + cfg.Label item)
+
+        // Continuation lines of a wrapped row start under the label, past the check box.
+        let private hang (look: Look) : int = Width.display (sym look Symbol.Unchecked) + 1
+
+        // As `viewLook`, with no more than `budget` lines of rows.
+        let private viewIn (cfg: Config<'a>) (look: Look) (width: int) (budget: int) (state: State) : string list =
+            listView look width cfg.Message (hint cfg state) state.Query (rows cfg look state) state.Cursor (max 1 cfg.PageSize) budget cfg.Wrap (hang look)
+
         let viewLook (cfg: Config<'a>) (look: Look) (width: int) (state: State) : string list =
-            let rows =
-                visible cfg state.Query
-                |> List.map (fun (i, item) -> (if state.Chosen.Contains i then sym look Symbol.Checked else sym look Symbol.Unchecked) + " " + cfg.Label item)
-
-            let hint = hint cfg state
-
-            listView look width cfg.Message hint state.Query rows state.Cursor (max 1 cfg.PageSize) cfg.Wrap (Width.display (sym look Symbol.Unchecked) + 1)
+            viewIn cfg look width System.Int32.MaxValue state
 
         /// As `viewLook`, with the default theme at colour level `level`.
         let view (cfg: Config<'a>) (level: ColourLevel) (width: int) (state: State) : string list =
             viewLook cfg (defaultLook level) width state
 
-        // The config with a page that fits a terminal `width` by `height`, below a question line that may wrap.
-        let private fit (look: Look) (width: int) (height: int) (cfg: Config<'a>) (state: State) : Config<'a> =
-            withinHeight (height - headerRows look width cfg.Message (hint cfg state) state.Query + 1) cfg
-
+        /// The prompt as a `PromptMachine`, fitting the terminal as `Select.machine` does.
         let machine (cfg: Config<'a>) : PromptMachine<State, 'a list> =
-            let fit look width height state = fit look width height cfg state
+            let budget look width height state = listBudget look width height cfg.Message (hint cfg state) state.Query
             { Title = cfg.Message
               Init = init cfg
-              Update = (fun width height key state -> update (fit (defaultLook NoColour) width height state) key state)
-              View = (fun look width height state -> viewLook (fit look width height state) look width state)
+              Update =
+                (fun width height key state ->
+                    let look = defaultLook NoColour
+                    let page = max 1 cfg.PageSize
+                    let _, shown = listWindow width (budget look width height state) page cfg.Wrap (hang look) (rows cfg look state) state.Cursor
+                    update { cfg with PageSize = max 1 shown } key state)
+              View = (fun look width height state -> viewIn cfg look width (budget look width height state) state)
               Answer =
                 (fun items ->
                     if List.isEmpty items then

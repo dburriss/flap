@@ -486,7 +486,6 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Text.init` / `update cfg key state` / `view cfg level width state` | | The pure state machine: edit the buffer or parse on Enter, and the lines to draw |
 | `Ask.Select.withDefault index` / `withPageSize rows` / `withFilter` | `Config<'a>` | Start item (and the non-interactive answer); rows per page (default 7); typing filters (case-insensitive substring, start-of-label matches first) |
 | `Ask.MultiSelect.withSelected predicate` / `withPageSize` / `withFilter` | `Config<'a>` | Items selected at the start (and the non-interactive answer); as for `Select` |
-| `Ask.Select.withinHeight rows` / `Ask.MultiSelect.withinHeight rows` | `Config<'a>` | No more rows per page than fit on a terminal `rows` tall, with the question line and footer. The machines apply it on every key and redraw, so the page follows the terminal's size |
 | `Ask.Select.withMatcher score` / `Ask.MultiSelect.withMatcher score` | `Config<'a>` | Score the typed filter with `score: query -> label -> int option` (`None` hides the item, best first); default `Viewport.containsScore`, fzf-style with `Viewport.searchScore` |
 | `Ask.Select.withWrap` / `Ask.MultiSelect.withWrap` | `Config<'a>` | Wrap a label too wide for the terminal onto more lines (indented under its text) instead of cutting it with `…` |
 | `Ask.Select.visible cfg query` / `Ask.MultiSelect.visible cfg query` | `(int * 'a) list` | The items in view for a filter query, with their index in `Items`, best match first |
@@ -499,6 +498,7 @@ Pure state machines with a thin driver. See [Prompts](../how-to/prompts.md). `As
 | `Ask.Confirm.config`, `hint`, `update`, `view` | | `[Y/n]` / `[y/N]`; `y`/`n` answer at once |
 | `Ask.Toggle.config`, `withLabels yes no`, `update`, `view` | | Arrows, `h`/`l` and Tab move the highlight, Enter takes it; `y`/`n` answer at once |
 | `Viewport.windowStart count page cursor` | `int` | The first row of the `page`-row window that keeps `cursor` in view, roughly centred; 0 when everything fits. Pure, shared by the select prompts and reusable by other list widgets |
+| `Viewport.windowLines linesOf budget page count cursor` | `int * int` | The window when rows take different numbers of lines (`linesOf i`): its first row and how many rows, at most `page` rows and `budget` lines, the cursor row near the middle and always in. With one-line rows, `windowStart`'s window. Pure |
 | `Viewport.navigate page count cursor key` | `int option` | The new cursor for Up/Down (wrapping), PageUp/PageDown (clamped), Home or End; `None` for any other key or an empty list |
 | `Viewport.filter label items query` | `(int * 'a) list` | Items (with their index in the full list) whose label contains `query`, case-insensitively, prefix matches first; empty query keeps all |
 | `Viewport.rank score label items query` | `(int * 'a) list` | Items `score query label` accepts, best score first, ties in list order; a blank query keeps all |

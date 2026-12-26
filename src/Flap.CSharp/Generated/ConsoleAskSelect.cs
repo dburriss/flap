@@ -20,7 +20,10 @@ public static partial class ConsoleAskSelect
     public static global::Flap.Console.Ask.Select.State Init<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg) =>
         global::Flap.Console.Ask.Select.init<TA>(cfg);
 
-    /// <summary>C# twin of <c>Machine</c>.</summary>
+    /// <summary>
+    /// The prompt as a <c>PromptMachine</c>. It shows no more rows than fit on the terminal (a label that wraps takes
+    /// its lines), with the cursor row always in view, and PageUp and PageDown move by the rows shown.
+    /// </summary>
     public static global::Flap.Console.PromptMachine<global::Flap.Console.Ask.Select.State, TA> Machine<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg) =>
         global::Flap.Console.Ask.Select.machine<TA>(cfg);
 
@@ -88,13 +91,5 @@ public static partial class ConsoleAskSelect
     /// </summary>
     public static global::Flap.Console.Ask.Select.Config<TA> WithWrap<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg) =>
         global::Flap.Console.Ask.Select.withWrap<TA>(cfg);
-
-    /// <summary>
-    /// Show no more rows at once than fit on a terminal <c>height</c> rows tall, with the question line and the
-    /// position footer (at least 1). <c>Machine</c> does this on every key and redraw (counting a question line that wraps), so the list and PageUp and
-    /// PageDown follow the terminal&apos;s size. Pure.
-    /// </summary>
-    public static global::Flap.Console.Ask.Select.Config<TA> WithinHeight<TA>(this global::Flap.Console.Ask.Select.Config<TA> cfg, int height) =>
-        global::Flap.Console.Ask.Select.withinHeight<TA>(height, cfg);
 
 }

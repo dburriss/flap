@@ -684,6 +684,7 @@ Viewport.navigate : int -> int -> int -> Key -> int option  [ConsoleViewport.Nav
 Viewport.rank : (string -> string -> int option) -> ('a -> string) -> 'a list -> string -> (int * 'a) list  [ConsoleViewport.Rank]
 Viewport.search : ('a -> string) -> 'a list -> string -> (int * 'a) list  [ConsoleViewport.Search]
 Viewport.searchScore : string -> string -> int option  [ConsoleViewport.SearchScore]
+Viewport.windowLines : (int -> int) -> int -> int -> int -> int -> int * int  [ConsoleViewport.WindowLines]
 Viewport.windowStart : int -> int -> int -> int  [ConsoleViewport.WindowStart]
 
 # EditBuffer
@@ -826,7 +827,6 @@ Ask.Select.withFilter : Config<'a> -> Config<'a>  [ConsoleAskSelect.WithFilter]
 Ask.Select.withMatcher : (string -> string -> int option) -> Config<'a> -> Config<'a>  [ConsoleAskSelect.WithMatcher]
 Ask.Select.withPageSize : int -> Config<'a> -> Config<'a>  [ConsoleAskSelect.WithPageSize]
 Ask.Select.withWrap : Config<'a> -> Config<'a>  [ConsoleAskSelect.WithWrap]
-Ask.Select.withinHeight : int -> Config<'a> -> Config<'a>  [ConsoleAskSelect.WithinHeight]
 
 # Ask.MultiSelect
 Ask.MultiSelect.config : string -> ('a -> string) -> 'a list -> Config<'a>  [ConsoleAskMultiSelect.Config]
@@ -841,7 +841,6 @@ Ask.MultiSelect.withMatcher : (string -> string -> int option) -> Config<'a> -> 
 Ask.MultiSelect.withPageSize : int -> Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithPageSize]
 Ask.MultiSelect.withSelected : ('a -> bool) -> Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithSelected]
 Ask.MultiSelect.withWrap : Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithWrap]
-Ask.MultiSelect.withinHeight : int -> Config<'a> -> Config<'a>  [ConsoleAskMultiSelect.WithinHeight]
 
 # Ask.Editor
 Ask.Editor.askWith : (string -> string list -> int) -> string -> PromptEnv -> Config -> FSharpResult<string, PromptError>  [ConsoleAskEditor.AskWith]

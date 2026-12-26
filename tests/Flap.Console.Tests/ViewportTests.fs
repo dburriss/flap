@@ -14,6 +14,36 @@ open Flap.Console
 let ``clamp keeps a value within the range`` (v: int, expected: int) =
     Assert.Equal(expected, Viewport.clamp 0 9 v)
 
+// ---- windowLines ---------------------------------------------------------------------------------------
+
+[<Fact>]
+let ``with one-line rows the line window is the windowStart window`` () =
+    for count in 0..12 do
+        for page in 1..8 do
+            for cursor in 0 .. max 0 (count - 1) do
+                let expected = if count = 0 then 0, 0 else Viewport.windowStart count page cursor, min page count
+                Assert.Equal(expected, Viewport.windowLines (fun _ -> 1) 100 page count cursor)
+
+[<Fact>]
+let ``the line window holds no more lines than the budget`` () =
+    // rows of 3 lines: 7 lines fit two rows, the cursor's and the one above it
+    Assert.Equal((4, 2), Viewport.windowLines (fun _ -> 3) 7 10 20 5)
+
+[<Fact>]
+let ``the line window fills from the other side at an end`` () =
+    Assert.Equal((0, 3), Viewport.windowLines (fun _ -> 2) 6 10 20 0)
+    Assert.Equal((17, 3), Viewport.windowLines (fun _ -> 2) 6 10 20 19)
+
+[<Fact>]
+let ``a row that does not fit stops its side and the other side goes on`` () =
+    // row 4 (above the cursor) takes 5 lines: the window grows below instead
+    let lines i = if i = 4 then 5 else 1
+    Assert.Equal((5, 4), Viewport.windowLines lines 4 10 20 5)
+
+[<Fact>]
+let ``the cursor row is in the line window even when taller than the budget`` () =
+    Assert.Equal((5, 1), Viewport.windowLines (fun i -> if i = 5 then 9 else 1) 4 10 20 5)
+
 // ---- windowStart ---------------------------------------------------------------------------------------
 
 [<Fact>]

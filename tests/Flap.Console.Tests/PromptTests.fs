@@ -526,15 +526,6 @@ let ``a select with a page taller than the terminal stays on the screen, questio
 let private forty = [ for i in 1..40 -> $"item{i}" ]
 
 [<Fact>]
-let ``withinHeight caps the page at the rows left after the question and footer`` () =
-    let cfg = Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30
-    Assert.Equal(6, (Ask.Select.withinHeight 8 cfg).PageSize)
-    Assert.Equal(30, (Ask.Select.withinHeight 100 cfg).PageSize)
-    Assert.Equal(1, (Ask.Select.withinHeight 2 cfg).PageSize)
-    let multi = Ask.MultiSelect.config "Pick" id forty |> Ask.MultiSelect.withPageSize 30
-    Assert.Equal(6, (Ask.MultiSelect.withinHeight 8 multi).PageSize)
-
-[<Fact>]
 let ``a select machine pages by the rows that fit the height it is given`` () =
     let m = Ask.Select.machine (Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30)
     match m.Update 40 8 Key.PageDown m.Init with
@@ -638,3 +629,52 @@ let ``a resize after the answer draws nothing`` () =
     let written = log.Count
     resize 30 10
     Assert.Equal(written, log.Count)
+
+// ---- wrapped labels that fit the terminal's height ----------------------------------------------------
+
+/// Labels that wrap onto three lines in a list on a terminal 40 wide (37 columns for the label).
+let private long = [ for i in 1..20 -> $"item{i:D2} " + String.concat " " (List.replicate 14 "word") ]
+
+/// The screen rows a frame takes on a terminal 40 wide, without the cursor movement in front of it.
+let private frameRows (frame: string) =
+    frame.Split('\n') |> Array.sumBy (fun l -> max 1 ((Width.display l + 39) / 40))
+
+[<Fact>]
+let ``a wrapping list counts lines, not items, to fit the terminal and keeps the cursor in view`` () =
+    let term, log = sizedTerm (ref 40) 10 ignore
+    let env = Ask.env term (TerminalInput.scripted true (List.replicate 12 Key.Down @ [ Key.Enter ]) [])
+    let cfg = Ask.Select.config "Pick" id long |> Ask.Select.withPageSize 7 |> Ask.Select.withWrap
+    Assert.Equal(Ok(List.item 12 long), Ask.select env cfg)
+    for frame in List.truncate (List.length (draws log) - 1) (draws log) do
+        Assert.True(frameRows frame <= 10, $"a frame took {frameRows frame} rows:\n{frame}")
+        Assert.Contains("/20)", frame)
+    let last = (draws log).[List.length (draws log) - 2]
+    Assert.Contains("item13", last)
+
+[<Fact>]
+let ``PageDown in a wrapping list moves by the items shown`` () =
+    // 10 rows: the question, the footer and 8 lines, which hold two labels of three lines
+    let term, _ = sizedTerm (ref 40) 10 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.PageDown; Key.Enter ] [])
+    let cfg = Ask.Select.config "Pick" id long |> Ask.Select.withPageSize 7 |> Ask.Select.withWrap
+    Assert.Equal(Ok(List.item 2 long), Ask.select env cfg)
+
+[<Fact>]
+let ``a wrapping multi-select fits the terminal too`` () =
+    let term, log = sizedTerm (ref 40) 10 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.PageDown; Key.Character ' '; Key.Enter ] [])
+    let cfg = Ask.MultiSelect.config "Pick" id long |> Ask.MultiSelect.withPageSize 7 |> Ask.MultiSelect.withWrap
+    Assert.Equal(Ok [ List.item 2 long ], Ask.multiSelect env cfg)
+    Assert.True(frameRows (draws log).[0] <= 10)
+
+[<Fact>]
+let ``a cursor label taller than the terminal is cut to fit, ending with an ellipsis`` () =
+    let term, log = sizedTerm (ref 40) 6 ignore
+    let env = Ask.env term (TerminalInput.scripted true [ Key.Enter ] [])
+    let huge = String.concat " " (List.replicate 60 "word")
+    let cfg = Ask.Select.config "Pick" id [ huge; "b" ] |> Ask.Select.withWrap
+    Assert.Equal(Ok huge, Ask.select env cfg)
+    let first = (draws log).[0]
+    Assert.True(frameRows first <= 6, $"the frame took {frameRows first} rows:\n{first}")
+    Assert.Contains("…", first)
+    Assert.Contains("(1/2)", first)
