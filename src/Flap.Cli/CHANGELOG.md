@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `flap pager [TEXT...]` pages through text full screen, from the arguments or stdin, with keys from the terminal. Arrows, PgUp/PgDn, Home/End, `h` `j` `k` `l`, Space, `f` and `b` scroll; long lines scroll sideways (Left/Right, the sideways wheel, Shift with the wheel) unless `--wrap` is given; `--line-numbers` (`-n`) numbers the lines in a gutter that stays put; `/` searches (case is ignored unless the pattern has a capital), `n` and `N` go to the next and previous match, marked in inverse; `--search PATTERN` starts at the first match; `q` quits. When stdout is not a terminal, there is no controlling terminal, `CI` is set or `TERM` is dumb, the text is printed as it is. Ctrl+C exits 130.
+- `flap pager [TEXT...]` pages through text full screen, from the arguments or stdin, with keys from the terminal. Arrows, PgUp/PgDn, Home/End, `h` `j` `k` `l`, Space, `f` and `b` scroll; long lines scroll sideways (Left/Right, the sideways wheel, Shift with the wheel) unless `--wrap` is given; `--line-numbers` (`-n`) numbers the lines in a gutter that stays put; `/` searches (case is ignored unless the pattern has a capital), `n` and `N` go to the next and previous match; matches are in inverse and the current one in the theme's accent colour; `--search PATTERN` starts at the first match; `q` quits. When stdout is not a terminal, there is no controlling terminal, `CI` is set or `TERM` is dumb, the text is printed as it is. Ctrl+C exits 130.
 
 ## [0.1.0] - 2026-12-26
 

@@ -86,61 +86,109 @@ let private find (pattern: string) (lines: string list) : PagerMatch[] =
 
     found.ToArray()
 
-// The line with its matches in inverse video: SGR 7 before each and SGR 27 (inverse off) after, so the line's own
-// colours stay. Positions are indices into the plain text; escapes are stepped over whole.
-let private markLine (line: string) (spans: (int * int) list) : string =
+// The current match: the accent colour, inverse and bold, so it stands out from the others.
+let private currentStyle (look: Look) : Style =
+    Theme.styleOf ThemeElement.Accent look.Theme |> Style.inverse |> Style.bold
+
+let private isSgr (e: string) = e.Length >= 3 && e.[1] = '[' && e.[e.Length - 1] = 'm'
+let private isReset (e: string) = e = "\u001b[0m" || e = "\u001b[m"
+
+// The line with its matches marked. `spans` are (index, length, current) in the line's plain text, in order;
+// escapes are stepped over whole. A match is in inverse video, SGR 7 before and SGR 27 (inverse off) after, so the
+// line's own colours stay. The current match is drawn in `currentStyle`, which ends in a reset, so the colours the
+// line had set by then (its SGR escapes since its last reset) are written again after it.
+let private markLine (look: Look) (line: string) (spans: (int * int * bool) list) : string =
     let sb = Text.StringBuilder()
+    let active = ResizeArray<string>()
+    let current = Text.StringBuilder()
     let mutable plainAt = 0
     let mutable pending = spans
+    // where the open match ends, and whether it is the current one; -1 when none is open
     let mutable openUntil = -1
+    let mutable openCurrent = false
+
+    let close () =
+        if openCurrent then
+            sb.Append(Style.renderAt look.Level (currentStyle look) (current.ToString())) |> ignore
+            current.Clear() |> ignore
+
+            for e in active do
+                sb.Append e |> ignore
+        else
+            sb.Append "\u001b[27m" |> ignore
+
+        openUntil <- -1
+        openCurrent <- false
 
     for part in Width.graphemes line do
         if part.Length > 0 && part.[0] = '\u001b' then
-            sb.Append part |> ignore
+            if isReset part then active.Clear()
+            elif isSgr part then active.Add part
+
+            // inside the current match a colour change waits until after it (it is in `active`)
+            if not openCurrent then sb.Append part |> ignore
+            elif not (isSgr part) then current.Append part |> ignore
         else
             match pending with
-            | (start, length) :: rest when openUntil < 0 && plainAt >= start ->
-                sb.Append "\u001b[7m" |> ignore
+            | (start, length, isCurrent) :: rest when openUntil < 0 && plainAt >= start ->
                 openUntil <- start + length
+                openCurrent <- isCurrent
                 pending <- rest
+                if not isCurrent then sb.Append "\u001b[7m" |> ignore
             | _ -> ()
 
-            sb.Append part |> ignore
+            (if openCurrent then current else sb).Append part |> ignore
             plainAt <- plainAt + part.Length
 
-            if openUntil >= 0 && plainAt >= openUntil then
-                sb.Append "\u001b[27m" |> ignore
-                openUntil <- -1
+            if openUntil >= 0 && plainAt >= openUntil then close ()
 
-    if openUntil >= 0 then sb.Append "\u001b[27m" |> ignore
+    if openUntil >= 0 then close ()
     sb.ToString()
 
+// Line `line` (zero-based; `text` is its unmarked text) with its matches marked, the current one apart.
+let private markOne (look: Look) (matches: PagerMatch[]) (current: int) (line: int) (text: string) : string =
+    let spans =
+        [ for k in 0 .. matches.Length - 1 do
+              let x = matches.[k]
+              if x.Line = line then x.Index, x.Length, (k = current) ]
+
+    if spans.IsEmpty then text else markLine look text spans
+
 // The lines with every match marked; the same list when there is nothing to mark or no colour to mark it with.
-let private mark (look: Look) (lines: string list) (matches: PagerMatch[]) : string list =
+let private mark (look: Look) (lines: string list) (matches: PagerMatch[]) (current: int) : string list =
     if matches.Length = 0 || look.Level = ColourLevel.NoColour then
         lines
     else
-        let byLine = matches |> Array.groupBy (fun m -> m.Line) |> dict
+        let lineOf = matches |> Array.map (fun m -> m.Line) |> Set.ofArray
+        lines |> List.mapi (fun i line -> if lineOf.Contains i then markOne look matches current i line else line)
 
-        lines
-        |> List.mapi (fun i line ->
-            match byLine.TryGetValue i with
-            | true, ms -> markLine line [ for m in ms -> m.Index, m.Length ]
-            | _ -> line)
-
-// The model with match `i` current and in view. `top` puts its line at the top of the view (a new search) rather
-// than moving only when it is out of view (`n`, `N`).
-let private goTo (s: PagerSettings) (top: bool) (i: int) (m: PagerModel) : PagerModel =
+// The view moved so the current match is in view. `top` puts its line at the top of the view (a new search)
+// rather than moving only when it is out of view (`n`, `N`).
+let private reveal (s: PagerSettings) (top: bool) (m: PagerModel) : PagerModel =
     let o = docOptions s
-    let h = docHeight m.Size
-    let found = m.Matches.[i]
+    let found = m.Matches.[m.Current]
 
     let doc =
         if top then DocView.scrollTo (DocView.rowOfLine o m.Size.Width m.Shown found.Line) m.Doc else m.Doc
 
-    { m with
-        Current = i
-        Doc = DocView.reveal o m.Size.Width h m.Shown found.Line found.Column doc }
+    { m with Doc = DocView.reveal o m.Size.Width (docHeight m.Size) m.Shown found.Line found.Column doc }
+
+// Match `i` made current: only the lines of the old and the new current match are marked again, so the view
+// rewraps those two and keeps the rows of the rest.
+let private select (s: PagerSettings) (i: int) (m: PagerModel) : PagerModel =
+    let before = m.Matches.[m.Current].Line
+    let after = m.Matches.[i].Line
+
+    let shown =
+        if s.Look.Level = ColourLevel.NoColour || i = m.Current then
+            m.Shown
+        else
+            List.mapi2
+                (fun j text shown -> if j = before || j = after then markOne s.Look m.Matches i j text else shown)
+                m.Lines
+                m.Shown
+
+    reveal s false { m with Current = i; Shown = shown }
 
 // Search for `pattern` and show the first match at or below the top of the view (wrapping round to the first).
 let private search (s: PagerSettings) (pattern: string) (m: PagerModel) : PagerModel =
@@ -155,22 +203,21 @@ let private search (s: PagerSettings) (pattern: string) (m: PagerModel) : PagerM
             Note = "no match for " + pattern }
     else
         let o = docOptions s
-        let shown = mark s.Look m.Lines matches
-        let first = (DocView.position o m.Size.Width (docHeight m.Size) shown m.Doc).First
+        let first = (DocView.position o m.Size.Width (docHeight m.Size) m.Shown m.Doc).First
 
         let current =
             matches
-            |> Array.tryFindIndex (fun x -> DocView.rowOfLine o m.Size.Width shown x.Line >= first)
+            |> Array.tryFindIndex (fun x -> DocView.rowOfLine o m.Size.Width m.Shown x.Line >= first)
             |> Option.defaultValue 0
 
-        goTo
+        reveal
             s
             true
-            current
             { m with
                 Pattern = pattern
                 Matches = matches
-                Shown = shown
+                Current = current
+                Shown = mark s.Look m.Lines matches current
                 Note = "" }
 
 // `n` (+1) and `N` (-1).
@@ -180,7 +227,7 @@ let private step (s: PagerSettings) (delta: int) (m: PagerModel) : PagerModel =
     if n = 0 then
         { m with Note = if m.Pattern = "" then "press / to search" else "no match for " + m.Pattern }
     else
-        goTo s false (((m.Current + delta) % n + n) % n) m
+        select s (((m.Current + delta) % n + n) % n) m
 
 // ---- the program ----------------------------------------------------------------------------------------
 

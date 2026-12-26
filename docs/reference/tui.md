@@ -314,7 +314,7 @@ A scrollable, read-only view of a document given as lines that are already style
 
 State is `{ Scroll: int; Column: int }`: the first row in view (a row is a line, or part of a wrapped line) and, with `Wrap` off, the first column in view. Both are clamped to the document. `DocPosition` is `{ First; Shown; Total; Column; Widest }`.
 
-The rows are worked out once for a list of lines at a width and kept, so a big document is not wrapped again on every key: pass the same list (the same object) to `update`, `position` and `view` until the text changes.
+The rows are worked out once for a list of lines at a width and kept, so a big document is not wrapped again on every key: pass the same list (the same object) to `update`, `position` and `view` until the text changes. A new list keeps the rows of each line that is the same string at the same place, so changing a few lines of a big document (marking a search match), or resizing one that is not wrapped, wraps only what changed.
 
 | Function | Result |
 |---|---|

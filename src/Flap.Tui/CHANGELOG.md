@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `DocView` scrolls sideways when `Wrap` is off, instead of cutting long lines: Left and Right (`h` and `l` with `ViKeys`) move half the text's width, the sideways wheel and Shift with the wheel twice `WheelStep` columns, up to the widest line. A muted ellipsis at either edge says the line goes on that way; colours and links carry into the part shown, and half of a wide character at an edge is a space. The state is `{ Scroll; Column }` (`DocView.scrollToColumn`), `DocPosition` gains `Column` and `Widest`, and `hints` adds `←→ sideways`. A state or position built as a record literal needs the new fields.
-- `DocView` remembers the rows of the last few documents it was given, by list and width, so a big document is no longer wrapped again on every key, in `update`, `position` and `view`. Pass the same list until the text changes.
+- `DocView` remembers the rows of the last few documents it was given, by list and width, so a big document is no longer wrapped again on every key, in `update`, `position` and `view`. Pass the same list until the text changes. A new list keeps the rows of every line that is the same string at the same place, so changing a few lines of a big document (marking a search match), or resizing one that is not wrapped, wraps only what changed.
 - The sideways mouse wheel is decoded: `MouseAction.WheelLeft` and `WheelRight` (SGR buttons 66 and 67), with `Testing.wheelLeft` and `wheelRight`. A `match` on `MouseAction` with no wildcard needs the two new cases.
 
 ## [0.2.0] - 2026-12-13

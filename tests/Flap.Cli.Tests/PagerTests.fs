@@ -122,13 +122,42 @@ let ``the search option starts at the first match`` () =
     Assert.StartsWith("line  5", (lines r.Frames.Head).Head)
 
 [<Fact>]
-let ``matches are marked in inverse, keeping the line's colour`` () =
+let ``matches other than the current one are marked in inverse, keeping the line's colour`` () =
     let red = Style.renderAt ColourLevel.Colour16 (Style.fg Color.Red Style.empty)
-    let lines = [ red "a needle here" ]
+    let lines = [ "the first needle"; red "a needle here" ]
     let r = run { settings with Look = colour } lines ([ key "/" ] @ typed "needle" @ [ press KeyCode.Enter ])
-    let first = (List.last r.Frames).Lines.Head
-    Assert.Contains("\u001b[7mneedle\u001b[27m", first)
-    Assert.StartsWith("\u001b[31ma ", first)
+    let second = (List.last r.Frames).Lines.[1]
+    Assert.Contains("\u001b[7mneedle\u001b[27m", second)
+    Assert.StartsWith("\u001b[31ma ", second)
+
+// The accent colour, inverse and bold: how the current match is drawn.
+let private currentMark (text: string) =
+    Style.renderAt ColourLevel.Colour16 (Theme.styleOf ThemeElement.Accent colour.Theme |> Style.inverse |> Style.bold) text
+
+[<Fact>]
+let ``the current match stands out from the others, and moves with n`` () =
+    let lines = [ "needle one"; "needle two" ]
+    let r = run { settings with Look = colour } lines ([ key "/" ] @ typed "needle" @ [ press KeyCode.Enter; key "n" ])
+    let found = r.Frames.[r.Frames.Length - 2]
+    let after = List.last r.Frames
+    Assert.StartsWith(currentMark "needle", found.Lines.[0])
+    Assert.StartsWith("\u001b[7mneedle\u001b[27m", found.Lines.[1])
+    Assert.StartsWith("\u001b[7mneedle\u001b[27m", after.Lines.[0])
+    Assert.StartsWith(currentMark "needle", after.Lines.[1])
+
+[<Fact>]
+let ``the line's colour comes back after the current match`` () =
+    let red = Style.renderAt ColourLevel.Colour16 (Style.fg Color.Red Style.empty)
+    let r = run { settings with Look = colour } [ red "a needle here" ] ([ key "/" ] @ typed "needle" @ [ press KeyCode.Enter ])
+    let line = (List.last r.Frames).Lines.Head
+    Assert.Contains(currentMark "needle" + "\u001b[31m here", line)
+
+[<Fact>]
+let ``two matches on one line: only the current one is in the accent colour`` () =
+    let r = run { settings with Look = colour } [ "ab ab" ] ([ key "/" ] @ typed "ab" @ [ press KeyCode.Enter; key "n" ])
+    let found = r.Frames.[r.Frames.Length - 2]
+    Assert.Equal(currentMark "ab" + " \u001b[7mab\u001b[27m", found.Lines.Head.TrimEnd())
+    Assert.Equal("\u001b[7mab\u001b[27m " + currentMark "ab", (List.last r.Frames).Lines.Head.TrimEnd())
 
 [<Fact>]
 let ``line numbers stay put while scrolling sideways`` () =

@@ -151,7 +151,7 @@ Pipe a command's output through it to give every line a level: `make 2>&1 | flap
 
 ## Page through long output
 
-`flap pager` shows text full screen: the arrows, PgUp/PgDn, Home/End and `h` `j` `k` `l` scroll, `/` searches (case is ignored unless the pattern has a capital), `n` and `N` go to the next and previous match, and `q` quits. Long lines scroll sideways, so logs and tables keep their shape; `--wrap` wraps them instead.
+`flap pager` shows text full screen: the arrows, PgUp/PgDn, Home/End and `h` `j` `k` `l` scroll, `/` searches (case is ignored unless the pattern has a capital), `n` and `N` go to the next and previous match (the current one is in the accent colour, the others in inverse), and `q` quits. Long lines scroll sideways, so logs and tables keep their shape; `--wrap` wraps them instead.
 
 ```sh
 git log --stat | flap pager

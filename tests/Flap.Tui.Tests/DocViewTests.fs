@@ -329,6 +329,41 @@ let ``a big document is wrapped once, not on every key`` () =
     Assert.True(watch.Elapsed.TotalSeconds < 10.0, string watch.Elapsed)
 
 [<Fact>]
+let ``changing a few lines of a big document wraps only those again`` () =
+    let big = [ for i in 1..100000 -> "line " + string i + " with some words that wrap at a narrow width" ]
+    DocView.position options 30 20 big DocView.empty |> ignore
+    let watch = System.Diagnostics.Stopwatch.StartNew()
+    let mutable lines = big
+
+    for n in 1..50 do
+        // a new list each time, with one line changed: what a pager marking a search match does
+        lines <- lines |> List.mapi (fun i l -> if i = n then l + " changed" else l)
+        DocView.view options plain true 30 20 lines DocView.empty |> ignore
+
+    Assert.True(watch.Elapsed.TotalSeconds < 10.0, string watch.Elapsed)
+
+[<Fact>]
+let ``a changed line that splits into more lines moves the lines after it`` () =
+    let lines = [ "a"; "b"; "c" ]
+    let numbered = { cut with LineNumbers = true }
+    Assert.Equal<string list>([ "1 a"; "2 b"; "3 c" ], (DocView.view numbered plain true 10 5 lines DocView.empty).Lines)
+    let changed = [ "a"; "b1\nb2"; "c" ]
+    Assert.Equal<string list>([ "1 a"; "2 b1"; "3 b2"; "4 c" ], (DocView.view numbered plain true 10 5 changed DocView.empty).Lines)
+    Assert.Equal(3, DocView.rowOfLine numbered 10 changed 3)
+    // and back
+    Assert.Equal<string list>([ "1 a"; "2 b"; "3 c" ], (DocView.view numbered plain true 10 5 [ "a"; "b"; "c" ] DocView.empty).Lines)
+
+[<Fact>]
+let ``unchanged lines are reused across widths when not wrapping, and wrapped again when wrapping`` () =
+    let lines = [ "one two three four"; "five" ]
+    Assert.Equal(4, (DocView.position noBar 9 5 lines DocView.empty).Total)
+    Assert.Equal(3, (DocView.position noBar 13 5 lines DocView.empty).Total)
+    let changed = [ "one two three four"; "five six seven" ]
+    Assert.Equal(4, (DocView.position noBar 13 5 changed DocView.empty).Total)
+    Assert.Equal(2, (DocView.position cut 9 5 changed DocView.empty).Total)
+    Assert.Equal(18, (DocView.position cut 30 5 changed DocView.empty).Widest)
+
+[<Fact>]
 let ``changed lines are wrapped again`` () =
     let lines = [ "one two three four" ]
     Assert.Equal(3, (DocView.position noBar 9 5 lines DocView.empty).Total)

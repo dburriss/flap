@@ -50,6 +50,8 @@ type DocPosition =
 ///
 /// The rows are worked out once for a list of lines at a width and kept, so a big document is not wrapped again
 /// on every key: pass the same list (the same object) to `update`, `position` and `view` until the text changes.
+/// A new list keeps the rows of each line that is the same string (the same object) at the same place, so changing
+/// a few lines of a big document wraps only those.
 ///
 /// Keys it handles: Up and Down (and `k`, `j` with `ViKeys`) scroll one row; PageUp and PageDown a page (the height
 /// less one row, so a line of context stays); Home and End (`g`, `G`) the top and the bottom. With `Wrap` off, Left
@@ -85,9 +87,21 @@ module DocView =
     // A row: the source line it comes from, whether it is that line's first row, and its text.
     type private Row = { Line: int; First: bool; Text: string }
 
+    // The rows of one of the parent's lines (which may hold line breaks, so several source lines): kept so a line
+    // that has not changed is not wrapped again. `Offset` is the source line it started at when it was built; its
+    // rows' `Line` count from there.
+    type private Part =
+        { Input: string
+          Offset: int
+          Lines: int
+          Rows: Row[]
+          Widest: int }
+
     // The rows of a document at a width, and the columns they are drawn in.
     type private Layout =
         { Rows: Row[]
+          // the rows of each of the parent's lines, in order
+          Parts: Part[]
           // the columns of the widest row
           Widest: int
           // the line-number gutter's columns, its trailing space included; 0 without one
@@ -109,17 +123,19 @@ module DocView =
             | [] -> [ line ]
             | rows -> rows
 
-    let private build (options: DocViewOptions) (width: int) (lines: string list) : Layout =
-        let source =
-            lines
-            |> Seq.collect (fun l -> l.Replace("\r", "").Split('\n'))
-            |> Seq.map (Width.expandTabs options.TabWidth)
-            |> Array.ofSeq
+    // How many source lines a line of the parent's holds: one more than its line breaks.
+    let private lineCount (input: string) : int =
+        let mutable n = 1
+        let mutable at = input.IndexOf '\n'
 
-        let reserved = if options.Scrollbar && width >= 2 then 1 else 0
-        let digits = (string (max 1 source.Length)).Length
-        let gutter = if options.LineNumbers && width - reserved - (digits + 1) >= 1 then digits + 1 else 0
-        let text = max 1 (width - reserved - gutter)
+        while at >= 0 do
+            n <- n + 1
+            at <- input.IndexOf('\n', at + 1)
+
+        n
+
+    let private part (options: DocViewOptions) (text: int) (offset: int) (input: string) : Part =
+        let source = input.Replace("\r", "").Split('\n') |> Array.map (Width.expandTabs options.TabWidth)
         let rows = ResizeArray<Row>(source.Length)
         let mutable widest = 0
 
@@ -130,12 +146,62 @@ module DocView =
         source
         |> Array.iteri (fun i line ->
             if options.Wrap then
-                wrapLine text line |> List.iteri (fun j r -> add { Line = i; First = (j = 0); Text = r })
+                wrapLine text line |> List.iteri (fun j r -> add { Line = offset + i; First = (j = 0); Text = r })
             else
-                add { Line = i; First = true; Text = line })
+                add { Line = offset + i; First = true; Text = line })
 
-        { Rows = rows.ToArray()
-          Widest = widest
+        { Input = input
+          Offset = offset
+          Lines = source.Length
+          Rows = rows.ToArray()
+          Widest = widest }
+
+    // The layout of `lines` at `width`. A line that is the same string (by reference) at the same place in
+    // `previous`, a layout with the same wrapping and tab stops, keeps its rows when they cannot have changed: always
+    // without wrapping, and with it when the text has the same columns. So a parent that changes a few lines of a
+    // big document, or resizes an unwrapped one, does not wait for all of it to be wrapped again.
+    let private build (options: DocViewOptions) (width: int) (previous: Layout option) (lines: string list) : Layout =
+        let inputs = Array.ofList lines
+        let before = previous |> Option.map (fun l -> l.Parts) |> Option.defaultValue [||]
+        let same i = i < before.Length && LanguagePrimitives.PhysicalEquality before.[i].Input inputs.[i]
+        let counts = inputs |> Array.mapi (fun i input -> if same i then before.[i].Lines else lineCount input)
+        let total = Array.sum counts
+        let reserved = if options.Scrollbar && width >= 2 then 1 else 0
+        let digits = (string (max 1 total)).Length
+        let gutter = if options.LineNumbers && width - reserved - (digits + 1) >= 1 then digits + 1 else 0
+        let text = max 1 (width - reserved - gutter)
+
+        let reusable =
+            match previous with
+            | Some p -> not options.Wrap || p.Text = text
+            | None -> false
+
+        let mutable offset = 0
+
+        let parts =
+            inputs
+            |> Array.mapi (fun i input ->
+                let p =
+                    if reusable && same i then
+                        let old = before.[i]
+
+                        if old.Offset = offset then
+                            old
+                        else
+                            let shift = offset - old.Offset
+
+                            { old with
+                                Offset = offset
+                                Rows = old.Rows |> Array.map (fun r -> { r with Line = r.Line + shift }) }
+                    else
+                        part options text offset input
+
+                offset <- offset + counts.[i]
+                p)
+
+        { Rows = parts |> Array.collect (fun p -> p.Rows)
+          Parts = parts
+          Widest = parts |> Array.fold (fun w p -> max w p.Widest) 0
           Gutter = gutter
           Text = text }
 
@@ -166,7 +232,14 @@ module DocView =
         match cache |> Array.tryPick (fun slot -> slot |> Option.filter matches) with
         | Some e -> e.Layout
         | None ->
-            let built = build options width lines
+            // the latest layout with the same wrapping and tab stops, whose unchanged lines can keep their rows
+            let previous =
+                [ for k in 1 .. cache.Length -> cache.[((nextSlot - k) % cache.Length + cache.Length) % cache.Length] ]
+                |> List.tryPick (fun slot ->
+                    slot |> Option.filter (fun e -> e.Wrap = options.Wrap && e.TabWidth = options.TabWidth))
+                |> Option.map (fun e -> e.Layout)
+
+            let built = build options width previous lines
             let slot = nextSlot % cache.Length
             nextSlot <- slot + 1
 

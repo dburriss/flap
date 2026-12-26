@@ -77,7 +77,7 @@ let where = DocView.position DocView.options box.Width box.Height lines m.Doc   
 
 `DocView.percent where` gives 0 to 100 for a status line. The wheel scrolls, and a click on the scrollbar jumps there.
 
-Keep the lines in your model and pass that same list every time: the view works out the rows once per list and width, so a long document is not wrapped again on every key.
+Keep the lines in your model and pass that same list every time: the view works out the rows once per list and width, so a long document is not wrapped again on every key. To change a few lines, map the list and keep the other strings as they are (`List.mapi (fun i l -> if i = changed then edit l else l)`): only the changed lines are wrapped again.
 
 For logs, tables and code, where wrapping gets in the way, turn it off and number the lines. Left and Right (and the sideways wheel, or Shift with the wheel) then scroll sideways, and the numbers stay put:
 
