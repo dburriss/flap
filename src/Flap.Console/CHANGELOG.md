@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Fixed
 
 - Text holding an image is measured and stripped correctly: `Width` (and everything that measures, pads, truncates or wraps with it) and `Ansi.toPlain` / `Ansi.toHtml` treat DCS strings (sixel images), APC strings (kitty images), SOS and PM as zero-width escapes ended by `ESC \`, instead of counting their payload as text and leaving it behind when stripping.
