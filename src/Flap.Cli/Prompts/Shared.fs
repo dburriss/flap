@@ -105,6 +105,18 @@ let question (fallback: string) : ArgKey<string> =
     |> Arg.help "The question to ask"
     |> Arg.typed Value.string
 
+/// `--height N` of a list prompt that shows `rows` rows without it.
+let heightArg (rows: int) : ArgKey<int> =
+    Arg.create "height"
+    |> Arg.long "height"
+    |> Arg.valueName "N"
+    |> Arg.validate (fun v ->
+        match System.Int32.TryParse v with
+        | true, n when n >= 1 -> Ok()
+        | _ -> Error "must be a whole number of at least 1")
+    |> Arg.help ("How many rows of the list to show at once (default: " + string rows + ")")
+    |> Arg.typed Value.int
+
 // ---- a choice answered a line at a time -------------------------------------------------------------------
 
 /// What has been typed on the line, and why the last line was not an answer.

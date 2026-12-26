@@ -1,0 +1,6 @@
+$ flap file --height 0
+? 2
+--- stderr
+error: invalid value '0' for '--height': must be a whole number of at least 1
+
+Usage: flap file [OPTIONS] [<PATH>]

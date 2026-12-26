@@ -36,7 +36,11 @@ type World =
       Files: (string * string) list
       /// The keys a full-screen view reads, as the bytes a terminal sends; `None` when there is no controlling
       /// terminal.
-      Screen: string option }
+      Screen: string option
+      /// The working directory `flap file` starts in.
+      Cwd: string
+      /// The directories `flap file` can browse, by absolute path: their entries, or why they cannot be read.
+      Tree: Map<string, Result<Entry list, string>> }
 
 /// No terminals, an empty environment, 80 by 24, no stdin, and no program can be started.
 let world : World =
@@ -54,7 +58,9 @@ let world : World =
       Spawn = fun spec -> Error(LaunchFailure.CannotRun(spec.Program, "not available in tests"))
       Interrupted = false
       Files = []
-      Screen = None }
+      Screen = None
+      Cwd = "/work"
+      Tree = Map.empty }
 
 let withEnv (vars: (string * string) list) (w: World) : World = { w with Env = w.Env @ vars }
 
@@ -90,6 +96,36 @@ let private fullScreen (w: World) (term: Terminal) : Flap.Tui.Host option =
 /// A file at `path` with this text (a config file for the search to find).
 let withFile (path: string) (text: string) (w: World) : World = { w with Files = w.Files @ [ path, text ] }
 
+/// A file, a directory or a link in a fake tree.
+let file (name: string) (size: int64) : Entry =
+    { Name = name
+      Kind = EntryKind.File
+      Size = Some size
+      Mode = Some(enum<System.IO.UnixFileMode> 0o644)
+      Link = None
+      Hidden = name.StartsWith '.'
+      Error = None }
+
+let dir (name: string) : Entry =
+    { file name 0L with Kind = EntryKind.Directory; Size = None; Mode = Some(enum<System.IO.UnixFileMode> 0o755) }
+
+let link (target: string) (e: Entry) : Entry = { e with Link = Some target }
+
+/// These directories to browse.
+let withTree (dirs: (string * Result<Entry list, string>) list) (w: World) : World = { w with Tree = Map.ofList dirs }
+
+let private fileSystem (w: World) : FileSystem =
+    { Current = fun () -> w.Cwd
+      List = fun path -> Map.tryFind path w.Tree |> Option.defaultValue (Error "not found")
+      Find =
+        fun path ->
+            match System.IO.Path.GetDirectoryName path with
+            | null -> Some(dir path)
+            | parent ->
+                match Map.tryFind parent w.Tree with
+                | Some(Ok entries) -> entries |> List.tryFind (fun e -> e.Name = System.IO.Path.GetFileName path)
+                | _ -> if w.Tree.ContainsKey path then Some(dir (System.IO.Path.GetFileName path)) else None }
+
 /// The ports a handler gets in this world.
 let ports (w: World) : Ports =
     let vars = Map.ofList w.Env
@@ -119,7 +155,8 @@ let ports (w: World) : Ports =
       Interrupted = fun () -> w.Interrupted
       Config =
         let files = Map.ofList w.Files
-        fun () -> Settings.load (fun path -> Map.tryFind path files) (fun name -> Map.tryFind name vars) Os.Linux }
+        fun () -> Settings.load (fun path -> Map.tryFind path files) (fun name -> Map.tryFind name vars) Os.Linux
+      Files = fileSystem w }
 
 /// The `Cli.run` options of this world (no colour level forced: colour is decided from the ports).
 let options (w: World) : CliOptions =

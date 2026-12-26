@@ -44,16 +44,7 @@ let private limitArg : ArgKey<int> =
     |> Arg.help "With --multi, the most items that can be chosen"
     |> Arg.typed Value.int
 
-let private heightArg : ArgKey<int> =
-    Arg.create "height"
-    |> Arg.long "height"
-    |> Arg.valueName "N"
-    |> Arg.validate (fun v ->
-        match System.Int32.TryParse v with
-        | true, n when n >= 1 -> Ok()
-        | _ -> Error "must be a whole number of at least 1")
-    |> Arg.help "How many rows of the list to show at once (default: 7)"
-    |> Arg.typed Value.int
+let private heightArg : ArgKey<int> = Shared.heightArg 7
 
 let private wrapArg : Arg =
     Arg.create "wrap"

@@ -33,6 +33,16 @@ git switch "$branch"
 
 `flap filter` is the same with typing to narrow the list, handy for long lists; add `--fuzzy` to type as in fzf (`feat !wip` finds branches like `feature/login` without `wip`). `--multi` lets Space select several items; each is printed on its own line, and Enter with none selected takes the item under the cursor. Long items are cut to fit; `--wrap` shows them in full.
 
+## Pick a file
+
+`flap file` browses from the working directory, or from the one you give it, and prints the absolute path:
+
+```sh
+file=$(flap file src --glob '*.fs') && "$EDITOR" "$file"
+```
+
+Left goes up, Right or Enter goes into a directory, and typing narrows the list. `--directory` picks a directory instead (Enter picks it, Right goes into it), `--multi` picks several files, also from different directories, and `--relative` prints paths relative to the working directory.
+
 ## Confirm a deploy
 
 `confirm` prints nothing and exits 0 for yes, 1 for no, so it works in `if`:

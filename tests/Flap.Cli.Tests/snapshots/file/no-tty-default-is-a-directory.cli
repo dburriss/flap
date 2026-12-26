@@ -1,0 +1,4 @@
+$ flap file --default src
+? 2
+--- stderr
+error: --default 'src' is a directory (--directory picks those)

@@ -1,0 +1,4 @@
+$ flap file src
+? 3
+--- stderr
+error: Choose a file: not interactive and no default

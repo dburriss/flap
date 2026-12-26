@@ -1,0 +1,5 @@
+$ flap file --multi --default src/main.fs --default a.txt
+? 0
+--- stdout
+/work/a.txt
+/work/src/main.fs

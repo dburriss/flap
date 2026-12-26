@@ -1,0 +1,4 @@
+$ flap file --default a.txt --default b.md
+? 2
+--- stderr
+error: more than one --default needs --multi

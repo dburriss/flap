@@ -38,6 +38,10 @@ function __flap_flap_ctx
                 set cmd 'flap__filter'
                 set pos 0
                 continue
+            case 'flap,file'
+                set cmd 'flap__file'
+                set pos 0
+                continue
             case 'flap,write'
                 set cmd 'flap__write'
                 set pos 0
@@ -170,6 +174,9 @@ function __flap_flap_ctx
             case 'flap__filter,--header' 'flap__filter,--limit' 'flap__filter,--height' 'flap__filter,--default' 'flap__filter,--theme' 'flap__filter,--width'
                 set skip 1
                 continue
+            case 'flap__file,--glob' 'flap__file,--header' 'flap__file,--height' 'flap__file,--default' 'flap__file,--theme' 'flap__file,--width'
+                set skip 1
+                continue
             case 'flap__write,--default' 'flap__write,--extension' 'flap__write,--theme' 'flap__write,--width'
                 set skip 1
                 continue
@@ -265,6 +272,7 @@ complete -c flap -n '__flap_flap_ctx flap' -f -a 'confirm' -d 'Ask a yes/no ques
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'toggle' -d 'Choose one of two or more labels and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'choose' -d 'Choose an item from a list (arguments, or lines on stdin) and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'filter' -d 'Type to narrow a list (arguments, or lines on stdin), then choose and print an item'
+complete -c flap -n '__flap_flap_ctx flap' -f -a 'file' -d 'Browse the directories, pick a file and print its path'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'write' -d 'Ask for multi-line text in your editor and print it'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'panel' -d 'Draw text in a box, with an optional title and subtitle'
 complete -c flap -n '__flap_flap_ctx flap' -f -a 'rule' -d 'Draw a line across the width, with an optional title'
@@ -385,6 +393,26 @@ complete -c flap -n '__flap_flap_ctx flap__filter' -l no-color -d 'Print no colo
 complete -c flap -n '__flap_flap_ctx flap__filter' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
 complete -c flap -n '__flap_flap_ctx flap__filter' -l width -d 'The width in columns (default: the terminal\'s)' -r
 complete -c flap -n '__flap_flap_ctx flap__filter' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__file' -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c flap -n '__flap_flap_ctx flap__file' -l file -d 'Pick files (the default without --directory; give both to pick either)'
+complete -c flap -n '__flap_flap_ctx flap__file' -l directory -d 'Pick directories: Enter picks one, Right goes into it, and \'.\' is the directory you are in. Files are left out unless --file is given too'
+complete -c flap -n '__flap_flap_ctx flap__file' -l all -d 'Show hidden entries too'
+complete -c flap -n '__flap_flap_ctx flap__file' -l multi -d 'Pick any number of paths, also from several directories: Space toggles one, Enter confirms (with none selected, the row under the cursor); each is printed on its own line'
+complete -c flap -n '__flap_flap_ctx flap__file' -l glob -d 'Show only files whose name matches: * is any text, ? any one character, case ignored; repeat it for more patterns. Directories always show' -r
+complete -c flap -n '__flap_flap_ctx flap__file' -l header -d 'The question shown above the list (default: \'Choose a file\', or \'Choose a directory\' with --directory)' -r
+complete -c flap -n '__flap_flap_ctx flap__file' -l height -d 'How many rows of the list to show at once (default: 10)' -r
+complete -c flap -n '__flap_flap_ctx flap__file' -l size -d 'Show the size of files'
+complete -c flap -n '__flap_flap_ctx flap__file' -l permissions -d 'Show the permissions, as in ls -l (nothing on Windows)'
+complete -c flap -n '__flap_flap_ctx flap__file' -l relative -d 'Print paths relative to the working directory, instead of absolute ones'
+complete -c flap -n '__flap_flap_ctx flap__file' -l default -d 'The path the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each path that starts selected' -r -F
+complete -c flap -n '__flap_flap_ctx flap__file' -l fail-if-no-tty -d 'With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default'
+complete -c flap -n '__flap_flap_ctx flap__file' -l clear -d 'Erase the prompt once it is answered, instead of leaving the question and answer on screen'
+complete -c flap -n '__flap_flap_ctx flap__file' -l theme -d 'The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)' -r -f -a '(printf "%s\\n" "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley")'
+complete -c flap -n '__flap_flap_ctx flap__file' -l no-color -d 'Print no colour (the same as NO_COLOR)'
+complete -c flap -n '__flap_flap_ctx flap__file' -l ascii -d 'Draw with ASCII characters only, for terminals without Unicode'
+complete -c flap -n '__flap_flap_ctx flap__file' -l width -d 'The width in columns (default: the terminal\'s)' -r
+complete -c flap -n '__flap_flap_ctx flap__file' -l non-interactive -d 'Never wait for input: use each prompt\'s --default, or exit 3 when there is none'
+complete -c flap -n '__flap_flap_ctx flap__file 0 0' -F
 complete -c flap -n '__flap_flap_ctx flap__write' -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c flap -n '__flap_flap_ctx flap__write' -l default -d 'The text the editor starts with, and the answer with nobody to ask' -r
 complete -c flap -n '__flap_flap_ctx flap__write' -l extension -d 'The temp file\'s extension (md or .md), so the editor picks the right syntax' -r

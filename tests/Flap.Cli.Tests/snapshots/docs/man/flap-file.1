@@ -1,0 +1,83 @@
+.TH "FLAP\-FILE" 1 "2026-12-24" "flap 0.1.0-beta1" "User Commands"
+.SH NAME
+flap\-file \- Browse the directories, pick a file and print its path
+.SH SYNOPSIS
+\fBflap file\fR [\fIOPTIONS\fR] [<\fIPATH\fR>]
+.SH ARGUMENTS
+.TP
+\fI<PATH>\fR
+The directory to start in, or a file to start on (default: the working directory)
+.SH OPTIONS
+.TP
+\fB\-\-file\fR
+Pick files (the default without --directory; give both to pick either)
+.TP
+\fB\-\-directory\fR
+Pick directories: Enter picks one, Right goes into it, and '.' is the directory you are in. Files are left out unless --file is given too
+.TP
+\fB\-\-all\fR
+Show hidden entries too
+.TP
+\fB\-\-multi\fR
+Pick any number of paths, also from several directories: Space toggles one, Enter confirms (with none selected, the row under the cursor); each is printed on its own line
+.TP
+\fB\-\-glob\fR \fI<PATTERN>\fR
+Show only files whose name matches: * is any text, ? any one character, case ignored; repeat it for more patterns. Directories always show
+.TP
+\fB\-\-header\fR \fI<TEXT>\fR
+The question shown above the list (default: 'Choose a file', or 'Choose a directory' with --directory)
+.TP
+\fB\-\-height\fR \fI<N>\fR
+How many rows of the list to show at once (default: 10)
+.TP
+\fB\-\-size\fR
+Show the size of files
+.TP
+\fB\-\-permissions\fR
+Show the permissions, as in ls -l (nothing on Windows)
+.TP
+\fB\-\-relative\fR
+Print paths relative to the working directory, instead of absolute ones
+.TP
+\fB\-\-default\fR \fI<PATH>\fR
+The path the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each path that starts selected
+.TP
+\fB\-\-fail\-if\-no\-tty\fR
+With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+.TP
+\fB\-\-clear\fR
+Erase the prompt once it is answered, instead of leaving the question and answer on screen
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH GLOBAL OPTIONS
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+The colour theme of the output (env FLAP_THEME; an unknown name there is ignored) [possible values: default, cyberpunk, winter, vampire, coffee, sand, harvest, smiley]
+.TP
+\fB\-\-no\-color\fR
+Print no colour (the same as NO_COLOR)
+.TP
+\fB\-\-ascii\fR
+Draw with ASCII characters only, for terminals without Unicode
+.TP
+\fB\-\-width\fR \fI<N>\fR
+The width in columns (default: the terminal's)
+.TP
+\fB\-\-non\-interactive\fR
+Never wait for input: use each prompt's --default, or exit 3 when there is none [env: FLAP_NON_INTERACTIVE]
+.SH ENVIRONMENT
+.TP
+\fBFLAP_NON_INTERACTIVE\fR
+Used for \fB\-\-non\-interactive\fR when it is not given.
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success. Also the status of \-\-help and \-\-version.
+.TP
+\fB2\fR
+Usage error: an unknown, invalid or missing argument.
+.SH VERSION
+0.1.0-beta1
+.SH SEE ALSO
+\fBflap\fR(1)

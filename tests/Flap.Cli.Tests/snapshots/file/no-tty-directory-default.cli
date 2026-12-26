@@ -1,0 +1,4 @@
+$ flap file --directory --default src/
+? 0
+--- stdout
+/work/src

@@ -102,7 +102,9 @@ type Ports =
       Interrupted: unit -> bool
       /// The config files (see `Settings`): read once, the first time they are asked for. The real one reads the
       /// files from disk; tests give their text.
-      Config: unit -> Result<Loaded, string list> }
+      Config: unit -> Result<Loaded, string list>
+      /// The directories `flap file` browses; a fixed tree in tests.
+      Files: FileSystem }
 
 module Ports =
 
@@ -335,4 +337,5 @@ module Ports =
           Interrupted = fun () -> keys.IsInputTty && Interrupt.within 100
           Config =
             let loaded = lazy (Settings.load readFile env (Flap.Dirs.currentOs ()))
-            fun () -> loaded.Force() }
+            fun () -> loaded.Force()
+          Files = FileSystem.system (isWindows ()) }

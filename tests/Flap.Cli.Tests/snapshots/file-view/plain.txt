@@ -1,0 +1,10 @@
+? Choose a file (type to filter, left: up, right: in)
+  /work
+❯ drwxr-xr-x            docs/
+  drwxr-xr-x            empty/
+  lrwxr-xr-x            link/ → ../etc
+  drwxr-xr-x            locked/
+  drwxr-xr-x            src/
+  -rw-r--r--      12 B  a.txt
+  -rw-r--r--   2.0 KiB  b.md
+                        broken → gone (broken link)

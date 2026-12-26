@@ -19,6 +19,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap,toggle' { 'flap__toggle' }
             'flap,choose' { 'flap__choose' }
             'flap,filter' { 'flap__filter' }
+            'flap,file' { 'flap__file' }
             'flap,write' { 'flap__write' }
             'flap,panel' { 'flap__panel' }
             'flap,rule' { 'flap__rule' }
@@ -84,6 +85,12 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__filter,--default' { $true }
             'flap__filter,--theme' { $true }
             'flap__filter,--width' { $true }
+            'flap__file,--glob' { $true }
+            'flap__file,--header' { $true }
+            'flap__file,--height' { $true }
+            'flap__file,--default' { $true }
+            'flap__file,--theme' { $true }
+            'flap__file,--width' { $true }
             'flap__write,--default' { $true }
             'flap__write,--extension' { $true }
             'flap__write,--theme' { $true }
@@ -196,6 +203,8 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__toggle,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__choose,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__filter,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
+            'flap__file,--default' { $hint = 'f' }
+            'flap__file,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__write,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
             'flap__panel,--border' { $vals = @('rounded', 'heavy', 'double', 'minimal', 'horizontal') }
             'flap__panel,--theme' { $vals = @('default', 'cyberpunk', 'winter', 'vampire', 'coffee', 'sand', 'harvest', 'smiley') }
@@ -238,7 +247,7 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
         switch -casesensitive ($cmd) {
             'flap' {
                 $opts = @('-h', '--help', '-V', '--version', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
-                $subs = @('theme', 'input', 'password', 'confirm', 'toggle', 'choose', 'filter', 'write', 'panel', 'rule', 'banner', 'style', 'format', 'list', 'table', 'tree', 'bar', 'sparkline', 'calendar', 'json', 'yaml', 'markdown', 'pager', 'log', 'spin', 'progress', 'track', 'docs', 'config', 'completions')
+                $subs = @('theme', 'input', 'password', 'confirm', 'toggle', 'choose', 'filter', 'file', 'write', 'panel', 'rule', 'banner', 'style', 'format', 'list', 'table', 'tree', 'bar', 'sparkline', 'calendar', 'json', 'yaml', 'markdown', 'pager', 'log', 'spin', 'progress', 'track', 'docs', 'config', 'completions')
             }
             'flap__theme' {
                 $opts = @('-h', '--help', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
@@ -278,6 +287,13 @@ Register-ArgumentCompleter -Native -CommandName 'flap' -ScriptBlock {
             'flap__filter' {
                 $opts = @('-h', '--help', '--header', '--multi', '--limit', '--height', '--default', '--wrap', '--fuzzy', '--fail-if-no-tty', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
                 $subs = @()
+            }
+            'flap__file' {
+                $opts = @('-h', '--help', '--file', '--directory', '--all', '--multi', '--glob', '--header', '--height', '--size', '--permissions', '--relative', '--default', '--fail-if-no-tty', '--clear', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')
+                $subs = @()
+                if (-not $cur.StartsWith('-')) {
+                    if ($pos -eq 0) { $hint = 'f' }
+                }
             }
             'flap__write' {
                 $opts = @('-h', '--help', '--default', '--extension', '--fail-if-no-tty', '--answers-from-stdin', '--theme', '--no-color', '--ascii', '--width', '--non-interactive')

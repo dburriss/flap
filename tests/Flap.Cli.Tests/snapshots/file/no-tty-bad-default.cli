@@ -1,0 +1,4 @@
+$ flap file --default nope
+? 2
+--- stderr
+error: --default 'nope' does not exist

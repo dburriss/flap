@@ -162,6 +162,20 @@ for mode in devnull setsid ci nonint; do
   run_mode $mode write </dev/null >/dev/null 2>&1; check "[$mode] write no default -> 3" 3 $?
 done
 
+# ---------------------------------------------------------------- file
+mkdir -p tree/sub && echo hi > tree/a.txt && ln -s sub tree/link
+real="$(cd tree && pwd -P)"
+out=$(cd tree && notty "$FLAP" file --default a.txt 2>/dev/null </dev/null); check "file prints an absolute path" 0 $? "$out" "^$real/a\.txt$"
+out=$(cd tree && notty "$FLAP" file --relative --default ../tree/sub/../a.txt 2>/dev/null </dev/null); check "file --relative" 0 $? "$out" "^a\.txt$"
+out=$(notty "$FLAP" file tree --directory --default tree/link 2>/dev/null </dev/null); check "file --directory takes a link to a directory" 0 $? "$out" "/tree/link$"
+out=$(notty "$FLAP" file no/such 2>&1 </dev/null); check "file: missing PATH -> 2" 2 $? "$out" "does not exist"
+notty "$FLAP" file --default tree/sub </dev/null >/dev/null 2>&1; check "file: a directory as --default without --directory -> 2" 2 $?
+for mode in devnull setsid ci nonint; do
+  out=$(run_mode $mode file --relative --default tree/a.txt 2>/dev/null </dev/null); check "[$mode] file --default" 0 $? "$out" "^tree/a\.txt$"
+  run_mode $mode file tree </dev/null >/dev/null 2>&1; check "[$mode] file no default -> 3" 3 $?
+  run_mode $mode file --default tree/a.txt --fail-if-no-tty </dev/null >/dev/null 2>&1; check "[$mode] file --fail-if-no-tty -> 3" 3 $?
+done
+
 echo
 echo "passed $pass, failed $fail"
 [[ $fail -eq 0 ]]

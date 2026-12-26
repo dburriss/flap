@@ -1,0 +1,4 @@
+$ flap file nope
+? 2
+--- stderr
+error: 'nope' does not exist

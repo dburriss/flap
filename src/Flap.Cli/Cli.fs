@@ -20,6 +20,7 @@ let private root (ports: Ports) (app: unit -> App) : Command =
     |> Command.subcommand (ThemeCmd.command ports)
     |> Command.subcommands (Simple.commands ports)
     |> Command.subcommands (Choose.commands ports)
+    |> Command.subcommand (FileCmd.command ports)
     |> Command.subcommands (Write.commands ports)
     |> Command.subcommands (Text.commands ports)
     |> Command.subcommands (Data.commands ports)

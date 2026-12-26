@@ -1,0 +1,10 @@
+\e[1;36m?\e[0m \e[1mChoose a file\e[0m \e[2m(type to filter, left: up, right: in)\e[0m
+  \e[2m/work\e[0m
+\e[36m❯ drwxr-xr-x            docs/\e[0m
+  drwxr-xr-x            empty/
+  lrwxr-xr-x            link/ → ../etc
+  drwxr-xr-x            locked/
+  drwxr-xr-x            src/
+  -rw-r--r--      12 B  a.txt
+  -rw-r--r--   2.0 KiB  b.md
+                        broken → gone (broken link)

@@ -1,0 +1,4 @@
+$ flap file --directory --default a.txt
+? 2
+--- stderr
+error: --default 'a.txt' is a file, and --directory picks directories

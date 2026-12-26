@@ -1,0 +1,8 @@
+? Choose a file (space toggles, type to filter)
+  /work (1 selected)
+> ( ) drwxr-xr-x            docs/
+  ( ) drwxr-xr-x            empty/
+  ( ) lrwxr-xr-x            link/ -> ../etc
+  ( ) drwxr-xr-x            locked/
+  ( ) drwxr-xr-x            src/
+  (1/8)

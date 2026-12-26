@@ -21,6 +21,7 @@
     <Compile Include="PromptTests.fs" />
     <Compile Include="WriteTests.fs" />
     <Compile Include="ChooseTests.fs" />
+    <Compile Include="FileTests.fs" />
     <Compile Include="TextTests.fs" />
     <Compile Include="DataTests.fs" />
     <Compile Include="TableSelectTests.fs" />

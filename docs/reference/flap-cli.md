@@ -18,6 +18,7 @@ This page holds what the generated text cannot: the script contract, the exit co
 |---|---|---|---|
 | Prompts | `input`, `password`, `confirm`, `toggle` | keys from the terminal; with `--answers-from-stdin`, one answer per stdin line | the answer (`confirm`: nothing, the exit code is the answer) |
 | List prompts | `choose`, `filter` | the items: arguments, else lines on stdin; keys from the terminal | the chosen item (`--multi`: one per line) |
+| File prompt | `file` | the directories; keys from the terminal (stdin is not read) | the path picked (`--multi`: one per line) |
 | Editor prompt | `write` | the editor; with `--answers-from-stdin`, all of stdin | the text |
 | Text | `panel`, `rule`, `banner`, `style`, `format`, `list` | arguments (one per line), else lines on stdin | the drawing |
 | Data | `table`, `tree`, `bar`, `sparkline`, `calendar` | stdin (`sparkline`: arguments or stdin; `calendar`: none) | the drawing (`table --select`: the picked rows) |
@@ -95,7 +96,7 @@ A prompt is non-interactive when any of these holds: `--non-interactive`, `FLAP_
 |---|---|---|
 | `--default` | every prompt but `password` | The answer taken when nobody can be asked. |
 | `--fail-if-no-tty` | every prompt | Exit 3 even when there is a default. |
-| `--answers-from-stdin` | `input`, `password`, `confirm`, `toggle`, `write` | Answer from stdin even at a terminal: one line per question, an empty line takes the default; `write` takes all of stdin. Not on `choose` and `filter`. |
+| `--answers-from-stdin` | `input`, `password`, `confirm`, `toggle`, `write` | Answer from stdin even at a terminal: one line per question, an empty line takes the default; `write` takes all of stdin. Not on `choose`, `filter` and `file`. |
 
 An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Question · cancelled` when cancelled). `--clear`, on every prompt but `write`, erases that line too. Nothing is drawn, so nothing is erased, when the answer comes from stdin or the default.
 
@@ -108,6 +109,28 @@ An answered prompt leaves one line on stderr, `✔ Question › answer` (`✘ Qu
 - An item too wide for the terminal is cut with `…`; `--wrap` continues it on more lines. A line break inside an item (possible with ITEM arguments) is shown as ` ⏎ ` (` | ` with `--ascii`); the item is printed as it is.
 - `--multi`: Space toggles an item and Enter prints the chosen ones. With none chosen, Enter prints the item under the cursor, as `choose` without `--multi` would.
 - `filter --fuzzy` matches as fzf's extended search does: space-separated terms that must all match; a plain term matches fuzzily, `'term` exactly, `^term` as a prefix, `term$` as a suffix, `!term` must not match. Best matches come first. Without it the filter is a plain case-insensitive substring.
+
+## `file`
+
+`flap file [PATH]` lists a directory (the working directory without PATH) and prints the absolute path of the file picked; `--relative` prints it relative to the working directory. When PATH is a file, its directory opens with the cursor on it.
+
+| Key | Does |
+|---|---|
+| Up, Down, PgUp, PgDn, Home, End | Move. |
+| Enter | Pick the row; go into a directory that cannot be picked. |
+| Right | Go into the directory. |
+| Left, or Backspace with no filter typed | Go up. |
+| Any other character, Backspace, Ctrl+W, Ctrl+U | Edit the filter, a case-insensitive part of the name. |
+| Space, Ctrl+A, Ctrl+D | With `--multi`: toggle the row, select every row in view, select none of them. |
+| Escape, Ctrl+C | Cancel, exit 130. With `--multi`, Escape first clears the selection. |
+
+- `--directory` picks directories: Enter picks one, Right goes into it, and the `.` row is the directory you are in. Files are listed only with `--file` too, and then either can be picked.
+- `--multi` keeps what is selected when you move to another directory. The paths are printed in path order; with none selected, Enter takes the row under the cursor.
+- `--glob PATTERN` (repeat for more) leaves out files whose name does not match; `*` is any text and `?` one character, in any case. Quote it, or the shell expands it.
+- `--all` lists hidden entries: names that start with a dot, on Windows those with the hidden attribute. `--size` and `--permissions` add a column; Windows has no permissions column.
+- A symlink to a directory is entered like a directory, and its paths keep the link's name. An entry that cannot be read (a broken link) is listed with the reason but cannot be picked.
+- `--default PATH` is where the cursor starts and the answer with nobody to ask. A PATH or `--default` that does not exist, or a `--default` of a kind that cannot be picked, is exit 2.
+- Control characters in a name are not drawn, but the path is printed as it is, one per line: a name with a line break takes two lines.
 
 ## `log`
 

@@ -22,6 +22,7 @@ The `Flap.Cli` package is a ready-made command for bash and zsh scripts, built o
 
 ```sh
 branch=$(git branch --format='%(refname:short)' | flap choose --header "Switch to")
+config=$(flap file /etc --glob '*.conf')
 flap confirm "Deploy to production?" --default no && ./deploy.sh
 flap spin --title "Building" -- dotnet build
 ls -l | flap table --sep ' ' --no-header

@@ -12,6 +12,7 @@ Commands:
                print it
   filter       Type to narrow a list (arguments, or lines on stdin), then choose
                and print an item
+  file         Browse the directories, pick a file and print its path
   write        Ask for multi-line text in your editor and print it
   panel        Draw text in a box, with an optional title and subtitle
   rule         Draw a line across the width, with an optional title

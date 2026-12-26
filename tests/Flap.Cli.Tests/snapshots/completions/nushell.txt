@@ -158,6 +158,31 @@ export extern "flap filter" [
     ...items: string # The items to choose from (default: the lines on stdin)
 ]
 
+def "nu-complete flap file theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
+# Browse the directories, pick a file and print its path
+export extern "flap file" [
+    --help (-h) # Print help (see more with '--help')
+    --file # Pick files (the default without --directory; give both to pick either)
+    --directory # Pick directories: Enter picks one, Right goes into it, and '.' is the directory you are in. Files are left out unless --file is given too
+    --all # Show hidden entries too
+    --multi # Pick any number of paths, also from several directories: Space toggles one, Enter confirms (with none selected, the row under the cursor); each is printed on its own line
+    --glob: string # Show only files whose name matches: * is any text, ? any one character, case ignored; repeat it for more patterns. Directories always show
+    --header: string # The question shown above the list (default: 'Choose a file', or 'Choose a directory' with --directory)
+    --height: string # How many rows of the list to show at once (default: 10)
+    --size # Show the size of files
+    --permissions # Show the permissions, as in ls -l (nothing on Windows)
+    --relative # Print paths relative to the working directory, instead of absolute ones
+    --default: path # The path the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each path that starts selected
+    --fail-if-no-tty # With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+    --clear # Erase the prompt once it is answered, instead of leaving the question and answer on screen
+    --theme: string@"nu-complete flap file theme" # The colour theme of the output (env FLAP_THEME; an unknown name there is ignored)
+    --no-color # Print no colour (the same as NO_COLOR)
+    --ascii # Draw with ASCII characters only, for terminals without Unicode
+    --width: string # The width in columns (default: the terminal's)
+    --non-interactive # Never wait for input: use each prompt's --default, or exit 3 when there is none
+    path?: path # The directory to start in, or a file to start on (default: the working directory)
+]
+
 def "nu-complete flap write theme" [] { [ "default" "cyberpunk" "winter" "vampire" "coffee" "sand" "harvest" "smiley" ] }
 # Ask for multi-line text in your editor and print it
 export extern "flap write" [

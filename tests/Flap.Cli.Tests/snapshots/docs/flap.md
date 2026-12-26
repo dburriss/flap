@@ -18,6 +18,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`flap toggle`](#flap-toggle) | Choose one of two or more labels and print it |
 | [`flap choose`](#flap-choose) | Choose an item from a list (arguments, or lines on stdin) and print it |
 | [`flap filter`](#flap-filter) | Type to narrow a list (arguments, or lines on stdin), then choose and print an item |
+| [`flap file`](#flap-file) | Browse the directories, pick a file and print its path |
 | [`flap write`](#flap-write) | Ask for multi-line text in your editor and print it |
 | [`flap panel`](#flap-panel) | Draw text in a box, with an optional title and subtitle |
 | [`flap rule`](#flap-rule) | Draw a line across the width, with an optional title |
@@ -59,6 +60,7 @@ Prompts, tables, panels and spinners for shell scripts
 | [`toggle`](#flap-toggle) | Choose one of two or more labels and print it |
 | [`choose`](#flap-choose) | Choose an item from a list (arguments, or lines on stdin) and print it |
 | [`filter`](#flap-filter) | Type to narrow a list (arguments, or lines on stdin), then choose and print an item |
+| [`file`](#flap-file) | Browse the directories, pick a file and print its path |
 | [`write`](#flap-write) | Ask for multi-line text in your editor and print it |
 | [`panel`](#flap-panel) | Draw text in a box, with an optional title and subtitle |
 | [`rule`](#flap-rule) | Draw a line across the width, with an optional title |
@@ -318,6 +320,41 @@ Type to narrow a list (arguments, or lines on stdin), then choose and print an i
 - `--default <ITEM>` — The item the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each item that starts selected
 - `--wrap` — Show an item too wide for the terminal on several lines instead of cutting it short
 - `--fuzzy` — Match as fzf does: space-separated terms that must all match, fuzzily, or 'exact, ^prefix, suffix$ and !not; best match first
+- `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
+- `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
+- `-h, --help` — Print help
+
+**Inherited options:**
+
+- `--theme <NAME>` — The colour theme of the output (env FLAP\_THEME; an unknown name there is ignored). Possible values: `default`, `cyberpunk`, `winter`, `vampire`, `coffee`, `sand`, `harvest`, `smiley`.
+- `--no-color` — Print no colour (the same as NO\_COLOR)
+- `--ascii` — Draw with ASCII characters only, for terminals without Unicode
+- `--width <N>` — The width in columns (default: the terminal's)
+- `--non-interactive` — Never wait for input: use each prompt's --default, or exit 3 when there is none. Env: `FLAP_NON_INTERACTIVE`.
+
+## flap file
+
+Browse the directories, pick a file and print its path
+
+**Usage:** `flap file [OPTIONS] [<PATH>]`
+
+**Arguments:**
+
+- `<PATH>` — The directory to start in, or a file to start on (default: the working directory)
+
+**Options:**
+
+- `--file` — Pick files (the default without --directory; give both to pick either)
+- `--directory` — Pick directories: Enter picks one, Right goes into it, and '.' is the directory you are in. Files are left out unless --file is given too
+- `--all` — Show hidden entries too
+- `--multi` — Pick any number of paths, also from several directories: Space toggles one, Enter confirms (with none selected, the row under the cursor); each is printed on its own line
+- `--glob <PATTERN>` — Show only files whose name matches: \* is any text, ? any one character, case ignored; repeat it for more patterns. Directories always show
+- `--header <TEXT>` — The question shown above the list (default: 'Choose a file', or 'Choose a directory' with --directory)
+- `--height <N>` — How many rows of the list to show at once (default: 10)
+- `--size` — Show the size of files
+- `--permissions` — Show the permissions, as in ls -l (nothing on Windows)
+- `--relative` — Print paths relative to the working directory, instead of absolute ones
+- `--default <PATH>` — The path the cursor starts on, and the answer with nobody to ask; with --multi, repeat it for each path that starts selected
 - `--fail-if-no-tty` — With nobody to ask (no terminal, --non-interactive, CI), exit 3 even when there is a default
 - `--clear` — Erase the prompt once it is answered, instead of leaving the question and answer on screen
 - `-h, --help` — Print help

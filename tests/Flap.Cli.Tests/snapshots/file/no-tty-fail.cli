@@ -1,0 +1,4 @@
+$ flap file --default a.txt --fail-if-no-tty
+? 3
+--- stderr
+error: Choose a file: not interactive

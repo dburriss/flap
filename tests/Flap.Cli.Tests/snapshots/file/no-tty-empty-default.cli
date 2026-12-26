@@ -1,0 +1,4 @@
+$ flap file --default ''
+? 2
+--- stderr
+error: --default '' does not exist
