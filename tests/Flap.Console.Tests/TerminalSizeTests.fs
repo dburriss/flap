@@ -133,3 +133,71 @@ let ``a group redraws at the new width on resize and stops after dispose`` () =
     let n = log.Count
     resize 30 24
     Assert.Equal(n, log.Count)
+
+// ---- settling a burst of resizes -----------------------------------------------------------------------
+
+/// A scheduler run by hand: `fire ()` runs every scheduled callback that was not cancelled. `delays` are the
+/// delays asked for, `callbacks` every callback, cancelled or not (a timer can still fire just after it is
+/// cancelled).
+let private manualSchedule () =
+    let tasks = ResizeArray<bool ref * (unit -> unit)>()
+    let delays = ResizeArray<int>()
+    let schedule (ms: int) (f: unit -> unit) =
+        delays.Add ms
+        let cancelled = ref false
+        tasks.Add((cancelled, f))
+        fun () -> cancelled.Value <- true
+    let fire () =
+        for cancelled, f in tasks.ToArray() do
+            if not cancelled.Value then
+                cancelled.Value <- true
+                f ()
+    schedule, fire, delays, tasks
+
+[<Fact>]
+let ``a burst of pokes runs the action once, after the last`` () =
+    let schedule, fire, delays, _ = manualSchedule ()
+    let runs = ref 0
+    let poke, _ = Terminal.settleWith schedule 100 (fun () -> runs.Value <- runs.Value + 1)
+    poke ()
+    poke ()
+    poke ()
+    Assert.Equal(0, runs.Value)
+    fire ()
+    Assert.Equal(1, runs.Value)
+    Assert.All(delays, fun ms -> Assert.Equal(100, ms))
+
+[<Fact>]
+let ``pokes that settle apart run the action each time`` () =
+    let schedule, fire, _, _ = manualSchedule ()
+    let runs = ref 0
+    let poke, _ = Terminal.settleWith schedule 100 (fun () -> runs.Value <- runs.Value + 1)
+    poke ()
+    fire ()
+    poke ()
+    fire ()
+    Assert.Equal(2, runs.Value)
+
+[<Fact>]
+let ``a callback that fires after a newer poke does nothing`` () =
+    let schedule, _, _, tasks = manualSchedule ()
+    let runs = ref 0
+    let poke, _ = Terminal.settleWith schedule 100 (fun () -> runs.Value <- runs.Value + 1)
+    poke ()
+    poke ()
+    (snd tasks.[0]) ()
+    Assert.Equal(0, runs.Value)
+    (snd tasks.[1]) ()
+    Assert.Equal(1, runs.Value)
+
+[<Fact>]
+let ``nothing runs once stopped`` () =
+    let schedule, _, _, tasks = manualSchedule ()
+    let runs = ref 0
+    let poke, stop = Terminal.settleWith schedule 100 (fun () -> runs.Value <- runs.Value + 1)
+    poke ()
+    stop ()
+    (snd tasks.[0]) ()
+    poke ()
+    Assert.Equal(0, runs.Value)
+    Assert.Equal(1, tasks.Count)

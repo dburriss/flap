@@ -157,7 +157,9 @@ public static partial class ConsoleTerminal
 
     /// <summary>
     /// Calls <c>handler</c> with the new <c>(width, height)</c> when the console is resized, and returns the function that
-    /// stops it. <c>SIGWINCH</c> where .NET can register for it (net10.0 on Unix), otherwise a 250 ms poll.
+    /// stops it. <c>SIGWINCH</c> where .NET can register for it (net10.0 on Unix), reported once the signals have
+    /// stopped for 100 ms: dragging a window&apos;s edge sends a burst of them, and the size read on the first may
+    /// not be the new one yet. Otherwise a 250 ms poll.
     /// </summary>
     public static global::System.Action WatchResize(global::System.Action<(int, int)> handler)
     {

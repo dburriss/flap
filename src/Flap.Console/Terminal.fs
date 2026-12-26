@@ -195,8 +195,48 @@ module Terminal =
         with _ ->
             24
 
+    // Runs `action` `delayMs` after the last call of the returned `poke`, so a burst of pokes (a window being
+    // dragged) runs it once, when they stop. `schedule ms f` runs `f` after `ms` and returns the function that
+    // cancels it; a callback that fires anyway after a newer poke, or after `stop`, does nothing.
+    let internal settleWith
+        (schedule: int -> (unit -> unit) -> (unit -> unit))
+        (delayMs: int)
+        (action: unit -> unit)
+        : (unit -> unit) * (unit -> unit) =
+        let sync = obj ()
+        let generation = ref 0
+        let cancel = ref ignore
+        let stopped = ref false
+
+        let poke () =
+            lock sync (fun () ->
+                if not stopped.Value then
+                    cancel.Value ()
+                    generation.Value <- generation.Value + 1
+                    let mine = generation.Value
+                    cancel.Value <-
+                        schedule delayMs (fun () ->
+                            if lock sync (fun () -> mine = generation.Value && not stopped.Value) then action ()))
+
+        let stop () =
+            lock sync (fun () ->
+                stopped.Value <- true
+                cancel.Value ())
+
+        poke, stop
+
+    // `settleWith` on a `System.Threading.Timer`.
+    let private timerSchedule (ms: int) (f: unit -> unit) : unit -> unit =
+        let timer = new System.Threading.Timer((fun _ -> f ()), null, ms, System.Threading.Timeout.Infinite)
+        fun () -> timer.Dispose()
+
+    /// How long the console's size must stay put after a `SIGWINCH` before `watchResize` reports it.
+    let private resizeSettleMs = 100
+
     /// Calls `handler` with the new `(width, height)` when the console is resized, and returns the function that
-    /// stops it. `SIGWINCH` where .NET can register for it (net10.0 on Unix), otherwise a 250 ms poll.
+    /// stops it. `SIGWINCH` where .NET can register for it (net10.0 on Unix), reported once the signals have
+    /// stopped for 100 ms: dragging a window's edge sends a burst of them, and the size read on the first may
+    /// not be the new one yet. Otherwise a 250 ms poll.
     let watchResize (handler: int * int -> unit) : unit -> unit =
         let last = ref (consoleWidth (), consoleHeight ())
 
@@ -218,13 +258,17 @@ module Terminal =
             fun () -> timer.Dispose()
 #if NET6_0_OR_GREATER
         try
+            let poke, stopSettling = settleWith timerSchedule resizeSettleMs check
+
             let registration =
                 System.Runtime.InteropServices.PosixSignalRegistration.Create(
                     System.Runtime.InteropServices.PosixSignal.SIGWINCH,
-                    fun _ -> check ()
+                    fun _ -> poke ()
                 )
 
-            fun () -> registration.Dispose()
+            fun () ->
+                registration.Dispose()
+                stopSettling ()
         with _ ->
             // not supported here (Windows): poll instead
             poll ()
