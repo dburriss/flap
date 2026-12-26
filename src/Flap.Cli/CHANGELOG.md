@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 
 - `flap image [FILE]` draws a PNG from a file or stdin: with the Kitty graphics protocol when the terminal has it (it is asked), otherwise in coloured half-block characters. `--border` and `--padding` frame it, `--height N` and `--width N` limit its size, `--protocol auto|kitty|blocks` overrides the detection. Without colour (a pipe, `NO_COLOR`) it prints one line, `[image: logo.png 640x480]`.
