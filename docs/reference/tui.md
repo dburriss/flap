@@ -510,7 +510,9 @@ One queue merges decoded input, resizes, `Cmd.After` and `Sub.Tick` timers and `
 
 ### Lower-level pieces
 
-`Host` is a record of functions (environment, write, size, clock, wait for the next signal, post, run on the thread pool, start the terminal) so the loop can be driven with a fake clock, fake input and no threads; `Host.system ()` is the real one and `Host.ofTerminal term` draws on a given `Flap.Console` terminal. `Render` (the `Mode` and the diff from one frame to the next) and `Screen` (the setup and hand-back text, with bracketed paste and mouse reporting) are the pure parts the driver uses.
+`Host` is a record of functions (environment, write, size, clock, wait for the next signal, post, run on the thread pool, start the terminal) so the loop can be driven with a fake clock, fake input and no threads; `Host.system ()` is the real one and `Host.ofTerminal term` draws on a given `Flap.Console` terminal.
+
+Both read keys from stdin. A program whose stdin carries data (`cat app.log | viewer`) reads its keys from the controlling terminal instead: `Host.controlling term` is the real host with keys from `/dev/tty` (`None` when there is none, or on Windows), so read the data first, then `Tui.runWith host options noTerminal program`. `Host.ofTerminalWith term input raw` is the general form: keys from the source `input ()` makes and raw mode from `raw`, both called by `Start`; its `Environment` says stdin is a terminal, whatever stdin is. `ControllingTerminal.open' ()` gives the `/dev/tty` source and its raw mode (`RawMode.enterOn` its descriptor) on their own. `Render` (the `Mode` and the diff from one frame to the next) and `Screen` (the setup and hand-back text, with bracketed paste and mouse reporting) are the pure parts the driver uses.
 
 ## Testing a program
 

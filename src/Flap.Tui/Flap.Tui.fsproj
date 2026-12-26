@@ -98,6 +98,7 @@ Sorting a `TableView` no longer changes which rows are chosen: the table sorts t
     <!-- Real terminal, .NET only (each file is empty under Fable) -->
     <Compile Include="RawMode.fs" />
     <Compile Include="Stdin.fs" />
+    <Compile Include="ControllingTerminal.fs" />
     <Compile Include="Host.fs" />
     <Compile Include="Tui.fs" />
     <Compile Include="TuiCommand.fs" />

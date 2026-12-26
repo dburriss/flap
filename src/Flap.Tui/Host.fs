@@ -62,17 +62,22 @@ module Host =
             | "" -> None
             | t -> Some t }
 
-    /// The real host, drawing on `term` (stdin is always the real stdin). Make one per process: it owns a reader
-    /// thread over fd 0 that cannot be cancelled once started (see `Stdin.source`).
+    /// The real host, drawing on `term`, with keys from the source `input ()` makes and raw mode from `raw` (the
+    /// result is the restore, or why it could not be entered). Both are called by `Start`, not before. Its
+    /// `Environment` says stdin is a terminal, since the keys come from one, whatever stdin is: for a program whose
+    /// stdin carries data. `ofTerminal` (stdin) and `controlling` (`/dev/tty`) are built on it.
     ///
-    /// `Start` enters raw mode (`RawMode.enter`), then routes into one queue: decoded input (a reader thread over
-    /// `Stdin.source`), `Terminal.OnResize`, `Console.CancelKeyPress` (SIGINT from outside; a typed Ctrl+C is the
-    /// byte 3 in raw mode) and SIGTERM. An unhandled exception on any thread calls `emergency`.
-    let ofTerminal (term: Terminal) : Host =
+    /// `Start` enters raw mode, then routes into one queue: decoded input (a reader thread over the source),
+    /// `Terminal.OnResize`, `Console.CancelKeyPress` (SIGINT from outside; a typed Ctrl+C is the byte 3 in raw mode)
+    /// and SIGTERM. An unhandled exception on any thread calls `emergency`.
+    let ofTerminalWith (term: Terminal) (input: unit -> InputSource) (raw: unit -> Result<unit -> unit, string>) : Host =
         let queue = new BlockingCollection<Signal>()
         let clock = Stopwatch.StartNew()
 
-        { Environment = { environment () with OutputIsTerminal = term.IsTty }
+        { Environment =
+            { environment () with
+                StdinIsTerminal = true
+                OutputIsTerminal = term.IsTty }
           Write = term.Write
           Size = fun () -> { Width = term.Width(); Height = term.Height() }
           Now = fun () -> clock.Elapsed
@@ -88,7 +93,7 @@ module Host =
           Spawn = fun work -> ThreadPool.QueueUserWorkItem(fun _ -> work ()) |> ignore
           Start =
             fun escapeTimeoutMs emergency ->
-                match RawMode.enter () with
+                match raw () with
                 | Error e -> Error e
                 | Ok restoreRaw ->
                     let cancel = ConsoleCancelEventHandler(fun _ e -> e.Cancel <- true; queue.Add Signal.Interrupt)
@@ -109,7 +114,7 @@ module Host =
 
                     let reader () =
                         try
-                            let next = EventReader.create escapeTimeoutMs (Stdin.source ())
+                            let next = EventReader.create escapeTimeoutMs (input ())
                             let mutable go = true
 
                             while go do
@@ -131,6 +136,19 @@ module Host =
                         sigterm.Dispose()
 #endif
                         restoreRaw ()) }
+
+    /// The real host, drawing on `term` (stdin is always the real stdin). Make one per process: it owns a reader
+    /// thread over fd 0 that cannot be cancelled once started (see `Stdin.source`). Raw mode is `RawMode.enter`.
+    let ofTerminal (term: Terminal) : Host =
+        let host = ofTerminalWith term Stdin.source RawMode.enter
+        { host with Environment = { environment () with OutputIsTerminal = term.IsTty } }
+
+    /// The real host drawing on `term` with keys from the controlling terminal (`/dev/tty`, see
+    /// `ControllingTerminal`), so the program can read data from stdin: `cat app.log | viewer`. `None` when there is
+    /// no controlling terminal (`setsid`, a daemon, most CI) or on Windows. Make one per process (it opens
+    /// `/dev/tty` each time).
+    let controlling (term: Terminal) : Host option =
+        ControllingTerminal.open' () |> Option.map (fun (source, raw) -> ofTerminalWith term (fun () -> source) raw)
 
     /// The real host on stdout.
     let system () : Host = ofTerminal (Terminal.system ())

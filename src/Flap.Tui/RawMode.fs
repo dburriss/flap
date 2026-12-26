@@ -5,7 +5,7 @@ namespace Flap.Tui
 open System
 open System.Runtime.InteropServices
 
-/// Puts the terminal on stdin in raw mode, so key presses arrive one at a time, unechoed and unprocessed (Ctrl+C
+/// Puts a terminal (stdin's, or any descriptor's) in raw mode, so key presses arrive one at a time, unechoed and unprocessed (Ctrl+C
 /// is the byte 3, not a signal). .NET only.
 ///
 /// Unix (macOS, Linux) uses `tcgetattr`, `cfmakeraw` and `tcsetattr` through P/Invoke: no child process, and it
@@ -27,12 +27,9 @@ module RawMode =
     // The real struct is 60 bytes (Linux) or 72 (macOS); leave room.
     let private termiosSize = 256
 
-    /// Switch stdin (fd 0) to raw mode. On success returns a restore function that puts the terminal back as it
-    /// was. The restore is idempotent and lock-guarded, so it is safe to call from a `finally`, a signal handler
-    /// and again by hand; it also runs by itself on `AppDomain.UnhandledException`, because an unhandled
-    /// exception ends the process without running `finally` blocks. It cannot run on SIGKILL. The error is a
-    /// message when stdin is not a terminal or the platform is not supported.
-    let enter () : Result<unit -> unit, string> =
+    /// Switch the terminal open as descriptor `fd` to raw mode (see `enter`; `ControllingTerminal` uses it for
+    /// `/dev/tty`).
+    let enterOn (fd: int) : Result<unit -> unit, string> =
         if RuntimeInformation.IsOSPlatform OSPlatform.Windows then
             Error "raw mode is not implemented on Windows yet"
         else
@@ -44,16 +41,16 @@ module RawMode =
                 Marshal.FreeHGlobal raw
 
             try
-                if Native.tcgetattr (0, saved) <> 0 then
+                if Native.tcgetattr (fd, saved) <> 0 then
                     free ()
-                    Error "stdin is not a terminal (tcgetattr failed)"
+                    Error((if fd = 0 then "stdin" else "descriptor " + string fd) + " is not a terminal (tcgetattr failed)")
                 else
                     let copy: byte[] = Array.zeroCreate termiosSize
                     Marshal.Copy(saved, copy, 0, termiosSize)
                     Marshal.Copy(copy, 0, raw, termiosSize)
                     Native.cfmakeraw raw
 
-                    if Native.tcsetattr (0, 0, raw) <> 0 then
+                    if Native.tcsetattr (fd, 0, raw) <> 0 then
                         free ()
                         Error "tcsetattr failed"
                     else
@@ -65,7 +62,7 @@ module RawMode =
                             lock gate (fun () ->
                                 if not restored then
                                     restored <- true
-                                    Native.tcsetattr (0, 0, saved) |> ignore
+                                    Native.tcsetattr (fd, 0, saved) |> ignore
                                     free ()
 
                                     if not (isNull hook) then
@@ -77,4 +74,11 @@ module RawMode =
             with e ->
                 free ()
                 Error("raw mode failed: " + e.Message)
+
+    /// Switch stdin (fd 0) to raw mode. On success returns a restore function that puts the terminal back as it
+    /// was. The restore is idempotent and lock-guarded, so it is safe to call from a `finally`, a signal handler
+    /// and again by hand; it also runs by itself on `AppDomain.UnhandledException`, because an unhandled
+    /// exception ends the process without running `finally` blocks. It cannot run on SIGKILL. The error is a
+    /// message when stdin is not a terminal or the platform is not supported.
+    let enter () : Result<unit -> unit, string> = enterOn 0
 #endif

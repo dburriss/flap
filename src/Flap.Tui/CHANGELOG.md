@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `DocViewOptions.LineNumbers`: a muted gutter of line numbers that stays put when the text scrolls sideways; a wrapped line is numbered on its first row.
 - `DocViewOptions.TabWidth` (8 by default): tabs become spaces up to the next tab stop before lines are wrapped or measured.
+- Keys from the controlling terminal, for a program whose stdin carries data (`cat app.log | viewer`): `Host.controlling term` is the real host with keys from `/dev/tty` (`None` without one, or on Windows), `Host.ofTerminalWith term input raw` the real host with any key source and raw mode, `ControllingTerminal.open' ()` the `/dev/tty` source and its raw mode, and `RawMode.enterOn fd` raw mode on any descriptor.
 - `DocView.rowOfLine` (the first row of a line, counting wrapped rows) and `DocView.reveal` (scroll a line and column into view, leaving what is in view alone), for a parent that searches.
 
 ### Changed
