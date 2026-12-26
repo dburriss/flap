@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Added
 
 - `flap log [MESSAGE...]` prints levelled log lines on stderr: `--level` (`debug`, `info`, `warn`, `error`, `fatal`; fatal exits 1), `--prefix`, `--field KEY=VALUE`, `--time` / `--time-format`, `--format text|logfmt|json`, `--min-level` (env `FLAP_LOG_LEVEL`) and `--stdout`. Text colours each level by the theme, or by `log.<level>` styles in a config file, and is plain when piped; with no MESSAGE every stdin line is logged.
