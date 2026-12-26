@@ -396,7 +396,7 @@ let command (ports: Ports) : Command =
     Command.create "pager"
     |> Command.about "Page through text: scroll, scroll sideways and search"
     |> Command.longAbout
-        "Shows the text full screen, reading keys from the terminal, so it can be piped in. Arrows, PgUp/PgDn, Home/End and h/j/k/l scroll; / searches, n and N go to the next and previous match; q quits. Long lines scroll sideways unless --wrap is given. When stdout is not a terminal, the text is printed as it is."
+        "Shows the text full screen, reading keys from the terminal, so it can be piped in. Arrows, PgUp/PgDn, Home/End and h/j/k/l scroll; / searches (case is ignored unless the pattern has a capital), n and N go to the next and previous match (the current one in the accent colour, the others in inverse); q quits. Long lines scroll sideways unless --wrap is given. When stdout is not a terminal, the text is printed as it is."
     |> Command.argKey textArg
     |> Command.arg wrapFlag
     |> Command.arg lineNumbersFlag
