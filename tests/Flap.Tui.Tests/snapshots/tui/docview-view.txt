@@ -78,3 +78,26 @@ width 1
 |i|
 |n|
 no cursor
+
+unwrapped, scrolled sideways, with the bar
+|…flap",                │|
+|…"cli", "tui", "termin…█|
+|…ion": "a clap-style, …█|
+|…                      █|
+no cursor
+
+line numbers, unwrapped, styled, scrolled sideways
+|\e[2m1\e[0m \e[2m…\e[0m                    \e[36m█\e[0m|
+|\e[2m2\e[0m \e[2m…\e[0m\e[32mflap",\e[0m              \e[36m█\e[0m|
+|\e[2m3\e[0m \e[2m…\e[0m\e[32m"cli", "tui", "term\e[0m\e[2m…\e[0m\e[36m█\e[0m|
+|\e[2m4\e[0m \e[2m…\e[0m\e[32mion": "a clap-style\e[0m\e[2m…\e[0m\e[2m│\e[0m|
+no cursor
+
+line numbers, wrapped, from the middle
+| 9 line 9          │|
+|10 line 10         █|
+|11 line 11         │|
+|12 line 12         │|
+|13 line 13         │|
+|14 line 14         │|
+no cursor

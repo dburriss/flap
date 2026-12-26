@@ -120,7 +120,7 @@ Every component follows the same shape. Each is a plain record the parent keeps 
 
 ### Vi keys, the filter and focus
 
-`ViKeys` makes `j` and `k` (and, for `DocView`, `g` and `G`) move like the arrow keys. Turn it on only when no text input has focus. `Focus.isShortcut capturesText press` says whether a one-letter key may act as a program shortcut: not when the focused item takes text and the key is text for it.
+`ViKeys` makes `j` and `k` (and, for `DocView`, `g`, `G`, `h` and `l`) move like the arrow keys. Turn it on only when no text input has focus. `Focus.isShortcut capturesText press` says whether a one-letter key may act as a program shortcut: not when the focused item takes text and the key is text for it.
 
 A list or table does not own its filter. The parent keeps the query (typically in a `TextInput`), passes it to every call, and calls `reset` when it changes.
 
@@ -132,7 +132,7 @@ A list or table does not own its filter. The parent keeps the query (typically i
 | [`Picker`](#picker) | List to choose one or several items from | yes | click, wheel |
 | [`TableView`](#tableview) | Scrollable, selectable, sortable table | yes | click, header click, wheel |
 | [`Tabs`](#tabs) | Tab bar | yes | click, wheel |
-| [`DocView`](#docview) | Scrollable read-only document | yes | wheel, scrollbar click |
+| [`DocView`](#docview) | Scrollable read-only document | yes | wheel (also sideways), scrollbar click |
 | [`Form`](#form) | Labelled text fields, checkboxes and buttons with validation | yes | click |
 | [`MenuBar`](#menubar) | Menus with dropdowns | yes | click |
 | [`StatusLine`](#statusline) | One-line header or status band with key hints | no | no |
@@ -301,28 +301,34 @@ The active tab is drawn `[Label]` (accent colour when focused) and the others ` 
 
 A scrollable, read-only view of a document given as lines that are already styled, so any highlighter can feed it (`JsonHighlight`, `YamlHighlight` and `MarkdownHighlight` from `Flap.Console`, see the [Highlighting reference](highlighting.md) and its [Markdown section](highlighting.md#markdown-highlighting); a `Markup` render; plain text). Use `renderThemed` for a line-per-line result, or `renderWrapped` when you want the colour to survive your own wrapping. Scrolling depends on how many rows the lines wrap to, which depends on the width, so `update` takes the width and height the view is drawn in (from `Layout.box`).
 
-`DocViewOptions` (`DocView.options` wraps, with a scrollbar, no vi keys, `WheelStep = 3`):
+`DocViewOptions` (`DocView.options` wraps, with a scrollbar, no vi keys, `WheelStep = 3`, no line numbers, `TabWidth = 8`):
 
 | Field | Meaning |
 |---|---|
-| `Wrap` | Word-wrap long lines (`Width.wrapIndented`, keeping a line's leading spaces as the indent of the rows it wraps onto, and its styles across the break). Off, a long line is cut with an ellipsis: there is no sideways scrolling |
+| `Wrap` | Word-wrap long lines (`Width.wrapIndented`, keeping a line's leading spaces as the indent of the rows it wraps onto, and its styles across the break). Off, a line is one row and the view scrolls sideways; an ellipsis at either edge says the line goes on that way |
 | `Scrollbar` | Draw a scrollbar in the last column when the document is longer than the view. The column is kept free whenever this is on, so wrapping does not change when the bar appears |
-| `ViKeys` | `j`, `k`, `g`, `G` move like Down, Up, Home, End |
-| `WheelStep` | Rows scrolled by one wheel turn |
+| `ViKeys` | `j`, `k`, `g`, `G`, `h`, `l` move like Down, Up, Home, End, Left, Right |
+| `WheelStep` | Rows scrolled by one wheel turn; a sideways turn scrolls twice as many columns |
+| `LineNumbers` | Number the lines in a muted gutter on the left that does not scroll sideways; a wrapped line is numbered on its first row. Left out when it would leave no room for text |
+| `TabWidth` | Tab stops every this many columns: tabs become spaces (`Width.expandTabs`) before the lines are wrapped or measured |
 
-State is `{ Scroll: int }`, the first row in view (a row is a line, or part of a wrapped line). It is clamped to the document. `DocPosition` is `{ First; Shown; Total }`.
+State is `{ Scroll: int; Column: int }`: the first row in view (a row is a line, or part of a wrapped line) and, with `Wrap` off, the first column in view. Both are clamped to the document. `DocPosition` is `{ First; Shown; Total; Column; Widest }`.
+
+The rows are worked out once for a list of lines at a width and kept, so a big document is not wrapped again on every key: pass the same list (the same object) to `update`, `position` and `view` until the text changes.
 
 | Function | Result |
 |---|---|
-| `DocView.empty` / `scrollTo row state` | At the top / with `row` first in view |
-| `position options width height lines state` | Where the view is: the first row in view (zero-based), the rows shown, and the rows the document has at that width |
+| `DocView.empty` / `scrollTo row state` / `scrollToColumn column state` | At the top / with `row` first in view / with `column` first in view |
+| `position options width height lines state` | Where the view is: the first row in view (zero-based), the rows shown, the rows the document has at that width, the first column in view and the widest row's columns |
+| `rowOfLine options width lines line` | The first row of a line (zero-based) at that width, counting the rows wrapped lines take |
+| `reveal options width height lines line column state` | Scrolled so the line, and with `Wrap` off its display column, are in view (what is in view does not move): for bringing a search match into view |
 | `percent position` | How far down, 0 to 100 (100 when it all fits or the bottom is in view) |
 | `update options width height lines press state` | Handle a key |
-| `updateMouse options width height lines mouse state` | The wheel scrolls by `WheelStep`; a left press on the scrollbar scrolls so that row of the bar is where the thumb is. Both `Moved`; everything else `Ignored` |
-| `view options look focused width height lines state` | The rows in view, with a track (`│`, `|` in ASCII) and a thumb (`█`, `#`) when `Scrollbar` and the document is longer than the height. The frame has no cursor |
-| `hints options look` | `↑↓ scroll`, `PgUp/PgDn page`, `Home/End` |
+| `updateMouse options width height lines mouse state` | The wheel scrolls by `WheelStep`; a left press on the scrollbar scrolls so that row of the bar is where the thumb is. With `Wrap` off the sideways wheel, and Shift with the wheel (up is left), scroll twice `WheelStep` columns. All `Moved`; everything else `Ignored` |
+| `view options look focused width height lines state` | The rows in view, with a track (`│`, `|` in ASCII) and a thumb (`█`, `#`) when `Scrollbar` and the document is longer than the height. With `Wrap` off, from the state's column, colours and links carried into the part shown, half of a wide character at an edge a space, and a muted ellipsis on a side the line goes on. The frame has no cursor |
+| `hints options look` | `↑↓ scroll`, `←→ sideways` (with `Wrap` off), `PgUp/PgDn page`, `Home/End` |
 
-Keys: Up and Down (and `k`, `j` with `ViKeys`) scroll one row; PageUp and PageDown a page (the height less one row, so a line of context stays); Home and End (`g`, `G`) go to the top and bottom. All report `Moved`, also at the ends. Escape is `Cancelled`, for the parent to close the view. Everything else, Enter included, is `Ignored`. Not covered: sideways scrolling, search, selecting text, line numbers (put them in the lines).
+Keys: Up and Down (and `k`, `j` with `ViKeys`) scroll one row; PageUp and PageDown a page (the height less one row, so a line of context stays); Home and End (`g`, `G`) go to the top and bottom. With `Wrap` off, Left and Right (`h`, `l`) scroll half the text's width sideways, up to the widest line. All report `Moved`, also at the ends. Escape is `Cancelled`, for the parent to close the view. Everything else, Enter included, is `Ignored`, and so are Left and Right with `Wrap` on. Not covered: search itself (`rowOfLine` and `reveal` help a parent that searches), selecting text.
 
 ### Form
 

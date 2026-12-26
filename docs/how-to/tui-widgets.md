@@ -77,6 +77,17 @@ let where = DocView.position DocView.options box.Width box.Height lines m.Doc   
 
 `DocView.percent where` gives 0 to 100 for a status line. The wheel scrolls, and a click on the scrollbar jumps there.
 
+Keep the lines in your model and pass that same list every time: the view works out the rows once per list and width, so a long document is not wrapped again on every key.
+
+For logs, tables and code, where wrapping gets in the way, turn it off and number the lines. Left and Right (and the sideways wheel, or Shift with the wheel) then scroll sideways, and the numbers stay put:
+
+```fsharp
+let options = { DocView.options with Wrap = false; LineNumbers = true }
+let where = DocView.position options box.Width box.Height lines m.Doc   // also Column and Widest
+```
+
+To bring a search match into view, give `DocView.reveal` its line and column: it scrolls only when the match is not already shown.
+
 ## Build a form
 
 ```fsharp

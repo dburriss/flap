@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `DocViewOptions.LineNumbers`: a muted gutter of line numbers that stays put when the text scrolls sideways; a wrapped line is numbered on its first row.
+- `DocViewOptions.TabWidth` (8 by default): tabs become spaces up to the next tab stop before lines are wrapped or measured.
+- `DocView.rowOfLine` (the first row of a line, counting wrapped rows) and `DocView.reveal` (scroll a line and column into view, leaving what is in view alone), for a parent that searches.
+
 ### Changed
 
+- `DocView` scrolls sideways when `Wrap` is off, instead of cutting long lines: Left and Right (`h` and `l` with `ViKeys`) move half the text's width, the sideways wheel and Shift with the wheel twice `WheelStep` columns, up to the widest line. A muted ellipsis at either edge says the line goes on that way; colours and links carry into the part shown, and half of a wide character at an edge is a space. The state is `{ Scroll; Column }` (`DocView.scrollToColumn`), `DocPosition` gains `Column` and `Widest`, and `hints` adds `←→ sideways`. A state or position built as a record literal needs the new fields.
+- `DocView` remembers the rows of the last few documents it was given, by list and width, so a big document is no longer wrapped again on every key, in `update`, `position` and `view`. Pass the same list until the text changes.
 - The sideways mouse wheel is decoded: `MouseAction.WheelLeft` and `WheelRight` (SGR buttons 66 and 67), with `Testing.wheelLeft` and `wheelRight`. A `match` on `MouseAction` with no wildcard needs the two new cases.
 
 ## [0.2.0] - 2026-12-13
