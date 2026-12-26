@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Text holding an image is measured and stripped correctly: `Width` (and everything that measures, pads, truncates or wraps with it) and `Ansi.toPlain` / `Ansi.toHtml` treat DCS strings (sixel images), APC strings (kitty images), SOS and PM as zero-width escapes ended by `ESC \`, instead of counting their payload as text and leaving it behind when stripping.
+
 ### Added
 
 - `Ask.usesKeys env`: whether `Ask.run` asks with key presses in this environment (terminals to read and draw on, not CI unless the policy is `NonInteractive.Ask`). A prompt asked that way leaves exactly one line behind, which a caller can erase.

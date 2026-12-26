@@ -24,6 +24,7 @@ A "character" on screen is a *grapheme cluster* (Unicode UAX #29): one or more c
 | `क्ष` (consonant, virama, consonant) | 3 | 1 (one conjunct, rule GB9c) |
 | control characters, zero width space, joiners | | 0 |
 | an ANSI colour or OSC 8 link sequence | | 0 |
+| a sixel (DCS, `ESC P`) or kitty (APC, `ESC _`) image, up to `ESC \` | | 0 |
 
 The rule is: a cluster is **two columns** when its first character is East Asian Wide or Fullwidth or has emoji presentation, or when VS16, a skin tone or a ZWJ sequence makes it an emoji. It is **zero** for control, combining and zero-width characters, and **one** otherwise. VS15 forces one column.
 

@@ -32,7 +32,8 @@ type AnsiHtmlOptions =
 /// `8` conceal, `9` strike, `22` to `29` to turn them off, `30`-`37` and `90`-`97` foreground, `40`-`47`
 /// and `100`-`107` background, `38`/`48` with `5;n` (256 colours) or `2;r;g;b` (24-bit; the `:` forms too),
 /// and `39`/`49` for the default colours. Blink (`5`, `6`) and everything else is ignored, as are cursor and
-/// erase sequences. OSC 8 hyperlinks become `<a>` (http, https, mailto and file only).
+/// erase sequences. OSC 8 hyperlinks become `<a>` (http, https, mailto and file only). Images (sixel in a DCS
+/// string, kitty in an APC string) are dropped whole, payload and all.
 module Ansi =
 
     let private hexDigits = "0123456789abcdef"
@@ -187,6 +188,11 @@ module Ansi =
                         acc.Add Other
 
                     i <- stop
+            elif c = '\u001b' && i + 1 < n && Width.isStringIntroducer s.[i + 1] then
+                // a DCS, APC, SOS or PM string (a sixel or kitty image...) is dropped whole, up to `ESC \`
+                flush ()
+                acc.Add Other
+                i <- Width.stringEnd false s (i + 2)
             elif c = '\u001b' then
                 flush ()
                 // a two-character escape (ESC c, ESC 7...) is dropped whole; a lone ESC on its own

@@ -260,3 +260,11 @@ let ``the converter works on the string a renderer returns`` () =
 [<Fact>]
 let ``emoji and wide text pass through`` () =
     Assert.Equal(body "日本 👩‍💻 🇳🇱", html "日本 👩‍💻 🇳🇱")
+
+[<Fact>]
+let ``image escapes are dropped whole`` () =
+    let sixel = esc + "Pq\"1;1;2;6#0;2;100;0;0#0~~-~~" + esc + "\\"
+    let kitty = esc + "_Ga=T,f=100;iVBORw0KGgo=" + esc + "\\"
+    Assert.Equal("abc", Ansi.toPlain ("a" + sixel + "b" + kitty + "c"))
+    Assert.Equal(body "abc", html ("a" + sixel + "b" + kitty + "c"))
+    Assert.Equal("a", Ansi.toPlain ("a" + esc + "Pq#0~~"))

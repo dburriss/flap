@@ -155,3 +155,38 @@ let ``wrapIndented uses the initial indent first and the hanging indent after`` 
 [<Fact>]
 let ``wrap with a tiny width still makes progress`` () =
     Assert.Equal<string list>([ "a"; "b"; "c" ], Width.wrap 0 "abc")
+
+// ---- images: sixel (DCS, `ESC P`) and kitty (APC, `ESC _`) ------------------------------------------
+
+let private sixel = "\u001bPq\"1;1;2;6#0;2;100;0;0#0~~-~~\u001b\\"
+let private kitty = "\u001b_Ga=T,f=100,s=1,v=1;iVBORw0KGgoAAAANSUhEUg==\u001b\\"
+
+[<Fact>]
+let ``an image escape takes no columns`` () =
+    Assert.Equal(4, Width.display ("ab" + sixel + "cd"))
+    Assert.Equal(4, Width.display ("ab" + kitty + "cd"))
+
+[<Fact>]
+let ``stripAnsi removes an image escape whole`` () =
+    Assert.Equal("abcd", Width.stripAnsi ("ab" + sixel + "cd"))
+    Assert.Equal("abcd", Width.stripAnsi ("ab" + kitty + "cd"))
+
+[<Fact>]
+let ``SOS and PM strings take no columns either`` () =
+    Assert.Equal("ab", Width.stripAnsi ("a\u001bXhidden\u001b\\b"))
+    Assert.Equal("ab", Width.stripAnsi ("a\u001b^hidden\u001b\\b"))
+
+[<Fact>]
+let ``an image escape ends only at ESC backslash, not BEL`` () =
+    Assert.Equal("ab", Width.stripAnsi ("a\u001bPq#0\u0007~~\u001b\\b"))
+
+[<Fact>]
+let ``an image escape that never ends hides the rest of the text`` () =
+    Assert.Equal("a", Width.stripAnsi ("a\u001b_Gf=100;iVBOR"))
+    Assert.Equal(1, Width.display ("a\u001bPq#0~~"))
+
+[<Fact>]
+let ``truncate, pad and wrap keep an image escape whole`` () =
+    Assert.Equal("ab" + kitty + "c…", Width.truncate 4 ("ab" + kitty + "cdef"))
+    Assert.Equal(sixel + "ab  ", Width.pad Left 4 (sixel + "ab"))
+    Assert.Equal<string list>([ "ab" + kitty; "cd" ], Width.wrap 3 ("ab" + kitty + " cd"))

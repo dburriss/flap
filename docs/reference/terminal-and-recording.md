@@ -112,7 +112,7 @@ Pure functions on any string with escape sequences: the text a renderer returned
 | `38;2;r;g;b`, `48;2;r;g;b` (also `38:2:r:g:b` and `38:2::r:g:b`) | 24-bit colour, values clamped to 0-255 | `color:` / `background:` |
 | `39`, `49` | default foreground, background | |
 
-Blink (`5`, `6`) and every other code are ignored, as are cursor, erase and mode sequences. A run of text with the same attributes is one `<span>` carrying all of them, so styles never nest.
+Blink (`5`, `6`) and every other code are ignored, as are cursor, erase and mode sequences. Images (sixel in a DCS string, kitty in an APC string, both ended by `ESC \`) are dropped whole, payload and all. A run of text with the same attributes is one `<span>` carrying all of them, so styles never nest.
 
 ### Hyperlinks
 

@@ -12,7 +12,8 @@ type Align =
 /// marks and a Hangul syllable are each measured, truncated and wrapped whole. A cluster is two columns when
 /// its first character is East Asian Wide or Fullwidth or has emoji presentation (or when VS16, a skin tone or
 /// a ZWJ sequence makes it an emoji), zero for control, combining and zero-width characters, and one
-/// otherwise. Escape sequences (CSI colours and OSC hyperlinks, ended by BEL or `ESC \`) count as 0. The
+/// otherwise. Escape sequences count as 0: CSI colours, OSC hyperlinks (ended by BEL or `ESC \`), and DCS,
+/// APC, SOS and PM strings (ended by `ESC \`), which carry sixel and kitty images whole. The
 /// tables come from Unicode 17.0.0 (`scripts/gen-width-tables.fsx`). Uses no `System.Globalization`, so it is
 /// Native AOT and Fable friendly.
 module Width =
@@ -225,22 +226,34 @@ module Width =
             elif zwjPict || modifier then max baseW 2
             else baseW
 
+    // Where a control string whose body starts at `from` ends: just after `ESC \` (or BEL, when `bel`). One
+    // that never ends runs to the end of the text, as a terminal would treat it.
+    let internal stringEnd (bel: bool) (s: string) (from: int) : int =
+        let n = s.Length
+        let mutable j = from
+        let mutable stop = -1
+
+        while stop < 0 && j < n do
+            if bel && s.[j] = '\u0007' then stop <- j + 1
+            elif s.[j] = '\u001b' && j + 1 < n && s.[j + 1] = '\\' then stop <- j + 2
+            else j <- j + 1
+
+        if stop < 0 then n else stop
+
+    // Whether `ESC c` starts a control string ended only by `ESC \`: DCS (`P`, which carries sixel images), APC
+    // (`_`, kitty images), SOS (`X`) and PM (`^`).
+    let internal isStringIntroducer (c: char) = c = 'P' || c = '_' || c = 'X' || c = '^'
+
     // Where the escape sequence that starts at `i` (`s.[i]` is ESC) ends.
     let private escapeEnd (s: string) (i: int) : int =
         let n = s.Length
 
         if i + 1 < n && s.[i + 1] = ']' then
-            // An OSC sequence (a hyperlink, a title...) ends at BEL or ESC \; one that never ends
-            // runs to the end of the text, as a terminal would treat it.
-            let mutable j = i + 2
-            let mutable stop = -1
-
-            while stop < 0 && j < n do
-                if s.[j] = '\u0007' then stop <- j + 1
-                elif s.[j] = '\u001b' && j + 1 < n && s.[j + 1] = '\\' then stop <- j + 2
-                else j <- j + 1
-
-            if stop < 0 then n else stop
+            // An OSC sequence (a hyperlink, a title...) ends at BEL or ESC \.
+            stringEnd true s (i + 2)
+        elif i + 1 < n && isStringIntroducer s.[i + 1] then
+            // An image (sixel or kitty) and the like: its payload is not text.
+            stringEnd false s (i + 2)
         elif i + 1 < n && s.[i + 1] = '[' then
             let mutable j = i + 2
 
