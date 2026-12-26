@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Added
 
 - `Width.sliceColumns start width text`: the columns from `start` for `width`, for scrolling a long line sideways. Colour and hyperlink escapes are kept (a style or link opened before the cut still applies), an image is kept only when it starts inside the columns, and half of a wide character at either edge becomes a space.
