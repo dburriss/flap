@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A prompt asked with key presses no longer leaves stray lines behind or draws over the output above it when its frame is wider or taller than the terminal. Each redraw counts the screen rows the frame takes (a line wider than the terminal wraps onto more rows) and keeps it within the terminal's height: a list keeps its first rows (the question and the top of the list), a prompt that takes typed input its last (where the cursor is). The terminal's size is read again on each redraw, so a resize between key presses is taken into account.
+- A prompt asked with key presses no longer leaves stray lines behind or draws over the output above it when its frame is wider or taller than the terminal. Each redraw counts the screen rows the frame takes (a line wider than the terminal wraps onto more rows) and keeps it within the terminal's height: a list keeps its first rows (the question and the top of the list), a prompt that takes typed input its last (where the cursor is). A resize redraws the prompt at once at the new size, without waiting for a key; going back up counts the last frame again at the new width, as most terminals rewrap their lines when resized.
 
 ## [0.3.1] - 2026-12-17
 

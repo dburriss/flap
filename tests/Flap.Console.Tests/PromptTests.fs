@@ -506,8 +506,8 @@ let ``each redraw reads the terminal's width again`` () =
     let env = Ask.env term (TerminalInput.scripted true [ Key.Character 'a'; Key.Character 'a'; Key.Enter ] [])
     Ask.run env (framesMachine false [ [ String.replicate 30 "x" ] ]) |> ignore
     let d = draws log
-    // drawn at 40 columns: one row; then at 20: two rows
-    Assert.StartsWith("\r\u001b[J", d.[1])
+    // drawn at 40 columns on one row, then the terminal narrows to 20: it rewraps that line onto two rows
+    Assert.StartsWith("\u001b[1A\r\u001b[J", d.[1])
     Assert.StartsWith("\u001b[1A\r\u001b[J", d.[2])
 
 [<Fact>]
@@ -587,3 +587,54 @@ let ``a list whose question wraps shows a row fewer and keeps its footer`` () =
     let first = (draws log).[0].Split('\n')
     Assert.Equal(7, first.Length)
     Assert.Contains("(1/40)", first.[6])
+
+// ---- redrawing on a resize ----------------------------------------------------------------------------
+
+/// A terminal `width` by `height` that records each write and can be resized by hand, and keys that run
+/// `before n` just before the `n`th key (from 0) is read: a resize while the prompt waits for that key.
+let private resizing (width: int) (height: int) (keys: Key list) (before: (int -> int -> unit) -> int -> unit) =
+    let log = ResizeArray<string>()
+    let term, resize = Terminal.resizable width height (TestTerminal.make log.Add width true NoColour)
+    let queue = ref keys
+    let count = ref 0
+    let input =
+        { TerminalInput.scripted true [] [] with
+            ReadKey =
+                fun () ->
+                    before resize count.Value
+                    count.Value <- count.Value + 1
+                    match queue.Value with
+                    | k :: rest ->
+                        queue.Value <- rest
+                        Some k
+                    | [] -> None }
+    Ask.env term input, log, resize
+
+[<Fact>]
+let ``a resize redraws the prompt at the new size without waiting for a key`` () =
+    let env, log, _ = resizing 40 24 [ Key.Enter ] (fun resize n -> if n = 0 then resize 40 8)
+    let cfg = Ask.Select.config "Pick" id forty |> Ask.Select.withPageSize 30
+    Assert.Equal(Ok "item1", Ask.select env cfg)
+    let d = draws log
+    // the first frame (24 rows), the redraw at 8 rows, the answered line
+    Assert.Equal(3, d.Length)
+    Assert.Equal(24, d.[0].Split('\n').Length)
+    Assert.StartsWith("\u001b[23A\r\u001b[J", d.[1])
+    Assert.Equal(8, d.[1].Split('\n').Length)
+    Assert.StartsWith("\u001b[7A\r\u001b[J", d.[2])
+
+[<Fact>]
+let ``after a terminal narrows, going back up counts the last frame at the new width`` () =
+    let env, log, _ = resizing 40 24 [ Key.Enter ] (fun resize n -> if n = 0 then resize 20 24)
+    Ask.run env (framesMachine false [ [ String.replicate 30 "x" ] ]) |> ignore
+    let d = draws log
+    // one row at 40 columns; rewrapped by the terminal onto two at 20
+    Assert.StartsWith("\u001b[1A\r\u001b[J", d.[1])
+
+[<Fact>]
+let ``a resize after the answer draws nothing`` () =
+    let env, log, resize = resizing 40 24 [ Key.Enter ] (fun _ _ -> ())
+    Ask.run env (framesMachine false [ [ "a" ] ]) |> ignore
+    let written = log.Count
+    resize 30 10
+    Assert.Equal(written, log.Count)

@@ -931,20 +931,40 @@ module Ask =
 
     /// Ask with single key presses, redrawing in place, then collapse to one line. Each redraw reads the terminal's
     /// size again, counts the screen rows the frame takes (a line wider than the terminal wraps) and keeps the frame
-    /// within the terminal's height, so going back up always reaches its first row.
+    /// within the terminal's height, so going back up always reaches its first row. A resize (`Terminal.OnResize`)
+    /// redraws the current state at once, without waiting for a key. Going back up counts the last frame's rows again
+    /// at the terminal's width now, as most terminals rewrap their lines when resized (one that cuts them instead
+    /// may keep a stray line after a resize).
     let private runKeys (e: PromptEnv) (m: PromptMachine<'s, 'a>) : Result<'a, PromptError> =
         let look = look e.Output
-        let drawn = ref 0
+        // The key loop and a resize (on another thread) both draw: one at a time, and none after the answer.
+        let sync = obj ()
+        let shown = ref ([]: string list)
+        let current = ref m.Init
+        let finished = ref false
+
+        let back () =
+            up (List.sumBy (rowsOf (max 1 (e.Output.Width()))) shown.Value) + "\r\u001b[J"
 
         let draw (state: 's) =
             let columns = max 1 (e.Output.Width())
             let height = max 1 (e.Output.Height())
             let lines = m.View look (max 20 columns) height state |> fitRows columns height m.HideCursor
-            e.Output.Write(up drawn.Value + "\r\u001b[J" + String.concat "\n" lines)
-            drawn.Value <- List.sumBy (rowsOf columns) lines
+            e.Output.Write(back () + String.concat "\n" lines)
+            shown.Value <- lines
+
+        let step (state: 's) =
+            lock sync (fun () ->
+                current.Value <- state
+                draw state)
 
         let finish (line: string) =
-            e.Output.Write(up drawn.Value + "\r\u001b[J" + line + "\n")
+            lock sync (fun () ->
+                finished.Value <- true
+                e.Output.Write(back () + line + "\n"))
+
+        let resized (_: int * int) =
+            lock sync (fun () -> if not finished.Value then draw current.Value)
 
         let rec loop (state: 's) =
             match e.Input.ReadKey() with
@@ -954,7 +974,7 @@ module Ask =
             | Some key ->
                 match m.Update (max 20 (e.Output.Width())) (max 1 (e.Output.Height())) key state with
                 | PromptStep.Continue next ->
-                    draw next
+                    step next
                     loop next
                 | PromptStep.Done a ->
                     finish (answeredLine look (max 20 (e.Output.Width())) m.Title (m.Answer a))
@@ -963,13 +983,18 @@ module Ask =
                     finish (cancelledLine look m.Title)
                     Error PromptError.Cancelled
 
+        let unsubscribe = ref ignore
+
         try
             if m.HideCursor then
                 e.Output.Write hideCursor
 
-            draw m.Init
+            step m.Init
+            unsubscribe.Value <- e.Output.OnResize resized
             loop m.Init
         finally
+            unsubscribe.Value ()
+
             if m.HideCursor then
                 e.Output.Write showCursor
 
