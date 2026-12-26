@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Added
 
 - `Flap.Console` for C#: every public function of its F# modules has a C# twin, in a class named `Console` and the module (`ConsoleTable`, `ConsoleStyle`, `ConsoleTheme`, `ConsoleAsk`, `ConsoleAskText`, `ConsoleDriver`, `ConsoleTerminal`, ...; the `Color` module is `ConsoleColour`, because `ConsoleColor` is a type of `System`). Colour, links, markup, tables, panels, trees, charts, calendars, figlet text, progress lines, prompts, spinners and recording, with the same mapping as for Flap: `list` is `IEnumerable<T>` or `IReadOnlyList<T>`, `option` is nullable, `Result` is `Result<T, TError>`, functions are `Func`/`Action`, `seq` is `IEnumerable<T>`, a tuple is a value tuple. A function is an extension method on the one parameter of its subject type, wherever it is (`table.Render(width)`, `style.RenderAt(level, text)`, `terminal.Run(spinner, message, work)`, `cfg.WithDefault(value)`); one that takes its subject type twice (`ConsoleCalendarDate.DaysBetween(a, b)`) is a plain static method. The list, with the F# signature of each, is `api/flap-console-api.txt`.
